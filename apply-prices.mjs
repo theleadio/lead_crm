@@ -3,20 +3,31 @@
 //   node --env-file=.env.local apply-prices.mjs          # show what would change
 //   node --env-file=.env.local apply-prices.mjs --write  # write it
 //
-// The figures are the **self-funded list price, before 8% SST**, exactly as
-// the public course pages show them. Two deliberate choices:
+// Changed 1 Dec 2026 (Shawn, after checking with finance): the stored price is
+// the **SST-inclusive** price, the figure the customer pays. It is the ex-SST
+// list price in the notes file plus 8%, worked out below as a whole number of
+// sen. The landing page may show either the inclusive price or the ex-SST
+// price plus 8% SST; that breakdown is derived from the stored figure and
+// is not stored.
 //
-//  - Not the HRDC price (3,500 / 880). A course has one list price; who paid
-//    the grant rate is `deal.funding_type`, which the who-pays chart reads.
-//  - Not SST-inclusive. The reference dashboard's RM 734 and RM 3,456 are
-//    these numbers plus 8%; storing the advertised figure keeps the column a
-//    quotation of the page rather than arithmetic nobody can check.
+// Why inclusive: the CRM checkout charges the stored price exactly and adds no
+// tax (lib/payments/checkout.ts), and SalesProcess charged the ex-SST price
+// plus 8%. Storing the inclusive price keeps /register at the same amount.
 //
-// AI Agents Foundation is its list price, 3,200. The page shows a 2,700
-// launch promo; a promo is not the list.
+// Not the HRDC price (3,500 / 880). A course has one list price; who paid
+// the grant rate is `deal.funding_type`, which the who-pays chart reads.
+// AI Agents Foundation is its list price, not the 2,700 launch promo
+// (2,916.00 inclusive); a promo is not the list.
+//
+// Staff-set class prices (class.price_myr) are untouched: they win over the
+// course price at checkout, so a class that already has one must be entered
+// inclusive by hand.
 import postgres from "postgres";
 
-const PRICES = [
+const SST_RATE = 8; // percent
+
+// [course, list price before SST]. The write uses the inclusive figure.
+const EX_SST = [
   ["AI Agentic Automation Certification", "3200.00"],
   ["AI Full-Stack Building Certification", "3200.00"],
   ["Professional AI Engineering Certification", "3200.00"],
@@ -26,6 +37,14 @@ const PRICES = [
   ["Claude AI Mastery", "680.00"],
   ["AI Agents Online Workshop", "228.00"],
 ];
+
+// Whole sen in, whole sen out: 680.00 -> 734.40, 228.00 -> 246.24.
+function withSst(exSst) {
+  const sen = Math.round(Number(exSst) * 100);
+  return ((sen * (100 + SST_RATE)) / 100 / 100).toFixed(2);
+}
+
+const PRICES = EX_SST.map(([name, ex]) => [name, withSst(ex)]);
 
 const write = process.argv.includes("--write");
 const url = process.env.DATABASE_URL;
