@@ -62,6 +62,9 @@ export default async function SignInPage(props: PageProps<"/sign-in">) {
           </a>
           {devSignIn && (
             <form action="/auth/dev-sign-in" method="post">
+              {typeof next === "string" && (
+                <input type="hidden" name="next" value={next} />
+              )}
               <button className="border-line-strong text-ink focus-visible:outline-focus-ring w-full cursor-pointer rounded-full border py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
                 Dev sign-in
               </button>
