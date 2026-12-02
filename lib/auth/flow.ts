@@ -221,7 +221,7 @@ function noAccess(setCookies: string[], base: string | null): Response {
 // GET /auth/handoff?app=website&state=… — the CRM as the sign-in for another
 // staff tool (lib/auth/handoff.ts). The tool made `state` and kept it in a
 // cookie; the code goes only to the tool's address from env, never one from
-// the request. Not signed in: CRM sign-in first, then back here (safeNext
+// the request. Not signed in: AI365 sign-in first, then back here (safeNext
 // keeps the query). Every code issued or refused is audited.
 export async function handOff(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -239,9 +239,11 @@ export async function handOff(request: Request): Promise<Response> {
 
   const session = await verifySession(readCookie(request, SESSION_COOKIE));
   if (!session) {
-    const signInUrl = new URL("/sign-in", request.url);
-    signInUrl.searchParams.set("next", url.pathname + url.search);
-    return redirectWith(signInUrl, []);
+    // Straight to AI365, not the sign-in page: the editor already clicked to
+    // sign in on the other app, so a second button there would be one too many.
+    const start = new URL("/auth/ai365/start", request.url);
+    start.searchParams.set("next", url.pathname + url.search);
+    return redirectWith(start, []);
   }
 
   const [user] = isUuid(session.uid)

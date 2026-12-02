@@ -138,11 +138,11 @@ test("no secret, a short one or no return address → unavailable, no code", asy
   }
 });
 
-it("not signed in: CRM sign-in first, then back to the same hand-off", async () => {
+it("not signed in: straight to AI365, then back to the same hand-off", async () => {
   const res = await handOff(request(handoffUrl()));
   assert.equal(res.status, 302);
   const signIn = new URL(res.headers.get("location")!);
-  assert.equal(signIn.pathname, "/sign-in");
+  assert.equal(signIn.pathname, "/auth/ai365/start");
   const next = signIn.searchParams.get("next")!;
   assert.equal(next, `/auth/handoff?app=website&state=${STATE}`);
 
