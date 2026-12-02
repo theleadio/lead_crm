@@ -1,1 +1,1 @@
-export { ROLES, type Role } from "@/lib/auth/permissions";
+export { ROLES, type Role } from "../../auth/permissions.ts";

@@ -17,6 +17,10 @@
 # turn up all over the code. DEV_ROLE (a role name, acts only outside
 # production), PUBLIC_WEBSITE_URL and PUBLIC_ALLOWED_ORIGINS (https://thelead.io),
 # APP_BASE_URL and EMAIL_FROM (an app address and the email sender).
+# From lead_sales, which hit the same scan: docs/** (design notes, never
+# deployed, they quote env values) and scripts/sales/landing-pages/** (the
+# landing page generator, never deployed; its copy holds the public CDN
+# location id and website URL).
 [build.environment]
   SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,DEV_ROLE,PUBLIC_WEBSITE_URL,PUBLIC_ALLOWED_ORIGINS,APP_BASE_URL,EMAIL_FROM"
-  SECRETS_SCAN_OMIT_PATHS = ".netlify/.next/cache/**"
+  SECRETS_SCAN_OMIT_PATHS = ".netlify/.next/cache/**,docs/**,scripts/sales/landing-pages/**"
