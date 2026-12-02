@@ -3,6 +3,7 @@
 // schedule's leak check. Handlers are called with a plain Request and a fake
 // env and CAPTCHA (no network). Rolled-back tests, except the one concurrency
 // test, which commits and cleans up after itself. Skipped without DATABASE_URL.
+import { isGatedPath } from "../lib/auth/gated-routes.ts";
 import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -131,22 +132,18 @@ test("allowedOrigins: no wildcard, https only (http for localhost), junk dropped
   assert.deepEqual(allowedOrigins({}), []);
 });
 
-test("proxy matcher: /api/public/* skips the session proxy, CRM routes and other APIs do not", () => {
-  const src = readFileSync(new URL("../proxy.ts", import.meta.url), "utf8");
-  // The array wraps once it holds more than a couple of exclusions, so the
-  // reader cannot assume the string sits on the `matcher:` line.
-  const matcher = /matcher:\s*\[\s*"([^"]+)"/.exec(src)?.[1];
-  assert.ok(matcher, "matcher not found in proxy.ts");
-  const re = new RegExp(`^${matcher}$`);
+test("proxy matcher: /api/public/* needs no session; CRM screens do", () => {
+  // The matcher itself only skips static files (public host pages must reach
+  // the proxy); which paths need a session is lib/auth/gated-routes.ts.
   for (const p of [
     "/api/public/schedule",
     "/api/public/leads",
     "/schedule",
     "/enquiry",
   ])
-    assert.equal(re.test(p), false, `${p} should bypass the proxy`);
-  for (const p of ["/people", "/deals", "/api/people", "/api/classes", "/"])
-    assert.equal(re.test(p), true, `${p} should go through the proxy`);
+    assert.equal(isGatedPath(p), false, `${p} should not need a session`);
+  for (const p of ["/people", "/deals", "/home", "/sites"])
+    assert.equal(isGatedPath(p), true, `${p} should need a session`);
 });
 
 test("proxy: an API call with no session is never redirected to sign-in (handlers authenticate themselves)", async () => {

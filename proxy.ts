@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import {
   SESSION_COOKIE,
   readCookie,
@@ -18,9 +18,12 @@ export async function proxy(request: NextRequest) {
   // Public host first (sites and funnels on ai.thelead.io): marketing-authored
   // pages are served or rewritten here and must never meet a session cookie.
   const route = routeFor(request.headers.get("host") ?? "", pathname);
-  if (route.action === "notfound") return new NextResponse(null, { status: 404 });
-  if (route.action === "pass") return NextResponse.next();
+  if (route.action === "notfound") return new Response(null, { status: 404 });
+  if (route.action === "pass") return;
   if (route.action === "rewrite") {
+    // Loaded only here: the tests import this file under plain Node, which
+    // cannot resolve "next/server".
+    const { NextResponse } = await import("next/server");
     const url = request.nextUrl.clone();
     url.pathname = route.to;
     return NextResponse.rewrite(url);

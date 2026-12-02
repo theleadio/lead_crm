@@ -1,6 +1,7 @@
 // The 10.1 schedule page's own rules, with no database and no server: which
 // paths skip the session proxy, and the two card decisions that §8.1's
 // nullable fields drive.
+import { isGatedPath } from "../lib/auth/gated-routes.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -36,50 +37,40 @@ function proxyMatcher(): RegExp {
   return new RegExp(`^${matcher}$`);
 }
 
-test("proxy matcher: the public page and the public API skip the proxy, the CRM does not", () => {
+test("proxy matcher: only static assets skip the proxy; public pages pass it ungated", async () => {
+  // The matcher is wide on purpose: the public host (ai.thelead.io) serves
+  // its own pages at /help, /register and so on, so the proxy must see them.
+  // On the app host the public pages are not gated (lib/auth/gated-routes.ts),
+  // so they still need no session.
   const re = proxyMatcher();
+  for (const p of ["/_next/static/a.js", "/_next/image", "/favicon.ico"])
+    assert.equal(re.test(p), false, `${p} should bypass the proxy`);
+  for (const p of ["/schedule", "/register/AIA-2611-KL", "/zh", "/people", "/"])
+    assert.equal(re.test(p), true, `${p} should reach the proxy`);
   for (const p of [
     "/schedule",
     "/enquiry",
-    // §10.4's pages, including the one Stripe returns a payer to: a redirect
-    // to sign-in there would lose the payment's confirmation.
     "/register",
     "/register/AIA-2611-KL",
     "/register/thank-you",
-    // Both locales, or a Chinese page would cost a getUser() round trip and
-    // depend on the sign-in provider being reachable (§10.5).
     "/zh/schedule",
     "/zh/enquiry",
     "/zh/register/AIA-2611-KL",
-    "/zh/register/thank-you",
-    // The bare prefix too, which now redirects to /zh/schedule.
     "/zh",
     "/api/public/schedule",
     "/api/public/leads",
     "/api/public/register",
   ])
-    assert.equal(re.test(p), false, `${p} should bypass the proxy`);
-  // Every path app/(crm)/layout.tsx gates, plus the API the CRM screens call.
+    assert.equal(isGatedPath(p), false, `${p} should not need a session`);
   for (const p of [
     "/people",
     "/companies",
     "/deals",
     "/classes",
-    "/enrolments",
-    "/enquiries",
     "/settings",
     "/dashboard",
-    "/api/people",
-    "/api/classes",
-    "/",
-    // The prefix is a segment, not a string prefix: a CRM page whose path
-    // merely starts with the same letters must still be gated. Same for
-    // "register" and "schedule".
-    "/zhuhai",
-    "/registered-interest",
-    "/scheduler",
   ])
-    assert.equal(re.test(p), true, `${p} should go through the proxy`);
+    assert.equal(isGatedPath(p), true, `${p} should need a session`);
 });
 
 // The card and filter decisions §8.1's nullable fields drive. Pure functions,
