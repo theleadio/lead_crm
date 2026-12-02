@@ -14,6 +14,8 @@ export function apiError(
     // §7.1: how many students a class change would reach, carried by the
     // 409 the 9.9 notice dialog answers.
     recipientCount?: number;
+    // Sales routes add their own keys to the same error shape.
+    [key: string]: unknown;
   },
 ) {
   return Response.json({ error: { code, message, ...details } }, { status });
@@ -56,7 +58,7 @@ export function validationError(err: ZodError, status: 400 | 422 = 400) {
 // Spec §6 + §13: every 403 is audited and says what was denied and who can
 // grant access. A failed audit insert must never turn a denial into a 500.
 export async function forbidden(
-  viewer: Viewer,
+  viewer: Pick<Viewer, "id">,
   request: Request,
   { what, resource }: { what: string; resource: string },
 ) {
