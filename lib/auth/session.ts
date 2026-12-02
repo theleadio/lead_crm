@@ -13,10 +13,10 @@ export type Session = { uid: string; iat: number; exp: number };
 
 const enc = new TextEncoder();
 
-// Fails closed: no secret, or one shorter than 32 characters, means no session
-// can be signed or accepted.
-function hmacKey(): Promise<CryptoKey> | null {
-  const secret = process.env.SESSION_SECRET;
+// Fails closed: no secret, or one shorter than 32 characters, means nothing
+// can be signed or accepted. Every caller names its secret (no default), so a
+// missing hand-off secret can never fall back to SESSION_SECRET.
+export function hmacKey(secret: string | undefined): Promise<CryptoKey> | null {
   if (!secret || secret.length < 32) return null;
   return crypto.subtle.importKey(
     "raw",
@@ -27,12 +27,12 @@ function hmacKey(): Promise<CryptoKey> | null {
   );
 }
 
-const toB64url = (bytes: Uint8Array) =>
+export const toB64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-const fromB64url = (s: string) =>
+export const fromB64url = (s: string) =>
   Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
     c.charCodeAt(0),
   );
@@ -41,7 +41,7 @@ export async function signSession(
   uid: string,
   now = Date.now(),
 ): Promise<string> {
-  const key = await hmacKey();
+  const key = await hmacKey(process.env.SESSION_SECRET);
   if (!key)
     throw new Error("SESSION_SECRET is missing or shorter than 32 characters");
   const iat = Math.floor(now / 1000);
@@ -56,7 +56,7 @@ export async function verifySession(
   token: string | null | undefined,
   now = Date.now(),
 ): Promise<Session | null> {
-  const key = await hmacKey();
+  const key = await hmacKey(process.env.SESSION_SECRET);
   const [payload, sig, extra] = token?.split(".") ?? [];
   if (!key || !payload || !sig || extra !== undefined) return null;
   try {

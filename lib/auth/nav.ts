@@ -1,3 +1,4 @@
+import { HANDOFF_APPS } from "./handoff.ts";
 import {
   permissionFor,
   type Resource,
@@ -29,6 +30,8 @@ const NAV_ITEMS: {
   inbox?: boolean;
   // Also shown to a team member whatever their role (migration 019).
   team?: boolean;
+  // Shown to these roles only, whatever the resource (no §6 row).
+  roles?: readonly Role[];
 }[] = [
   { href: "/dashboard", label: "Dashboard", resource: null },
   { href: "/people", label: "People", resource: "person" },
@@ -52,6 +55,14 @@ const NAV_ITEMS: {
     resource: "person",
     fullReadOnly: true,
   },
+  // The website and landing-page editors: the roles that may be handed to
+  // thelead.io/admin (lib/auth/handoff.ts).
+  {
+    href: "/website",
+    label: "Website",
+    resource: null,
+    roles: HANDOFF_APPS.website.roles,
+  },
   { href: "/settings", label: "Settings", resource: "settings" },
 ];
 
@@ -59,6 +70,7 @@ const NAV_ITEMS: {
 // layout (a team member works their team's enquiries whatever their role).
 export function navFor(viewer: Viewer, inTeam = false) {
   return NAV_ITEMS.filter((i) => {
+    if (i.roles) return i.roles.includes(viewer.role);
     if (i.inbox) return inTeam || INBOX_ROLES.includes(viewer.role);
     if (i.team && inTeam) return true;
     if (!i.resource) return true;
