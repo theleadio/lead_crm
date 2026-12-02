@@ -146,6 +146,21 @@ test("config fails closed without a long secret or a valid return address", () =
     }),
     null,
   );
+  // The code rides in the address: https only, except a local test site.
+  assert.equal(
+    handoffConfig("website", {
+      ...ok,
+      HANDOFF_RETURN_WEBSITE: "http://thelead.io/.netlify/functions/admin-auth",
+    }),
+    null,
+  );
+  assert.ok(
+    handoffConfig("website", {
+      ...ok,
+      HANDOFF_RETURN_WEBSITE:
+        "http://localhost:8888/.netlify/functions/admin-auth",
+    }),
+  );
 });
 
 test("only page-editing roles may open the website admin", () => {

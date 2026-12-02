@@ -42,15 +42,20 @@ function ai365Config(): { base: string; secret: string } | null {
   return base && secret && sessionSecret.length >= 32 ? { base, secret } : null;
 }
 
-const toSignIn = (request: Request, error: string) =>
-  new URL(`/sign-in?error=${error}`, request.url);
+// Keeps where the user was going (e.g. a hand-off to the website admin), so a
+// retry from the sign-in page goes back there, not to the default page.
+const toSignIn = (request: Request, error: string, next = "/people") => {
+  const url = new URL(`/sign-in?error=${error}`, request.url);
+  if (next !== "/people") url.searchParams.set("next", next);
+  return url;
+};
 
 // GET /auth/ai365/start?next=/deals
 export function startSignIn(request: Request): Response {
-  const config = ai365Config();
-  if (!config) return redirectWith(toSignIn(request, "unavailable"), []);
-  const state = randomBytes(32).toString("base64url");
   const next = safeNext(new URL(request.url).searchParams.get("next"));
+  const config = ai365Config();
+  if (!config) return redirectWith(toSignIn(request, "unavailable", next), []);
+  const state = randomBytes(32).toString("base64url");
   const handoff = new URL(`${config.base}/api/sso/handoff`);
   handoff.search = new URLSearchParams({ client: "crm", state }).toString();
   return redirectWith(handoff, [
@@ -94,7 +99,8 @@ export async function finishSignIn(
     cookieHeader(request, STATE_COOKIE, "", 0, FLOW_PATH),
     cookieHeader(request, NEXT_COOKIE, "", 0, FLOW_PATH),
   ];
-  const fail = (error: string) => redirectWith(toSignIn(request, error), clear);
+  const fail = (error: string) =>
+    redirectWith(toSignIn(request, error, next), clear);
 
   if (!sent || !kept || !sameString(sent, kept)) return fail("state");
   if (params.has("error"))
@@ -163,8 +169,10 @@ export async function devSignIn(request: Request): Promise<Response> {
     request.headers.get("x-forwarded-for"),
   );
   if (!userId) return noAccess([], null);
+  const form = await request.formData().catch(() => null);
+  const next = safeNext(form?.get("next"));
   return redirectWith(
-    new URL("/people", request.url),
+    new URL(next, request.url),
     [
       cookieHeader(
         request,
