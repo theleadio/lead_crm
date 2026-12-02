@@ -93,6 +93,7 @@ it("a user deactivated after sign-in is refused", async () => {
   await db()`UPDATE app_user SET is_active = false WHERE id = ${id}`;
   const res = await handOff(req);
   assert.equal(res.status, 403);
+  assert.match(await res.text(), /account isn't active/);
   assert.equal((await auditRows("sso_handoff_denied"))[0].user_id, id);
 });
 

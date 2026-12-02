@@ -84,6 +84,35 @@ test("a missing or short secret signs nothing and accepts nothing", async () => 
   await assert.rejects(signHandoff(claims, "short", NOW));
   const code = await signHandoff(claims, SECRET, NOW);
   assert.equal(await verifyHandoff(code, { ...expect, secret: "" }, NOW), null);
+  // No fallback to SESSION_SECRET when the hand-off secret is missing.
+  const prev = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = SECRET;
+  try {
+    await assert.rejects(signHandoff(claims, undefined as never, NOW));
+    const asUndefined = { ...expect, secret: undefined as never };
+    assert.equal(await verifyHandoff(code, asUndefined, NOW), null);
+  } finally {
+    if (prev === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = prev;
+  }
+});
+
+test("config refuses a hand-off secret equal to SESSION_SECRET", () => {
+  const env = {
+    CRM_HANDOFF_SECRET_WEBSITE: SECRET,
+    HANDOFF_RETURN_WEBSITE: "https://thelead.io/.netlify/functions/admin-auth",
+  };
+  assert.equal(
+    handoffConfig("website", { ...env, SESSION_SECRET: SECRET }),
+    null,
+  );
+  assert.equal(
+    handoffConfig("website", { ...env, SESSION_SECRET: ` ${SECRET} ` }),
+    null,
+  );
+  assert.ok(
+    handoffConfig("website", { ...env, SESSION_SECRET: "y".repeat(40) }),
+  );
 });
 
 test("config fails closed without a long secret or a valid return address", () => {

@@ -45,14 +45,18 @@ export type HandoffClaims = {
   exp: number;
 };
 
-// Fails closed: a secret under 32 characters or a return address that is not
-// an absolute http(s) URL means no hand-off for that app.
+// Fails closed: a secret under 32 characters, or the same as SESSION_SECRET,
+// or a return address that is not an absolute http(s) URL means no hand-off
+// for that app. A code has the session cookie's shape, so with one shared
+// secret whoever holds the tool's copy could mint CRM sessions.
 export function handoffConfig(
   app: HandoffApp,
   env: Record<string, string | undefined> = process.env,
 ): { secret: string; returnUrl: URL } | null {
   const secret = env[HANDOFF_APPS[app].secretEnv]?.trim() ?? "";
   if (secret.length < 32) return null;
+  const session = env.SESSION_SECRET ?? "";
+  if (secret === session || secret === session.trim()) return null;
   try {
     const returnUrl = new URL(env[HANDOFF_APPS[app].returnEnv]?.trim() ?? "");
     return /^https?:$/.test(returnUrl.protocol) ? { secret, returnUrl } : null;

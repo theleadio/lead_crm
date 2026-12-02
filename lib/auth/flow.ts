@@ -261,7 +261,9 @@ export async function handOff(request: Request): Promise<Response> {
   if (!allowed)
     return messagePage(
       "You don't have access to this",
-      "Your role in Lead CRM can't open this tool. Ask a super admin if you need it.",
+      user?.is_active
+        ? "Your role in Lead CRM can't open this tool. Ask a super admin if you need it."
+        : "Your Lead CRM account isn't active. Ask a super admin to turn it back on.",
       403,
     );
 
