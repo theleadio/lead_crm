@@ -6,7 +6,6 @@
 import { isGatedPath } from "../lib/auth/gated-routes.ts";
 import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
   allowedOrigins,
   checkApiKey,
