@@ -18,7 +18,8 @@ const it = (name: string, fn: () => Promise<void>) =>
   );
 
 const uid = () => crypto.randomUUID().slice(0, 12);
-const TODAY = new Date().toISOString().slice(0, 10);
+// Malaysia date (UTC+8): the report counts Asia/Kuala_Lumpur days.
+const TODAY = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
 const RANGE = adsReportQuerySchema.parse({
   from: new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10),
   to: TODAY,
