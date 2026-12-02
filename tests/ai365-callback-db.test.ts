@@ -319,6 +319,20 @@ it("dev sign-in: a session for DEV_USER_ID, audited as dev", async () => {
   assert.deepEqual(row.after, { method: "dev" });
 });
 
+it("dev sign-in: goes on to next, e.g. a website hand-off", async () => {
+  const id = await newStaff("devnext@lead.test");
+  Object.assign(process.env, { NODE_ENV: "development", DEV_USER_ID: id });
+  const next = `/auth/handoff?app=website&state=${"h".repeat(43)}`;
+  const res = await devSignIn(
+    new Request("http://localhost:3000/auth/dev-sign-in", {
+      method: "POST",
+      body: new URLSearchParams({ next }),
+    }),
+  );
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.get("location"), `http://localhost:3000${next}`);
+});
+
 it("dev sign-in: a deactivated DEV_USER_ID gets no session", async () => {
   const id = await newStaff("devgone@lead.test", false);
   Object.assign(process.env, { NODE_ENV: "development", DEV_USER_ID: id });

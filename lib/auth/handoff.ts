@@ -59,7 +59,15 @@ export function handoffConfig(
   if (secret === session || secret === session.trim()) return null;
   try {
     const returnUrl = new URL(env[HANDOFF_APPS[app].returnEnv]?.trim() ?? "");
-    return /^https?:$/.test(returnUrl.protocol) ? { secret, returnUrl } : null;
+    // https only: the code in the address must not travel in the clear
+    // (http allowed for a local test site).
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(
+      returnUrl.hostname,
+    );
+    return returnUrl.protocol === "https:" ||
+      (local && returnUrl.protocol === "http:")
+      ? { secret, returnUrl }
+      : null;
   } catch {
     return null;
   }

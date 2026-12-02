@@ -169,8 +169,10 @@ export async function devSignIn(request: Request): Promise<Response> {
     request.headers.get("x-forwarded-for"),
   );
   if (!userId) return noAccess([], null);
+  const form = await request.formData().catch(() => null);
+  const next = safeNext(form?.get("next"));
   return redirectWith(
-    new URL("/people", request.url),
+    new URL(next, request.url),
     [
       cookieHeader(
         request,
