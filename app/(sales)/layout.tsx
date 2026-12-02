@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser, type CurrentUser } from "@/lib/sales/auth/current-user";
-import { signOutAction } from "@/lib/sales/auth/actions";
 import { attentionCount, COUNTED } from "@/lib/sales/home/attention";
 import { NAV } from "./nav";
 import { Sidebar } from "./sidebar";
@@ -56,7 +55,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         items={items}
         user={{ fullName: user.fullName, roleLabel: roleLabel(user.role) }}
         counts={counts}
-        signOut={signOutAction}
       />
       <main className="min-w-0 flex-1 px-4 pt-5 pb-10 md:px-8 md:pt-7 md:pb-12">
         {children}

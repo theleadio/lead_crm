@@ -52,12 +52,10 @@ export function Sidebar({
   items,
   user,
   counts,
-  signOut,
 }: {
   items: SidebarItem[];
   user: { fullName: string; roleLabel: string };
   counts: Partial<Record<string, React.ReactNode>>;
-  signOut: () => Promise<void>;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -178,7 +176,7 @@ export function Sidebar({
             <span className="block truncate text-[13px] font-semibold">{user.fullName}</span>
             <span className="text-ink-muted block truncate text-xs">{user.roleLabel}</span>
           </span>
-          <form action={signOut}>
+          <form action="/auth/sign-out" method="post">
             <button
               type="submit"
               title="Sign out"
