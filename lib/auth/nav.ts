@@ -30,22 +30,21 @@ const ALL_STAFF: readonly Role[] = [
 // Spec §9 Shell: the sidebar shows only areas the role can read (§6). Hiding a
 // link is UX; every API route keeps its own check. Companies share `person`.
 export type NavGroup =
-  "Customers" | "Programmes" | "Support" | "Marketing" | "Sales" | "Admin";
+  "Workspace" | "Customers" | "Programmes" | "Marketing" | "Admin";
 
 // Sidebar section order.
 export const NAV_GROUPS: readonly NavGroup[] = [
+  "Workspace",
   "Customers",
   "Programmes",
-  "Support",
   "Marketing",
-  "Sales",
   "Admin",
 ];
 
 const NAV_ITEMS: {
   href: string;
   label: string;
-  // The sidebar section it sits under; none for Dashboard.
+  // The sidebar section it sits under.
   group?: NavGroup;
   resource: Resource | null;
   // Reports only: the resource's read is not enough, the part_time
@@ -58,7 +57,12 @@ const NAV_ITEMS: {
   // Shown to these roles only, whatever the resource (no §6 row).
   roles?: readonly Role[];
 }[] = [
-  { href: "/dashboard", label: "Dashboard", resource: null },
+  {
+    href: "/dashboard",
+    label: "Dashboard",
+    group: "Workspace",
+    resource: null,
+  },
   { href: "/people", label: "People", group: "Customers", resource: "person" },
   {
     href: "/companies",
@@ -91,18 +95,18 @@ const NAV_ITEMS: {
   {
     href: "/inbox",
     label: "Inbox",
-    group: "Support",
+    group: "Workspace",
     resource: null,
     inbox: true,
   },
   {
     href: "/enquiries",
     label: "Enquiries",
-    group: "Support",
+    group: "Customers",
     resource: "enquiry",
     team: true,
   },
-  { href: "/tasks", label: "Tasks", group: "Support", resource: "task" },
+  { href: "/tasks", label: "Tasks", group: "Workspace", resource: "task" },
   // §9.18, reserved: the §6 matrix has no Reports row, so Reports rides on
   // person read minus part_time's assigned-only kind (O62). It sits after
   // Tasks because it holds aggregates, not records to work.
@@ -127,7 +131,7 @@ const NAV_ITEMS: {
   {
     href: "/home",
     label: "Sales overview",
-    group: "Sales",
+    group: "Workspace",
     resource: null,
     roles: ALL_STAFF,
   },
@@ -155,14 +159,14 @@ const NAV_ITEMS: {
   {
     href: "/automations",
     label: "Automations",
-    group: "Sales",
+    group: "Marketing",
     resource: null,
     roles: ["super_admin", "management", "sales"],
   },
   {
     href: "/payments",
     label: "Payments",
-    group: "Sales",
+    group: "Programmes",
     resource: null,
     roles: ["super_admin", "management", "sales", "operations"],
   },

@@ -77,7 +77,7 @@ export function Menu({
           if (t.closest("button:not(:disabled), a")) setOpen(false);
         }}
         style={at ?? { top: 0, right: 0, visibility: "hidden" }}
-        className="border-line bg-surface fixed z-30 max-h-[calc(100vh-16px)] w-60 overflow-y-auto rounded-xl border p-1.5 text-left font-normal shadow-[0_10px_30px_rgba(0,0,0,.12)]"
+        className="border-line bg-surface fixed z-30 max-h-[calc(100vh-16px)] w-60 overflow-y-auto rounded-md border-line-strong border p-1.5 text-left font-normal"
       >
         {children}
       </div>
@@ -109,7 +109,7 @@ export function Dialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) e.currentTarget.close();
       }}
-      className="bg-surface text-ink m-auto w-[min(480px,calc(100vw-32px))] rounded-2xl p-0 shadow-[0_20px_50px_rgba(0,0,0,.2)] backdrop:bg-black/35"
+      className="bg-surface text-ink m-auto w-[min(480px,calc(100vw-32px))] rounded-md border border-line-strong p-0 backdrop:bg-black/35"
     >
       <div className="p-[22px]">
         <h2 id={`${id}-title`} className="text-lg font-semibold">

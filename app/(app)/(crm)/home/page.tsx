@@ -350,7 +350,7 @@ async function EmailPanel() {
       ) : (
         <Empty
           icon={<Mail className="size-5" aria-hidden="true" />}
-          tone="yellow"
+          tone="blue"
           text="No campaign has gone out yet."
           href="/email"
           action="Start a campaign"

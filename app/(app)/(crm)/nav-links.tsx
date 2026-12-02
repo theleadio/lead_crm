@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelectedLayoutSegment } from "next/navigation";
 import {
   BarChart3,
@@ -50,20 +50,20 @@ const ICONS: Record<string, LucideIcon> = {
   "/settings": Settings,
 };
 
+const CLOSED_KEY = "crm_nav_closed";
+
 type Item = { href: string; label: string; group?: string };
 
 const GROUP_ORDER = [
+  "Workspace",
   "Customers",
   "Programmes",
-  "Support",
   "Marketing",
-  "Sales",
   "Admin",
 ];
 
-// The menu is grouped so it fits without scrolling: Dashboard on its own,
-// then one collapsible section per area. The section holding the current
-// page is always open; the others start closed and open on a click.
+// Five sections, each collapsible. All start open; a section closed by the
+// user stays closed on this browser (localStorage, best effort).
 export function NavLinks({
   items,
   collapsed,
@@ -74,7 +74,25 @@ export function NavLinks({
   const segment = useSelectedLayoutSegment();
   const isActive = (href: string) => href.split("/")[1] === segment;
   const activeGroup = items.find((i) => isActive(i.href))?.group;
-  const [open, setOpen] = useState<string[]>(activeGroup ? [activeGroup] : []);
+  const [closed, setClosed] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]");
+      if (Array.isArray(saved))
+        setClosed(saved.filter((x) => typeof x === "string"));
+    } catch {}
+  }, []);
+  function toggle(name: string) {
+    setClosed((c) => {
+      const next = c.includes(name)
+        ? c.filter((x) => x !== name)
+        : [...c, name];
+      try {
+        localStorage.setItem(CLOSED_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }
 
   const link = (item: Item) => {
     const Icon = ICONS[item.href] ?? LayoutDashboard;
@@ -93,7 +111,7 @@ export function NavLinks({
         title={item.label}
         // Fixed left padding keeps each icon centred in the 40px rail and still
         // while the sidebar opens or closes; the label is clipped, not moved.
-        className={`focus-visible:outline-lead-blue flex items-center gap-2.5 overflow-hidden rounded-full px-3 py-2 text-[13px] whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+        className={`focus-visible:outline-lead-blue flex items-center gap-2.5 overflow-hidden rounded-full px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 ${
           active
             ? "bg-lead-blue text-on-blue font-semibold"
             : "text-on-charcoal hover:bg-charcoal-raised hover:text-white"
@@ -111,7 +129,6 @@ export function NavLinks({
     );
   };
 
-  const top = items.filter((i) => !i.group);
   const groups = GROUP_ORDER.map((g) => ({
     name: g,
     items: items.filter((i) => i.group === g),
@@ -119,21 +136,14 @@ export function NavLinks({
 
   return (
     <nav className="space-y-0.5">
-      {top.map(link)}
       {groups.map((g) => {
-        const isOpen = g.name === activeGroup || open.includes(g.name);
+        const isOpen = g.name === activeGroup || !closed.includes(g.name);
         return (
-          <div key={g.name} className="pt-1.5">
+          <div key={g.name} className="pt-2">
             <button
               type="button"
               aria-expanded={isOpen}
-              onClick={() =>
-                setOpen((o) =>
-                  o.includes(g.name)
-                    ? o.filter((x) => x !== g.name)
-                    : [...o, g.name],
-                )
-              }
+              onClick={() => toggle(g.name)}
               title={g.name}
               className="text-on-charcoal/70 hover:text-on-charcoal focus-visible:outline-lead-blue flex w-full items-center gap-1 overflow-hidden rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
