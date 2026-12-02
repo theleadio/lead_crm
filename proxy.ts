@@ -4,22 +4,8 @@ import {
   readCookie,
   verifySession,
 } from "./lib/auth/session.ts";
-
-const CRM_ROUTES = [
-  "/people",
-  "/companies",
-  "/deals",
-  "/classes",
-  "/enrolments",
-  "/enquiries",
-  "/settings",
-  "/dashboard",
-  "/courses",
-  "/tasks",
-  "/inbox",
-  "/reports",
-  "/website",
-];
+import { isGatedPath } from "./lib/auth/gated-routes.ts";
+import { routeFor } from "./lib/sales/sites/host.ts";
 
 // Gates the CRM screens on a validly signed, unexpired session cookie
 // (lib/auth/session.ts). No database call here: a deactivated user with a
@@ -29,10 +15,20 @@ const CRM_ROUTES = [
 // nothing lets the request through.
 export async function proxy(request: NextRequest) {
   const { pathname } = new URL(request.url);
-  const isCrmRoute =
-    pathname.startsWith("/(crm)") ||
-    CRM_ROUTES.some((path) => pathname.startsWith(path));
-  if (!isCrmRoute) return;
+  // Public host first (sites and funnels on ai.thelead.io): marketing-authored
+  // pages are served or rewritten here and must never meet a session cookie.
+  const route = routeFor(request.headers.get("host") ?? "", pathname);
+  if (route.action === "notfound") return new Response(null, { status: 404 });
+  if (route.action === "pass") return;
+  if (route.action === "rewrite") {
+    // Loaded only here: the tests import this file under plain Node, which
+    // cannot resolve "next/server".
+    const { NextResponse } = await import("next/server");
+    const url = request.nextUrl.clone();
+    url.pathname = route.to;
+    return NextResponse.rewrite(url);
+  }
+  if (!isGatedPath(pathname)) return;
   const token = readCookie(request, SESSION_COOKIE);
   // A host that runs the proxy without the server's env (an edge runtime)
   // can't see SESSION_SECRET; then any cookie passes here instead of locking
@@ -45,17 +41,14 @@ export async function proxy(request: NextRequest) {
   return Response.redirect(signInUrl);
 }
 
-// The public website (§10) and the public API (§8) need no session, so they
-// skip this proxy entirely: a marketing page should not cost a session check. Each new public
-// page adds itself here — /register landed with 10.4, /help with migration
-// 019, the landing pages are still to come — and so does each locale of it:
-// the whole /zh tree is public by construction, and a path under it that we
-// do not serve is a 404 either way (§10.5). Hiding a path from the proxy is not a security decision: the CRM
-// screens keep their own check in app/(crm)/layout.tsx and every API route
+// The proxy must see every path, because the public host (ai.thelead.io)
+// serves its own pages at paths like /help or /register that the app host
+// also uses. On the app host, paths that are not gated return straight away
+// (isGatedPath), so public pages and the public API need no session check.
+// Hiding a path from the proxy is not a security decision: the CRM and sales
+// screens keep their own check in their layouts and every API route
 // authenticates itself. The enquiry form authenticates its own submission
 // with the public API key, server-side (§8.2).
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/public|schedule(?:/|$)|enquiry(?:/|$)|help(?:/|$)|register(?:/|$)|zh(?:/|$)).*)",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
