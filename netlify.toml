@@ -12,7 +12,8 @@
 # Netlify's secrets scan failed the build (PR #19) on values that are not
 # secret or not published: NEXT_PUBLIC_* are inlined into the browser bundle
 # by design, and the Turbopack cache is build-time only. Every other key and
-# path is still scanned.
+# path is still scanned. DEV_ROLE (team-wide, 25 Nov) holds a role name like
+# super_admin that the code lists everywhere; it only acts outside production.
 [build.environment]
-  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,DEV_ROLE"
   SECRETS_SCAN_OMIT_PATHS = ".netlify/.next/cache/**"
