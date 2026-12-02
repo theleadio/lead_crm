@@ -29,9 +29,24 @@ const ALL_STAFF: readonly Role[] = [
 
 // Spec §9 Shell: the sidebar shows only areas the role can read (§6). Hiding a
 // link is UX; every API route keeps its own check. Companies share `person`.
+export type NavGroup =
+  "Customers" | "Programmes" | "Support" | "Marketing" | "Sales" | "Admin";
+
+// Sidebar section order.
+export const NAV_GROUPS: readonly NavGroup[] = [
+  "Customers",
+  "Programmes",
+  "Support",
+  "Marketing",
+  "Sales",
+  "Admin",
+];
+
 const NAV_ITEMS: {
   href: string;
   label: string;
+  // The sidebar section it sits under; none for Dashboard.
+  group?: NavGroup;
   resource: Resource | null;
   // Reports only: the resource's read is not enough, the part_time
   // assigned-only kind of read does not open it.
@@ -44,24 +59,57 @@ const NAV_ITEMS: {
   roles?: readonly Role[];
 }[] = [
   { href: "/dashboard", label: "Dashboard", resource: null },
-  { href: "/people", label: "People", resource: "person" },
-  { href: "/companies", label: "Companies", resource: "person" },
-  { href: "/deals", label: "Deals", resource: "deal" },
-  { href: "/classes", label: "Classes", resource: "class" },
+  { href: "/people", label: "People", group: "Customers", resource: "person" },
+  {
+    href: "/companies",
+    label: "Companies",
+    group: "Customers",
+    resource: "person",
+  },
+  { href: "/deals", label: "Deals", group: "Customers", resource: "deal" },
+  {
+    href: "/classes",
+    label: "Classes",
+    group: "Programmes",
+    resource: "class",
+  },
   // §9.7 sits beside Classes, not inside Settings: §6 gives operations full
   // course access while Settings is super_admin only.
-  { href: "/courses", label: "Courses", resource: "class" },
-  { href: "/enrolments", label: "Enrolments", resource: "enrolment" },
+  {
+    href: "/courses",
+    label: "Courses",
+    group: "Programmes",
+    resource: "class",
+  },
+  {
+    href: "/enrolments",
+    label: "Enrolments",
+    group: "Programmes",
+    resource: "enrolment",
+  },
   // Before Enquiries: conversations come in here and become enquiries.
-  { href: "/inbox", label: "Inbox", resource: null, inbox: true },
-  { href: "/enquiries", label: "Enquiries", resource: "enquiry", team: true },
-  { href: "/tasks", label: "Tasks", resource: "task" },
+  {
+    href: "/inbox",
+    label: "Inbox",
+    group: "Support",
+    resource: null,
+    inbox: true,
+  },
+  {
+    href: "/enquiries",
+    label: "Enquiries",
+    group: "Support",
+    resource: "enquiry",
+    team: true,
+  },
+  { href: "/tasks", label: "Tasks", group: "Support", resource: "task" },
   // §9.18, reserved: the §6 matrix has no Reports row, so Reports rides on
   // person read minus part_time's assigned-only kind (O62). It sits after
   // Tasks because it holds aggregates, not records to work.
   {
     href: "/reports/ads",
     label: "Reports",
+    group: "Admin",
     resource: "person",
     fullReadOnly: true,
   },
@@ -70,6 +118,7 @@ const NAV_ITEMS: {
   {
     href: "/website",
     label: "Website",
+    group: "Marketing",
     resource: null,
     roles: HANDOFF_APPS.website.roles,
   },
@@ -77,41 +126,52 @@ const NAV_ITEMS: {
   // again; these lists only decide who sees the menu item.
   {
     href: "/home",
-    label: "Sales home",
+    label: "Sales overview",
+    group: "Sales",
     resource: null,
     roles: ALL_STAFF,
   },
   {
     href: "/email",
     label: "Email marketing",
+    group: "Marketing",
     resource: null,
     roles: ["super_admin", "management", "marketing"],
   },
   {
     href: "/social",
     label: "Social planner",
+    group: "Marketing",
     resource: null,
     roles: ["super_admin", "management", "marketing"],
   },
   {
     href: "/sites",
     label: "Sites & funnels",
+    group: "Marketing",
     resource: null,
     roles: ["super_admin", "management", "marketing", "sales", "operations"],
   },
   {
     href: "/automations",
     label: "Automations",
+    group: "Sales",
     resource: null,
     roles: ["super_admin", "management", "sales"],
   },
   {
     href: "/payments",
     label: "Payments",
+    group: "Sales",
     resource: null,
     roles: ["super_admin", "management", "sales", "operations"],
   },
-  { href: "/settings", label: "Settings", resource: "settings" },
+  {
+    href: "/settings",
+    label: "Settings",
+    group: "Admin",
+    resource: "settings",
+  },
 ];
 
 // `inTeam`: the viewer is a member of at least one enquiry team, read by the
@@ -124,5 +184,5 @@ export function navFor(viewer: Viewer, inTeam = false) {
     if (!i.resource) return true;
     const { allowed, assignedOnly } = permissionFor(viewer, i.resource, "read");
     return allowed && !(i.fullReadOnly && assignedOnly);
-  }).map(({ href, label }) => ({ href, label }));
+  }).map(({ href, label, group }) => ({ href, label, group }));
 }

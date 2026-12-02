@@ -17,7 +17,7 @@ export function Sidebar({
   items,
   initialCollapsed,
 }: {
-  items: { href: string; label: string }[];
+  items: { href: string; label: string; group?: string }[];
   initialCollapsed: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
