@@ -18,6 +18,7 @@ const CRM_ROUTES = [
   "/tasks",
   "/inbox",
   "/reports",
+  "/website",
 ];
 
 // Gates the CRM screens on a validly signed, unexpired session cookie

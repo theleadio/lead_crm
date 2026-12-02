@@ -20,7 +20,10 @@ export type AuditEntry = {
     | "sign_in"
     | "sign_in_failed"
     | "sign_out"
-    | "permission_denied";
+    | "permission_denied"
+    // The CRM sent someone, signed in, to another staff tool (handoff.ts).
+    | "sso_handoff"
+    | "sso_handoff_denied";
   entity: string | null;
   entityId: string | null;
   before: unknown;
