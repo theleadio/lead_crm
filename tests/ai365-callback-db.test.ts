@@ -178,6 +178,29 @@ test("callback: exchange 401 → start again", async () => {
   assert.equal(ai365.calls.length, 1); // never retried
 });
 
+test("a failed sign-in keeps where the user was going", async () => {
+  const next = `/auth/handoff?app=website&state=${"h".repeat(43)}`;
+  const failed = await finishSignIn(
+    withState(`code=c1&state=${STATE}`, next),
+    fakeAi365(401, { error: "invalid_code" }).fetchFn,
+  );
+  const to = new URL(failed.headers.get("location")!);
+  assert.equal(to.pathname, "/sign-in");
+  assert.equal(to.searchParams.get("error"), "expired");
+  assert.equal(to.searchParams.get("next"), next);
+
+  delete process.env.AI365_BASE_URL;
+  const start = startSignIn(
+    new Request(
+      `https://crm.test/auth/ai365/start?next=${encodeURIComponent(next)}`,
+    ),
+  );
+  assert.equal(
+    new URL(start.headers.get("location")!).searchParams.get("next"),
+    next,
+  );
+});
+
 test("callback: AI365 down or odd → sign-in unavailable, one call", async () => {
   for (const ai365 of [fakeAi365(500), fakeAi365(200, { full_name: "x" })]) {
     assertError(
