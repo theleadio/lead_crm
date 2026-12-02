@@ -13,10 +13,11 @@ export type Session = { uid: string; iat: number; exp: number };
 
 const enc = new TextEncoder();
 
-// Fails closed: no secret, or one shorter than 32 characters, means no session
-// can be signed or accepted.
-function hmacKey(): Promise<CryptoKey> | null {
-  const secret = process.env.SESSION_SECRET;
+// Fails closed: no secret, or one shorter than 32 characters, means nothing
+// can be signed or accepted. The hand-off (handoff.ts) passes its own secret.
+export function hmacKey(
+  secret = process.env.SESSION_SECRET,
+): Promise<CryptoKey> | null {
   if (!secret || secret.length < 32) return null;
   return crypto.subtle.importKey(
     "raw",
@@ -27,12 +28,12 @@ function hmacKey(): Promise<CryptoKey> | null {
   );
 }
 
-const toB64url = (bytes: Uint8Array) =>
+export const toB64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-const fromB64url = (s: string) =>
+export const fromB64url = (s: string) =>
   Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
     c.charCodeAt(0),
   );

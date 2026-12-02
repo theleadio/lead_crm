@@ -1,4 +1,14 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { clientIp, writeAudit } from "../audit.ts";
+import { isUuid } from "../people/service.ts";
+import { db } from "../sql.ts";
+import {
+  handoffConfig,
+  isHandoffApp,
+  isHandoffState,
+  mayHandOff,
+  signHandoff,
+} from "./handoff.ts";
 import {
   SESSION_COOKIE,
   SESSION_TTL,
@@ -6,6 +16,7 @@ import {
   readCookie,
   redirectWith,
   signSession,
+  verifySession,
 } from "./session.ts";
 import { safeNext, signIn, signOut } from "./sign-in.ts";
 
@@ -204,5 +215,86 @@ function noAccess(setCookies: string[], base: string | null): Response {
 <a href="${again}" style="font-size:.875rem;color:#1d4ed8">Sign in with a different account</a>
 </main></body></html>`,
     { status: 403, headers },
+  );
+}
+
+// GET /auth/handoff?app=website&state=… — the CRM as the sign-in for another
+// staff tool (lib/auth/handoff.ts). The tool made `state` and kept it in a
+// cookie; the code goes only to the tool's address from env, never one from
+// the request. Not signed in: CRM sign-in first, then back here (safeNext
+// keeps the query). Every code issued or refused is audited.
+export async function handOff(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const app = url.searchParams.get("app");
+  const state = url.searchParams.get("state");
+  if (!isHandoffApp(app) || !isHandoffState(state))
+    return new Response("Bad request", { status: 400 });
+  const config = handoffConfig(app);
+  if (!config)
+    return messagePage(
+      "Sign-in unavailable",
+      "Sign-in to this tool isn't working right now. Tell a super admin if it keeps happening.",
+      503,
+    );
+
+  const session = await verifySession(readCookie(request, SESSION_COOKIE));
+  if (!session) {
+    const signInUrl = new URL("/sign-in", request.url);
+    signInUrl.searchParams.set("next", url.pathname + url.search);
+    return redirectWith(signInUrl, []);
+  }
+
+  const [user] = isUuid(session.uid)
+    ? await db()`SELECT id, role_code, is_active FROM app_user
+                 WHERE id = ${session.uid}`
+    : [];
+  const allowed = !!user?.is_active && mayHandOff(app, user.role_code);
+  await writeAudit({
+    userId: user?.id ?? null,
+    action: allowed ? "sso_handoff" : "sso_handoff_denied",
+    entity: "app_user",
+    entityId: user?.id ?? null,
+    before: null,
+    after: { app },
+    ip: clientIp(request.headers.get("x-forwarded-for")),
+  });
+  if (!allowed)
+    return messagePage(
+      "You don't have access to this",
+      "Your role in Lead CRM can't open this tool. Ask a super admin if you need it.",
+      403,
+    );
+
+  const to = new URL(config.returnUrl);
+  to.searchParams.set(
+    "code",
+    await signHandoff(
+      { uid: user.id, role: user.role_code, app, state },
+      config.secret,
+    ),
+  );
+  to.searchParams.set("state", state);
+  const res = redirectWith(to, []);
+  // The code is in the URL: don't hand it to the next page as a referrer.
+  res.headers.set("referrer-policy", "no-referrer");
+  return res;
+}
+
+// A plain page from a route handler, in the no-access page's look.
+function messagePage(title: string, text: string, status: number): Response {
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#f5f6f8;color:#111827;padding:16px">
+<main style="max-width:24rem;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:32px">
+<h1 style="font-size:1.125rem;margin:0 0 12px">${title}</h1>
+<p style="font-size:.875rem;color:#4b5563;margin:0">${text}</p>
+</main></body></html>`,
+    {
+      status,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+      },
+    },
   );
 }

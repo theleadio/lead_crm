@@ -6,6 +6,7 @@ import {
   BarChart3,
   Building2,
   ClipboardList,
+  Globe,
   GraduationCap,
   Inbox,
   Kanban,
@@ -32,6 +33,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/enquiries": Inbox,
   "/tasks": SquareCheck,
   "/reports/ads": BarChart3,
+  "/website": Globe,
   "/settings": Settings,
 };
 
