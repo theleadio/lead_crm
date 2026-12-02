@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ChevronDown, LogOut } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 
@@ -12,10 +13,12 @@ export function UserMenu({
   fullName,
   email,
   roleLabel,
+  links = [],
 }: {
   fullName: string;
   email: string | null;
   roleLabel: string;
+  links?: { href: string; label: string }[];
 }) {
   const initials = fullName
     .split(/\s+/)
@@ -56,6 +59,20 @@ export function UserMenu({
               <p className="text-ink-muted mt-1 text-xs">{roleLabel}</p>
             </div>
             <DropdownMenu.Separator className="bg-line my-1 h-px" />
+            {links.map((l) => (
+              <DropdownMenu.Item key={l.href} asChild>
+                <Link
+                  href={l.href}
+                  prefetch={false}
+                  className="data-[highlighted]:bg-surface-muted block rounded-sm px-2.5 py-2 text-sm outline-none"
+                >
+                  {l.label}
+                </Link>
+              </DropdownMenu.Item>
+            ))}
+            {links.length > 0 && (
+              <DropdownMenu.Separator className="bg-line my-1 h-px" />
+            )}
             <DropdownMenu.Item asChild>
               <button
                 type="submit"
