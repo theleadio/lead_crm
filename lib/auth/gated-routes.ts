@@ -30,7 +30,6 @@ export const GATED_PREFIXES = [
 export function isGatedPath(pathname: string): boolean {
   return (
     pathname.startsWith("/(crm)") ||
-    pathname.startsWith("/(sales)") ||
     GATED_PREFIXES.some((p) => pathname.startsWith(p))
   );
 }

@@ -17,6 +17,16 @@ const INBOX_ROLES: readonly Role[] = [
   "sales",
 ];
 
+const ALL_STAFF: readonly Role[] = [
+  "super_admin",
+  "management",
+  "marketing",
+  "sales",
+  "support",
+  "operations",
+  "part_time",
+];
+
 // Spec §9 Shell: the sidebar shows only areas the role can read (§6). Hiding a
 // link is UX; every API route keeps its own check. Companies share `person`.
 const NAV_ITEMS: {
@@ -62,6 +72,44 @@ const NAV_ITEMS: {
     label: "Website",
     resource: null,
     roles: HANDOFF_APPS.website.roles,
+  },
+  // Marketing and sales (merged from lead_sales). Each page checks the role
+  // again; these lists only decide who sees the menu item.
+  {
+    href: "/home",
+    label: "Sales home",
+    resource: null,
+    roles: ALL_STAFF,
+  },
+  {
+    href: "/email",
+    label: "Email marketing",
+    resource: null,
+    roles: ["super_admin", "management", "marketing"],
+  },
+  {
+    href: "/social",
+    label: "Social planner",
+    resource: null,
+    roles: ["super_admin", "management", "marketing"],
+  },
+  {
+    href: "/sites",
+    label: "Sites & funnels",
+    resource: null,
+    roles: ["super_admin", "management", "marketing", "sales", "operations"],
+  },
+  {
+    href: "/automations",
+    label: "Automations",
+    resource: null,
+    roles: ["super_admin", "management", "sales"],
+  },
+  {
+    href: "/payments",
+    label: "Payments",
+    resource: null,
+    roles: ["super_admin", "management", "sales", "operations"],
   },
   { href: "/settings", label: "Settings", resource: "settings" },
 ];
