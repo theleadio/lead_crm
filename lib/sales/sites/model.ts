@@ -10,24 +10,28 @@ export const pathSchema = z
   .regex(/^\/([a-z0-9]+(-[a-z0-9]+)*)(\/[a-z0-9]+(-[a-z0-9]+)*){0,4}$|^\/$/);
 
 export function normalizePath(input: string): string {
-  const p = input.trim().toLowerCase().replace(/\/+/g, "/").replace(/\/$/, "");
+  // A leading slash is added if missing; doubles collapse below.
+  const p = `/${input.trim()}`
+    .toLowerCase()
+    .replace(/\/+/g, "/")
+    .replace(/\/$/, "");
   return p === "" ? "/" : p;
 }
 
 // https only: blocks javascript:, data:, http: from ever being stored.
-const httpsUrl = z
-  .string()
-  .refine((v) => {
-    try {
-      return new URL(v).protocol === "https:";
-    } catch {
-      return false;
-    }
-  }, "must be an https:// URL");
+const httpsUrl = z.string().refine((v) => {
+  try {
+    return new URL(v).protocol === "https:";
+  } catch {
+    return false;
+  }
+}, "must be an https:// URL");
 
 // WhatsApp widget holds a phone number (digits, optional leading +, 8-15 digits),
 // not a URL; the widget builds the wa.me link itself.
-const whatsappNumber = z.string().regex(/^\+?\d{8,15}$/, "must be a phone number");
+const whatsappNumber = z
+  .string()
+  .regex(/^\+?\d{8,15}$/, "must be a phone number");
 
 // Site-wide look (editor Typography / Background flyouts). Optional in stored
 // settings; pageCss falls back to DEFAULT_THEME.
@@ -40,7 +44,13 @@ export const themeSchema = z.object({
   bg: hex,
 });
 export type Theme = z.infer<typeof themeSchema>;
-export const DEFAULT_THEME: Theme = { headFont: "Inter", bodyFont: "Inter", text: "#111827", link: "#2563eb", bg: "#ffffff" };
+export const DEFAULT_THEME: Theme = {
+  headFont: "Inter",
+  bodyFont: "Inter",
+  text: "#111827",
+  link: "#2563eb",
+  bg: "#ffffff",
+};
 
 export const siteSettingsSchema = z.object({
   theme: themeSchema.optional(),
@@ -71,10 +81,24 @@ export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 // Answers reach the CRM as "Label: answer" lines in the message. A choice may
 // also name the option that means "company funds it through HRDC"; picking it
 // sets the lead's hrdcIntended flag.
-const RESERVED_KEYS = ["fullName", "email", "phone", "companyName", "jobTitle", "message", "classCode", "consentMarketing"];
+const RESERVED_KEYS = [
+  "fullName",
+  "email",
+  "phone",
+  "companyName",
+  "jobTitle",
+  "message",
+  "classCode",
+  "consentMarketing",
+];
 export const customFieldSchema = z
   .object({
-    key: z.string().regex(/^[a-z][a-zA-Z0-9]{0,29}$/, "use letters and digits, starting with a letter"),
+    key: z
+      .string()
+      .regex(
+        /^[a-z][a-zA-Z0-9]{0,29}$/,
+        "use letters and digits, starting with a letter",
+      ),
     label: z.string().trim().min(1).max(120),
     kind: z.enum(["text", "choice", "multi", "address", "pax"]),
     options: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
@@ -82,14 +106,38 @@ export const customFieldSchema = z
     hrdcOption: z.string().max(100).optional(),
   })
   .superRefine((f, ctx) => {
-    if (RESERVED_KEYS.includes(f.key)) ctx.addIssue({ code: "custom", path: ["key"], message: "this name is already used by a standard field" });
+    if (RESERVED_KEYS.includes(f.key))
+      ctx.addIssue({
+        code: "custom",
+        path: ["key"],
+        message: "this name is already used by a standard field",
+      });
     const o = f.options ?? [];
     if (f.kind === "choice" || f.kind === "multi") {
-      if (o.length < (f.kind === "choice" ? 2 : 1)) ctx.addIssue({ code: "custom", path: ["options"], message: "add at least two options" });
-      if (new Set(o).size !== o.length) ctx.addIssue({ code: "custom", path: ["options"], message: "options must be different" });
-    } else if (o.length) ctx.addIssue({ code: "custom", path: ["options"], message: "only choice fields have options" });
+      if (o.length < (f.kind === "choice" ? 2 : 1))
+        ctx.addIssue({
+          code: "custom",
+          path: ["options"],
+          message: "add at least two options",
+        });
+      if (new Set(o).size !== o.length)
+        ctx.addIssue({
+          code: "custom",
+          path: ["options"],
+          message: "options must be different",
+        });
+    } else if (o.length)
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: "only choice fields have options",
+      });
     if (f.hrdcOption && !(f.kind === "choice" && o.includes(f.hrdcOption))) {
-      ctx.addIssue({ code: "custom", path: ["hrdcOption"], message: "must be one of the options of a choice field" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["hrdcOption"],
+        message: "must be one of the options of a choice field",
+      });
     }
   });
 export type CustomField = z.infer<typeof customFieldSchema>;
@@ -98,33 +146,40 @@ const customFields = z
   .array(customFieldSchema)
   .max(10)
   .optional()
-  .refine((a) => !a || new Set(a.map((f) => f.key)).size === a.length, "each extra question needs its own name");
+  .refine(
+    (a) => !a || new Set(a.map((f) => f.key)).size === a.length,
+    "each extra question needs its own name",
+  );
 
 export const leadFormSettingsSchema = z
   .object({
-  type: z.enum(["workshop", "interest", "enquiry"]),
-  workshop: z
-    .object({
-      title: z.string().min(1),
-      date: z.string().refine(isRealDate, "must be a real YYYY-MM-DD date"),
-      language: z.enum(["en", "zh"]),
-    })
-    .optional(),
-  formName: z.string().optional(),
-  courseCode: z.string().optional(),
-  classCode: z.string().optional(),
-  fields: z.array(z.enum(["company", "jobTitle", "message"])),
-  custom: customFields,
-  createDeal: z.boolean(),
-  after: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("message"), text: z.string() }),
-    z.object({ kind: z.literal("step"), pageId: z.string() }),
-    z.object({ kind: z.literal("url"), url: httpsUrl }),
-  ]),
+    type: z.enum(["workshop", "interest", "enquiry"]),
+    workshop: z
+      .object({
+        title: z.string().min(1),
+        date: z.string().refine(isRealDate, "must be a real YYYY-MM-DD date"),
+        language: z.enum(["en", "zh"]),
+      })
+      .optional(),
+    formName: z.string().optional(),
+    courseCode: z.string().optional(),
+    classCode: z.string().optional(),
+    fields: z.array(z.enum(["company", "jobTitle", "message"])),
+    custom: customFields,
+    createDeal: z.boolean(),
+    after: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("message"), text: z.string() }),
+      z.object({ kind: z.literal("step"), pageId: z.string() }),
+      z.object({ kind: z.literal("url"), url: httpsUrl }),
+    ]),
   })
   .superRefine((s, ctx) => {
     if (s.type === "workshop" && !s.workshop) {
-      ctx.addIssue({ code: "custom", path: ["workshop"], message: "required for workshop forms" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["workshop"],
+        message: "required for workshop forms",
+      });
     }
   });
 export type LeadFormSettings = z.infer<typeof leadFormSettingsSchema>;
@@ -142,7 +197,9 @@ export type OrderFormSettings = z.infer<typeof orderFormSettingsSchema>;
 
 // The class codes an order block offers, as stored (blank entries kept so the
 // publish check can refuse them).
-export const orderClassCodes = (s: Pick<OrderFormSettings, "classCode" | "classCodes">): string[] =>
+export const orderClassCodes = (
+  s: Pick<OrderFormSettings, "classCode" | "classCodes">,
+): string[] =>
   (s.classCodes?.length ? s.classCodes : [s.classCode]).map((c) => c.trim());
 
 export function formNameFor(s: LeadFormSettings, pageSlug: string): string {
@@ -154,4 +211,5 @@ export function formNameFor(s: LeadFormSettings, pageSlug: string): string {
 
 // Page slug used in generated form names: the path without its leading slash,
 // "home" for "/".
-export const pageSlug = (path: string): string => (path === "/" ? "home" : path.slice(1));
+export const pageSlug = (path: string): string =>
+  path === "/" ? "home" : path.slice(1);
