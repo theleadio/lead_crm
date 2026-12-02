@@ -31,7 +31,7 @@ export default async function WebsitePage() {
           with your CRM account, so no password is asked.
         </p>
         <a
-          href="https://thelead.io/admin/"
+          href="https://thelead.io/admin/?from=crm"
           target="_blank"
           rel="noopener"
           className={BUTTON}
