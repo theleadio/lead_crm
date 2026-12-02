@@ -5,6 +5,7 @@ import { FlashToast } from "@/components/flash-toast";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { navFor } from "@/lib/auth/nav";
 import { teamsOf } from "@/lib/enquiries/access";
+import { attentionCount, COUNTED } from "@/lib/sales/home/attention";
 import { TopNav } from "./top-nav";
 import { UserMenu } from "./user-menu";
 import { Sidebar } from "./sidebar";
@@ -34,8 +35,23 @@ export default async function CrmLayout({
 
   const nav = navFor(user, inTeam);
   const of = (g: string) => nav.filter((i) => i.group === g);
+  // Red numbers for things waiting on a person (failed automations, payments
+  // to match, social posts to act on). Each count fails to 0, never the page.
+  const counts = new Map<string, number>(
+    await Promise.all(
+      nav
+        .filter((i) => (COUNTED as readonly string[]).includes(i.href))
+        .map(
+          async (i) =>
+            [i.href, await attentionCount(user, i.href)] as [string, number],
+        ),
+    ),
+  );
   const topGroups = ["Programmes", "Marketing"]
-    .map((name) => ({ name, items: of(name) }))
+    .map((name) => ({
+      name,
+      items: of(name).map((i) => ({ ...i, count: counts.get(i.href) ?? 0 })),
+    }))
     .filter((g) => g.items.length > 0);
 
   return (
