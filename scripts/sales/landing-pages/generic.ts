@@ -637,7 +637,10 @@ export function loadPayments() {
     else if (cur && l.startsWith("title ")) cur.title = l.slice(6);
     else if (cur && l.startsWith("sub ")) cur.sub = l.slice(4);
     else if (cur && l.startsWith("intake ")) {
-      const [a, b, code] = l.slice(7).split(" ⟂ ");
+      // A blank class code may or may not keep its trailing space.
+      const [a, b, code] = l.slice(7).split(/\s*⟂\s*/);
+      if (!Number.isFinite(Number(b)))
+        throw new Error(`payments.txt: no price in "${l}"`);
       cur.intakes.push([a, Number(b), (code ?? "").trim()]);
     }
   }
