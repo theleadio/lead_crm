@@ -68,6 +68,7 @@ type Node = {
   labels?: string[];
   button?: string;
   title?: string;
+  added?: boolean;
   iframe?: string;
 };
 export type Capture = {
@@ -79,11 +80,63 @@ export type Capture = {
 };
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "src");
+// A page with no enquiry form of its own, whose HRDC button needs one. It goes
+// above the footer.
+const ADDED_FORMS: Record<string, string> = {
+  "claude-ai-mastery-cn": "Claude AI 实战课登记表",
+  "claude-ai-mastery-en": "Claude AI Mastery: Register Your Interest",
+  "ai-vibe-coding-cn-kl": "AI Vibe Coding 实战课登记表",
+  "ai-vibe-coding-cn-jb": "AI Vibe Coding 实战课登记表（新山）",
+};
+const formSection = (title: string) => ({
+  id: "enquiry",
+  box: {},
+  width: 600,
+  rows: [
+    {
+      kind: "row",
+      box: {},
+      cols: [
+        {
+          kind: "col",
+          width: 600,
+          box: {},
+          children: [
+            {
+              kind: "heading",
+              id: "heading-enquiry",
+              box: {},
+              html: `<b>${title}</b>`,
+              style: { size: 24, weight: 700, align: "center" },
+            },
+            {
+              kind: "form",
+              // Linked to by anchor only: other buttons keep their targets.
+              added: true,
+              id: "form-enquiry",
+              box: {},
+              title,
+              button: /[\u4e00-\u9fff]/.test(title) ? "提交" : "Submit",
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
 export const loadCapture = (slug: string): Capture | null => {
   const f = join(SRC, `${slug}.json`);
-  return existsSync(f)
-    ? (JSON.parse(applyFixes(slug, readFileSync(f, "utf8"))) as Capture)
-    : null;
+  if (!existsSync(f)) return null;
+  const cap = JSON.parse(applyFixes(slug, readFileSync(f, "utf8"))) as Capture;
+  const form = ADDED_FORMS[slug];
+  if (form)
+    cap.sections.splice(
+      -1,
+      0,
+      formSection(form) as Capture["sections"][number],
+    );
+  return cap;
 };
 
 export type Opts = {
@@ -571,7 +624,7 @@ export function sectionsFrom(cap: Capture, o: Opts): Section[] {
   const wanted = new Set<string>();
   for (const s of cap.sections)
     walk(s, (n) => {
-      if (n.kind === "form" && !n.iframe) hasForm = true;
+      if (n.kind === "form" && !n.iframe && !n.added) hasForm = true;
       for (const h of [
         n.href,
         ...(n.kind === "nav-menu"
@@ -743,7 +796,10 @@ export function withCapture(f: FunnelSpec): FunnelSpec {
   if (!cap) return f;
   const kept = join(SRC, `${f.slug}.blocks.json`);
   const blocks = existsSync(kept)
-    ? (JSON.parse(readFileSync(kept, "utf8")) as Record<string, string>)
+    ? (JSON.parse(applyFixes(f.slug, readFileSync(kept, "utf8"))) as Record<
+        string,
+        string
+      >)
     : undefined;
   const notes: string[] = [];
   const page = pageOf(
