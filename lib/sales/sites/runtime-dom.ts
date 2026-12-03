@@ -1,21 +1,47 @@
 // Browser half of public/site/runtime.js. Inlined after runtime-core.ts by
 // scripts/build-runtime.ts. Builds DOM with createElement/textContent only;
 // data-settings is untrusted and validated by parseSettings.
-import { FIRST, animEnabled, buildPayload, buttonTarget, checkoutSuccess, cookieValue, cookiesToWrite, countdownParts, failure, formSuccess, langOf, parseSettings, popupShouldOpen, t } from "./runtime-core.ts";
+import {
+  FIRST,
+  animEnabled,
+  buildPayload,
+  buttonTarget,
+  checkoutSuccess,
+  cookieValue,
+  cookiesToWrite,
+  countdownParts,
+  failure,
+  formSuccess,
+  langOf,
+  parseSettings,
+  popupShouldOpen,
+  t,
+} from "./runtime-core.ts";
 import type { FormSettings, Outcome } from "./runtime-core.ts";
 
-const $$ = (sel: string, root: ParentNode = document): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(sel));
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]) => {
+const $$ = (sel: string, root: ParentNode = document): HTMLElement[] =>
+  Array.from(root.querySelectorAll<HTMLElement>(sel));
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Record<string, unknown> = {},
+  ...kids: (Node | string)[]
+) => {
   const e = document.createElement(tag);
   Object.assign(e, props);
   e.append(...kids);
   return e;
 };
-const meta = (n: string) => document.querySelector<HTMLMetaElement>(`meta[name="${n}"]`)?.content ?? "";
+const meta = (n: string) =>
+  document.querySelector<HTMLMetaElement>(`meta[name="${n}"]`)?.content ?? "";
 const lang = langOf(document.documentElement.lang);
 
 function attribution() {
-  for (const c of cookiesToWrite(cookieValue(document.cookie, FIRST), location.href, document.referrer || null, new Date())) {
+  for (const c of cookiesToWrite(
+    cookieValue(document.cookie, FIRST),
+    location.href,
+    document.referrer || null,
+    new Date(),
+  )) {
     document.cookie = c;
   }
 }
@@ -25,15 +51,31 @@ function beacon() {
   if (!pageId) return;
   const body = JSON.stringify({ pageId, variant: meta("lead-variant") || "A" });
   try {
-    if (navigator.sendBeacon?.("/api/site/view", new Blob([body], { type: "application/json" }))) return;
+    if (
+      navigator.sendBeacon?.(
+        "/api/site/view",
+        new Blob([body], { type: "application/json" }),
+      )
+    )
+      return;
   } catch {}
-  fetch("/api/site/view", { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => {});
+  fetch("/api/site/view", {
+    method: "POST",
+    body,
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+  }).catch(() => {});
 }
 
 let tsLoad: Promise<void> | null = null;
 const loadTurnstile = () =>
   (tsLoad ??= new Promise<void>((ok) => {
-    const s = el("script", { src: "https://challenges.cloudflare.com/turnstile/v0/api.js", async: true, onload: () => ok(), onerror: () => ok() });
+    const s = el("script", {
+      src: "https://challenges.cloudflare.com/turnstile/v0/api.js",
+      async: true,
+      onload: () => ok(),
+      onerror: () => ok(),
+    });
     document.head.append(s);
   }));
 
@@ -43,7 +85,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   const key = crypto.randomUUID();
   const pageId = meta("lead-page");
   const formId = host.dataset.id ?? "";
-  const siteKey = host.dataset.turnstile || document.documentElement.dataset.turnstile || "";
+  const siteKey =
+    host.dataset.turnstile || document.documentElement.dataset.turnstile || "";
   const inputs: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
   const errs: Record<string, HTMLElement> = {};
   const form = el("div", { className: "lead-form" });
@@ -56,8 +99,15 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       .then((c) => {
         if (!c || typeof c !== "object") return;
         const full = c.status === "full";
-        const status = full ? t(lang, "classFull") : t(lang, c.status === "few_seats" ? "few_seats" : "available");
-        const lines = [String(c.name ?? ""), `${t(lang, "dates")}: ${c.startDate ?? ""} – ${c.endDate ?? ""}`, `${t(lang, "price")}: RM ${c.priceMyr ?? ""}`, status];
+        const status = full
+          ? t(lang, "classFull")
+          : t(lang, c.status === "few_seats" ? "few_seats" : "available");
+        const lines = [
+          String(c.name ?? ""),
+          `${t(lang, "dates")}: ${c.startDate ?? ""} – ${c.endDate ?? ""}`,
+          `${t(lang, "price")}: RM ${c.priceMyr ?? ""}`,
+          status,
+        ];
         into.replaceChildren(...lines.map((l) => el("div", {}, l)));
         if (full && label) {
           const radio = label.querySelector("input");
@@ -66,7 +116,9 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
             if (radio.checked) {
               // A full intake cannot be picked: move to the first one still open.
               radio.checked = false;
-              const open = label.parentElement?.querySelector<HTMLInputElement>("input:not(:disabled)");
+              const open = label.parentElement?.querySelector<HTMLInputElement>(
+                "input:not(:disabled)",
+              );
               if (open) open.checked = true;
               pickedClass = open?.value ?? "";
             }
@@ -77,9 +129,18 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   };
   let pickedClass = s.classCodes[0] ?? "";
   if (kind === "order" && s.classCodes.length > 1) {
-    const group = el("fieldset", { className: "lead-intakes" }, el("legend", {}, t(lang, "intake")));
+    const group = el(
+      "fieldset",
+      { className: "lead-intakes" },
+      el("legend", {}, t(lang, "intake")),
+    );
     s.classCodes.forEach((code, i) => {
-      const radio = el("input", { type: "radio", name: "classCode", value: code, checked: i === 0 });
+      const radio = el("input", {
+        type: "radio",
+        name: "classCode",
+        value: code,
+        checked: i === 0,
+      });
       radio.addEventListener("change", () => (pickedClass = code));
       const info = el("span", { className: "lead-class" }, code);
       const label = el("label", {}, radio, info);
@@ -104,20 +165,41 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     errs[f.key] = err;
     if (f.kind === "choice" || f.kind === "multi") {
       const boxes = f.options.map((o) => {
-        const input = el("input", { type: f.kind === "choice" ? "radio" : "checkbox", name: f.key, value: o });
+        const input = el("input", {
+          type: f.kind === "choice" ? "radio" : "checkbox",
+          name: f.key,
+          value: o,
+        });
         return { o, input, label: el("label", {}, input, " " + o) };
       });
-      form.append(el("fieldset", { className: "lead-choice" }, el("legend", {}, f.label), ...boxes.map((b) => b.label)), err);
+      form.append(
+        el(
+          "fieldset",
+          { className: "lead-choice" },
+          el("legend", {}, f.label),
+          ...boxes.map((b) => b.label),
+        ),
+        err,
+      );
       readers[f.key] = () => {
         const on = boxes.filter((b) => b.input.checked).map((b) => b.o);
-        return f.kind === "choice" ? on[0] ?? "" : on;
+        return f.kind === "choice" ? (on[0] ?? "") : on;
       };
       return;
     }
-    const input = f.kind === "address" ? el("textarea", { rows: 3 }) : el("input", { type: f.kind === "pax" ? "number" : "text" });
+    const input =
+      f.kind === "address"
+        ? el("textarea", { rows: 3 })
+        : el("input", { type: f.kind === "pax" ? "number" : "text" });
     input.name = f.key;
     input.required = f.required;
-    if (f.kind === "pax" && input instanceof HTMLInputElement) Object.assign(input, { min: "1", max: "500", step: "1", inputMode: "numeric" });
+    if (f.kind === "pax" && input instanceof HTMLInputElement)
+      Object.assign(input, {
+        min: "1",
+        max: "500",
+        step: "1",
+        inputMode: "numeric",
+      });
     inputs[f.key] = input;
     form.append(el("label", {}, f.label, input), err);
     readers[f.key] = () => input.value.trim();
@@ -150,10 +232,26 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   if (siteKey) {
     const box = el("div");
     form.append(box);
-    loadTurnstile().then(() => (window as unknown as { turnstile?: { render: (el: HTMLElement, o: object) => void; reset: () => void } }).turnstile?.render(box, { sitekey: siteKey, callback: (x: string) => (token = x) }));
+    loadTurnstile().then(() =>
+      (
+        window as unknown as {
+          turnstile?: {
+            render: (el: HTMLElement, o: object) => void;
+            reset: () => void;
+          };
+        }
+      ).turnstile?.render(box, {
+        sitekey: siteKey,
+        callback: (x: string) => (token = x),
+      }),
+    );
   }
 
-  const btn = el("button", { type: "submit" }, host.dataset.button || t(lang, kind === "order" ? "pay" : "submit"));
+  const btn = el(
+    "button",
+    { type: "submit" },
+    host.dataset.button || t(lang, kind === "order" ? "pay" : "submit"),
+  );
   const status = el("div", { role: "status" });
   form.append(btn, status);
 
@@ -164,40 +262,80 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     }
     status.replaceChildren(o.text);
     status.style.color = o.ok ? "" : "#b42318";
-    if (o.whatsapp) status.append(" ", el("a", { href: o.whatsapp, target: "_blank", rel: "noopener" }, t(lang, "whatsapp")));
+    if (o.whatsapp)
+      status.append(
+        " ",
+        el(
+          "a",
+          { href: o.whatsapp, target: "_blank", rel: "noopener" },
+          t(lang, "whatsapp"),
+        ),
+      );
     for (const [k, e] of Object.entries(errs)) {
-      e.textContent = o.kind === "text" ? o.fields?.[k] ?? "" : "";
+      e.textContent = o.kind === "text" ? (o.fields?.[k] ?? "") : "";
       inputs[k]?.setAttribute("aria-invalid", e.textContent ? "true" : "false");
     }
   };
 
   const submit = async () => {
-    if (siteKey && !token) return show({ kind: "text", ok: false, text: t(lang, "captcha") });
+    if (siteKey && !token)
+      return show({ kind: "text", ok: false, text: t(lang, "captcha") });
     btn.disabled = true;
     status.textContent = t(lang, "sending");
     const v: Record<string, string> = {};
     for (const [k, i] of Object.entries(inputs)) v[k] = i.value.trim();
     const answers: Record<string, string | string[]> = {};
     for (const [k, read] of Object.entries(readers)) answers[k] = read();
-    const payload = buildPayload(s, { pageId, formId, idempotencyKey: key, landingUrl: location.href, referrer: document.referrer }, v, consent.checked, token || undefined, { answers, classCode: pickedClass });
+    const payload = buildPayload(
+      s,
+      {
+        pageId,
+        formId,
+        idempotencyKey: key,
+        landingUrl: location.href,
+        referrer: document.referrer,
+      },
+      v,
+      consent.checked,
+      token || undefined,
+      { answers, classCode: pickedClass },
+    );
     let out: Outcome;
     try {
-      const r = await fetch(kind === "order" ? "/api/site/checkout" : "/api/site/form", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const r = await fetch(
+        kind === "order" ? "/api/site/checkout" : "/api/site/form",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
       const body = await r.json().catch(() => ({}));
-      out = r.ok ? (kind === "order" ? checkoutSuccess(lang, body) : formSuccess(lang, body)) : failure(lang, r.status, body);
+      out = r.ok
+        ? kind === "order"
+          ? checkoutSuccess(lang, body)
+          : formSuccess(lang, body)
+        : failure(lang, r.status, body);
     } catch {
       out = failure(lang, 0, {});
     }
     show(out);
     // A form that was accepted stays disabled; a failure can be retried (same key replays).
-    if (!(out.kind === "go" || (out.kind === "text" && out.ok && kind === "form"))) btn.disabled = false;
+    if (!(
+      out.kind === "go" ||
+      (out.kind === "text" && out.ok && kind === "form")
+    ))
+      btn.disabled = false;
     if (out.kind === "text" && !out.ok && siteKey) {
       token = "";
-      (window as unknown as { turnstile?: { render: (el: HTMLElement, o: object) => void; reset: () => void } }).turnstile?.reset();
+      (
+        window as unknown as {
+          turnstile?: {
+            render: (el: HTMLElement, o: object) => void;
+            reset: () => void;
+          };
+        }
+      ).turnstile?.reset();
     }
   };
   form.addEventListener("keydown", (e) => {
@@ -208,14 +346,21 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   });
   btn.addEventListener("click", (e) => {
     e.preventDefault();
-    const bad = Object.values(inputs).find((i) => i.required && !i.checkValidity());
+    const bad = Object.values(inputs).find(
+      (i) => i.required && !i.checkValidity(),
+    );
     if (bad) return void bad.reportValidity();
     // Required choices (radio / tick-boxes) have no browser tooltip: say it under the question.
     let missing = false;
     for (const f of s.custom) {
       const a = readers[f.key]?.();
-      const empty = errs[f.key] && (f.kind === "choice" || f.kind === "multi") && f.required && (Array.isArray(a) ? !a.length : !a);
-      if (errs[f.key] && (f.kind === "choice" || f.kind === "multi")) errs[f.key].textContent = empty ? t(lang, "choose") : "";
+      const empty =
+        errs[f.key] &&
+        (f.kind === "choice" || f.kind === "multi") &&
+        f.required &&
+        (Array.isArray(a) ? !a.length : !a);
+      if (errs[f.key] && (f.kind === "choice" || f.kind === "multi"))
+        errs[f.key].textContent = empty ? t(lang, "choose") : "";
       missing ||= !!empty;
     }
     if (missing) return;
@@ -228,11 +373,22 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function anims() {
   const items = $$("[data-anim]");
-  if (!items.length || !animEnabled("IntersectionObserver" in window, reduced())) return;
+  if (
+    !items.length ||
+    !animEnabled("IntersectionObserver" in window, reduced())
+  )
+    return;
   document.documentElement.classList.add("lead-anim");
-  const io = new IntersectionObserver((es) => {
-    for (const e of es) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-  }, { threshold: 0.12 });
+  const io = new IntersectionObserver(
+    (es) => {
+      for (const e of es)
+        if (e.isIntersecting) {
+          e.target.classList.add("in");
+          io.unobserve(e.target);
+        }
+    },
+    { threshold: 0.12 },
+  );
   items.forEach((i) => io.observe(i));
 }
 
@@ -247,7 +403,9 @@ function countdown(root: HTMLElement) {
       else nums.forEach((n) => (n.textContent = "0"));
       return;
     }
-    [p.d, p.h, p.m, p.s].forEach((v, i) => nums[i] && (nums[i].textContent = String(v).padStart(2, "0")));
+    [p.d, p.h, p.m, p.s].forEach(
+      (v, i) => nums[i] && (nums[i].textContent = String(v).padStart(2, "0")),
+    );
   };
   const timer = setInterval(tick, 1000);
   tick();
@@ -257,14 +415,20 @@ function autoplay(root: HTMLElement) {
   if (reduced()) return;
   let paused = false;
   const set = (v: boolean) => () => (paused = v);
-  for (const [a, b] of [["mouseenter", "mouseleave"], ["focusin", "focusout"]]) {
+  for (const [a, b] of [
+    ["mouseenter", "mouseleave"],
+    ["focusin", "focusout"],
+  ]) {
     root.addEventListener(a, set(true));
     root.addEventListener(b, set(false));
   }
   setInterval(() => {
     if (paused || document.hidden) return;
     const end = root.scrollLeft + root.clientWidth >= root.scrollWidth - 4;
-    root.scrollTo({ left: end ? 0 : root.scrollLeft + root.clientWidth, behavior: "smooth" });
+    root.scrollTo({
+      left: end ? 0 : root.scrollLeft + root.clientWidth,
+      behavior: "smooth",
+    });
   }, 5000);
 }
 
@@ -289,14 +453,21 @@ function countUp(root: HTMLElement) {
 const shown = new Set<string>();
 const wasSeen = (id: string) => {
   if (shown.has(id)) return true;
-  try { return sessionStorage.getItem("lead_popup_" + id) === "1"; } catch { return false; }
+  try {
+    return sessionStorage.getItem("lead_popup_" + id) === "1";
+  } catch {
+    return false;
+  }
 };
 const markSeen = (id: string) => {
   shown.add(id);
-  try { sessionStorage.setItem("lead_popup_" + id, "1"); } catch {}
+  try {
+    sessionStorage.setItem("lead_popup_" + id, "1");
+  } catch {}
 };
 
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
+const FOCUSABLE =
+  'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
 
 let openPopup: (id: string, opener: Element | null) => void = () => {};
 let popupIds: string[] = [];
@@ -315,7 +486,10 @@ function actions() {
       const dest = document.querySelector(tg.value ?? "");
       if (!dest) return;
       e.preventDefault();
-      dest.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" });
+      dest.scrollIntoView({
+        behavior: reduced() ? "auto" : "smooth",
+        block: "center",
+      });
     }
   });
 }
@@ -323,7 +497,9 @@ function actions() {
 function popups() {
   const all = $$('[data-lead="popup"]');
   if (!all.length) return;
-  const touch = matchMedia("(hover: none)").matches || matchMedia("(pointer: coarse)").matches;
+  const touch =
+    matchMedia("(hover: none)").matches ||
+    matchMedia("(pointer: coarse)").matches;
   let isOpen = false;
 
   const open = (box: HTMLElement, opener: Element | null) => {
@@ -342,9 +518,16 @@ function popups() {
       if (e.key !== "Tab") return;
       const f = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
       if (!f.length) return e.preventDefault();
-      const first = f[0], last = f[f.length - 1], a = document.activeElement;
-      if (e.shiftKey && (a === first || a === dialog)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+      const first = f[0],
+        last = f[f.length - 1],
+        a = document.activeElement;
+      if (e.shiftKey && (a === first || a === dialog)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && a === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     function close() {
       document.removeEventListener("keydown", onKey, true);
@@ -354,7 +537,9 @@ function popups() {
       (opener as HTMLElement | null)?.focus?.();
     }
     x.addEventListener("click", close);
-    back.addEventListener("mousedown", (e) => { if (e.target === back) close(); });
+    back.addEventListener("mousedown", (e) => {
+      if (e.target === back) close();
+    });
     document.addEventListener("keydown", onKey, true);
     document.body.append(back);
     dialog.focus();
@@ -367,25 +552,64 @@ function popups() {
   };
 
   const t0 = Date.now();
-  const tryOpen = (box: HTMLElement, exitIntent: boolean, timerFired = false) => {
+  const tryOpen = (
+    box: HTMLElement,
+    exitIntent: boolean,
+    timerFired = false,
+  ) => {
     const delaySec = Number(box.dataset.delay) || 0;
     // A fired timer counts as elapsed even if the clock reads slightly early.
-    const elapsedSec = timerFired ? Math.max(delaySec, (Date.now() - t0) / 1000) : (Date.now() - t0) / 1000;
-    const st = { touch, elapsedSec, exitIntent, seen: wasSeen(box.dataset.id ?? ""), delaySec };
-    if (popupShouldOpen(box.dataset.trigger ?? "", st)) open(box, document.activeElement);
+    const elapsedSec = timerFired
+      ? Math.max(delaySec, (Date.now() - t0) / 1000)
+      : (Date.now() - t0) / 1000;
+    const st = {
+      touch,
+      elapsedSec,
+      exitIntent,
+      seen: wasSeen(box.dataset.id ?? ""),
+      delaySec,
+    };
+    if (popupShouldOpen(box.dataset.trigger ?? "", st))
+      open(box, document.activeElement);
   };
   for (const box of all) {
-    if (box.dataset.trigger === "timer") setTimeout(() => tryOpen(box, false, true), (Number(box.dataset.delay) || 0) * 1000);
+    if (box.dataset.trigger === "timer")
+      setTimeout(
+        () => tryOpen(box, false, true),
+        (Number(box.dataset.delay) || 0) * 1000,
+      );
   }
   if (!touch) {
     document.addEventListener("mouseout", (e) => {
       if (e.relatedTarget || e.clientY > 0) return;
-      for (const box of all) if (box.dataset.trigger === "exit") tryOpen(box, true);
+      for (const box of all)
+        if (box.dataset.trigger === "exit") tryOpen(box, true);
     });
   }
 }
 
+// HTML blocks that fit their content (render/auto-height.ts).
+function autoFrames() {
+  const frames = Array.from(
+    document.querySelectorAll<HTMLIFrameElement>(".e-embed iframe"),
+  );
+  window.addEventListener("message", (e) => {
+    const height = (e.data as { lpHeight?: unknown } | null)?.lpHeight;
+    const f = frames.find((x) => x.contentWindow === e.source);
+    if (!f || typeof height !== "number") return;
+    f.style.height = `${Math.min(height, 20000)}px`;
+    f.style.background = "transparent";
+    f.style.borderRadius = "0";
+  });
+  for (const f of frames) {
+    const ask = () => f.contentWindow?.postMessage("lpHeight", "*");
+    f.addEventListener("load", ask);
+    ask();
+  }
+}
+
 function init() {
+  autoFrames();
   attribution();
   beacon();
   $$('[data-lead="form"]').forEach((e) => mountForm(e, "form"));
@@ -397,5 +621,6 @@ function init() {
   popups();
   anims();
 }
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+if (document.readyState === "loading")
+  document.addEventListener("DOMContentLoaded", init);
 else init();

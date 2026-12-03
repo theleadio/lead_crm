@@ -309,11 +309,21 @@ if ((_a = navigator.sendBeacon) === null || _a === void 0 ? void 0 : _a.call(nav
 return;
 }
 catch { }
-fetch("/api/site/view", { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => { });
+fetch("/api/site/view", {
+method: "POST",
+body,
+keepalive: true,
+headers: { "Content-Type": "application/json" },
+}).catch(() => { });
 }
 let tsLoad = null;
 const loadTurnstile = () => (tsLoad !== null && tsLoad !== void 0 ? tsLoad : (tsLoad = new Promise((ok) => {
-const s = el("script", { src: "https://challenges.cloudflare.com/turnstile/v0/api.js", async: true, onload: () => ok(), onerror: () => ok() });
+const s = el("script", {
+src: "https://challenges.cloudflare.com/turnstile/v0/api.js",
+async: true,
+onload: () => ok(),
+onerror: () => ok(),
+});
 document.head.append(s);
 })));
 function mountForm(host, kind) {
@@ -336,8 +346,15 @@ var _a, _b, _c, _d, _e, _f;
 if (!c || typeof c !== "object")
 return;
 const full = c.status === "full";
-const status = full ? t(lang, "classFull") : t(lang, c.status === "few_seats" ? "few_seats" : "available");
-const lines = [String((_a = c.name) !== null && _a !== void 0 ? _a : ""), `${t(lang, "dates")}: ${(_b = c.startDate) !== null && _b !== void 0 ? _b : ""} – ${(_c = c.endDate) !== null && _c !== void 0 ? _c : ""}`, `${t(lang, "price")}: RM ${(_d = c.priceMyr) !== null && _d !== void 0 ? _d : ""}`, status];
+const status = full
+? t(lang, "classFull")
+: t(lang, c.status === "few_seats" ? "few_seats" : "available");
+const lines = [
+String((_a = c.name) !== null && _a !== void 0 ? _a : ""),
+`${t(lang, "dates")}: ${(_b = c.startDate) !== null && _b !== void 0 ? _b : ""} – ${(_c = c.endDate) !== null && _c !== void 0 ? _c : ""}`,
+`${t(lang, "price")}: RM ${(_d = c.priceMyr) !== null && _d !== void 0 ? _d : ""}`,
+status,
+];
 into.replaceChildren(...lines.map((l) => el("div", {}, l)));
 if (full && label) {
 const radio = label.querySelector("input");
@@ -359,7 +376,12 @@ let pickedClass = (_b = s.classCodes[0]) !== null && _b !== void 0 ? _b : "";
 if (kind === "order" && s.classCodes.length > 1) {
 const group = el("fieldset", { className: "lead-intakes" }, el("legend", {}, t(lang, "intake")));
 s.classCodes.forEach((code, i) => {
-const radio = el("input", { type: "radio", name: "classCode", value: code, checked: i === 0 });
+const radio = el("input", {
+type: "radio",
+name: "classCode",
+value: code,
+checked: i === 0,
+});
 radio.addEventListener("change", () => (pickedClass = code));
 const info = el("span", { className: "lead-class" }, code);
 const label = el("label", {}, radio, info);
@@ -383,22 +405,33 @@ err.style.color = "#b42318";
 errs[f.key] = err;
 if (f.kind === "choice" || f.kind === "multi") {
 const boxes = f.options.map((o) => {
-const input = el("input", { type: f.kind === "choice" ? "radio" : "checkbox", name: f.key, value: o });
+const input = el("input", {
+type: f.kind === "choice" ? "radio" : "checkbox",
+name: f.key,
+value: o,
+});
 return { o, input, label: el("label", {}, input, " " + o) };
 });
 form.append(el("fieldset", { className: "lead-choice" }, el("legend", {}, f.label), ...boxes.map((b) => b.label)), err);
 readers[f.key] = () => {
 var _a;
 const on = boxes.filter((b) => b.input.checked).map((b) => b.o);
-return f.kind === "choice" ? (_a = on[0]) !== null && _a !== void 0 ? _a : "" : on;
+return f.kind === "choice" ? ((_a = on[0]) !== null && _a !== void 0 ? _a : "") : on;
 };
 return;
 }
-const input = f.kind === "address" ? el("textarea", { rows: 3 }) : el("input", { type: f.kind === "pax" ? "number" : "text" });
+const input = f.kind === "address"
+? el("textarea", { rows: 3 })
+: el("input", { type: f.kind === "pax" ? "number" : "text" });
 input.name = f.key;
 input.required = f.required;
 if (f.kind === "pax" && input instanceof HTMLInputElement)
-Object.assign(input, { min: "1", max: "500", step: "1", inputMode: "numeric" });
+Object.assign(input, {
+min: "1",
+max: "500",
+step: "1",
+inputMode: "numeric",
+});
 inputs[f.key] = input;
 form.append(el("label", {}, f.label, input), err);
 readers[f.key] = () => input.value.trim();
@@ -431,7 +464,13 @@ let token = "";
 if (siteKey) {
 const box = el("div");
 form.append(box);
-loadTurnstile().then(() => { var _a; return (_a = window.turnstile) === null || _a === void 0 ? void 0 : _a.render(box, { sitekey: siteKey, callback: (x) => (token = x) }); });
+loadTurnstile().then(() => {
+var _a;
+return (_a = window.turnstile) === null || _a === void 0 ? void 0 : _a.render(box, {
+sitekey: siteKey,
+callback: (x) => (token = x),
+});
+});
 }
 const btn = el("button", { type: "submit" }, host.dataset.button || t(lang, kind === "order" ? "pay" : "submit"));
 const status = el("div", { role: "status" });
@@ -447,7 +486,7 @@ status.style.color = o.ok ? "" : "#b42318";
 if (o.whatsapp)
 status.append(" ", el("a", { href: o.whatsapp, target: "_blank", rel: "noopener" }, t(lang, "whatsapp")));
 for (const [k, e] of Object.entries(errs)) {
-e.textContent = o.kind === "text" ? (_b = (_a = o.fields) === null || _a === void 0 ? void 0 : _a[k]) !== null && _b !== void 0 ? _b : "" : "";
+e.textContent = o.kind === "text" ? ((_b = (_a = o.fields) === null || _a === void 0 ? void 0 : _a[k]) !== null && _b !== void 0 ? _b : "") : "";
 (_c = inputs[k]) === null || _c === void 0 ? void 0 : _c.setAttribute("aria-invalid", e.textContent ? "true" : "false");
 }
 };
@@ -463,7 +502,13 @@ v[k] = i.value.trim();
 const answers = {};
 for (const [k, read] of Object.entries(readers))
 answers[k] = read();
-const payload = buildPayload(s, { pageId, formId, idempotencyKey: key, landingUrl: location.href, referrer: document.referrer }, v, consent.checked, token || undefined, { answers, classCode: pickedClass });
+const payload = buildPayload(s, {
+pageId,
+formId,
+idempotencyKey: key,
+landingUrl: location.href,
+referrer: document.referrer,
+}, v, consent.checked, token || undefined, { answers, classCode: pickedClass });
 let out;
 try {
 const r = await fetch(kind === "order" ? "/api/site/checkout" : "/api/site/form", {
@@ -472,13 +517,18 @@ headers: { "Content-Type": "application/json" },
 body: JSON.stringify(payload),
 });
 const body = await r.json().catch(() => ({}));
-out = r.ok ? (kind === "order" ? checkoutSuccess(lang, body) : formSuccess(lang, body)) : failure(lang, r.status, body);
+out = r.ok
+? kind === "order"
+? checkoutSuccess(lang, body)
+: formSuccess(lang, body)
+: failure(lang, r.status, body);
 }
 catch {
 out = failure(lang, 0, {});
 }
 show(out);
-if (!(out.kind === "go" || (out.kind === "text" && out.ok && kind === "form")))
+if (!(out.kind === "go" ||
+(out.kind === "text" && out.ok && kind === "form")))
 btn.disabled = false;
 if (out.kind === "text" && !out.ok && siteKey) {
 token = "";
@@ -501,7 +551,10 @@ return void bad.reportValidity();
 let missing = false;
 for (const f of s.custom) {
 const a = (_a = readers[f.key]) === null || _a === void 0 ? void 0 : _a.call(readers);
-const empty = errs[f.key] && (f.kind === "choice" || f.kind === "multi") && f.required && (Array.isArray(a) ? !a.length : !a);
+const empty = errs[f.key] &&
+(f.kind === "choice" || f.kind === "multi") &&
+f.required &&
+(Array.isArray(a) ? !a.length : !a);
 if (errs[f.key] && (f.kind === "choice" || f.kind === "multi"))
 errs[f.key].textContent = empty ? t(lang, "choose") : "";
 missing || (missing = !!empty);
@@ -515,7 +568,8 @@ host.replaceChildren(form);
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function anims() {
 const items = $$("[data-anim]");
-if (!items.length || !animEnabled("IntersectionObserver" in window, reduced()))
+if (!items.length ||
+!animEnabled("IntersectionObserver" in window, reduced()))
 return;
 document.documentElement.classList.add("lead-anim");
 const io = new IntersectionObserver((es) => {
@@ -551,7 +605,10 @@ if (reduced())
 return;
 let paused = false;
 const set = (v) => () => (paused = v);
-for (const [a, b] of [["mouseenter", "mouseleave"], ["focusin", "focusout"]]) {
+for (const [a, b] of [
+["mouseenter", "mouseleave"],
+["focusin", "focusout"],
+]) {
 root.addEventListener(a, set(true));
 root.addEventListener(b, set(false));
 }
@@ -559,7 +616,10 @@ setInterval(() => {
 if (paused || document.hidden)
 return;
 const end = root.scrollLeft + root.clientWidth >= root.scrollWidth - 4;
-root.scrollTo({ left: end ? 0 : root.scrollLeft + root.clientWidth, behavior: "smooth" });
+root.scrollTo({
+left: end ? 0 : root.scrollLeft + root.clientWidth,
+behavior: "smooth",
+});
 }, 5000);
 }
 function countUp(root) {
@@ -620,7 +680,10 @@ const dest = document.querySelector((_e = tg.value) !== null && _e !== void 0 ? 
 if (!dest)
 return;
 e.preventDefault();
-dest.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" });
+dest.scrollIntoView({
+behavior: reduced() ? "auto" : "smooth",
+block: "center",
+});
 }
 });
 }
@@ -628,7 +691,8 @@ function popups() {
 const all = $$('[data-lead="popup"]');
 if (!all.length)
 return;
-const touch = matchMedia("(hover: none)").matches || matchMedia("(pointer: coarse)").matches;
+const touch = matchMedia("(hover: none)").matches ||
+matchMedia("(pointer: coarse)").matches;
 let isOpen = false;
 const open = (box, opener) => {
 var _a;
@@ -670,8 +734,10 @@ isOpen = false;
 (_a = opener === null || opener === void 0 ? void 0 : opener.focus) === null || _a === void 0 ? void 0 : _a.call(opener);
 }
 x.addEventListener("click", close);
-back.addEventListener("mousedown", (e) => { if (e.target === back)
-close(); });
+back.addEventListener("mousedown", (e) => {
+if (e.target === back)
+close();
+});
 document.addEventListener("keydown", onKey, true);
 document.body.append(back);
 dialog.focus();
@@ -686,8 +752,16 @@ const t0 = Date.now();
 const tryOpen = (box, exitIntent, timerFired = false) => {
 var _a, _b;
 const delaySec = Number(box.dataset.delay) || 0;
-const elapsedSec = timerFired ? Math.max(delaySec, (Date.now() - t0) / 1000) : (Date.now() - t0) / 1000;
-const st = { touch, elapsedSec, exitIntent, seen: wasSeen((_a = box.dataset.id) !== null && _a !== void 0 ? _a : ""), delaySec };
+const elapsedSec = timerFired
+? Math.max(delaySec, (Date.now() - t0) / 1000)
+: (Date.now() - t0) / 1000;
+const st = {
+touch,
+elapsedSec,
+exitIntent,
+seen: wasSeen((_a = box.dataset.id) !== null && _a !== void 0 ? _a : ""),
+delaySec,
+};
 if (popupShouldOpen((_b = box.dataset.trigger) !== null && _b !== void 0 ? _b : "", st))
 open(box, document.activeElement);
 };
@@ -705,7 +779,26 @@ tryOpen(box, true);
 });
 }
 }
+function autoFrames() {
+const frames = Array.from(document.querySelectorAll(".e-embed iframe"));
+window.addEventListener("message", (e) => {
+var _a;
+const height = (_a = e.data) === null || _a === void 0 ? void 0 : _a.lpHeight;
+const f = frames.find((x) => x.contentWindow === e.source);
+if (!f || typeof height !== "number")
+return;
+f.style.height = `${Math.min(height, 20000)}px`;
+f.style.background = "transparent";
+f.style.borderRadius = "0";
+});
+for (const f of frames) {
+const ask = () => { var _a; return (_a = f.contentWindow) === null || _a === void 0 ? void 0 : _a.postMessage("lpHeight", "*"); };
+f.addEventListener("load", ask);
+ask();
+}
+}
 function init() {
+autoFrames();
 attribution();
 beacon();
 $$('[data-lead="form"]').forEach((e) => mountForm(e, "form"));
