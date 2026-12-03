@@ -1,0 +1,3564 @@
+{
+  "url": "https://ai.thelead.io/ai-agents-foundation",
+  "capturedAt": "2026-12-03T03:35:32.382Z",
+  "title": "AI Agents Foundation | 9AM – 5PM | HRDC Claimable",
+  "description": "Build your AI team in 2 days. HRDC-claimable AI course for beginners in Kuala Lumpur: content, data, automation and vibe coding. No coding needed.",
+  "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6accb817412f76b52682e23d.png",
+  "font": "\"Times New Roman\"",
+  "sections": [
+    {
+      "id": "custom-code-9ZmL_pyvS3-0",
+      "box": {
+        "color": "rgb(255, 255, 255)"
+      },
+      "width": 764,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 106,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca58ebd6bb710ca61a6a8.png",
+                  "alt": "LEAD",
+                  "width": 106,
+                  "height": 34,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 764,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 72,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Is this you?",
+                          "style": {
+                            "size": 14,
+                            "weight": 500,
+                            "color": "rgb(61, 61, 61)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 82,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Your AI team",
+                          "style": {
+                            "size": 14,
+                            "weight": 500,
+                            "color": "rgb(61, 61, 61)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 90,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Student work",
+                          "style": {
+                            "size": 14,
+                            "weight": 500,
+                            "color": "rgb(61, 61, 61)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 52,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Trainers",
+                          "style": {
+                            "size": 14,
+                            "weight": 500,
+                            "color": "rgb(61, 61, 61)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 39,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Dates",
+                          "style": {
+                            "size": 14,
+                            "weight": 500,
+                            "color": "rgb(61, 61, 61)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 46,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Pricing",
+                          "style": {
+                            "size": 14,
+                            "weight": 500,
+                            "color": "rgb(61, 61, 61)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 29,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "FAQ",
+                          "style": {
+                            "size": 14,
+                            "weight": 500,
+                            "color": "rgb(61, 61, 61)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 158,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "button",
+                          "box": {},
+                          "text": "RESERVE A SEAT",
+                          "sub": "",
+                          "href": "https://ai.thelead.io/ai-agents-foundation-form",
+                          "bg": "rgb(35, 31, 32)",
+                          "fg": "rgb(251, 227, 59)",
+                          "size": 13,
+                          "align": "start"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "top",
+      "box": {},
+      "width": 640,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 280,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgb(255, 255, 255)",
+                                "radius": 999
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Start here if you're new to AI",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 500,
+                                    "color": "rgb(255, 255, 255)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "AI Agents Foundation",
+                          "style": {
+                            "size": 34,
+                            "weight": 800,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "Build your AI team.",
+                          "style": {
+                            "size": 62,
+                            "weight": 700,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Four AI agents that write your content, analyse your data, build your web pages and handle your routine tasks. Learn to set them up in 2 days, from zero. No coding required.",
+                          "style": {
+                            "size": 18,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "button",
+                          "box": {},
+                          "text": "RESERVE YOUR SEAT",
+                          "sub": "",
+                          "href": "https://ai.thelead.io/ai-agents-foundation-form",
+                          "bg": "rgb(251, 227, 59)",
+                          "fg": "rgb(35, 31, 32)",
+                          "size": 14,
+                          "align": "start"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(251, 227, 59)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(251, 227, 59)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca587195f9172ed64d1c1.png",
+                          "alt": "AI Agents Foundation: you as the manager of four agents. Day 1: Builder and Content agents. Day 2: Data and Automation agents.",
+                          "width": 528,
+                          "height": 335,
+                          "link": ""
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "AI365 Hub, Oval Damansara · 9AM-5PM · HRDC Claimable",
+                          "style": {
+                            "size": 16,
+                            "weight": 500,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-9ZmL_pyvS3-2",
+      "box": {
+        "color": "rgb(251, 227, 59)"
+      },
+      "width": 1200,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 280,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "<b>2 days</b>",
+                  "style": {
+                    "size": 44,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Hands-on, in person",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 280,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "<b>4</b>",
+                  "style": {
+                    "size": 44,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "AI agents, one team",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 280,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "<b>3 months</b>",
+                  "style": {
+                    "size": 44,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Implementation support",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 280,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "<b>0</b>",
+                  "style": {
+                    "size": 44,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Coding experience needed",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-0qM-V-RKAT-0",
+      "box": {},
+      "width": 820,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 805,
+              "box": {
+                "color": "rgb(251, 227, 59)"
+              },
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "Be honest. Does this sound like you?",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 820,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "I use ChatGPT to rewrite emails. That's about it.",
+                  "style": {
+                    "size": 18,
+                    "weight": 500,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 820,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "People at work talk about “AI agents” and I just nod along.",
+                  "style": {
+                    "size": 18,
+                    "weight": 500,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 820,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "I've saved dozens of AI videos. I haven't tried a single one.",
+                  "style": {
+                    "size": 18,
+                    "weight": 500,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 820,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "I'm not technical. The word “code” makes me close the tab.",
+                  "style": {
+                    "size": 18,
+                    "weight": 500,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 820,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "There are 100 AI tools out there. I don't know which one to start with.",
+                  "style": {
+                    "size": 18,
+                    "weight": 500,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 820,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "I spend hours on reports, posts and copy-pasting that a machine could probably do.",
+                  "style": {
+                    "size": 18,
+                    "weight": 500,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 820,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "I worry I'm falling behind, and AI keeps moving faster.",
+                  "style": {
+                    "size": 18,
+                    "weight": 500,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 820,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "box": {},
+                  "html": "Nodding along to even one? <b>That's you.</b> And that's exactly who this course was built for.",
+                  "style": {
+                    "size": 26,
+                    "weight": 700,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "You don't need to be technical. You need someone to show you, step by step, with a trainer beside you for 2 days.",
+                  "style": {
+                    "size": 20,
+                    "weight": 500,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "What changes in 2 days",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(79, 106, 130)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 296,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 296,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Before",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(161, 186, 206)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "<i>ChatGPT for the odd email</i>",
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "After 2 days",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "<b>Content Agent</b>",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Drafts your week of posts, with visuals",
+                          "style": {
+                            "size": 16,
+                            "weight": 500,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 296,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 296,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Before",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(161, 186, 206)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "<i>Hours lost in spreadsheets</i>",
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "After 2 days",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "<b>Data Agent</b>",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Finds what changed and why, in minutes",
+                          "style": {
+                            "size": 16,
+                            "weight": 500,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 296,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 296,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Before",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(161, 186, 206)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "<i>The same task, every single week</i>",
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "After 2 days",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "<b>Automation Agent</b>",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Does it for you, on its own",
+                          "style": {
+                            "size": 16,
+                            "weight": 500,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 296,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 296,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Before",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(161, 186, 206)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "<i>“I can't build a website”</i>",
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "After 2 days",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "<b>Builder Agent</b>",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "A live page with a link you can share",
+                          "style": {
+                            "size": 16,
+                            "weight": 500,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-iGQjC3q__A-0",
+      "box": {
+        "color": "rgb(242, 244, 246)"
+      },
+      "width": 1200,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 576,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Your AI team",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(79, 106, 130)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "Four agents. One team.",
+                  "style": {
+                    "size": 44,
+                    "weight": 600,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 576,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Not four separate tools. Four agents that hand work to each other, so what one produces, the next one uses. Together, they form your AI Operating System.",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 285,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 285,
+                      "box": {
+                        "color": "rgb(255, 255, 255)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca587c478ac5535bd59c4.png",
+                          "alt": "AI content generation: text, image and video",
+                          "width": 285,
+                          "height": 170,
+                          "link": ""
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 285,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgb(251, 227, 59)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Content Agent",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 700,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Your marketer",
+                                  "style": {
+                                    "size": 14,
+                                    "weight": 500,
+                                    "color": "rgb(79, 106, 130)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "“Turn this product brief into a week of social posts, with visuals.”",
+                                  "style": {
+                                    "size": 17,
+                                    "weight": 600,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "AI drafts the copy in your voice, generates matching images, voice-overs and short-form video, ready for you to review.",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(79, 90, 102)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 241,
+                                      "box": {
+                                        "border": true,
+                                        "borderColor": "rgb(230, 232, 235)"
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "brief → copy → images → video",
+                                          "style": {
+                                            "size": 12,
+                                            "weight": 600,
+                                            "color": "rgb(79, 106, 130)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 285,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 285,
+                      "box": {
+                        "color": "rgb(255, 255, 255)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca586bbad531ac8a62236.png",
+                          "alt": "AI data analysis: charts and dashboards",
+                          "width": 285,
+                          "height": 170,
+                          "link": ""
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 285,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgb(161, 186, 206)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Data Agent",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 700,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Your analyst",
+                                  "style": {
+                                    "size": 14,
+                                    "weight": 500,
+                                    "color": "rgb(79, 106, 130)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "“Here's last quarter's sales sheet. What changed, and why?”",
+                                  "style": {
+                                    "size": 17,
+                                    "weight": 600,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "AI surfaces the patterns and anomalies, you verify every number, and it becomes a chart and a one-slide summary.",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(79, 90, 102)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 241,
+                                      "box": {
+                                        "border": true,
+                                        "borderColor": "rgb(230, 232, 235)"
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "spreadsheet → insights → verify → dashboard",
+                                          "style": {
+                                            "size": 12,
+                                            "weight": 600,
+                                            "color": "rgb(79, 106, 130)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 285,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 285,
+                      "box": {
+                        "color": "rgb(255, 255, 255)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca587bd6bb710ca61a615.png",
+                          "alt": "AI automation: a workflow with a gear",
+                          "width": 285,
+                          "height": 170,
+                          "link": ""
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 285,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgb(61, 61, 61)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Automation Agent",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 700,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Your operations assistant",
+                                  "style": {
+                                    "size": 14,
+                                    "weight": 500,
+                                    "color": "rgb(79, 106, 130)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "“Every time an invoice hits my inbox, file it and log it.”",
+                                  "style": {
+                                    "size": 17,
+                                    "weight": 600,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "You build an n8n workflow that reads each invoice, files it in Drive and updates the sheet. Then it runs on its own.",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(79, 90, 102)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 241,
+                                      "box": {
+                                        "border": true,
+                                        "borderColor": "rgb(230, 232, 235)"
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "Gmail → n8n → Drive → Sheets",
+                                          "style": {
+                                            "size": 12,
+                                            "weight": 600,
+                                            "color": "rgb(79, 106, 130)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 285,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 285,
+                      "box": {
+                        "color": "rgb(255, 255, 255)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca587bd6bb710ca61a60f.png",
+                          "alt": "Vibe coding: a code editor window",
+                          "width": 285,
+                          "height": 170,
+                          "link": ""
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 285,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgb(35, 31, 32)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Builder Agent",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 700,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Your web developer",
+                                  "style": {
+                                    "size": 14,
+                                    "weight": 500,
+                                    "color": "rgb(79, 106, 130)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "“Build me a booking page for my car service shop.”",
+                                  "style": {
+                                    "size": 17,
+                                    "weight": 600,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "You describe it in plain words. AI writes the code, and you publish a working page with a link you can share the same day.",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(79, 90, 102)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 241,
+                                      "box": {
+                                        "border": true,
+                                        "borderColor": "rgb(230, 232, 235)"
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "idea → Claude → live on Netlify",
+                                          "style": {
+                                            "size": 12,
+                                            "weight": 600,
+                                            "color": "rgb(79, 106, 130)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-iGQjC3q__A-1",
+      "box": {
+        "color": "rgb(255, 255, 255)"
+      },
+      "width": 1200,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "The tools your agents run on",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(79, 106, 130)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 240,
+              "box": {
+                "color": "rgb(243, 244, 246)",
+                "border": true,
+                "borderColor": "rgb(230, 232, 235)",
+                "radius": 16
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 240,
+                      "box": {
+                        "color": "rgb(243, 244, 246)",
+                        "border": true,
+                        "borderColor": "rgb(230, 232, 235)",
+                        "radius": 16
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6accb81a04f87896a9fe39b8.png",
+                          "alt": "Claude Cowork",
+                          "width": 186,
+                          "height": 40,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 240,
+              "box": {
+                "color": "rgb(243, 244, 246)",
+                "border": true,
+                "borderColor": "rgb(230, 232, 235)",
+                "radius": 16
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 240,
+                      "box": {
+                        "color": "rgb(243, 244, 246)",
+                        "border": true,
+                        "borderColor": "rgb(230, 232, 235)",
+                        "radius": 16
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6accb81786f34749122b942b.png",
+                          "alt": "Grok Bot",
+                          "width": 174,
+                          "height": 34,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-GwphYHik8K-0",
+      "box": {},
+      "width": 640,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Day 1",
+                          "style": {
+                            "size": 13,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "Meet your agents: create and build",
+                          "style": {
+                            "size": 40,
+                            "weight": 600,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "AI fundamentals (model choice, prompting, verification) → vibe coding a real web page or tool, published live with Netlify → AI content, image and video production.",
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 512,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgb(74, 70, 71)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "By end of Day 1: a live page you built and published yourself, plus content and visuals ready to use.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 600,
+                                    "color": "rgb(255, 255, 255)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(161, 186, 206)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(161, 186, 206)"
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Day 2",
+                          "style": {
+                            "size": 13,
+                            "weight": 700,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "Analyse, automate and integrate",
+                          "style": {
+                            "size": 40,
+                            "weight": 600,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Working with business data (patterns, anomalies, verification) → turning analysis into charts and dashboards → building automations with n8n → connecting all four agents into one working team (your AI Operating System).",
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 512,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgba(255, 255, 255, 0.4)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "By end of Day 2: a working automation, a decision-ready data summary, and a blueprint for your own AI team.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 600,
+                                    "color": "rgb(255, 255, 255)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-pihqYEMel3-0",
+      "box": {},
+      "width": 1120,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Student outcomes",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(79, 106, 130)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "Real projects, built in LEAD classrooms.",
+                  "style": {
+                    "size": 44,
+                    "weight": 600,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Not screenshots from a vendor's website. These are working systems our students built with the same tools you'll use, one for each agent on your AI team.",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 271,
+              "box": {
+                "color": "rgb(251, 227, 59)",
+                "border": true,
+                "borderColor": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "button",
+                  "box": {},
+                  "text": "CONTENT AGENT Marketing on autopilot",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(35, 31, 32)",
+                  "size": 16,
+                  "align": "start"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 271,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "button",
+                  "box": {},
+                  "text": "AUTOMATION AGENT 3 business workflows",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(255, 255, 255)",
+                  "fg": "rgb(35, 31, 32)",
+                  "size": 16,
+                  "align": "start"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 271,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "button",
+                  "box": {},
+                  "text": "DATA AGENT Churn prediction",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(255, 255, 255)",
+                  "fg": "rgb(35, 31, 32)",
+                  "size": 16,
+                  "align": "start"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 271,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(220, 223, 227)"
+              },
+              "children": [
+                {
+                  "kind": "button",
+                  "box": {},
+                  "text": "BUILDER AGENT 4 live web apps",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(255, 255, 255)",
+                  "fg": "rgb(35, 31, 32)",
+                  "size": 16,
+                  "align": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 548,
+              "box": {
+                "color": "rgb(230, 232, 235)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca589bbad531ac8a62270.webp",
+                  "alt": "n8n workflow generating a cartoon image from a topic with Google Imagen",
+                  "width": 548,
+                  "height": 308,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 476,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Content Agent",
+                  "style": {
+                    "size": 12,
+                    "weight": 700,
+                    "color": "rgb(79, 106, 130)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "Content Marketing Automation",
+                  "style": {
+                    "size": 28,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "From drafting articles to generating on-brand images and pushing posts live on social. The whole content flow now runs automatically, and every post's performance is trackable.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 156,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "2× content output",
+                          "style": {
+                            "size": 14,
+                            "weight": 700,
+                            "color": "rgb(251, 227, 59)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Built with n8n, ChatGPT and Google Imagen",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(79, 90, 102)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Projects from LEAD's AI Agentic Automation, AI for Data Science and AI Full-Stack Bulding certification cohorts.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(79, 90, 102)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-pihqYEMel3-1",
+      "box": {},
+      "width": 1120,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 733,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "P.S. Built with what we teach",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(251, 227, 59)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "box": {},
+                  "html": "This page you're reading was vibe coded by someone on our team who doesn't know how to code.",
+                  "style": {
+                    "size": 26,
+                    "weight": 700,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Built with the Builder Agent you'll set up on Day 1.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(212, 214, 217)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 155,
+              "box": {
+                "color": "rgb(251, 227, 59)"
+              },
+              "children": [
+                {
+                  "kind": "button",
+                  "box": {},
+                  "text": "LEARN IT TOO",
+                  "sub": "",
+                  "href": "#dates",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(35, 31, 32)",
+                  "size": 13,
+                  "align": "start"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-x_ItZFaDOZ-0",
+      "box": {
+        "color": "rgb(242, 244, 246)"
+      },
+      "width": 1120,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "Why not just watch YouTube tutorials?",
+                  "style": {
+                    "size": 44,
+                    "weight": 600,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Tutorials teach isolated tricks. This shows you how to build a team of AI agents that work together, taught by people who build them for a living.",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 262,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "<b>11 yrs</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "training professionals in AI",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 262,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "<b>19,000+</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "professionals trained",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 262,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "<b>720+</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "organisations worked with",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 262,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "<b>HRDC</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "claimable programme",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trainers",
+      "box": {},
+      "width": 640,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca58d195f9172ed64d268.jpg",
+                          "alt": "Dr. Lau Cher Han presenting to a class",
+                          "width": 640,
+                          "height": 984,
+                          "link": ""
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "Meet your trainers",
+                          "style": {
+                            "size": 48,
+                            "weight": 600,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "A highly sought-after trainer in AI, data science and emerging technology, with a track record of training leaders and teams from OCBC Bank, TNB, Intel, IBM, Dell, PLUS, Shell and F&amp;N. In 2025 alone, he trained 1,200+ professionals across more than 200 organisations.",
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(233, 234, 236)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 320,
+                              "box": {
+                                "color": "rgb(35, 31, 32)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Dr. Lau Cher Han</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(251, 227, 59)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "AI Engineer, Chief Data Scientist &amp; Founder of LEAD",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(255, 255, 255)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<a href=\"https://www.linkedin.com/in/drhanlau/\">LinkedIn profile</a>",
+                                  "style": {
+                                    "size": 13,
+                                    "weight": 600,
+                                    "color": "rgb(161, 186, 206)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a2867b753f150f50146f5a.png",
+                          "alt": "YeeSheng Choon",
+                          "width": 640,
+                          "height": 600,
+                          "link": ""
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "YeeSheng Choon is a Forward Deployed Engineer (FDE) who specialises in turning complex workflows into well-structured systems that can run automatically.",
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(233, 234, 236)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "At LEAD, he focuses on practical AI automation, and teaches how to use AI agents to read information, make judgements and trigger tasks, with human checks kept in place.",
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(233, 234, 236)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "He helps professionals build automation workflows that are easy to review and fit the way the business works. In industries where trust and accuracy matter, that is especially important.",
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(233, 234, 236)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 282,
+                              "box": {
+                                "color": "rgb(35, 31, 32)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>YeeSheng Choon</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(251, 227, 59)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Forward Deployed Engineer (FDE)",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(255, 255, 255)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-j2v1yOb85t-0",
+      "box": {
+        "color": "rgb(35, 31, 32)"
+      },
+      "width": 1120,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 528,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Not a one-off workshop",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(251, 227, 59)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "3 months of implementation support after you leave the room.",
+                  "style": {
+                    "size": 40,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Your AI team keeps growing after class. For three months, you'll add agents and take on more of your role, with group support.",
+                  "style": {
+                    "size": 17,
+                    "weight": 400,
+                    "color": "rgb(212, 214, 217)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 528,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Validation &amp; optimisation of what you built",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Guidance adapting it to your role or team",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Troubleshooting technical &amp; integration issues",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Feedback on new workflows &amp; ideas",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Guidance connecting new tools &amp; data sources",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Access to a wider implementation community",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dates",
+      "box": {
+        "color": "rgb(242, 244, 246)"
+      },
+      "width": 1120,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 536,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Upcoming cohorts",
+                  "style": {
+                    "size": 13,
+                    "weight": 700,
+                    "color": "rgb(79, 106, 130)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "Pick your date and language.",
+                  "style": {
+                    "size": 44,
+                    "weight": 600,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 536,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Same programme, same trainers, same 3 months of support. Choose the cohort that fits your schedule.",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 550,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(251, 227, 59)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 550,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(251, 227, 59)"
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 94,
+                              "box": {
+                                "color": "rgb(35, 31, 32)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 94,
+                                      "box": {
+                                        "color": "rgb(35, 31, 32)"
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "English",
+                                          "style": {
+                                            "size": 13,
+                                            "weight": 700,
+                                            "color": "rgb(251, 227, 59)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 62,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Mon–Tue",
+                                  "style": {
+                                    "size": 14,
+                                    "weight": 600,
+                                    "color": "rgb(79, 90, 102)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "25–26 Jan 2027",
+                          "style": {
+                            "size": 40,
+                            "weight": 700,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 478,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgb(230, 232, 235)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "9am–5pm, both days",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "AI365 Hub, Oval Damansara, TTDI",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "button",
+                          "box": {},
+                          "text": "SIGN UP NOW",
+                          "sub": "",
+                          "href": "https://ai.thelead.io/ai-agents-foundation-form",
+                          "bg": "rgb(35, 31, 32)",
+                          "fg": "rgb(251, 227, 59)",
+                          "size": 13,
+                          "align": "start"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 550,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(251, 227, 59)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 550,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(251, 227, 59)"
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 94,
+                              "box": {
+                                "color": "rgb(35, 31, 32)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 94,
+                                      "box": {
+                                        "color": "rgb(35, 31, 32)"
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "Chinese",
+                                          "style": {
+                                            "size": 13,
+                                            "weight": 700,
+                                            "color": "rgb(251, 227, 59)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 64,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Wed–Thu",
+                                  "style": {
+                                    "size": 14,
+                                    "weight": 600,
+                                    "color": "rgb(79, 90, 102)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "20–21 Jan 2027",
+                          "style": {
+                            "size": 40,
+                            "weight": 700,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 478,
+                              "box": {
+                                "border": true,
+                                "borderColor": "rgb(230, 232, 235)"
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "9am–5pm, both days",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "AI365 Hub, Oval Damansara, TTDI",
+                                  "style": {
+                                    "size": 15,
+                                    "weight": 400,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "button",
+                          "box": {},
+                          "text": "SIGN UP NOW",
+                          "sub": "",
+                          "href": "https://ai.thelead.io/cn/ai-agents-foundation-form",
+                          "bg": "rgb(35, 31, 32)",
+                          "fg": "rgb(251, 227, 59)",
+                          "size": 13,
+                          "align": "start"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "More dates coming. Want this for your team? Ask us about an in-house cohort at hi@thelead.io.",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(79, 90, 102)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GMgn8Kdnmt-7",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "custom-code",
+                  "id": "custom-code-8kig0O9DDH",
+                  "box": {},
+                  "text": "Seats now open\nBoth options include:\n2 full days of in-person training\nAll four agent modules\nComplete programme materials & templates\nCertificate of completion\n3 months of implementation group support\nSELF-FUNDED\nBuild your first AI team\nLAUNCH PRICE PROMO\nRM 3,200\nRM 2,700\n+8% SST\nSIGN UP NOW\nHRDC-CLAIMABLE\nUpskill with your company's HRDC grant\nLAUNCH PRICE PROMO\nRM 3,500\nRM 3,000\n+8% SST\nFILL UP FORM\nQuestions beginners actually ask\nI've never written a line of code, can I really do this?\nWhat happens after the 2 days end?\nIs this the same as LEAD's other certifications?\nIs it HRDC claimable?",
+                  "imgs": [],
+                  "iframes": ["https://ai.thelead.io/ai-agents-foundation"],
+                  "links": [
+                    [
+                      "SIGN UP NOW",
+                      "https://ai.thelead.io/ai-agents-foundation-form"
+                    ],
+                    [
+                      "FILL UP FORM",
+                      "https://link.salesprocess.com/widget/form/AqkGDCCKFoVkTcP0P5oA"
+                    ]
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-6CUF8429m7-0",
+      "box": {},
+      "width": 640,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(161, 186, 206)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(161, 186, 206)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca587c478ac5535bd59be.png",
+                          "alt": "LEAD",
+                          "width": 137,
+                          "height": 44,
+                          "link": ""
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "Build your AI team in 2 days.",
+                          "style": {
+                            "size": 50,
+                            "weight": 600,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(35, 31, 32)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(35, 31, 32)"
+                      },
+                      "children": [
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "Jan 2027 · English 25–26 · Chinese 20–21",
+                          "style": {
+                            "size": 26,
+                            "weight": 700,
+                            "color": "rgb(255, 255, 255)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "9am–5pm, both days",
+                          "style": {
+                            "size": 17,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "AI365 Hub, Oval Damansara, TTDI",
+                          "style": {
+                            "size": 17,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "From RM2,700 +SST · HRDC Claimable",
+                          "style": {
+                            "size": 17,
+                            "weight": 400,
+                            "color": "rgb(212, 214, 217)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "button",
+                          "box": {},
+                          "text": "RESERVE YOUR SEAT",
+                          "sub": "",
+                          "href": "https://ai.thelead.io/ai-agents-foundation-form",
+                          "bg": "rgb(251, 227, 59)",
+                          "fg": "rgb(255, 255, 255)",
+                          "size": 14,
+                          "align": "start"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-6CUF8429m7-1",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1120,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 349,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acca587c478ac5535bd59be.png",
+                  "alt": "LEAD",
+                  "width": 93,
+                  "height": 30,
+                  "link": ""
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "AI365 Hub, Oval Damansara, TTDI",
+                  "style": {
+                    "size": 17,
+                    "weight": 400,
+                    "color": "rgb(212, 214, 217)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 349,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Course Navigation",
+                  "style": {
+                    "size": 18,
+                    "weight": 700,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-agentic-automation-certification\">AI Agentic Automation</a>",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(229, 231, 235)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-full-stack-building-certification\">AI Full-Stack Building</a>",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(229, 231, 235)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-for-data-science\">AI For Data Science</a>",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(229, 231, 235)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/professional-ai-engineering-certification\">Professional AI Engineering</a>",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(229, 231, 235)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 349,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Contact Us",
+                  "style": {
+                    "size": 18,
+                    "weight": 700,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "<a href=\"mailto:hi@thelead.io\">hi@thelead.io</a>",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(229, 231, 235)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "<a href=\"https://wa.me/60173767946\">+6017 376 7946</a>",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(229, 231, 235)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 156,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Copyright © 2015 - 2026.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(203, 213, 224)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 261,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "UCAN Technologies Sdn Bhd (1207802-V).",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(203, 213, 224)",
+                    "align": "start"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 120,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "All Rights Reserved.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(203, 213, 224)",
+                    "align": "start"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
