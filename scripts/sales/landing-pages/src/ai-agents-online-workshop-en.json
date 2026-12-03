@@ -1,0 +1,1990 @@
+{
+  "url": "https://ai.thelead.io/ai-agents-online-workshop",
+  "capturedAt": "2026-12-03T03:35:48.699Z",
+  "title": "AI Agents Online Workshop| 20 OCT | 8–10PM",
+  "description": "A live 2-hour Zoom workshop for beginners. Watch four AI agents work together as one team, then build your first one yourself. No coding needed. \n",
+  "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acf2b8a883b04e61945cfa4.png",
+  "font": "\"Times New Roman\"",
+  "sections": [
+    {
+      "id": "QvjLBmevP4",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "custom-code",
+                  "id": "custom-code-hxeQiizPsR",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6acf2b8a883b04e61945cfa4.png"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "7NPwjWP76p",
+      "box": {
+        "color": "rgb(35, 31, 32)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 580,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-rchNfIM261",
+                  "box": {},
+                  "html": "<b>LIVE ON ZOOM · TUE, 20 OCT · 8–10PM</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(251, 227, 59)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-G5omg51_tC",
+                  "box": {},
+                  "html": "<b>Your AI team is one instruction away.</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-LSw6hJP_Pr",
+                  "box": {},
+                  "html": "<b>Stop doing everything alone.</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(251, 227, 59)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-QP5UE5rDAe",
+                  "box": {},
+                  "html": "In this live 2-hour workshop, watch an AI team at work, then build your first teammate. No coding. No jargon. Made for complete beginners.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-uKl1JTJDvV",
+                  "box": {
+                    "color": "rgb(251, 227, 59)"
+                  },
+                  "text": "Save my seat · RM228",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(35, 31, 32)",
+                  "size": 18,
+                  "align": "center"
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-Uf2UwgDcy-",
+                  "box": {},
+                  "html": "+ 8% SST · Led by Dr. Lau Cher Han",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(203, 213, 224)",
+                    "align": "center"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 580,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 0,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "YOU",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 416,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "radius": 12
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Launch our weekend sale.",
+                          "style": {
+                            "size": 18,
+                            "weight": 700,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 0,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "YOUR AI TEAM",
+                          "style": {
+                            "size": 12,
+                            "weight": 700,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 0,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "<b>✓ The Analyst</b>",
+                          "style": {
+                            "size": 16,
+                            "weight": 700,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 0,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "<b>✓ The Writer</b>",
+                          "style": {
+                            "size": 16,
+                            "weight": 700,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 0,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "<b>✓ The Web Builder</b>",
+                          "style": {
+                            "size": 16,
+                            "weight": 700,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 0,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "<b>✓ The Assistant</b>",
+                          "style": {
+                            "size": 16,
+                            "weight": 700,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IBdaP89LIt",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-2ciPdy7iJg",
+                  "box": {},
+                  "html": "<b>Same request. Very different answer.</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-izJfWA3L7k",
+                  "box": {},
+                  "html": "<b>“I need a promo post for our weekend sale.”</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 470,
+                      "box": {
+                        "color": "rgb(243, 244, 246)",
+                        "radius": 24
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 470,
+                              "box": {
+                                "color": "rgb(243, 244, 246)",
+                                "radius": 24
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "WHAT A CHATBOT GIVES YOU",
+                                  "style": {
+                                    "size": 13,
+                                    "weight": 700,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "\"Here are 5 tips for writing a great promo post...\"",
+                                  "style": {
+                                    "size": 19,
+                                    "weight": 400,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "<b>You still do the work.</b>",
+                                  "style": {
+                                    "size": 22,
+                                    "weight": 700,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 470,
+                      "box": {
+                        "color": "rgb(35, 31, 32)",
+                        "radius": 24
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 470,
+                              "box": {
+                                "color": "rgb(35, 31, 32)",
+                                "radius": 24
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "WHAT AN AI AGENT GIVES YOU",
+                                  "style": {
+                                    "size": 13,
+                                    "weight": 700,
+                                    "color": "rgb(250, 226, 59)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "✓ Post written",
+                                  "style": {
+                                    "size": 19,
+                                    "weight": 400,
+                                    "color": "rgb(255, 255, 255)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "✓ Image made",
+                                  "style": {
+                                    "size": 19,
+                                    "weight": 400,
+                                    "color": "rgb(255, 255, 255)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "✓ Scheduled for Saturday, 9am",
+                                  "style": {
+                                    "size": 19,
+                                    "weight": 400,
+                                    "color": "rgb(255, 255, 255)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "<b>The work is done.</b>",
+                                  "style": {
+                                    "size": 24,
+                                    "weight": 700,
+                                    "color": "rgb(250, 226, 59)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-UE-VO2EtUY",
+                  "box": {},
+                  "html": "One gives you advice. The other gets it done. Now imagine a few of them, working together.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "-Bw73KvIzS",
+      "box": {
+        "color": "rgb(245, 245, 245)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-wSMKhOToVQ",
+                  "box": {},
+                  "html": "<b>MEET YOUR AI TEAM</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-D6E3jvyf3l",
+                  "box": {},
+                  "html": "<b>One agent does a task. A team does the job.</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-60ogmhrMKD",
+                  "box": {},
+                  "html": "<b>You’re the boss. They do the work.</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 460,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "radius": 28
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 460,
+                              "box": {
+                                "color": "rgb(255, 255, 255)",
+                                "radius": 28
+                              },
+                              "children": [
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "The Writer",
+                                  "style": {
+                                    "size": 26,
+                                    "weight": 800,
+                                    "color": "rgb(26, 26, 26)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Posts, emails and captions, in your voice.",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(85, 85, 85)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 460,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "radius": 28
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 460,
+                              "box": {
+                                "color": "rgb(255, 255, 255)",
+                                "radius": 28
+                              },
+                              "children": [
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "The Analyst",
+                                  "style": {
+                                    "size": 26,
+                                    "weight": 800,
+                                    "color": "rgb(26, 26, 26)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Reads your numbers and tells you what changed.",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(85, 85, 85)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 460,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "radius": 28
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 460,
+                              "box": {
+                                "color": "rgb(255, 255, 255)",
+                                "radius": 28
+                              },
+                              "children": [
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "The Assistant",
+                                  "style": {
+                                    "size": 26,
+                                    "weight": 800,
+                                    "color": "rgb(26, 26, 26)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Handles the repetitive tasks, on repeat.",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(85, 85, 85)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 460,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "radius": 28
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 460,
+                              "box": {
+                                "color": "rgb(255, 255, 255)",
+                                "radius": 28
+                              },
+                              "children": [
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "The Web Builder",
+                                  "style": {
+                                    "size": 26,
+                                    "weight": 800,
+                                    "color": "rgb(26, 26, 26)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Builds pages and simple tools from a sentence.",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(85, 85, 85)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-em9y33yyij",
+                  "box": {},
+                  "html": "One instruction from you. Four jobs done. You're not replacing your team. You're adding one that never clocks out.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3Qc3WaZuNA",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-E1MrxoMJsw",
+                  "box": {},
+                  "html": "<b>WHO IT'S FOR</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-X1nLw8HDab",
+                  "box": {},
+                  "html": "<b>Built for people who've never built anything with AI.</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 350,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(35, 31, 32)",
+                        "radius": 24
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 350,
+                              "box": {
+                                "color": "rgb(255, 255, 255)",
+                                "border": true,
+                                "borderColor": "rgb(35, 31, 32)",
+                                "radius": 24
+                              },
+                              "children": [
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "The overloaded employee",
+                                  "style": {
+                                    "size": 22,
+                                    "weight": 800,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "You spend hours on reports and copy-paste work.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(102, 102, 102)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 294,
+                                      "box": {
+                                        "color": "rgb(250, 226, 59)",
+                                        "radius": 14
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "\"Turn this messy Excel into a chart my boss will understand.\"",
+                                          "style": {
+                                            "size": 15,
+                                            "weight": 600,
+                                            "color": "rgb(35, 31, 32)",
+                                            "align": "start"
+                                          }
+                                        },
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "\"Summarise this 40-page report into one slide.\"",
+                                          "style": {
+                                            "size": 15,
+                                            "weight": 600,
+                                            "color": "rgb(35, 31, 32)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 350,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(35, 31, 32)",
+                        "radius": 24
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 350,
+                              "box": {
+                                "color": "rgb(255, 255, 255)",
+                                "border": true,
+                                "borderColor": "rgb(35, 31, 32)",
+                                "radius": 24
+                              },
+                              "children": [
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "The small business owner",
+                                  "style": {
+                                    "size": 22,
+                                    "weight": 800,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "You're the marketer, admin and customer service, all at once.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(102, 102, 102)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 294,
+                                      "box": {
+                                        "color": "rgb(250, 226, 59)",
+                                        "radius": 14
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "\"Make a website for my nasi lemak stall.\"",
+                                          "style": {
+                                            "size": 15,
+                                            "weight": 600,
+                                            "color": "rgb(35, 31, 32)",
+                                            "align": "start"
+                                          }
+                                        },
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "\"Reply to everyone who asked about prices today.\"",
+                                          "style": {
+                                            "size": 15,
+                                            "weight": 600,
+                                            "color": "rgb(35, 31, 32)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 350,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(35, 31, 32)",
+                        "radius": 24
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 350,
+                              "box": {
+                                "color": "rgb(255, 255, 255)",
+                                "border": true,
+                                "borderColor": "rgb(35, 31, 32)",
+                                "radius": 24
+                              },
+                              "children": [
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "The solo founder or freelancer",
+                                  "style": {
+                                    "size": 22,
+                                    "weight": 800,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "You've got ideas, but no team and no budget to hire one.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(102, 102, 102)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 294,
+                                      "box": {
+                                        "color": "rgb(250, 226, 59)",
+                                        "radius": 14
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "\"Write 7 days of TikTok captions in my tone.\"",
+                                          "style": {
+                                            "size": 15,
+                                            "weight": 600,
+                                            "color": "rgb(35, 31, 32)",
+                                            "align": "start"
+                                          }
+                                        },
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "\"File every invoice in my inbox into the right folder.\"",
+                                          "style": {
+                                            "size": 15,
+                                            "weight": 600,
+                                            "color": "rgb(35, 31, 32)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 350,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(35, 31, 32)",
+                        "radius": 24
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 350,
+                              "box": {
+                                "color": "rgb(255, 255, 255)",
+                                "border": true,
+                                "borderColor": "rgb(35, 31, 32)",
+                                "radius": 24
+                              },
+                              "children": [
+                                {
+                                  "kind": "sub-heading",
+                                  "box": {},
+                                  "html": "The curious beginner",
+                                  "style": {
+                                    "size": 22,
+                                    "weight": 800,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "You've only used ChatGPT for emails, and keep hearing about 'AI agents'.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(102, 102, 102)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "row",
+                                  "box": {},
+                                  "cols": [
+                                    {
+                                      "kind": "col",
+                                      "width": 294,
+                                      "box": {
+                                        "color": "rgb(250, 226, 59)",
+                                        "radius": 14
+                                      },
+                                      "children": [
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "\"Make a sign-up form for my yoga class.\"",
+                                          "style": {
+                                            "size": 15,
+                                            "weight": 600,
+                                            "color": "rgb(35, 31, 32)",
+                                            "align": "start"
+                                          }
+                                        },
+                                        {
+                                          "kind": "paragraph",
+                                          "box": {},
+                                          "html": "\"Tell me which product sold worst this month, and why.\"",
+                                          "style": {
+                                            "size": 15,
+                                            "weight": 600,
+                                            "color": "rgb(35, 31, 32)",
+                                            "align": "start"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-z-uQkBGY26",
+                  "box": {},
+                  "html": "See yourself here? Your AI team is ready when you are.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-faiPX2Nxld-0",
+      "box": {},
+      "width": 760,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "box": {},
+                  "html": "Things you don't need.",
+                  "style": {
+                    "size": 52,
+                    "weight": 800,
+                    "color": "rgb(35, 31, 32)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 371,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(35, 31, 32)",
+                "radius": 22
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 371,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(35, 31, 32)",
+                        "radius": 22
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "\"I need to know how to code.\"",
+                          "style": {
+                            "size": 18,
+                            "weight": 400,
+                            "color": "rgb(138, 138, 138)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "You type in plain English.",
+                          "style": {
+                            "size": 21,
+                            "weight": 700,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 371,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(35, 31, 32)",
+                "radius": 22
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 371,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(35, 31, 32)",
+                        "radius": 22
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "\"I need to be good with tech.\"",
+                          "style": {
+                            "size": 18,
+                            "weight": 400,
+                            "color": "rgb(138, 138, 138)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "If you can send a WhatsApp, you can do this.",
+                          "style": {
+                            "size": 21,
+                            "weight": 700,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 371,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(35, 31, 32)",
+                "radius": 22
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 371,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(35, 31, 32)",
+                        "radius": 22
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "\"I need to keep up with 100 AI tools.\"",
+                          "style": {
+                            "size": 18,
+                            "weight": 400,
+                            "color": "rgb(138, 138, 138)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "We show you the few that matter.",
+                          "style": {
+                            "size": 21,
+                            "weight": 700,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 371,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(35, 31, 32)",
+                "radius": 22
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 371,
+                      "box": {
+                        "color": "rgb(255, 255, 255)",
+                        "border": true,
+                        "borderColor": "rgb(35, 31, 32)",
+                        "radius": 22
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "\"I need to understand how AI works.\"",
+                          "style": {
+                            "size": 18,
+                            "weight": 400,
+                            "color": "rgb(138, 138, 138)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "box": {},
+                          "html": "You just need to know what to ask.",
+                          "style": {
+                            "size": 21,
+                            "weight": 700,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 497,
+              "box": {
+                "color": "rgb(35, 31, 32)",
+                "radius": 40
+              },
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "box": {},
+                  "html": "What you do need: a laptop, Wi-Fi and Zoom.",
+                  "style": {
+                    "size": 19,
+                    "weight": 700,
+                    "color": "rgb(250, 226, 59)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-wcQsfuCdk5-0",
+      "box": {},
+      "width": 290,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 290,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b3d8277ba0de57c105d3.png",
+                  "alt": "Dr. Lau Cher Han",
+                  "width": 290,
+                  "height": 290,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 640,
+              "box": {
+                "color": "rgb(250, 226, 59)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 640,
+                      "box": {
+                        "color": "rgb(250, 226, 59)"
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 175,
+                              "box": {
+                                "color": "rgb(250, 226, 59)",
+                                "radius": 40
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "YOUR TRAINER",
+                                  "style": {
+                                    "size": 14,
+                                    "weight": 700,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "Dr. Lau Cher Han",
+                          "style": {
+                            "size": 42,
+                            "weight": 800,
+                            "color": "rgb(35, 31, 32)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "Founder &amp; CEO, LEAD and AI365 · AI Engineer &amp; Chief Data Scientist",
+                          "style": {
+                            "size": 17,
+                            "weight": 600,
+                            "color": "rgb(85, 85, 85)",
+                            "align": "start"
+                          }
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 640,
+                              "box": {
+                                "color": "rgb(243, 244, 246)",
+                                "radius": 24
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "Dr. Lau Cher Han, Ph.D in Machine Learning from Queensland University of Technology, Australia, is an AI engineer and chief data scientist who helps organisations across Southeast Asia turn advanced AI capabilities into real-world business results.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "He founded LEAD in 2015 to bridge academia and industry through hands-on AI training, from public programmes to bespoke in-house capability building. LEAD has since trained over 19,000 professionals and worked with more than 720 organisations across the region, equipping teams to build and deploy AI systems in real business settings.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "He leads the development of AI solutions that help organisations become AI-native through consulting, product design, and implementation. In 2026, he founded AI365, a platform bringing practical AI knowledge to everyday professionals through multimedia content, live sessions, and the AI365 Hub, a dedicated innovation space in Kuala Lumpur.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(35, 31, 32)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-wcQsfuCdk5-1",
+      "box": {},
+      "width": 309,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 309,
+              "box": {
+                "color": "rgb(35, 31, 32)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 309,
+                      "box": {
+                        "color": "rgb(35, 31, 32)",
+                        "radius": 20
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "professionals trained",
+                          "style": {
+                            "size": 32,
+                            "weight": 800,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "center"
+                          }
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "<b>19,000+</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 800,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 309,
+              "box": {
+                "color": "rgb(35, 31, 32)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 309,
+                      "box": {
+                        "color": "rgb(35, 31, 32)",
+                        "radius": 20
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "organisations",
+                          "style": {
+                            "size": 32,
+                            "weight": 800,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "center"
+                          }
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "<b>720+</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 800,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 309,
+              "box": {
+                "color": "rgb(35, 31, 32)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 309,
+                      "box": {
+                        "color": "rgb(35, 31, 32)",
+                        "radius": 20
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "teaching AI",
+                          "style": {
+                            "size": 32,
+                            "weight": 800,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "center"
+                          }
+                        },
+                        {
+                          "kind": "heading",
+                          "box": {},
+                          "html": "<b>11 years</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 800,
+                            "color": "rgb(250, 226, 59)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hPoNhXBHMF",
+      "box": {
+        "color": "rgb(248, 250, 252)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "custom-code",
+                  "id": "custom-code-ibliACeMAf",
+                  "box": {},
+                  "text": "ADMIT ONE\nAI Agents Online Workshop\nRM228\n+ 8% SST\nTue, 20 Oct 2026 · 8:00–10:00pm (MYT)\nLive on Zoom · English",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "button",
+                  "id": "button-EwrikukFZI",
+                  "box": {
+                    "color": "rgb(251, 227, 59)"
+                  },
+                  "text": "Sign up now",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(35, 31, 32)",
+                  "size": 18,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "HDGpKk_pEU",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-JIRhhlD9O9",
+                  "box": {},
+                  "html": "<b>Quick questions.</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "faq",
+                  "id": "faq-T0nvyvT3eV",
+                  "box": {},
+                  "items": [
+                    [
+                      "I'm a total beginner. Is that OK?",
+                      "Perfect. That's exactly who this is for."
+                    ],
+                    ["Do I need to code?", "No. You type in plain English."],
+                    [
+                      "What's an \"AI team\"?",
+                      "A few AI agents, each with its own job, passing work to each other. You stay the boss and review everything."
+                    ],
+                    [
+                      "What do I need to prepare?",
+                      "A laptop, a stable internet connection and Zoom installed. No experience needed."
+                    ],
+                    [
+                      "Can I join on my phone?",
+                      "It's fine for watching. You'll need a laptop to build along."
+                    ],
+                    ["What language is it in?", "English."]
+                  ],
+                  "text": "I'm a total beginner. Is that OK?\n\nPerfect. That's exactly who this is for.\n\nDo I need to code?\n\nNo. You type in plain English.\n\nWhat's an \"AI team\"?\n\nA few AI agents, each with its own job, passing work to each other. You stay the boss and review everything.\n\nWhat do I need to prepare?\n\nA laptop, a stable internet connection and Zoom installed. No experience needed.\n\nCan I join on my phone?\n\nIt's fine for watching. You'll need a laptop to build along.\n\nWhat language is it in?\n\nEnglish."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NaSRhuBxRM",
+      "box": {
+        "color": "rgb(0, 0, 0)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-4Qkz9Lt1AW",
+                  "box": {},
+                  "html": "<b>Your AI team is still waiting.</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-q5KQRae76U",
+                  "box": {},
+                  "html": "Give your first instruction on 20 Oct. Two hours. One sentence. Real results.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-riGn6aJuCB",
+                  "box": {
+                    "color": "rgb(251, 227, 59)"
+                  },
+                  "text": "Save my seat · RM228",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(35, 31, 32)",
+                  "size": 18,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "custom-code",
+                  "id": "custom-code-TaXqGPJjMn",
+                  "box": {},
+                  "text": "© 2015–2026 UCAN Technologies Sdn Bhd · LEAD Technology Academy · WhatsApp +6017 376 7946",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
