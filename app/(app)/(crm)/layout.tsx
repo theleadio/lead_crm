@@ -9,6 +9,7 @@ import { attentionCount, COUNTED } from "@/lib/sales/home/attention";
 import { TopNav } from "./top-nav";
 import { UserMenu } from "./user-menu";
 import { Sidebar } from "./sidebar";
+import { MobileMenu } from "./mobile-menu";
 import { SIDEBAR_COLLAPSED, SIDEBAR_COOKIE } from "./sidebar-state";
 
 const roleLabel = (role: string) => {
@@ -54,12 +55,24 @@ export default async function CrmLayout({
     }))
     .filter((g) => g.items.length > 0);
 
+  const mobileSections = [
+    { name: "Main", items: of("Main") },
+    ...topGroups,
+    { name: "Account", items: of("Account") },
+  ].filter((s) => s.items.length > 0);
+
   return (
     <div className="bg-surface flex min-h-screen gap-4 p-4">
-      <Sidebar items={of("Main")} initialCollapsed={sidebarCollapsed} />
+      {/* Below md the drawer in the top bar replaces the sidebar rail. */}
+      <div className="max-md:hidden">
+        <Sidebar items={of("Main")} initialCollapsed={sidebarCollapsed} />
+      </div>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <header className="border-line bg-surface-raised flex items-center justify-between gap-4 rounded-full border py-2.5 pr-2.5 pl-3.5">
-          <TopNav groups={topGroups} />
+          <MobileMenu sections={mobileSections} />
+          <div className="max-md:hidden">
+            <TopNav groups={topGroups} />
+          </div>
           <form
             action="/people"
             method="get"
