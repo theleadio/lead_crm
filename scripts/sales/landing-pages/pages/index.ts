@@ -1,3 +1,4 @@
+import { withCapture } from "../from-capture.ts";
 import type { FunnelSpec } from "../kit.ts";
 import { spec as agenticEn } from "./ai-agentic-automation-en.ts";
 import { spec as fullStackCn } from "./ai-full-stack-cn.ts";
@@ -8,4 +9,4 @@ export const SPECS: FunnelSpec[] = [
   fullStackCn,
   // The hand-built CN full-stack page replaces the generated one of the same slug.
   ...GENERATED.filter((s) => s.slug !== fullStackCn.slug),
-];
+].map(withCapture);

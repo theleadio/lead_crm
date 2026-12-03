@@ -1,0 +1,2535 @@
+{
+  "url": "https://ai.thelead.io/en/courses/ai-for-data-science",
+  "capturedAt": "2026-12-03T03:37:08.643Z",
+  "title": "AI for Data Science Certification | LEAD",
+  "description": "Join our practical AI for Data Science certification course designed for non-technical professionals. Upskill with expert-led training in Malaysia. Limited seats!",
+  "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a17f9518c6ee94929adb8d4.jpg",
+  "font": "\"Times New Roman\"",
+  "sections": [
+    {
+      "id": "RFIPP1bGYa",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1140,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "nav-menu",
+                          "id": "nav-menu-1j6DVDFQWI",
+                          "box": {},
+                          "items": [
+                            ["TOPICS", "#section-2fZWOrCWRs"],
+                            ["COURSE DETAILS", "#section-PA-iAUehOS"],
+                            ["TRAINERS", "#section-eOsjXyfT1A"],
+                            ["FAQs", "#section-rXs8UCmn6B"]
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "image",
+                  "id": "image-e5cMFUi0is",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a8eb2622bdf2bc089517bd3.png",
+                  "alt": "",
+                  "width": 1150,
+                  "height": 647,
+                  "link": ""
+                },
+                {
+                  "kind": "image",
+                  "id": "image-gnNlnb1p-j",
+                  "device": "mobile",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a8eb26399f61782409020df.png",
+                  "alt": "",
+                  "width": 0,
+                  "height": 0,
+                  "link": ""
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-PzQHsRDMWh",
+                  "box": {},
+                  "html": "<b>Master AI for Data Science:</b><br><b>From Business Questions to Predictive Decisions in 2 Days.</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-8OObpZ_7Cf",
+                  "box": {},
+                  "html": "14-15 Oct | 9AM - 5PM | AI365 Hub, Oval Damansara (In-person)",
+                  "style": {
+                    "size": 20,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-XQA-KiHatT",
+                  "box": {},
+                  "html": "A hands-on certification course for non-technical professionals — no coding required. Use Gemini 3, Claude Code, and KNIME to interrogate data, build predictive models, and present real business insights.",
+                  "style": {
+                    "size": 20,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-ONXJau-BSs",
+                  "box": {
+                    "color": "rgb(251, 227, 59)"
+                  },
+                  "text": "Reserve yout seats!",
+                  "sub": "Express Checkout 🚀",
+                  "href": "",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(0, 0, 0)",
+                  "size": 20,
+                  "align": "center"
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-hLEOOR07_y",
+                  "box": {},
+                  "html": "Secure Your Spot – Limited Seats Available",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d0VUmKqNwQ",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "radius": 20
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1136,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "heading",
+                          "id": "heading-t7r9Zh3RGe",
+                          "box": {},
+                          "html": "<b>Who Should Attend?</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 600,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 580,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-saoZdOW28G",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fefe63054a6c3d904f7517.png",
+                          "alt": "",
+                          "width": 440,
+                          "height": 587,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 556,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-XNfRZBi9q5",
+                                  "box": {},
+                                  "html": "<b>Business Managers &amp; Team Leaders</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-oGql93m22G",
+                                  "box": {},
+                                  "html": "<b>Making data-informed decisions but relying on gut feel because the data is too complex or hard to interpret.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-RfZbHMYIKP",
+                                  "box": {},
+                                  "html": "<b>Marketing, Sales, Operations, HR &amp; Finance Professionals</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-04cR0U-q5G",
+                                  "box": {},
+                                  "html": "<b>Working with business data daily but stuck in spreadsheets — ready to do more with AI-powered tools.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-spuGusjEM3",
+                                  "box": {},
+                                  "html": "<b>Analysts &amp; Consultants</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-iMYkkF6Nlw",
+                                  "box": {},
+                                  "html": "<b>Currently using Excel or basic dashboards and want to move into predictive modelling and AI-assisted analysis.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-qpkkbLijK8",
+                                  "box": {},
+                                  "html": "<b>Anyone Curious About AI &amp; Data Science</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-RuzCK5pxLT",
+                                  "box": {},
+                                  "html": "<b>Interested in data science but intimidated by code — this course is built specifically for you. No programming background required.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-_yG9N2BUuj",
+                  "box": {},
+                  "html": "<b>Practical Hands-on Projects</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-Xf6adcI3Ph",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69ff4b8754bc6e60ff015a58.jpg",
+                  "alt": "",
+                  "width": 150,
+                  "height": 150,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-6JeN3tphwL",
+                  "box": {},
+                  "html": "<b><b>Customer Churn Prediction Model</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-URXrYUCbt3",
+                  "box": {},
+                  "html": "Build a no-code classification model in KNIME that predicts which customers are likely to leave — using real business data. Learn to read model performance metrics and translate results into actionable retention strategies.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-dQ7hVr9pCc",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69ff4b877285562721f20877.jpg",
+                  "alt": "",
+                  "width": 150,
+                  "height": 150,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-K0VNcSlCEv",
+                  "box": {},
+                  "html": "<b><b>AI-Assisted Data Interrogation</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-nEUipEpR1R",
+                  "box": {},
+                  "html": "Use Gemini 3 and Claude Code to have plain-English conversations with a real business dataset — surfacing anomalies, trends, and insights that would take hours to find manually. Learn to verify AI outputs critically and avoid hallucinations.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-egawiekSby",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69ff4b8754bc6e60ff015a57.jpg",
+                  "alt": "",
+                  "width": 150,
+                  "height": 150,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-PKJ4S2CBZC",
+                  "box": {},
+                  "html": "<b><b>Capstone — End-to-End Data-to-Decision Project</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-3rCpqqR7bV",
+                  "box": {},
+                  "html": "Work in small teams to tackle a realistic business scenario from start to finish: frame the business question, explore the data with AI, build a predictive model in KNIME, extract insights, and present a one-slide executive summary to the room.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2fZWOrCWRs",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-r0vLn98UpM",
+                  "box": {},
+                  "html": "<b>TOPICS COVERED</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 387,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 357,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-1QkWOcWyfR",
+                          "box": {},
+                          "html": "<b><b>Day 1 - From Business Question to Clean Data</b></b>",
+                          "style": {
+                            "size": 18,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-iXSCFkN-gZ",
+                          "box": {},
+                          "items": [
+                            "Framing business problems as testable, AI-ready data questions",
+                            "Conversational data exploration using Gemini 3 and Claude Code",
+                            "Profiling, summarising, and surfacing anomalies in real datasets",
+                            "Reading AI outputs critically — verifying results and avoiding hallucinations",
+                            "Introduction to KNIME — nodes, ports, and the visual workflow concept",
+                            "Importing CSV and Excel data into KNIME",
+                            "Data preparation: filtering, joining, grouping, handling missing values, and creating calculated columns",
+                            "Hands-on: Interrogate a real business dataset and prepare a clean customer dataset end-to-end"
+                          ],
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 387,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-QCbUCoGWmd",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fef60ca7b9e0385a214eef.png",
+                  "alt": "",
+                  "width": 357,
+                  "height": 634,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 387,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 187, 0)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 357,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-hHLXJZr1yG",
+                          "box": {},
+                          "html": "<b><b>Day 2 - From Data to Prediction to Presentation</b></b>",
+                          "style": {
+                            "size": 18,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-8TcV1SFEcE",
+                          "box": {},
+                          "items": [
+                            "Classification vs. regression explained in plain language",
+                            "Building a customer churn or sales-forecast model in KNIME — no code required",
+                            "Reading and interpreting model performance metrics",
+                            "Using Gemini 3 and Claude Code to design KNIME workflows and improve models",
+                            "Explaining model results in business language",
+                            "Capstone: End-to-end group project",
+                            "Group presentations with peer and instructor Q&amp;A"
+                          ],
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "radius": 25
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(214, 188, 250)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-53fU4oWKee",
+                  "box": {},
+                  "html": "<b>What You Will Learn</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-pCytt8HMVI",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fef965054a6c3d904ee625.jpg",
+                                  "alt": "",
+                                  "width": 133,
+                                  "height": 133,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-XsCv_FGr1t",
+                                  "box": {},
+                                  "html": "<b>Think Like a Data Detective</b><br>Frame any business problem as a testable, AI-ready data question — turning vague concerns into structured, answerable hypotheses.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-GSGIvXvOkU",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fef965a3dd25aa2ac400f5.jpg",
+                                  "alt": "",
+                                  "width": 133,
+                                  "height": 133,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-ktI6CvNBMw",
+                                  "box": {},
+                                  "html": "<b>Interrogate Data with AI</b><br>Use Gemini 3 and Claude Code to have plain-English conversations with your datasets — profiling, summarising, and surfacing insights without writing a single line of code.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-Z8hcRpYMqX",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fef965a7b9e0385a21a7ad.jpg",
+                                  "alt": "",
+                                  "width": 133,
+                                  "height": 133,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-OxwejL6JL0",
+                                  "box": {},
+                                  "html": "<b>Read AI Outputs Critically</b><br>Know when to trust AI-generated insights and when to verify — building the judgment to avoid costly hallucinations and misinterpretations.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-GfbaxmTPBz",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fef965a3dd25aa2ac400f6.jpg",
+                                  "alt": "",
+                                  "width": 133,
+                                  "height": 133,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-jLFEgXeUL6",
+                                  "box": {},
+                                  "html": "<b>Prepare and Clean Business Data</b><br>Use KNIME's visual workflow to filter, join, aggregate, and transform messy real-world data into a clean, analysis-ready dataset.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-YMZpnipEFL",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fef965054a6c3d904ee626.jpg",
+                                  "alt": "",
+                                  "width": 133,
+                                  "height": 133,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-pNfSd1Dt3T",
+                                  "box": {},
+                                  "html": "<b>Build No-Code Predictive Models</b><br>Construct classification and regression models in KNIME — forecasting sales, predicting churn, and evaluating model performance — all without writing code.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-KoSZ7yYfAO",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fef965bc1f77cc3524a3b4.jpg",
+                                  "alt": "",
+                                  "width": 133,
+                                  "height": 133,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-gPml2cAs0Q",
+                                  "box": {},
+                                  "html": "<b>Combine AI and KNIME Together</b><br>Use Gemini 3 and Claude Code to design and improve your KNIME workflows — letting AI guide your modelling decisions and suggest feature improvements in real time.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-Sj7u_xhRn6",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fefd73054a6c3d904f5904.jpg",
+                                  "alt": "",
+                                  "width": 133,
+                                  "height": 133,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-b3nDT7P5jr",
+                                  "box": {},
+                                  "html": "<b>Translate Models into Business Recommendations</b><br>Interpret model results and communicate findings in business language — turning numbers into decisions that stakeholders can act on immediately.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-I2mlrkaYZ5",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69fefd777285562721e6bc6b.jpg",
+                                  "alt": "",
+                                  "width": 133,
+                                  "height": 133,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-GCF9k--dye",
+                                  "box": {},
+                                  "html": "<b>Present a Complete Data-to-Decision Project</b><br>Deliver a structured, end-to-end group presentation covering business question, data approach, model results, and recommendations — just like a real data project.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PA-iAUehOS",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6981c84c0e14662876f698e8.svg",
+            "color": ""
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-VdjJ524xFj",
+                  "box": {},
+                  "html": "<b>COURSE DETAILS</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "custom-code",
+                  "id": "custom-code-vWN1qQzYbB",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-hfIkphh6Xo",
+                  "box": {},
+                  "html": "<b>KEY TECHNOLOGIES</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 380,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-eCLDUkFJvt",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3bc96bfc81ffd41e0d03a.png",
+                          "alt": "",
+                          "width": 340,
+                          "height": 100,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 380,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image--xQtOG3rHy",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce5d866c8fc9a01d9b766.png",
+                          "alt": "",
+                          "width": 340,
+                          "height": 100,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 380,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-ldG0D5EwqH",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69f8d85a7167fd9a3545df29.png",
+                          "alt": "",
+                          "width": 340,
+                          "height": 100,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-PAKpUMBoF_",
+                  "box": {},
+                  "html": "<b>COURSE FEE</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-yqJ6a2tWhW",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-slJkqqxqNP",
+                  "box": {},
+                  "html": "<b><b>Self-Funded</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-OLHhj-l9i8",
+                  "box": {},
+                  "html": "Kickstart your AI for Data Science journey",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-g8ZqsQLnZf",
+                  "box": {
+                    "color": "rgb(203, 213, 224)"
+                  },
+                  "html": "<b><b>RM 3,200</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-8SFgXVrz4Z",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(32, 23, 72)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-U3q2yoTnTQ",
+                  "box": {},
+                  "items": ["2 full days of in-person intensive training"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-9KEFwO2WLj",
+                  "box": {},
+                  "items": [
+                    "Complete programme materials, tools and templates"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-O-ru1TNLp7",
+                  "box": {},
+                  "items": ["Certificate of Completion"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-pXS_nc2rLA",
+                  "box": {},
+                  "items": ["3-month post-training WhatsApp group support"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-YbMzHzb7-D",
+                  "box": {},
+                  "items": ["Refresher class access"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-rgmi9RkqMb",
+                  "box": {},
+                  "text": "Sign Up Now",
+                  "sub": "",
+                  "href": "",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-r9djB3BLwX",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading--zvuX4V-VT",
+                  "box": {},
+                  "html": "<b><b>HRDC-Claimable</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-L2WwwIXi9w",
+                  "box": {},
+                  "html": "Upskill with your company's HRDC grant",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-ybcj6jz-Mx",
+                  "box": {
+                    "color": "rgb(255, 201, 81)"
+                  },
+                  "html": "<b><b>RM 3,500</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-3CrJrz7us9",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-MXEMDix3-i",
+                  "box": {},
+                  "items": ["2 full days of in-person intensive training"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-_isfPBxMIf",
+                  "box": {},
+                  "items": [
+                    "Complete programme materials, tools and templates"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-I-j9TjGEjS",
+                  "box": {},
+                  "items": ["Certificate of Completion"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-o22DMKcOeQ",
+                  "box": {},
+                  "items": ["3-month post-training WhatsApp group support"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-mjIG2Wlf-O",
+                  "box": {},
+                  "items": ["Refresher class access"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-I8JlW6twnT",
+                  "box": {},
+                  "text": "Fill Up Form",
+                  "sub": "",
+                  "href": "#form-LrfK3140_3",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-c98MT5r9xc",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-7U--C2y6S-",
+                  "box": {},
+                  "html": "<b><b>Certification + Coaching</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-GU9FR2N4e9",
+                  "box": {},
+                  "html": "Accelerate with personalised mentorship",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-R6A2mSio6t",
+                  "box": {
+                    "color": "rgb(214, 188, 250)"
+                  },
+                  "html": "<b><b>RM 9,250</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-P8o2FU9IA-",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-YdKIEFdVky",
+                  "box": {},
+                  "items": ["Everything in the Certification"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-GSuwBgHnmK",
+                  "box": {},
+                  "items": ["Personalised career &amp; AI skills roadmap"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList--7ZeAlMnEC",
+                  "box": {},
+                  "items": [
+                    "4 x 30-min personal coaching sessions with Dr. Lau or Edmund"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-l46PLGuXiD",
+                  "box": {},
+                  "items": [
+                    "1-year ongoing guidance for real-world implementation"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-szqd4Md9Rd",
+                  "box": {},
+                  "text": "Email Us",
+                  "sub": "",
+                  "href": "mailto:support@thelead.io?subject=AI for Data Science Certification&body=Hi%20LEAD",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-5U0-gJIkYW",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69821a4d6860b83311250520.png",
+                  "alt": "",
+                  "width": 250,
+                  "height": 100,
+                  "link": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "IqFYPJY2dC",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-Oyx5CNAIiD",
+                  "box": {},
+                  "html": "<b>Frequently Asked Questions (FAQs)</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "faq",
+                  "id": "faq-RHDMkIZPC4",
+                  "box": {},
+                  "items": [
+                    [
+                      "Is this course suitable for beginners?",
+                      "Yes. This course is designed for business professionals from all backgrounds. You don't need to have any programming experience, we will guide you step-by-step from basics concepts to advanced techniques to build agents and AI automation workflows."
+                    ],
+                    [
+                      "Is there any prerequisite?",
+                      "No coding or technical background required. The only prerequisites are a working Gemini account (free tier is fine), a Claude account with Claude Code access, and a laptop with admin rights to install KNIME — all free tools."
+                    ],
+                    [
+                      "What are the hardware requirements?",
+                      "A laptop that can connects to the Internet is sufficient. Please contact us to for the list of websites to whitelist, if you are using a company laptop."
+                    ]
+                  ],
+                  "text": "Is this course suitable for beginners?\n\nYes. This course is designed for business professionals from all backgrounds. You don't need to have any programming experience, we will guide you step-by-step from basics concepts to advanced techniques to build agents and AI automation workflows.\n\nIs there any prerequisite?\n\nNo coding or technical background required. The only prerequisites are a working Gemini account (free tier is fine), a Claude account with Claude Code access, and a laptop with admin rights to install KNIME — all free tools.\n\nWhat are the hardware requirements?\n\nA laptop that can connects to the Internet is sufficient. Please contact us to for the list of websites to whitelist, if you are using a company laptop."
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "faq",
+                  "id": "faq-7C0ubSAAsq",
+                  "box": {},
+                  "items": [
+                    [
+                      "Is this course HRDC claimable?",
+                      "Yes, this programme is 100% HRDC-claimable for all eligible Malaysian companies. We will provide all the necessary documents. For more HRDC enquiries, feel free to WhatsApp us: <a href=\"https://wa.me/60182777989?text=Hi%20LEAD%20team%2C%20I%E2%80%99m%20interested%20in%20your%20AI%20Automation%20programme%20and%20would%20like%20to%20ask%20about%20HRDC-claimable%20details%20and%20the%20application%20process.%20Could%20you%20share%20the%20requirements%2C%20steps%2C%20and%20any%20deadlines%20I%20should%20know%20about%3F\"><u>+6018-2777 989</u></a>"
+                    ],
+                    [
+                      "Will there be a certificate?",
+                      "Yes, and the evaluation is your participation during class and your contributions during the final group presentations."
+                    ],
+                    [
+                      "Will I have projects in my portfolio?",
+                      "Absolutely. You will leave with a completed end-to-end data-to-decision project — including AI-assisted data exploration, a predictive model built in KNIME, and a group presentation deck — ready to showcase to employers and stakeholders."
+                    ]
+                  ],
+                  "text": "Is this course HRDC claimable?\n\nYes, this programme is 100% HRDC-claimable for all eligible Malaysian companies. We will provide all the necessary documents. For more HRDC enquiries, feel free to WhatsApp us: +6018-2777 989\n\nWill there be a certificate?\n\nYes, and the evaluation is your participation during class and your contributions during the final group presentations.\n\nWill I have projects in my portfolio?\n\nAbsolutely. You will leave with a completed end-to-end data-to-decision project — including AI-assisted data exploration, a predictive model built in KNIME, and a group presentation deck — ready to showcase to employers and stakeholders."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eOsjXyfT1A",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-PiV7bgqjFa",
+                  "box": {},
+                  "html": "<b>YOUR EXPERT TRAINERS</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(214, 188, 250)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-87z2O9y3NX",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b3d8277ba0de57c105d3.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-zvEuoNMXy-",
+                  "box": {},
+                  "html": "<b><b>Dr. Lau Cher Han</b></b><br>This AI for Data Science certification is designed and led by Dr. Lau, AI engineer, chief data scientist and founder of LEAD.<br><br>Dr. Lau is a highly sought-after trainer in AI, data science and emerging technology, with a strong track record of training leaders and individuals from OCBC Bank, TNB, Intel, IBM, Dell, PLUS, Shell and F&amp;N.<br><br>In 2025 alone, he trained over 1,200+ professionals across more than 200 organisations, helping them adopt AI technologies and implement real-world automation solutions.<br><br>Find out more about Dr. Lau Cher Han on:",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-91siR-HZRF",
+                  "box": {},
+                  "text": "LinkedIn\nFacebook",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg",
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/facebook-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/drhanlau/"],
+                    ["Facebook", "https://www.facebook.com/drhanlau"]
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 201, 81)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-udNQI8Ceyv",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b562bfc81f5e38dffbf9.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-jhE_KLydR1",
+                  "box": {},
+                  "html": "<b><b>Edmund Hee</b></b><br>Edmund is a CTO and data scientist with extensive experience at AirAsia and multiple tech startups.<br><br>At LEAD, he designs and delivers hands-on programmes in Data Science 360, AI Engineering, AI Automation, and AI Analytics Certification, co-trained with Dr. Lau.<br><br>With a strong blend of corporate and startup exposure, Edmund brings practical, real-world insights into every session. He has trained teams from organizations such as JPAN Sabah, MaGIC, Hitachi, and UTHM.<br><br>Find out more about Edmund on:",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-pq1Z3C9XUd",
+                  "box": {},
+                  "text": "LinkedIn",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/edmundhee/"]
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rXs8UCmn6B",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image-slider",
+                  "id": "image-slider-Rw89aBRI-s",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846d01b71315ed520d3020.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846c62b39b2fad7f8bea20.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846c627998683b3c97420a.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846d017998683b3c97f6a3.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846c62fcf70e5609595027.jpg"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-ceyNo5GHru",
+                  "box": {},
+                  "html": "<b>About LEAD</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-XXSdeE1MH_",
+                  "box": {},
+                  "html": "<b>LEAD</b> was founded in 2015 by <b>Dr. Lau Cher Han</b> with a simple mission: to bridge the gap between education and industry, ensuring that learning goes beyond theory and can be meaningfully applied in real-world situations.<br><br>Eleven years on, LEAD has grown into one of Malaysia's most practice-oriented technology academies, specialising in professional training across areas such as <b>Artificial Intelligence</b>, <b>Data Science</b>, <b>Automation</b>, and <b>Vibe Coding</b>.<br><br>Guided by the philosophy of \"practical application over empty theory,\" Dr. Lau and his team have developed a hands-on learning approach that places real implementation at the centre of the learning experience. The goal is to help individuals and organisations stay ahead and evolve confidently in an AI-driven world.<br><br>To date, more than 19,000 individuals have been trained, and over 720 corporate clients have been served. Across its online and in-person programmes, LEAD works with professionals, IT specialists, business leaders, and government agencies — continuously empowering digital transformation across industries in Malaysia.",
+                  "style": {
+                    "size": 16,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "justify"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(255, 255, 255)",
+            "border": true,
+            "borderColor": "rgb(0, 0, 0)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 323,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-STeIjn2rfI",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "11 yrs\nFounded 2015",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 97,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-qAs63GmZdp",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 341,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-MJoUJ5udgN",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "18,774+\nStudents Collectively",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 96,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-kYO8tgS8Yh",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 313,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-sYfwE1StEy",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "711+\nClients Across the Region",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EF-UNmgq0k",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-l-_EfhDozQ",
+                  "box": {},
+                  "html": "<b>TRUSTED BY INDUSTRY LEADERS</b>",
+                  "style": {
+                    "size": 30,
+                    "weight": 600,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "logo-showcase",
+                  "id": "logo-showcase-l89W_3YqIK",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d27f5b44055.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d7ce2b44054.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701feef54850799.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec83a50cec2a.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c779f13f7a716.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d6803b44050.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe3614850795.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e74fe63b936.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e71ad63b93a.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6eceb563b93c.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe66e1850794.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d1719b44052.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6eb91263b93b.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8dc888b44058.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e839463b935.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c77429df7a714.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ecdd820cec29.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec83ab0cec2f.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec784c0cec30.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec1a360cec2e.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec2e950cec2b.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ef88f63b939.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d29c1b44053.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701feb048850796.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe02f0850798.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ebf9863b934.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c7770d3f7a715.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8dfd6ab44057.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d7601b44056.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec92200cec2d.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe58fc850797.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ebb5263b937.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8deae1b44051.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ecd68b0cec2c.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d8b15b4404f.png"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "WIafXR2bKH",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(251, 227, 59)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "divider",
+                  "id": "divider-TYPq1I2OaY",
+                  "device": "desktop",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "form",
+                  "id": "form-LrfK3140_3",
+                  "box": {},
+                  "labels": [
+                    "Payment Methods *",
+                    "自费",
+                    "HRDC 津贴",
+                    "Full Name *",
+                    "Email Address *",
+                    "Phone Number *",
+                    "Please provide company name (Full name based on SSM for HRDC purpose)",
+                    "Company Address",
+                    "How many pax would you like to sign up?",
+                    "I'd like to have in-house training for my company (min.20pax)",
+                    "Course Selection"
+                  ],
+                  "button": "Submit",
+                  "iframe": "",
+                  "title": "AI for Data Science Interest Form"
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-DS47UaycPE",
+                  "device": "desktop",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-Vh0eVEsmfE",
+                  "box": {},
+                  "html": "<b><b>Master AI for Data Science: From Business Questions to Predictive Decisions in 2 Days.</b></b><br>No coding required. Using Gemini 3, Claude Code, and KNIME, you'll learn to interrogate data with AI, build predictive models, and present real business insights — all in just 2 hands-on days.<br><br>Instead of just \"learning about data\", you'll:<br>Frame business problems as testable, AI-ready data questions<br><br>Use Gemini 3 and Claude Code to interrogate real datasets through plain-English conversations<br><br>Build no-code predictive models in KNIME to forecast sales and predict customer behaviour<br><br>Present a complete data-to-decision project to stakeholders — just like a real data scientist<br><br>By the end, you won't just have theory. You'll walk away with a working capstone project, a curated AI prompt library, and the confidence to apply data science in your organisation — starting the very next day.",
+                  "style": {
+                    "size": 32,
+                    "weight": 700,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-CnAvSbQHoy",
+                  "device": "desktop",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hO_iOUhB0G",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 305,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-gOF9Gtmn-_",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/3bebc411-90cf-4b17-bd2b-74a3ba864993.png",
+                  "alt": "",
+                  "width": 180,
+                  "height": 101,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 300,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-Hw8bv4dZDC",
+                  "box": {},
+                  "html": "<b>Course Navigation</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-xDIKLp-QcE",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-BlhUNHws7r",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-agentic-automation-certification\">AI Agentic Automation</a><br><a href=\"https://ai.thelead.io/en/courses/ai-full-stack-building-certification\">AI Full-Stack Building</a><br><a href=\"https://ai.thelead.io/en/courses/ai-for-data-science\">AI For Data Science</a><br><a href=\"https://ai.thelead.io/en/courses/professional-ai-engineering-certification\">Professional AI Engineering</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 280,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-_fePJaPiUi",
+                  "box": {},
+                  "html": "<b>Social Media Channels</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-NKsBVONp0r",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 195,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-W9Wyf4sQ1a",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-1htXbqV_ym",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-YTGMO81Vxe",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-Yci90fSlyh",
+                          "box": {},
+                          "height": 25
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 275,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-Lvioz7W9vB",
+                  "box": {},
+                  "html": "<b>Contact Us</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-ETTAjt_NGj",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-UoMuCJurI8",
+                  "box": {},
+                  "html": "<a href=\"mailto:hi@thelead.io\">hi@thelead.io</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-DQXqWYV-dI",
+                  "box": {},
+                  "html": "<a href=\"https://wa.me/60173767946\">+6017 376 7946</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-Mz9P4EpdZQ",
+                  "box": {},
+                  "html": "Copyright © 2015 - 2026.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-gcj7nQ5dnG",
+                  "box": {},
+                  "html": "UCAN Technologies Sdn Bhd (1207802-V).",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-THacIV63RQ",
+                  "box": {},
+                  "html": "All Rights Reserved.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "right"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
