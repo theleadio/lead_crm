@@ -1,0 +1,1494 @@
+{
+  "url": "https://ai.thelead.io/cn/workshop/vibe-coding-mastery-jb",
+  "capturedAt": "2026-12-03T03:36:38.588Z",
+  "title": "2026年 10月 23日 (五) | 9:00 AM - 5:00 PM | Crescendo 国际学院 (新山站)",
+  "description": "一天实战课，教你使用市面上最强大的氛围编程（Vibe Coding）工具，快速制作原型、上线并部署 AI 产品。专为想亲手打造、而不只是旁观的创办人、管理者与专业人士设计。",
+  "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6ac9f390bd6bb710ca2613da.jpg",
+  "font": "\"Times New Roman\"",
+  "sections": [
+    {
+      "id": "8HmFKwScL_",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1150,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "nav-menu",
+                          "id": "nav-menu-LVP_QjK_LB",
+                          "box": {},
+                          "items": [
+                            ["主题", "#heading-QnaYj6MBco"],
+                            ["课程详情", "#section-znI0GXSCr2"],
+                            ["导师", "#section--Z3uOi7wkB"],
+                            ["关于 LEAD 科技学院", "#section-rXs8UCmn6B"]
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "image",
+                  "id": "image-fdak1ZtBl4",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6abdfec12cc4aa198bb4595d.png",
+                  "alt": "",
+                  "width": 1150,
+                  "height": 648,
+                  "link": ""
+                },
+                {
+                  "kind": "image",
+                  "id": "image-Q9B3J1_7kC",
+                  "device": "mobile",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6abdfec1612cffc49a1aac24.png",
+                  "alt": "",
+                  "width": 0,
+                  "height": 0,
+                  "link": ""
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-gP4EartYxX",
+                  "box": {},
+                  "html": "<b><b>零编程基础，也能亲手打造真正能用的 AI 应用</b></b>",
+                  "style": {
+                    "size": 36,
+                    "weight": 900,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-hZh8hOuG5_",
+                  "box": {},
+                  "html": "一天实战课，教你使用市面上最强大的氛围编程（Vibe Coding）工具，快速制作原型、上线并部署 AI 产品。专为想亲手打造、而不只是旁观的创办人、管理者与专业人士设计。",
+                  "style": {
+                    "size": 20,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-sS9EHN7Rcj",
+                  "box": {},
+                  "html": "<b>2026年 10月 23日 (五) | 9:00 AM - 5:00 PM | Crescendo 国际学院 (新山站) (线下课)</b>",
+                  "style": {
+                    "size": 22,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-emxOLYYgov",
+                  "box": {
+                    "color": "rgb(251, 227, 59)"
+                  },
+                  "text": "SOLD OUT!",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(0, 0, 0)",
+                  "size": 20,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gY_KICjn1F",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "radius": 20
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1136,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "heading",
+                          "id": "heading-eWgQ1CCxX9",
+                          "box": {},
+                          "html": "<b>谁应该参加？</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 600,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 580,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-zNLIq9vw1f",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a26e0a2f607d4002bcf206e.png",
+                          "alt": "",
+                          "width": 385,
+                          "height": 622,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 556,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph--4_tlpPBiY",
+                                  "box": {},
+                                  "html": "<b>创办人与高层管理者</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-FoNK2_gjX7",
+                                  "box": {},
+                                  "html": "<b>你想推出新产品，却不想为了一个开发团队或一名新员工等上好几个月。这一天，你将亲手做出能运行的原型，用真实用户测试，不再让开发排期决定公司能做什么。</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-YtWCNJw3qS",
+                                  "box": {},
+                                  "html": "<b>经理 / 专业人士</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-QeiTKLsT56",
+                                  "box": {},
+                                  "html": "<b>无论你在市场营销、运营、人力资源还是任何业务部门，你都将学会自己做出平时要等 IT 好几周的内部工具、仪表板和原型，并在向上面申请预算之前先验证想法行得通。</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-IuCDlVfNYy",
+                                  "box": {},
+                                  "html": "<b>自由职业者与数字顾问</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-4LpG8RZL2a",
+                                  "box": {},
+                                  "html": "<b>你现在按小时收费，一停下来收入就断了。学会打造可以反复出售的产品，把你为客户积累的专业能力，变成一条不依赖你时间的收入来源。</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-VzsjNiNxCd",
+                                  "box": {},
+                                  "html": "<b>转行人士</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-qucckKu_Fu",
+                                  "box": {},
+                                  "html": "<b>没有计算机科学学位，也没有正式的编程背景，但你想真正踏入科技行业。这一天结束时，你将带走一组自己亲手开发并上线的真实应用，以及向雇主证明你能交付的作品。</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-QnaYj6MBco",
+                  "box": {},
+                  "html": "<b>您将学到什么？</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-eqDaV2G3w5",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a26dc69d91f654725ad172f.png",
+                  "alt": "",
+                  "width": 500,
+                  "height": 375,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-NXLH5PxABu",
+                  "box": {},
+                  "html": "<b><b>1. 掌握 AI 氛围编程开发环境（IDE）</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-n6fiNxnk3L",
+                  "box": {},
+                  "html": "亲手上手直观的低代码与无代码 AI 开发环境，专为速度与创意打造。你将在不同工具之间流畅切换，把想法快速变成成品，而不必卡在繁琐的环境配置上。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-8pRyt_KJDQ",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a26dc6926c33f70fcbf4b62.png",
+                  "alt": "",
+                  "width": 500,
+                  "height": 375,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-pHcS8XNVMe",
+                  "box": {},
+                  "html": "<b><b>2. 应用最佳实践</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-hl8lLenJSC",
+                  "box": {},
+                  "html": "学习 AI 辅助开发的核心习惯，包括提示词设计、模块化思维与版本控制。这些原则让你的作品保持简洁、有创意，并随时可以扩展。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-Iyu8W8mmXa",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a26dc69da24932f12616013.png",
+                  "alt": "",
+                  "width": 500,
+                  "height": 375,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-beO_OLXI9b",
+                  "box": {},
+                  "html": "<b><b>3. </b>开始快速制作原型</b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-gUvWHPPTFi",
+                  "box": {},
+                  "html": "快速把概念变成真实、可测试的产品。你将用 AI 即时生成代码、内容与逻辑，在几小时内（而非数周）做出可运行的原型。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-SYBoSSRrId",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a26dc6949e55f8519b1b951.png",
+                  "alt": "",
+                  "width": 500,
+                  "height": 375,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading--YkRoFGpD7",
+                  "box": {},
+                  "html": "<b><b>4. </b>学会上线部署</b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-0Z4h1Wg4Lp",
+                  "box": {},
+                  "html": "使用 Netlify、云函数等现代部署工具，把你的作品正式上线。你将交付拥有真实网址、任何人都能打开使用的真实项目。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "znI0GXSCr2",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-KsNs2LvrBY",
+                  "box": {},
+                  "html": "<b>关键技术</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 285,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-P13Vvd_Q0K",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce5d866c8fc9a01d9b766.png",
+                          "alt": "",
+                          "width": 255,
+                          "height": 75,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 285,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-5s-ayoDuqf",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a24cb596a06f03d448dd50e.jpg",
+                          "alt": "",
+                          "width": 255,
+                          "height": 75,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 285,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-UiJZM05jNJ",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6abcdbf4dbed623a52008b6d.png",
+                          "alt": "",
+                          "width": 255,
+                          "height": 75,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 285,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-Tk4SET0iLg",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a24cbe0da24932f12412128.jpg",
+                          "alt": "",
+                          "width": 255,
+                          "height": 75,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-Afhdk8bLAW",
+                  "box": {},
+                  "html": "<b>课程费用</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-Zx0BYg5kO9",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-9IoGaBPkLt",
+                  "box": {},
+                  "html": "<b><b>课程价格</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-hUWRS3tMo3",
+                  "box": {},
+                  "html": "AI Vibe Coding 实战课",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-xN7_1gbAZ4",
+                  "box": {
+                    "color": "rgb(203, 213, 224)"
+                  },
+                  "html": "<b><b>RM 680.00</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-w_ufW7yTu_",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(32, 23, 72)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-yvDHVt6CYC",
+                  "box": {},
+                  "items": ["1 天线下实战课"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-W8GkR_lMhl",
+                  "box": {},
+                  "items": ["2026年 10月 23日"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-riDRfjIqKg",
+                  "box": {},
+                  "items": ["9:00 AM - 5:00 PM"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-Tcn-4sP8PC",
+                  "box": {},
+                  "items": ["Crescendo 国际学院"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-tqw0Kg04zg",
+                  "box": {},
+                  "items": ["已包含午餐"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-2Wu9AwuJIy",
+                  "box": {
+                    "color": "rgb(246, 173, 85)"
+                  },
+                  "text": "SOLD OUT!",
+                  "sub": "",
+                  "href": "",
+                  "bg": "rgb(246, 173, 85)",
+                  "fg": "rgb(32, 23, 72)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-ZyP5-95Wm-",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-u9nuyy6BWN",
+                  "box": {},
+                  "html": "<b><b>可申请HRDC</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-NEV2kM-Qzi",
+                  "box": {},
+                  "html": "AI Vibe Coding 实战课",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-1ZTRiktmYQ",
+                  "box": {
+                    "color": "rgb(255, 201, 81)"
+                  },
+                  "html": "<b><b>RM 880.00</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-AwVBXgnfT5",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-DASdNCNqIi",
+                  "box": {},
+                  "items": ["1 天线下实战课"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-hIPFYRFhuA",
+                  "box": {},
+                  "items": ["2026年 10月 23日"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-CJM_oKJMl1",
+                  "box": {},
+                  "items": ["9:00 AM - 5:00 PM"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-bLi7rPWQkA",
+                  "box": {},
+                  "items": ["Crescendo 国际学院"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-G6LzWXAb6n",
+                  "box": {},
+                  "items": ["已包含午餐"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-E7lt1iBrbY",
+                  "box": {
+                    "color": "rgb(129, 69, 252)"
+                  },
+                  "text": "询问详情",
+                  "sub": "",
+                  "href": "https://link.salesprocess.com/widget/form/YtjknDr0Dk6O7J2lYtuC",
+                  "bg": "rgb(129, 69, 252)",
+                  "fg": "rgb(255, 255, 255)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cJ7uqVv2ik",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-4p7xtXuHIQ",
+                  "box": {},
+                  "html": "<b>LEAD 科技学院导师</b>",
+                  "style": {
+                    "size": 32,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1150,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 187, 0)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 560,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-DwB1Zc-dXt",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b3d8277ba0de57c105d3.png",
+                          "alt": "",
+                          "width": 530,
+                          "height": 530,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 560,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "rich-text",
+                          "id": "rich-text-FL_YTV1dfm",
+                          "box": {},
+                          "html": "<b><b>刘哲涵博士 Dr. Lau Cher Han</b></b><br>本AI Vibe Coding 实战课是由刘哲涵博士（AI工程师、首席数据科学家及LEAD 科技学院创始人）设计并主导。<br><br>刘博士是深受欢迎的AI、数据科学与新兴技术培训师，拥有为OCBC Bank、TNB、Intel、IBM、Dell、PLUS、Shell及F&amp;N等机构与个人培训的丰富经验。<br><br>仅在2025年，他就为200多家机构培训了超过1,200名专业人士，帮助他们采用AI技术并实施实际的自动化解决方案。<br><br>了解更多关于刘哲涵博士的信息：",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "social-icons",
+                          "id": "social-icons-hVcLYHiHyi",
+                          "box": {},
+                          "text": "LinkedIn\nFacebook",
+                          "imgs": [
+                            "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg",
+                            "https://stcdn.leadconnectorhq.com/funnel/icons/square/facebook-square.svg"
+                          ],
+                          "iframes": [],
+                          "links": [
+                            [
+                              "LinkedIn",
+                              "https://www.linkedin.com/in/drhanlau/"
+                            ],
+                            ["Facebook", "https://www.facebook.com/drhanlau"]
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GvKGSmZZPJ",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-RMcuVMkRRv",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a278f4e0de795fc1314d53a.jpeg",
+                  "alt": "",
+                  "width": 1130,
+                  "height": 635,
+                  "link": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-zBb8M8sneq",
+                  "box": {},
+                  "html": "<b>关于 LEAD 科技学院</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-iI7HhrVe1J",
+                  "box": {},
+                  "html": "<b>LEAD 科技学院</b>由<b>刘哲涵博士</b>于2015年创立，使命是弥合教育与产业之间的差距，确保学习不仅停留在理论与概念上，而且能在现实场景中得到有意义的应用。<br><br>11年后，LEAD 科技学院已成长为马来西亚最注重实践的技术学院之一，专注于 <b>人工智能、数据科学、自动化 及 氛围编程</b> 等领域的职业培训。<br><br>秉持“实践应用胜于空洞理论”的理念，刘哲涵博士与团队开发了以实操为核心的学习方法，将真实的实施置于学习体验的中心。目标是帮助个人与组织在人工智能驱动的世界中保持领先并自信地发展。<br><br>迄今为止，LEAD 科技学院已培训超过19,000名学员，并服务超过720家企业客户。无论线上或线下课程，LEAD 科技学院都与专业人士、IT 专家、企业领导者及政府机构合作，持续推动马来西亚各行业的数字化转型。",
+                  "style": {
+                    "size": 16,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "justify"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(255, 255, 255)",
+            "border": true,
+            "borderColor": "rgb(0, 0, 0)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 323,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-gdnAzjjeme",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "11年\n成立于2015年",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 97,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-Fq8H7zfdE6",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 341,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-_pfp7O5owo",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "18,342+\n累计学员总数",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 96,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-aO_Csu_1KM",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 313,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-nJ-kApqWvH",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "695+\n服务客户遍及区域",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GakeLh8pal",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 305,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-wQ4NcVgacJ",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/3bebc411-90cf-4b17-bd2b-74a3ba864993.png",
+                  "alt": "",
+                  "width": 180,
+                  "height": 101,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 255,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-sbikgQ0iNx",
+                  "box": {},
+                  "html": "<b>课程导航</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-GbRQlUSJ7G",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-M7mn5SptkY",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-agentic-automation-certification\">AI 自动化</a><br><a href=\"https://ai.thelead.io/en/courses/ai-vibe-coding-certification\">AI 氛围编程</a><br><a href=\"https://ai.thelead.io/en/courses/professional-ai-engineering-certification\">AI 工程技术</a><br><a href=\"https://ai.thelead.io/en/courses/ai-for-data-science\">AI 数据分析</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 305,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-8r6KaB5Vay",
+                  "box": {},
+                  "html": "<b>社交媒体频道</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-349Jbt7Jh5",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 220,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-MI7yt-muhJ",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-J2O_2rKwAa",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-jzFF3UQdz1",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-A5vAoujWr2",
+                          "box": {},
+                          "height": 25
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 295,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-QQ0YjUZcVj",
+                  "box": {},
+                  "html": "<b>联系我们</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-TMmxlnP6Vr",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-2fgyP5eAgb",
+                  "box": {},
+                  "html": "<a href=\"mailto:hi@thelead.io\">hi@thelead.io</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-R1lVgeafwg",
+                  "box": {},
+                  "html": "<a href=\"https://wa.me/60173767946\">+6017 376 7946</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-WlYUW6meUn",
+                  "box": {},
+                  "html": "Copyright © 2015 - 2026.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-sB_ny6vJbg",
+                  "box": {},
+                  "html": "<i>UCAN Technologies Sdn Bhd (1207802-V).</i>",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-JRRZMgnnyH",
+                  "box": {},
+                  "html": "<i>All Rights Reserved.</i>",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "right"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
