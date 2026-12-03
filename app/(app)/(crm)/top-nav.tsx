@@ -5,7 +5,18 @@ import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 
-type Item = { href: string; label: string };
+type Item = { href: string; label: string; count?: number };
+
+// A red number: something here is waiting for a person.
+function Badge({ n }: { n?: number }) {
+  if (!n) return null;
+  return (
+    <span className="bg-danger text-white ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] leading-5 font-semibold">
+      <span aria-hidden="true">{n > 99 ? "99+" : n}</span>
+      <span className="sr-only">{n} need attention</span>
+    </span>
+  );
+}
 
 // The less-used areas, as dropdowns in the top bar. A group with a single
 // visible item is shown as a plain link: a dropdown of one is a wasted click.
@@ -36,6 +47,7 @@ export function TopNav({
             className={trigger(inGroup(g.items))}
           >
             {g.items[0].label}
+            <Badge n={g.items[0].count} />
           </Link>
         ) : (
           <DropdownMenu.Root key={g.name}>
@@ -44,6 +56,7 @@ export function TopNav({
               aria-current={inGroup(g.items) ? "true" : undefined}
             >
               {g.name}
+              <Badge n={g.items.reduce((t, i) => t + (i.count ?? 0), 0)} />
               <ChevronDown aria-hidden="true" className="size-4" />
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
@@ -61,11 +74,12 @@ export function TopNav({
                         href={i.href}
                         prefetch={false}
                         aria-current={active ? "page" : undefined}
-                        className={`data-[highlighted]:bg-surface-muted block rounded-sm px-2.5 py-2 text-sm outline-none ${
+                        className={`data-[highlighted]:bg-surface-muted flex items-center justify-between rounded-sm px-2.5 py-2 text-sm outline-none ${
                           active ? "text-lead-blue font-semibold" : ""
                         }`}
                       >
                         {i.label}
+                        <Badge n={i.count} />
                       </Link>
                     </DropdownMenu.Item>
                   );
