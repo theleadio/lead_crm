@@ -132,11 +132,14 @@ export const customFieldSchema = z
         path: ["options"],
         message: "only choice fields have options",
       });
-    if (f.hrdcOption && !(f.kind === "choice" && o.includes(f.hrdcOption))) {
+    if (
+      f.hrdcOption &&
+      !((f.kind === "choice" || f.kind === "multi") && o.includes(f.hrdcOption))
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["hrdcOption"],
-        message: "must be one of the options of a choice field",
+        message: "must be one of the options of a choice or multi field",
       });
     }
   });

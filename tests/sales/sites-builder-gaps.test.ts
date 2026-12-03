@@ -55,7 +55,7 @@ const addr = customFieldSchema.parse({
 
 // ---- extra questions ----
 
-test("custom field schema: choice needs options, hrdcOption must be one of them, keys are unique and not standard", () => {
+test("custom field schema: choice needs options, hrdcOption must be one of the choice or multi options, keys are unique and not standard", () => {
   assert.ok(
     !customFieldSchema.safeParse({
       key: "a",
@@ -85,8 +85,7 @@ test("custom field schema: choice needs options, hrdcOption must be one of them,
     !customFieldSchema.safeParse({
       key: "a",
       label: "A",
-      kind: "multi",
-      options: ["x"],
+      kind: "text",
       hrdcOption: "x",
     }).success,
   );

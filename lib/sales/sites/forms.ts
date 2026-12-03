@@ -4,7 +4,13 @@ import { fbcFrom, queueCapi } from "./capi.ts";
 import { checkAnswers, withAnswers } from "./answers.ts";
 import { crmLead, type CrmLeadInput } from "./crm-api.ts";
 import { PUBLIC_HOST } from "./host.ts";
-import { formNameFor, leadFormSettingsSchema, pageSlug, siteSettingsSchema, type LeadFormSettings } from "./model.ts";
+import {
+  formNameFor,
+  leadFormSettingsSchema,
+  pageSlug,
+  siteSettingsSchema,
+  type LeadFormSettings,
+} from "./model.ts";
 import { components } from "./publish.ts";
 import { landingAndAttribution, whatsappFallback } from "./public-request.ts";
 import { isUuid } from "./stats.ts";
@@ -31,7 +37,12 @@ export type FormRaw = {
 };
 
 export type FormResult =
-  | { kind: "ok"; after: Exclude<LeadFormSettings["after"], { kind: "step" }> | { kind: "step"; path: string } }
+  | {
+      kind: "ok";
+      after:
+        | Exclude<LeadFormSettings["after"], { kind: "step" }>
+        | { kind: "step"; path: string };
+    }
   | { kind: "invalid"; fields: Record<string, string> }
   | { kind: "limited" }
   | { kind: "captcha" }
@@ -41,19 +52,33 @@ export type FormResult =
 // Creates the lead through lead_crm's public API. Everything that shapes the
 // lead (form name, deal, course) comes from the PUBLISHED page's form element,
 // never from the request.
+// A "preferredLanguage" question on the form sets the lead's language.
+// checkAnswers has already refused any value that is not one of its options.
+export function chosenLanguage(
+  fields: { key: string }[] | undefined,
+  answers: unknown,
+): "en" | "zh" | undefined {
+  if (!fields?.some((x) => x.key === "preferredLanguage")) return undefined;
+  const v = (answers as Record<string, unknown> | undefined)?.preferredLanguage;
+  return v === "中文" ? "zh" : v === "English" ? "en" : undefined;
+}
+
 export async function submitForm(
   raw: FormRaw,
   ctx: { clientIp: string | null; crm?: typeof crmLead },
 ): Promise<FormResult> {
   if (!isUuid(raw.pageId)) return { kind: "not_found" };
-  if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(raw.idempotencyKey)) return { kind: "invalid", fields: { idempotencyKey: "invalid" } };
+  if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(raw.idempotencyKey))
+    return { kind: "invalid", fields: { idempotencyKey: "invalid" } };
   const [page] = await db()`
     SELECT p.path, s.settings, v.html
     FROM sales.site_page p JOIN sales.site s ON s.id = p.site_id
     JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
     WHERE p.id = ${raw.pageId} AND s.domain = ${PUBLIC_HOST}`;
   if (!page) return { kind: "not_found" };
-  const form = components(page.html ?? "", "form").find((c) => c.id === raw.formId);
+  const form = components(page.html ?? "", "form").find(
+    (c) => c.id === raw.formId,
+  );
   const parsed = leadFormSettingsSchema.safeParse(form?.settings);
   if (!form || !parsed.success) return { kind: "not_found" };
   const f = parsed.data;
@@ -71,9 +96,13 @@ export async function submitForm(
     phone: raw.phone,
     companyName: f.fields.includes("company") ? raw.companyName : undefined,
     jobTitle: f.fields.includes("jobTitle") ? raw.jobTitle : undefined,
-    message: withAnswers(f.fields.includes("message") ? raw.message : undefined, answers.lines),
+    message: withAnswers(
+      f.fields.includes("message") ? raw.message : undefined,
+      answers.lines,
+    ),
     hrdcIntended: answers.hrdc || undefined,
-    preferredLanguage: f.workshop?.language,
+    preferredLanguage:
+      chosenLanguage(f.custom, raw.answers) ?? f.workshop?.language,
     courseInterest: f.courseCode,
     classCode: f.classCode,
     consentMarketing: raw.consentMarketing,
@@ -114,7 +143,12 @@ export async function submitForm(
       SELECT p.path FROM sales.site_page p
       WHERE p.id::text = ${f.after.pageId} AND p.site_id = (SELECT site_id FROM sales.site_page WHERE id = ${raw.pageId})
         AND p.active_version_id IS NOT NULL`;
-    return { kind: "ok", after: t ? { kind: "step", path: t.path as string } : { kind: "message", text: "" } };
+    return {
+      kind: "ok",
+      after: t
+        ? { kind: "step", path: t.path as string }
+        : { kind: "message", text: "" },
+    };
   }
   return { kind: "ok", after: f.after };
 }

@@ -1,12 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { checkAnswers } from "../../lib/sales/sites/answers.ts";
+import { customFieldSchema } from "../../lib/sales/sites/model.ts";
+import { chosenLanguage } from "../../lib/sales/sites/forms.ts";
 import { SPECS } from "../../scripts/sales/landing-pages/pages/index.ts";
 
-test("every enquiry form asks what the contact form asks", () => {
-  const forms = JSON.stringify(SPECS).match(/"type":"form"/g) ?? [];
-  const asked = JSON.stringify(SPECS).match(/"key":"topic"/g) ?? [];
+test("every enquiry form asks what the public /enquiry form asks", () => {
+  const all = JSON.stringify(SPECS);
+  const forms = all.match(/"type":"form"/g) ?? [];
   assert.ok(forms.length > 0);
-  assert.equal(asked.length, forms.length);
+  for (const key of ["preferredLanguage", "hrdc"])
+    assert.equal(
+      (all.match(new RegExp(`"key":"${key}"`, "g")) ?? []).length,
+      forms.length,
+    );
+  assert.equal(
+    (all.match(/"fields":\["company","jobTitle","message"\]/g) ?? []).length,
+    forms.length,
+  );
+});
+
+test("no page still opens a SalesProcess HRDC form", () => {
+  assert.doesNotMatch(JSON.stringify(SPECS), /salesprocess\.com\/widget/);
 });
 
 test("old Vibe Coding (CN) pays on our checkout and drops the dead demo", () => {
@@ -23,7 +38,33 @@ test("HRDC buttons go to the page's own enquiry form until there is an HRDC form
       SPECS.find((s) => s.slug === slug)!.steps[0].page,
     );
     assert.match(page, /"type":"form"/);
-    assert.match(page, /"action":"form"/);
-    assert.doesNotMatch(page, /salesprocess\.com\/widget|待补/);
+    assert.match(
+      page,
+      /"action":"form"|"url":"#s-enquiry|"url":"#[\w-]*enquiry/,
+    );
+    assert.doesNotMatch(page, /待补/);
   }
+});
+
+test("the HRDC tick box marks the lead", () => {
+  const claim = "I'd like to claim this under HRDC.";
+  const field = {
+    key: "hrdc",
+    label: "HRDC",
+    kind: "multi" as const,
+    options: [claim],
+    hrdcOption: claim,
+  };
+  assert.equal(customFieldSchema.safeParse(field).success, true);
+  const ticked = checkAnswers([field], { hrdc: [claim] });
+  const blank = checkAnswers([field], { hrdc: [] });
+  assert.ok(ticked.ok && ticked.hrdc);
+  assert.ok(blank.ok && !blank.hrdc);
+});
+
+test("the preferred language question sets the lead's language", () => {
+  const asked = [{ key: "preferredLanguage" }];
+  assert.equal(chosenLanguage(asked, { preferredLanguage: "中文" }), "zh");
+  assert.equal(chosenLanguage(asked, {}), undefined);
+  assert.equal(chosenLanguage([], { preferredLanguage: "中文" }), undefined);
 });

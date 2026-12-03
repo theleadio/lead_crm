@@ -227,8 +227,8 @@ export const social = (
     },
     o,
   );
-// Every enquiry form also asks what the LEAD contact form asks: topic, company
-// and message (name, email and phone are standard).
+// Every enquiry form asks what the public /enquiry form asks (name, email,
+// phone and marketing consent are standard on a form block).
 export const leadForm = (
   settings: {
     formName: string;
@@ -239,29 +239,30 @@ export const leadForm = (
   button: string,
   o: ElOpts = {},
 ) => {
-  const zh = /[一-鿿]/.test(settings.formName);
-  const topic: CustomField = zh
-    ? {
-        key: "topic",
-        label: "咨询事项",
-        kind: "choice",
-        options: ["课程咨询", "学员支援", "其他"],
-      }
-    : {
-        key: "topic",
-        label: "What is it about?",
-        kind: "choice",
-        options: ["Course enquiry", "Student support", "Others"],
-      };
-  const fields = [...new Set(["company", ...settings.fields, "message"])];
+  const zh = /[\u4e00-\u9fff]/.test(settings.formName);
+  const language: CustomField = {
+    key: "preferredLanguage",
+    label: zh ? "希望我们使用的语言" : "Preferred language",
+    kind: "choice",
+    options: ["English", "中文"],
+  };
+  const claim = zh
+    ? "我想以 HRDC 津贴支付这门课程。"
+    : "I'd like to claim this under HRDC.";
+  const hrdc: CustomField = {
+    key: "hrdc",
+    label: "HRDC",
+    kind: "multi",
+    options: [claim],
+    hrdcOption: claim,
+  };
+  // The tick box replaces the "how will the fee be paid" question.
+  const rest = (settings.custom ?? []).filter((c) => c.key !== "funding");
+  const fields = ["company", "jobTitle", "message"];
   return el(
     "form",
     {
-      settings: {
-        ...settings,
-        fields,
-        custom: [topic, ...(settings.custom ?? [])],
-      },
+      settings: { ...settings, fields, custom: [language, ...rest, hrdc] },
       button,
     },
     o,

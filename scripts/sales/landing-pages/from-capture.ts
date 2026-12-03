@@ -68,6 +68,7 @@ type Node = {
   labels?: string[];
   button?: string;
   title?: string;
+  added?: boolean;
   iframe?: string;
 };
 export type Capture = {
@@ -83,6 +84,9 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), "src");
 // above the footer.
 const ADDED_FORMS: Record<string, string> = {
   "claude-ai-mastery-cn": "Claude AI 实战课登记表",
+  "claude-ai-mastery-en": "Claude AI Mastery: Register Your Interest",
+  "ai-vibe-coding-cn-kl": "AI Vibe Coding 实战课登记表",
+  "ai-vibe-coding-cn-jb": "AI Vibe Coding 实战课登记表（新山）",
 };
 const formSection = (title: string) => ({
   id: "enquiry",
@@ -107,11 +111,12 @@ const formSection = (title: string) => ({
             },
             {
               kind: "form",
+              // Linked to by anchor only: other buttons keep their targets.
+              added: true,
               id: "form-enquiry",
               box: {},
               title,
-              button: "提交",
-              labels: ["付款方式 *", "自费", "可申请HRDC"],
+              button: /[\u4e00-\u9fff]/.test(title) ? "提交" : "Submit",
             },
           ],
         },
@@ -619,7 +624,7 @@ export function sectionsFrom(cap: Capture, o: Opts): Section[] {
   const wanted = new Set<string>();
   for (const s of cap.sections)
     walk(s, (n) => {
-      if (n.kind === "form" && !n.iframe) hasForm = true;
+      if (n.kind === "form" && !n.iframe && !n.added) hasForm = true;
       for (const h of [
         n.href,
         ...(n.kind === "nav-menu"
