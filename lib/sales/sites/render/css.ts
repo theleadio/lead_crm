@@ -11,13 +11,25 @@ export const PHONE_MAX = 575;
 // Class for a node id (ids are free text up to 80 chars; keep the class safe).
 export const cls = (id: string): string => "x" + id.replace(/[^\w-]/g, "_");
 
-const SEC_WIDTH = { full: "100%", wide: "1140px", medium: "820px", small: "560px" } as const;
-const FLEX: Record<string, string> = { left: "flex-start", center: "center", right: "flex-end" };
+const SEC_WIDTH = {
+  full: "100%",
+  wide: "1140px",
+  medium: "820px",
+  small: "560px",
+} as const;
+const FLEX: Record<string, string> = {
+  left: "flex-start",
+  center: "center",
+  right: "flex-end",
+};
 
 // Colours reach CSS: allow named colours, hex, rgb()/hsl() and var(--x) only.
-const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|hsl)a?\([\d\s.,%/-]+\)|var\(--[\w-]+\))$/i;
-const color = (v: string | undefined): string | null => (v && COLOR.test(v.trim()) ? v.trim() : null);
-const n = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const COLOR =
+  /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|hsl)a?\([\d\s.,%/-]+\)|var\(--[\w-]+\))$/i;
+const color = (v: string | undefined): string | null =>
+  v && COLOR.test(v.trim()) ? v.trim() : null;
+const n = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v);
 
 const STATIC = `.lp{--hf:Inter,system-ui,sans-serif;--cf:Inter,system-ui,sans-serif;--tc:#111827;--lc:#2563eb;color:var(--tc);font-family:var(--cf);font-size:16px;line-height:1.5}
 .lp *,.lp *::before,.lp *::after{box-sizing:border-box}
@@ -52,6 +64,7 @@ const STATIC = `.lp{--hf:Inter,system-ui,sans-serif;--cf:Inter,system-ui,sans-se
 .lp .e-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .lp .e-it{display:flex;gap:10px;align-items:flex-start}.lp .e-it .ic{flex:none}
 .lp .e-soc,.lp .e-nav{display:flex;flex-wrap:wrap;gap:8px 16px}
+.lp .e-nav a{text-decoration:none}.lp .e-nav a:hover{text-decoration:underline}
 .lp .e-logos{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:center}
 .lp .e-logos img{width:auto;max-width:100%}
 .lp .e-logos.mq{flex-wrap:nowrap;justify-content:flex-start;gap:0;overflow:hidden}
@@ -72,9 +85,13 @@ const STATIC = `.lp{--hf:Inter,system-ui,sans-serif;--cf:Inter,system-ui,sans-se
 // Site theme -> CSS variables, text/link colours and the page background.
 // Anything not a known font or #rrggbb colour falls back to the default.
 export function themeCss(site?: unknown): string {
-  const raw = ((site as { settings?: { theme?: Partial<Theme> } } | null | undefined)?.settings?.theme ?? {}) as Partial<Theme>;
-  const font = (v: unknown, d: string) => ((FONTS as readonly string[]).includes(v as string) ? (v as string) : d);
-  const hex = (v: unknown, d: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
+  const raw = ((
+    site as { settings?: { theme?: Partial<Theme> } } | null | undefined
+  )?.settings?.theme ?? {}) as Partial<Theme>;
+  const font = (v: unknown, d: string) =>
+    (FONTS as readonly string[]).includes(v as string) ? (v as string) : d;
+  const hex = (v: unknown, d: string) =>
+    typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d;
   const stack = (f: string) => `"${f}",system-ui,sans-serif`;
   const t = DEFAULT_THEME;
   return `.lp{--hf:${stack(font(raw.headFont, t.headFont))};--cf:${stack(font(raw.bodyFont, t.bodyFont))};--tc:${hex(raw.text, t.text)};--lc:${hex(raw.link, t.link)};background-color:${hex(raw.bg, t.bg)}}`;
@@ -94,14 +111,16 @@ export function pageCss(page: Page, site?: unknown): string {
     if (n(r.t)) t.push(`${sel}{${prop}:${r.t}px}`);
     if (n(r.m)) m.push(`${sel}{${prop}:${r.m}px}`);
   };
-  const px = (prop: string, v: unknown) => (n(v) && v !== 0 ? `${prop}:${v}px` : null);
+  const px = (prop: string, v: unknown) =>
+    n(v) && v !== 0 ? `${prop}:${v}px` : null;
   const col = (prop: string, v: string | undefined) => {
     const c = color(v);
     return c ? `${prop}:${c}` : null;
   };
 
   const element = (X: string, type: string, p: Record<string, unknown>) => {
-    const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : undefined);
+    const str = (k: string) =>
+      typeof p[k] === "string" ? (p[k] as string) : undefined;
     const r = (k: string) => p[k] as R | undefined;
     const al = () => FLEX[str("align") ?? "left"] ?? "flex-start";
     switch (type) {
@@ -123,14 +142,23 @@ export function pageCss(page: Page, site?: unknown): string {
         break;
       case "button":
         dec(`${X} .ba`, "display:flex", `justify-content:${al()}`);
-        dec(`${X} .btn`, col("background-color", str("bg")), col("color", str("fg")), p.full ? "width:100%" : null);
+        dec(
+          `${X} .btn`,
+          col("background-color", str("bg")),
+          col("color", str("fg")),
+          p.full ? "width:100%" : null,
+        );
         resp(`${X} .btn`, "font-size", r("size"));
         break;
       case "image":
         dec(`${X} .im`, `justify-content:${al()}`);
         break;
       case "divider":
-        dec(`${X} .e-div`, `height:${Number(p.thickness) || 1}px`, col("background-color", str("color")));
+        dec(
+          `${X} .e-div`,
+          `height:${Number(p.thickness) || 1}px`,
+          col("background-color", str("color")),
+        );
         break;
       case "icon-text":
         dec(`${X} .e-it`, col("color", str("color")));
@@ -154,6 +182,8 @@ export function pageCss(page: Page, site?: unknown): string {
       case "nav":
         dec(`${X} .e-nav`, `justify-content:${al()}`);
         dec(`${X} .e-nav a`, col("color", str("color")));
+        // Phones stack the columns, so a side-aligned menu wraps raggedly.
+        m.push(`${X} .e-nav{justify-content:center}`);
         break;
     }
   };
@@ -173,10 +203,24 @@ export function pageCss(page: Page, site?: unknown): string {
     for (const r of s.rows) {
       const R_ = ".lp ." + cls(r.id);
       const k = r.cols.length;
-      const tpl = r.preset === "1/3+2/3" ? "1fr 2fr" : r.preset === "2/3+1/3" ? "2fr 1fr" : `repeat(${k},minmax(0,1fr))`;
-      dec(R_, `grid-template-columns:${tpl}`, px("margin-top", r.mt), px("margin-bottom", r.mb), `align-items:${r.valign}`);
+      const tpl =
+        r.preset === "1/3+2/3"
+          ? "1fr 2fr"
+          : r.preset === "2/3+1/3"
+            ? "2fr 1fr"
+            : `repeat(${k},minmax(0,1fr))`;
+      dec(
+        R_,
+        `grid-template-columns:${tpl}`,
+        px("margin-top", r.mt),
+        px("margin-bottom", r.mb),
+        `align-items:${r.valign}`,
+      );
       resp(R_, "gap", r.gap);
-      if (k >= 4 && !r.preset.includes("/")) t.push(`${R_}{grid-template-columns:repeat(${k >= 5 ? 3 : 2},minmax(0,1fr))}`);
+      if (k >= 4 && !r.preset.includes("/"))
+        t.push(
+          `${R_}{grid-template-columns:repeat(${k >= 5 ? 3 : 2},minmax(0,1fr))}`,
+        );
       m.push(`${R_}{grid-template-columns:1fr}`); // phone always stacks
       for (const c of r.cols) {
         dec(
@@ -201,7 +245,11 @@ export function pageCss(page: Page, site?: unknown): string {
             col("background-color", b.bg),
             px("border-radius", b.radius),
           );
-          element(`.lp .${cls(e.id)}`, e.type, e.props as Record<string, unknown>);
+          element(
+            `.lp .${cls(e.id)}`,
+            e.type,
+            e.props as Record<string, unknown>,
+          );
         }
       }
     }
@@ -209,5 +257,11 @@ export function pageCss(page: Page, site?: unknown): string {
 
   page.sections.forEach(section);
   for (const p of page.popups) p.sections.forEach(section);
-  return [STATIC, themeCss(site), ...d, `@media (max-width:${TABLET_MAX}px){${t.join("")}}`, `@media (max-width:${PHONE_MAX}px){${m.join("")}}`].join("\n");
+  return [
+    STATIC,
+    themeCss(site),
+    ...d,
+    `@media (max-width:${TABLET_MAX}px){${t.join("")}}`,
+    `@media (max-width:${PHONE_MAX}px){${m.join("")}}`,
+  ].join("\n");
 }
