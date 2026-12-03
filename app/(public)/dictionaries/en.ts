@@ -97,13 +97,8 @@ export const en = {
   "form.honeypot": "Company website",
   "form.contactRequired": "Enter an email or a phone number",
   "form.thankYou.heading": "Thank you — got it.",
-  // {{TODO}}: a reply time nobody has committed to. "within one working day"
-  // was here, and the spec promises no such thing — nothing in v1 measures a
-  // reply, so the page was making a commitment on the team's behalf that
-  // nothing keeps. The marker stays visible until Shawn gives a time he will
-  // stand behind, or confirms we name none.
-  "form.thankYou.body":
-    "One of our team will be in touch {{TODO: how soon — no reply time agreed}}, on the email or phone number you gave us.",
+  // No reply time on purpose (decided 3 Dec): the page promises none.
+  "form.thankYou.body": "We've received your enquiry.",
 
   // §13 wording by §8.2 response code. Never the route's own message: those
   // are written for an API caller.

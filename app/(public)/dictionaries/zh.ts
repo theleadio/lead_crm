@@ -86,10 +86,8 @@ export const zh: Partial<Dict> = {
   "form.honeypot": "公司网站",
   "form.contactRequired": "请填写电子邮箱或电话号码",
   "form.thankYou.heading": "已经收到，谢谢您。",
-  // Same {{TODO}} as English: no reply time has been agreed, so neither
-  // language promises one.
-  "form.thankYou.body":
-    "我们的同事会在 {{TODO: 回复时限 — 尚未确定}} 内，通过您留下的电子邮箱或电话号码与您联系。",
+  // Same as English: no reply time on purpose.
+  "form.thankYou.body": "我们已经收到您的咨询。",
 
   "error.captcha_failed": "我们无法确认您是真人，请再试一次。",
   "error.rate_limited": "短时间内提交了多次咨询，请一分钟后再试。",
