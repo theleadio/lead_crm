@@ -2,6 +2,7 @@ import { db } from "../sql.ts";
 import { isPublicHost, PUBLIC_HOST } from "./host.ts";
 import { parsePage } from "./tree-server.ts";
 import { isUuid } from "./stats.ts";
+import { withAutoHeight } from "./render/auto-height.ts";
 
 // The HTML of an Embed block ("html" mode), served from its own address so the
 // page's strict Content-Security-Policy does not apply to it (a srcdoc frame
@@ -73,21 +74,24 @@ export async function handleEmbed(
       for (const c of r.cols)
         for (const e of c.els) {
           if (e.id !== elementId || e.type !== "embed") continue;
-          const p = e.props as { mode: string; html: string };
+          const p = e.props as { mode: string; html: string; auto?: boolean };
           if (p.mode !== "html" || !p.html.trim()) return notFound();
-          return new Response(embedDocument(p.html), {
-            headers: {
-              "Content-Type": "text/html; charset=utf-8",
-              "Content-Security-Policy": EMBED_CSP,
-              "X-Content-Type-Options": "nosniff",
-              "X-Robots-Tag": "noindex",
-              "Referrer-Policy": "no-referrer",
-              "Cache-Control": "public, max-age=0, must-revalidate",
-              "Netlify-CDN-Cache-Control":
-                "public, s-maxage=31536000, stale-while-revalidate=60",
-              "Netlify-Cache-Tag": `page:${pageId}`,
+          return new Response(
+            embedDocument(p.auto ? withAutoHeight(p.html) : p.html),
+            {
+              headers: {
+                "Content-Type": "text/html; charset=utf-8",
+                "Content-Security-Policy": EMBED_CSP,
+                "X-Content-Type-Options": "nosniff",
+                "X-Robots-Tag": "noindex",
+                "Referrer-Policy": "no-referrer",
+                "Cache-Control": "public, max-age=0, must-revalidate",
+                "Netlify-CDN-Cache-Control":
+                  "public, s-maxage=31536000, stale-while-revalidate=60",
+                "Netlify-Cache-Tag": `page:${pageId}`,
+              },
             },
-          });
+          );
         }
   return notFound();
 }

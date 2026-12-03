@@ -90,6 +90,8 @@ export type Opts = {
   pay?: string;
   thanks: string;
   notes: string[];
+  // Custom-code blocks kept as written, by block id.
+  blocks?: Record<string, string>;
 };
 
 // Brightness of an rgb() colour as it looks over white; unknown counts as white.
@@ -166,7 +168,24 @@ function works(n: Node, c: Ctx): Element[] | null {
   return out.length ? out : null;
 }
 
+// A block's own code, in a frame as tall as its content. Fonts one SalesProcess
+// block loads for the whole page are loaded in every frame that uses them.
+const POPPINS =
+  "<style>@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');</style>";
+function ownCode(code: string, title: string): Element {
+  const html =
+    code.includes("Poppins") && !code.includes("@import")
+      ? POPPINS + code
+      : code;
+  return {
+    ...embed("", title),
+    props: { mode: "html", url: "", html, height: 480, title, auto: true },
+  };
+}
+
 function element(n: Node, c: Ctx): Element[] {
+  const own = c.blocks?.[n.id ?? ""];
+  if (own) return [ownCode(own, "Page section")];
   const st = n.style;
   const text = () => ({
     size: size(st!.size),
@@ -706,6 +725,10 @@ export function withCapture(f: FunnelSpec): FunnelSpec {
   }
   const cap = loadCapture(f.slug);
   if (!cap) return f;
+  const kept = join(SRC, `${f.slug}.blocks.json`);
+  const blocks = existsSync(kept)
+    ? (JSON.parse(readFileSync(kept, "utf8")) as Record<string, string>)
+    : undefined;
   const notes: string[] = [];
   const page = pageOf(
     ...sectionsFrom(cap, {
@@ -716,6 +739,7 @@ export function withCapture(f: FunnelSpec): FunnelSpec {
           ? "谢谢你！课程协调员会通过 WhatsApp 联系你。"
           : "Thank you! Our course coordinator will contact you via WhatsApp.",
       notes,
+      blocks,
     }),
   );
   const image = https(cap.image);

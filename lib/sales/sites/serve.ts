@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { db } from "../sql.ts";
 import { applyValues, loadValues } from "./custom-values.ts";
+import { createHash } from "node:crypto";
 import { fullPageCode, SANDBOX_CSP } from "./embed.ts";
+import { AUTO_HEIGHT } from "./render/auto-height.ts";
 import { FONTS_URL } from "./fonts.ts";
 import { holdingHtml } from "./holding.ts";
 import { isPublicHost, PUBLIC_HOST } from "./host.ts";
@@ -211,8 +213,11 @@ export function renderDocument(
   return `<!doctype html><html lang="${site.language}"${turnstile}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site, opts.alternates)}<link rel="stylesheet" href="${FONTS_URL}"><link rel="stylesheet" href="/site/runtime.css"><style>${page.css.replace(/<\/style/gi, "<\\/style")}</style>${pixels(px, nonce)}</head><body>${sub(page.html)}<script src="/site/runtime.js" defer></script></body></html>`;
 }
 
+// Draft preview inlines HTML blocks as srcdoc, which inherits this policy.
+const AUTO_HEIGHT_HASH = `sha256-${createHash("sha256").update(AUTO_HEIGHT).digest("base64")}`;
+
 export function csp(nonce: string): string {
-  return `default-src 'self'; script-src 'self' 'nonce-${nonce}' https://connect.facebook.net https://www.googletagmanager.com https://snap.licdn.com https://analytics.tiktok.com https://challenges.cloudflare.com; frame-src 'self' https:; img-src 'self' data: https:; connect-src 'self' https://www.facebook.com https://connect.facebook.net https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com https://*.doubleclick.net https://px.ads.linkedin.com https://analytics.tiktok.com https://*.tiktok.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'`;
+  return `default-src 'self'; script-src 'self' 'nonce-${nonce}' https://connect.facebook.net https://www.googletagmanager.com https://snap.licdn.com https://analytics.tiktok.com https://challenges.cloudflare.com '${AUTO_HEIGHT_HASH}'; frame-src 'self' https:; img-src 'self' data: https:; connect-src 'self' https://www.facebook.com https://connect.facebook.net https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com https://*.doubleclick.net https://px.ads.linkedin.com https://analytics.tiktok.com https://*.tiktok.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'`;
 }
 
 export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {

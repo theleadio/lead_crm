@@ -504,6 +504,8 @@ async () => {
         title: root?.querySelector("h1,h2,h3")?.innerText.trim() || "",
       };
     }
+    // The page keeps this block's own code (src/<slug>.blocks.json): only its place is needed.
+    if (kind === "custom-code" && window.__keepCode) return base;
     if (
       kind === "custom-code" &&
       !e.querySelector("iframe") &&

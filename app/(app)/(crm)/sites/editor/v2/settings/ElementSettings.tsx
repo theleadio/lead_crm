@@ -576,12 +576,13 @@ function General({ el, c }: { el: Element; c: C }) {
           {p.mode === "html" && (
             <Chips
               label="Size"
-              value={p.full ? "page" : "block"}
+              value={p.full ? "page" : p.auto ? "auto" : "block"}
               options={[
                 ["block", "A block"],
+                ["auto", "Fits its content"],
                 ["page", "The whole page"],
               ]}
-              onPick={(v) => set({ full: v === "page" })}
+              onPick={(v) => set({ full: v === "page", auto: v === "auto" })}
             />
           )}
           {p.mode === "html" && p.full ? (
@@ -590,7 +591,7 @@ function General({ el, c }: { el: Element; c: C }) {
               are left out. It fills any screen. Preview and the live page run
               it.
             </p>
-          ) : (
+          ) : p.mode === "html" && p.auto ? null : (
             <SliderField
               label="Height"
               value={p.height}
