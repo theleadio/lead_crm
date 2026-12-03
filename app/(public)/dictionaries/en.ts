@@ -97,13 +97,9 @@ export const en = {
   "form.honeypot": "Company website",
   "form.contactRequired": "Enter an email or a phone number",
   "form.thankYou.heading": "Thank you — got it.",
-  // {{TODO}}: a reply time nobody has committed to. "within one working day"
-  // was here, and the spec promises no such thing — nothing in v1 measures a
-  // reply, so the page was making a commitment on the team's behalf that
-  // nothing keeps. The marker stays visible until Shawn gives a time he will
-  // stand behind, or confirms we name none.
+  // Deliberately names no reply time: none has been agreed (Shawn, 3 Dec).
   "form.thankYou.body":
-    "One of our team will be in touch {{TODO: how soon — no reply time agreed}}, on the email or phone number you gave us.",
+    "We have your details and will contact you on the email or phone number you gave us.",
 
   // §13 wording by §8.2 response code. Never the route's own message: those
   // are written for an API caller.
@@ -123,16 +119,10 @@ export const en = {
     "You're already registered for this class. Check your email for the details, or ask us if nothing arrived.",
   // An unset key, an unset rate-limit secret or a key we got wrong is our
   // deployment's fault, not the visitor's.
-  // {{TODO}}: the address to email. The spec names no public address and no
-  // open item covers one, so there is nothing to put here yet. This is the
-  // only message that leaves a visitor with nothing they can act on, which
-  // is why it carries the marker rather than quietly saying "email us".
-  //
-  // The one confirmed way in is thelead.io/contact-us-lead/, a Contact Form 7
-  // page (Shawn checked the site, #11). Sending them there may be the better
-  // answer than any address; raised with him on #12.
+  // No public email address is published; the one confirmed way in is the
+  // contact page on thelead.io (the Contact Form 7 page).
   "error.not_configured":
-    "We can't take enquiries right now. Please email us at {{TODO: contact address — none published}} and we'll pick it up.",
+    "We can't take enquiries here right now. Please contact us through thelead.io/contact-us-lead/ and we'll pick it up.",
   "error.server_error": "Something went wrong at our end. Please try again.",
 
   // Per-field refusals, by the field name §8.2's validation_failed returns.
