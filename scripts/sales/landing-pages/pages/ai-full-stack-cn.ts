@@ -278,7 +278,7 @@ const details = sec(
   one(
     title("课程详情"),
     p(
-      "<b>Date:</b> 14-15 Dec 2026 (Mon, Tue)<br><b>Time:</b> 9AM – 5PM<br><b>Language:</b> English<br><b>Venue:</b> Vouk Hotel Suites, Penang",
+      "<b>槟城 Penang</b>｜2026年12月14–15日（周一、周二）｜英文班<br>📍 Vouk Hotel Suites<br><br><b>新山 JB</b>｜2027年1月16–17日（周六、周日）｜中文班<br>📍 场地待定<br><br><b>吉隆坡 KL</b>｜2027年2月17–18日（周三、周四）｜中文班<br>📍 AI365 Hub, Oval Damansara<br><br><b>时间：</b>9:00am 至 5:00pm",
       {
         color: C.ink,
         box: { bg: C.pale, radius: 10, pt: 16, pb: 16, pl: 20, pr: 20 },
@@ -426,7 +426,7 @@ const trainers = sec(
   one(title("LEAD 科技学院培训师")),
   row("2", [
     trainer("69b3b3d8277ba0de57c105d3.png", "刘哲涵博士 Dr. Lau Cher Han", [
-      "本AI 氛围编程认证课是由刘哲涵博士（AI工程师、首席数据科学家及LEAD 科技学院创始人）设计并主导。",
+      "本 AI 全栈开发认证课是由刘哲涵博士（AI工程师、首席数据科学家及LEAD 科技学院创始人）设计并主导。",
       "刘博士是深受欢迎的AI、数据科学与新兴技术培训师，拥有为OCBC Bank、TNB、Intel、IBM、Dell、PLUS、Shell及F&amp;N等机构与个人培训的丰富经验。",
       "仅在2025年，他就为200多家机构培训了超过1,200名专业人士，帮助他们采用AI技术并实施实际的自动化解决方案。",
       '了解更多关于刘哲涵博士的信息： <a href="https://www.linkedin.com/in/drhanlau/">LinkedIn</a> · <a href="https://www.facebook.com/drhanlau">Facebook</a>',
@@ -515,11 +515,16 @@ const footer = sec(
       ...(
         [
           ["AI 自动化", "ai-agentic-automation-certification"],
-          ["AI 氛围编程", "ai-vibe-coding-certification"],
+          ["AI 全栈开发", "ai-full-stack-building-certification"],
           ["AI 工程技术", "professional-ai-engineering-certification"],
           ["AI 数据分析", "ai-for-data-science"],
         ] as const
-      ).map(([l, s]) => link(l, `https://ai.thelead.io/en/courses/${s}`)),
+      ).map(([l, s]) =>
+        link(
+          l,
+          `https://ai.thelead.io/${s.startsWith("ai-full") ? "cn" : "en"}/courses/${s}`,
+        ),
+      ),
     ],
     [
       h3("联系我们", { color: C.white, size: { d: 18 }, align: "center" }),

@@ -29,6 +29,7 @@ import {
   type FunnelSpec,
 } from "./kit.ts";
 import { LEAD_LOGO } from "./pages/shared.ts";
+import { applyFixes } from "./fixes.ts";
 import type { Element, Section } from "../../../lib/sales/sites/tree.ts";
 
 type Box = {
@@ -81,7 +82,7 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), "src");
 export const loadCapture = (slug: string): Capture | null => {
   const f = join(SRC, `${slug}.json`);
   return existsSync(f)
-    ? (JSON.parse(readFileSync(f, "utf8")) as Capture)
+    ? (JSON.parse(applyFixes(slug, readFileSync(f, "utf8"))) as Capture)
     : null;
 };
 
@@ -285,6 +286,21 @@ function element(n: Node, c: Ctx): Element[] {
     }
     case "number-counter": {
       const [value = "", ...label] = (n.text ?? "").split("\n");
+      // SalesProcess counts up from zero, so a capture catches any number on the
+      // way. These are the confirmed figures.
+      const known = (
+        [
+          [/Founded|成立/, 11, value.includes("年") ? "年" : " yrs"],
+          [/Students|学员/, 19, ",000+"],
+          [/Clients|客户/, 720, "+"],
+        ] as const
+      ).find(([name]) => name.test(label.join(" ")));
+      if (known)
+        return [
+          counter(known[1], known[2], label.join(" "), {
+            color: c.dark ? C.white : C.ink,
+          }),
+        ];
       const m = /^(\D*?)([\d,]+)(.*)$/.exec(value.trim());
       return m
         ? [
@@ -717,7 +733,7 @@ function codePage(f: FunnelSpec, code: string) {
 export function withCapture(f: FunnelSpec): FunnelSpec {
   const own = join(SRC, `${f.slug}.html`);
   if (existsSync(own)) {
-    const page = codePage(f, readFileSync(own, "utf8"));
+    const page = codePage(f, applyFixes(f.slug, readFileSync(own, "utf8")));
     return {
       ...f,
       steps: f.steps.map((s) => (s.kind === "page" ? { ...s, page } : s)),
