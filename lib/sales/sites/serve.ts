@@ -1,58 +1,105 @@
 import { randomBytes } from "node:crypto";
 import { db } from "../sql.ts";
 import { applyValues, loadValues } from "./custom-values.ts";
+import { fullPageCode, SANDBOX_CSP } from "./embed.ts";
 import { FONTS_URL } from "./fonts.ts";
 import { holdingHtml } from "./holding.ts";
 import { isPublicHost, PUBLIC_HOST } from "./host.ts";
-import { normalizePath, siteSettingsSchema, type SiteSettings } from "./model.ts";
+import {
+  normalizePath,
+  siteSettingsSchema,
+  type SiteSettings,
+} from "./model.ts";
 
 export { PUBLIC_HOST, isPublicHost };
 
-export type SiteRow = { id: string; domain: string; language: "en" | "zh"; settings: SiteSettings };
+export type SiteRow = {
+  id: string;
+  domain: string;
+  language: "en" | "zh";
+  settings: SiteSettings;
+};
 export type Resolved =
-  | { kind: "page"; pageId: string; html: string; css: string; site: SiteRow; values?: Map<string, string> }
+  | {
+      kind: "page";
+      pageId: string;
+      html: string;
+      css: string;
+      site: SiteRow;
+      values?: Map<string, string>;
+      code?: string | null;
+    }
   | { kind: "redirect"; to: string }
   | { kind: "holding"; language: "en" | "zh"; status: 200 | 404 };
 
-export const toSite = (r: { id: string; domain: string; language: "en" | "zh"; settings: unknown }): SiteRow => {
+export const toSite = (r: {
+  id: string;
+  domain: string;
+  language: "en" | "zh";
+  settings: unknown;
+}): SiteRow => {
   const s = siteSettingsSchema.safeParse(r.settings);
   return {
     id: r.id,
     domain: r.domain,
     language: r.language,
-    settings: s.success ? s.data : { pixels: {}, capi: false, paymentMode: "test", seo: {} },
+    settings: s.success
+      ? s.data
+      : { pixels: {}, capi: false, paymentMode: "test", seo: {} },
   };
 };
 
 // `host` is accepted for the interface; site.localhost (dev) serves the same
 // routes as production, so there is one domain to look up.
-export async function resolve(_host: string, rawPath: string): Promise<Resolved> {
+export async function resolve(
+  _host: string,
+  rawPath: string,
+): Promise<Resolved> {
   const domain = PUBLIC_HOST;
   const path = normalizePath(rawPath);
   const sql = db();
-  const [r] = await sql`SELECT page_id, redirect_to FROM sales.site_route WHERE domain = ${domain} AND path = ${path}`;
+  const [r] =
+    await sql`SELECT page_id, redirect_to FROM sales.site_route WHERE domain = ${domain} AND path = ${path}`;
   if (r?.redirect_to) return { kind: "redirect", to: r.redirect_to };
   if (r?.page_id) {
     const [p] = await sql`
-      SELECT v.html, v.css, s.id, s.domain, s.language, s.settings
+      SELECT v.project, v.html, v.css, s.id, s.domain, s.language, s.settings
       FROM sales.site_page p
       JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
       JOIN sales.site s ON s.id = p.site_id
       WHERE p.id = ${r.page_id}`;
-    if (p) return { kind: "page", pageId: r.page_id, html: p.html, css: p.css, site: toSite(p as never), values: await loadValues() };
+    if (p)
+      return {
+        kind: "page",
+        pageId: r.page_id,
+        html: p.html,
+        css: p.css,
+        site: toSite(p as never),
+        values: await loadValues(),
+        code: fullPageCode(p.project),
+      };
   }
   // Unpublished (route kept, no page): holding page. Unknown path: holding + 404.
   const [s] = await sql`
     SELECT language FROM sales.site
     WHERE domain = ${domain} AND (${path} = base_path OR ${path} LIKE base_path || '/%')
     ORDER BY length(base_path) DESC LIMIT 1`;
-  return { kind: "holding", language: (s?.language as "en" | "zh") ?? "en", status: r ? 200 : 404 };
+  return {
+    kind: "holding",
+    language: (s?.language as "en" | "zh") ?? "en",
+    status: r ? 200 : 404,
+  };
 }
 
 // ---- document ----
 
 const ID_RE = /^[A-Za-z0-9_-]{3,40}$/;
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 export const newNonce = () => randomBytes(16).toString("base64");
 
@@ -69,7 +116,9 @@ function pixels(p: SiteSettings["pixels"], nonce: string): string {
   if (p.google && /^(G|AW)-/.test(p.google) && ID_RE.test(p.google)) {
     out.push(
       `<script async src="https://www.googletagmanager.com/gtag/js?id=${p.google}"></script>`,
-      tag(`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${p.google}');`),
+      tag(
+        `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${p.google}');`,
+      ),
     );
   }
   if (p.linkedin && ID_RE.test(p.linkedin)) {
@@ -89,30 +138,77 @@ function pixels(p: SiteSettings["pixels"], nonce: string): string {
   return out.join("");
 }
 
+function headTags(
+  page: { pageId?: string; values?: Map<string, string> },
+  site: Pick<SiteRow, "settings">,
+  alternates: { lang: string; url: string }[] = [],
+): string {
+  const { seo, favicon } = site.settings;
+  const sub = (t: string) => (page.values ? applyValues(t, page.values) : t);
+  return [
+    `<title>${sub(esc(seo.title ?? ""))}</title>`,
+    page.pageId &&
+      `<meta name="lead-page" content="${esc(page.pageId)}"><meta name="lead-variant" content="A">`,
+    seo.description &&
+      `<meta name="description" content="${sub(esc(seo.description))}">`,
+    seo.title && `<meta property="og:title" content="${sub(esc(seo.title))}">`,
+    seo.description &&
+      `<meta property="og:description" content="${sub(esc(seo.description))}">`,
+    seo.image && `<meta property="og:image" content="${esc(seo.image)}">`,
+    seo.noindex && `<meta name="robots" content="noindex">`,
+    favicon && `<link rel="icon" href="${esc(favicon)}">`,
+    ...alternates.map(
+      (a) =>
+        `<link rel="alternate" hreflang="${esc(a.lang)}" href="${esc(a.url)}">`,
+    ),
+  ]
+    .filter(Boolean)
+    .join("");
+}
+
+// A "whole page" HTML block: the author's code as the document itself. The
+// sandbox CSP (no allow-same-origin) makes it an opaque origin, as in the embed
+// route: no cookies, no access to this site. So no pixels and no runtime.js.
+export function codeResponse(
+  page: { code: string; pageId?: string; values?: Map<string, string> },
+  site: Pick<SiteRow, "language" | "settings">,
+  headers: Record<string, string>,
+): Response {
+  const html = `<!doctype html><html lang="${site.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site)}<style>html,body{margin:0}</style></head><body>${page.code}</body></html>`;
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": [
+        ...SANDBOX_CSP,
+        "frame-ancestors 'none'",
+      ].join("; "),
+      "X-Content-Type-Options": "nosniff",
+      ...headers,
+    },
+  });
+}
+
 // ponytail: no page-level SEO or linked-language model exists yet, so only
 // site SEO is used and `alternates` is supplied by the caller (none today).
 export function renderDocument(
-  page: { html: string; css: string; pageId?: string; values?: Map<string, string> },
+  page: {
+    html: string;
+    css: string;
+    pageId?: string;
+    values?: Map<string, string>;
+  },
   site: Pick<SiteRow, "language" | "settings">,
   nonce: string,
   opts: { alternates?: { lang: string; url: string }[] } = {},
 ): string {
-  const { seo, favicon, pixels: px } = site.settings;
+  const { pixels: px } = site.settings;
   // Custom values: {{key}} in body, title and meta text becomes the current (escaped) value.
   const sub = (t: string) => (page.values ? applyValues(t, page.values) : t);
-  const meta = [
-    page.pageId && `<meta name="lead-page" content="${esc(page.pageId)}"><meta name="lead-variant" content="A">`,
-    seo.description && `<meta name="description" content="${sub(esc(seo.description))}">`,
-    seo.title && `<meta property="og:title" content="${sub(esc(seo.title))}">`,
-    seo.description && `<meta property="og:description" content="${sub(esc(seo.description))}">`,
-    seo.image && `<meta property="og:image" content="${esc(seo.image)}">`,
-    seo.noindex && `<meta name="robots" content="noindex">`,
-    favicon && `<link rel="icon" href="${esc(favicon)}">`,
-    ...(opts.alternates ?? []).map((a) => `<link rel="alternate" hreflang="${esc(a.lang)}" href="${esc(a.url)}">`),
-  ].filter(Boolean);
   const key = process.env.TURNSTILE_SITE_KEY ?? "";
-  const turnstile = /^[0-9A-Za-z_-]{10,100}$/.test(key) ? ` data-turnstile="${esc(key)}"` : "";
-  return `<!doctype html><html lang="${site.language}"${turnstile}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${sub(esc(seo.title ?? ""))}</title>${meta.join("")}<link rel="stylesheet" href="${FONTS_URL}"><link rel="stylesheet" href="/site/runtime.css"><style>${page.css.replace(/<\/style/gi, "<\\/style")}</style>${pixels(px, nonce)}</head><body>${sub(page.html)}<script src="/site/runtime.js" defer></script></body></html>`;
+  const turnstile = /^[0-9A-Za-z_-]{10,100}$/.test(key)
+    ? ` data-turnstile="${esc(key)}"`
+    : "";
+  return `<!doctype html><html lang="${site.language}"${turnstile}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site, opts.alternates)}<link rel="stylesheet" href="${FONTS_URL}"><link rel="stylesheet" href="/site/runtime.css"><style>${page.css.replace(/<\/style/gi, "<\\/style")}</style>${pixels(px, nonce)}</head><body>${sub(page.html)}<script src="/site/runtime.js" defer></script></body></html>`;
 }
 
 export function csp(nonce: string): string {
@@ -120,11 +216,21 @@ export function csp(nonce: string): string {
 }
 
 export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
+  if (r.code) {
+    return codeResponse({ ...r, code: r.code }, r.site, {
+      "Cache-Control": "public, max-age=0, must-revalidate",
+      "Netlify-CDN-Cache-Control":
+        "public, s-maxage=31536000, stale-while-revalidate=60",
+      "Netlify-Cache-Tag": `page:${r.pageId}`,
+      ...(r.site.settings.seo.noindex ? { "X-Robots-Tag": "noindex" } : {}),
+    });
+  }
   const nonce = newNonce();
   const h = new Headers({
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "public, max-age=0, must-revalidate",
-    "Netlify-CDN-Cache-Control": "public, s-maxage=31536000, stale-while-revalidate=60",
+    "Netlify-CDN-Cache-Control":
+      "public, s-maxage=31536000, stale-while-revalidate=60",
     "Netlify-Cache-Tag": `page:${r.pageId}`,
     "Content-Security-Policy": csp(nonce),
   });
@@ -134,15 +240,25 @@ export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
 
 // The render route's whole behaviour, so it is testable and refuses on its own
 // when reached on a non-public host (not only through the proxy's path check).
-export async function handleRender(host: string, path: string): Promise<Response> {
+export async function handleRender(
+  host: string,
+  path: string,
+): Promise<Response> {
   if (!isPublicHost(host)) return new Response("Not found", { status: 404 });
   const r = await resolve(host, path);
   if (r.kind === "redirect") {
-    return new Response(null, { status: 301, headers: { Location: r.to, "Cache-Control": "public, max-age=300" } });
+    return new Response(null, {
+      status: 301,
+      headers: { Location: r.to, "Cache-Control": "public, max-age=300" },
+    });
   }
   if (r.kind === "page") return pageResponse(r);
   return new Response(holdingHtml(r.language), {
     status: r.status,
-    headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Robots-Tag": "noindex",
+      "Cache-Control": "no-store",
+    },
   });
 }

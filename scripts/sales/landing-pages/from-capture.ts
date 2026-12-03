@@ -663,9 +663,47 @@ export function sectionsFrom(cap: Capture, o: Opts): Section[] {
   return out;
 }
 
+// A page with its own code (src/<slug>.html, from capture/code.mjs) is shown as
+// that code. Links to SalesProcess become paths on our own domain; payment
+// forms go to this funnel's checkout step.
+function codePage(f: FunnelSpec, code: string) {
+  const pay = f.steps.find((s) => s.kind === "checkout")?.path;
+  const html = code.replace(
+    /(href=["'])https:\/\/ai\.thelead\.io(\/[^"']*)/g,
+    (_, a: string, to: string) =>
+      pay && /-(payment-form|form)\/?$/.test(to)
+        ? `target="_blank" rel="noopener" ${a}${pay}`
+        : a + to,
+  );
+  return pageOf(
+    sec(
+      { name: "Page code", width: "wide" },
+      one({
+        ...embed("", f.name),
+        props: {
+          mode: "html",
+          url: "",
+          html,
+          height: 480,
+          title: f.name,
+          full: true,
+        },
+      }),
+    ),
+  );
+}
+
 // Swaps a funnel's landing page for the captured SalesProcess one, when there is
 // a capture. Checkout and thank-you steps stay as they are.
 export function withCapture(f: FunnelSpec): FunnelSpec {
+  const own = join(SRC, `${f.slug}.html`);
+  if (existsSync(own)) {
+    const page = codePage(f, readFileSync(own, "utf8"));
+    return {
+      ...f,
+      steps: f.steps.map((s) => (s.kind === "page" ? { ...s, page } : s)),
+    };
+  }
   const cap = loadCapture(f.slug);
   if (!cap) return f;
   const notes: string[] = [];
