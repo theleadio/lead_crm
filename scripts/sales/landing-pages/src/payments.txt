@@ -6,7 +6,9 @@ intake AI Full-Stack Building Certification (English) | 14 & 15 Dec 2026 (Mon, T
 @pay /cn/ai-full-stack-building-certification-payment-form
 title LEAD - 全栈开发认证课 付款表格
 sub 请填写个人资料与报名信息
-intake AI 全栈开发认证课 ⟂ 3200 ⟂ ai-full-stack-building-certification-2027-01-16-zh
+intake AI 全栈开发认证课（英文）| 2026年12月14-15日（周一、周二）| Vouk Hotel Suites, Penang ⟂ 3200 ⟂ ai-full-stack-building-certification-2026-12-14-en
+intake AI 全栈开发认证课（中文）| 2027年1月16-17日（周六、周日）| 新山 JB（场地待定） ⟂ 3200 ⟂ ai-full-stack-building-certification-2027-01-16-zh
+intake AI 全栈开发认证课（中文）| 2027年2月17-18日（周三、周四）| AI365 Hub, Oval Damansara ⟂ 3200 ⟂ 
 @pay /professional-ai-engineering-certification-payment-form
 title LEAD - Professional AI Engineering Certification Payment Form
 sub Fill up personal information & intake

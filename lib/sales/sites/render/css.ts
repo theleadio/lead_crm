@@ -45,8 +45,8 @@ const STATIC = `.lp{--hf:Inter,system-ui,sans-serif;--cf:Inter,system-ui,sans-se
 .lp .im{display:flex}.lp .im img,.lp .e-img{max-width:100%;border-radius:12px}
 .lp .e-img{width:100%;aspect-ratio:16/10;background:#e5e7eb}
 .lp .e-list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-.lp .e-list li{display:flex;gap:10px;align-items:flex-start}
-.lp .e-list li::before{content:"\\2713";flex:none;width:20px;height:20px;border-radius:50%;background:#16a34a;color:#fff;font-size:12px;display:grid;place-items:center;margin-top:2px}
+.lp .e-list li{position:relative;padding-left:30px}
+.lp .e-list li::before{content:"\\2713";position:absolute;left:0;width:20px;height:20px;border-radius:50%;background:#16a34a;color:#fff;font-size:12px;display:grid;place-items:center;margin-top:2px}
 .lp .e-form{display:grid;gap:10px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:14px;padding:20px}
 .lp .e-form label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .lp .e-form .inp{height:44px;border:1px solid #d1d5db;border-radius:8px;background:#fff}
