@@ -16,3 +16,14 @@ test("old Vibe Coding (CN) pays on our checkout and drops the dead demo", () => 
   assert.doesNotMatch(page, /salesprocess\.com\/payment-link|abangdurian/);
   assert.ok(f.steps.some((s) => s.kind === "checkout"));
 });
+
+test("HRDC buttons go to the page's own enquiry form until there is an HRDC form", () => {
+  for (const slug of ["ai-vibe-coding-cn-old", "claude-ai-mastery-cn"]) {
+    const page = JSON.stringify(
+      SPECS.find((s) => s.slug === slug)!.steps[0].page,
+    );
+    assert.match(page, /"type":"form"/);
+    assert.match(page, /"action":"form"/);
+    assert.doesNotMatch(page, /salesprocess\.com\/widget|待补/);
+  }
+});

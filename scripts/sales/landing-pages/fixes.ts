@@ -39,11 +39,8 @@ const fixes: Record<string, Fix[]> = {
       "https://link.salesprocess.com/payment-link/69a6f098ecca3a9645ad1349",
       "/cn/ai-vibe-coding-certification-payment-form",
     ],
-    // PLACEHOLDER until the HRDC form is provided.
-    [
-      /("text": )"填写表格",(\s*"sub": "",\s*"href": )""/g,
-      '$1"HRDC 表格（链接待补）",$2"#"',
-    ],
+    // No HRDC form yet: the button goes to the page's enquiry form.
+    [/("text": "填写表格",\s*"sub": "",\s*"href": )""/g, '$1"#"'],
     [
       /("text": "发送邮件",\s*"sub": "",\s*"href": )""/g,
       '$1"mailto:hi@thelead.io"',
@@ -57,8 +54,7 @@ const fixes: Record<string, Fix[]> = {
   ],
   // Pay buttons go to the checkout shared with the EN page.
   "claude-ai-mastery-cn": [
-    // PLACEHOLDER until the HRDC form is provided.
-    ['"更多资讯"', '"HRDC 表格（链接待补）"'],
+    // No HRDC form yet: the button goes to the page's enquiry form.
     ["https://link.salesprocess.com/widget/form/YtjknDr0Dk6O7J2lYtuC", "#"],
     ["2026年 11月 28日 (六) | 9am - 5pm / ", ""],
     ['"href": ""', '"href": "/claude-ai-mastery-payment-form"'],

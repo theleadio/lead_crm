@@ -79,11 +79,59 @@ export type Capture = {
 };
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "src");
+// A page with no enquiry form of its own, whose HRDC button needs one. It goes
+// above the footer.
+const ADDED_FORMS: Record<string, string> = {
+  "claude-ai-mastery-cn": "Claude AI 实战课登记表",
+};
+const formSection = (title: string) => ({
+  id: "enquiry",
+  box: {},
+  width: 600,
+  rows: [
+    {
+      kind: "row",
+      box: {},
+      cols: [
+        {
+          kind: "col",
+          width: 600,
+          box: {},
+          children: [
+            {
+              kind: "heading",
+              id: "heading-enquiry",
+              box: {},
+              html: `<b>${title}</b>`,
+              style: { size: 24, weight: 700, align: "center" },
+            },
+            {
+              kind: "form",
+              id: "form-enquiry",
+              box: {},
+              title,
+              button: "提交",
+              labels: ["付款方式 *", "自费", "可申请HRDC"],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
 export const loadCapture = (slug: string): Capture | null => {
   const f = join(SRC, `${slug}.json`);
-  return existsSync(f)
-    ? (JSON.parse(applyFixes(slug, readFileSync(f, "utf8"))) as Capture)
-    : null;
+  if (!existsSync(f)) return null;
+  const cap = JSON.parse(applyFixes(slug, readFileSync(f, "utf8"))) as Capture;
+  const form = ADDED_FORMS[slug];
+  if (form)
+    cap.sections.splice(
+      -1,
+      0,
+      formSection(form) as Capture["sections"][number],
+    );
+  return cap;
 };
 
 export type Opts = {
