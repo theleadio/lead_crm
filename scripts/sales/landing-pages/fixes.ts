@@ -1,7 +1,9 @@
 // Corrections to the captured SalesProcess pages, from the project's page spec
 // (3 Dec 2026). Applied to src/<slug>.json or .html as text, so a re-capture
 // keeps them. "*" is every captured page.
-const fixes = {
+type Fix = [string | RegExp, string];
+
+const fixes: Record<string, Fix[]> = {
   "*": [
     [
       "/en/courses/ai-vibe-coding-certification",
@@ -31,8 +33,33 @@ const fixes = {
     ],
   ],
   // The 28 Nov cohort has passed.
+  "ai-vibe-coding-cn-old": [
+    // Pay on our own checkout, not the SalesProcess payment link.
+    [
+      "https://link.salesprocess.com/payment-link/69a6f098ecca3a9645ad1349",
+      "/cn/ai-vibe-coding-certification-payment-form",
+    ],
+    // PLACEHOLDER until the HRDC form is provided.
+    [
+      /("text": )"填写表格",(\s*"sub": "",\s*"href": )""/g,
+      '$1"HRDC 表格（链接待补）",$2"#"',
+    ],
+    [
+      /("text": "发送邮件",\s*"sub": "",\s*"href": )""/g,
+      '$1"mailto:hi@thelead.io"',
+    ],
+    // The first student demo site is gone (404): drop its card, renumber the rest.
+    [/<!-- Card 1 -->[\s\S]*?(?=<!-- Card 2 -->)/g, ""],
+    ...[2, 3, 4, 5].map((n): Fix => [
+      `work-number\\">0${n}<`,
+      `work-number\\">0${n - 1}<`,
+    ]),
+  ],
   // Pay buttons go to the checkout shared with the EN page.
   "claude-ai-mastery-cn": [
+    // PLACEHOLDER until the HRDC form is provided.
+    ['"更多资讯"', '"HRDC 表格（链接待补）"'],
+    ["https://link.salesprocess.com/widget/form/YtjknDr0Dk6O7J2lYtuC", "#"],
     ["2026年 11月 28日 (六) | 9am - 5pm / ", ""],
     ['"href": ""', '"href": "/claude-ai-mastery-payment-form"'],
     ["超过 15,000 名", "超过 19,000 名"],
@@ -59,7 +86,7 @@ const fixes = {
 };
 
 export const applyFixes = (slug: string, text: string): string =>
-  [
-    ...fixes["*"],
-    ...((fixes as Record<string, string[][]>)[slug] ?? []),
-  ].reduce((t, [from, to]) => t.replaceAll(from, to), text);
+  [...fixes["*"], ...(fixes[slug] ?? [])].reduce(
+    (t, [from, to]) => t.replaceAll(from, to),
+    text,
+  );

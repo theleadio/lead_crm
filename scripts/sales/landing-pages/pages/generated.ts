@@ -83,6 +83,8 @@ const DEFS: PageDef[] = [
     folder: CERT,
     lang: "zh",
     basePath: "/cn/courses/ai-vibe-coding-certification",
+    pay: "/cn/ai-vibe-coding-certification-payment-form",
+    hrdc: true,
     chrome: true,
     notes: [],
   },

@@ -743,7 +743,10 @@ export function withCapture(f: FunnelSpec): FunnelSpec {
   if (!cap) return f;
   const kept = join(SRC, `${f.slug}.blocks.json`);
   const blocks = existsSync(kept)
-    ? (JSON.parse(readFileSync(kept, "utf8")) as Record<string, string>)
+    ? (JSON.parse(applyFixes(f.slug, readFileSync(kept, "utf8"))) as Record<
+        string,
+        string
+      >)
     : undefined;
   const notes: string[] = [];
   const page = pageOf(

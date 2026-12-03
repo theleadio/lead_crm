@@ -46,4 +46,9 @@ title LEAD - Claude AI 视频剪辑实战课 Payment Form
 sub Fill up personal information & ticket
 intake 一人票 | Claude AI 视频剪辑实战课 | 12月8日 (二) 8PM-10PM ⟂ 178 ⟂ 
 intake VIP（含回放） | Claude AI 视频剪辑实战课 | 12月8日 (二) 8PM-10PM ⟂ 228 ⟂ 
-intake 2人同行 VIP | Claude AI 视频剪辑实战课 | 12月8日 (二) 8PM-10PM ⟂ 368 ⟂ 
+intake 2人同行 VIP | Claude AI 视频剪辑实战课 | 12月8日 (二) 8PM-10PM ⟂ 368 ⟂
+
+@pay /cn/ai-vibe-coding-certification-payment-form
+title LEAD - AI Vibe Coding 认证课 付款表格
+sub 请填写个人资料与报名信息
+intake AI Vibe Coding Certification（2 天实体课） ⟂ 3200 ⟂ 
