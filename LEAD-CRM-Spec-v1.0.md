@@ -779,7 +779,7 @@ Keys: a test key from Zixuan's own Stripe account covers building and testing ev
 
 17 screens, build in order below (each depends on ones above it).
 
-**Shell.** Left sidebar: Dashboard, People, Companies, Deals, Classes, Enrolments, Enquiries, Tasks, Settings — filtered by role. Top bar: global search (name/email/phone), signed-in user, sign out. Every list screen: filter row, table, pagination, empty state, row click → detail.
+**Shell.** One shell for the CRM and the sales screens (one login). Left sidebar, the daily pages: Dashboard, People, Companies, Deals, Inbox, Enquiries, Tasks. Top bar: a Programmes dropdown (Classes, Courses, Enrolments, Payments) and a Marketing dropdown (Website, Sales overview, Email marketing, Social planner, Sites & funnels, Automations), global search (name/email/phone), and an account menu (Reports, Settings, sign out). Every item is filtered by role (`lib/auth/nav.ts`); a dropdown with one visible item shows as a plain link. Every list screen: filter row, table, pagination, empty state, row click → detail.
 
 **9.0 Home** (added 24 Sep) — The Dashboard link opens a work page, not analytics (charts live in the BI tool): my tasks (overdue first, then today); my open deals count + value per stage (from `stageTotals`); upcoming classes next 14 days with sold/capacity; needs attention — `needs_review` people, unmatched payments, pending class notices, each shown only to roles that can act on it; link to BI dashboards. No charts, no custom metrics.
 
