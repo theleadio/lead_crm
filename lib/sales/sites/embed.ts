@@ -9,7 +9,7 @@ import { isUuid } from "./stats.ts";
 //  - the page frames it with a sandbox that has no allow-same-origin, and
 //  - this response carries its own `sandbox` directive, so even opened directly
 //    in a tab it runs as an opaque origin: no cookies, no access to this site.
-const EMBED_CSP = [
+export const SANDBOX_CSP = [
   "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation",
   "default-src 'none'",
   "script-src 'unsafe-inline' https:",
@@ -21,8 +21,23 @@ const EMBED_CSP = [
   "frame-src https:",
   "worker-src blob:",
   "form-action https:",
-  "frame-ancestors 'self'",
-].join("; ");
+];
+const EMBED_CSP = [...SANDBOX_CSP, "frame-ancestors 'self'"].join("; ");
+
+// The code of an HTML block marked "whole page", if the page has one.
+export function fullPageCode(project: unknown): string | null {
+  const parsed = parsePage(project);
+  if (!parsed.ok) return null;
+  for (const sec of parsed.page.sections)
+    for (const r of sec.rows)
+      for (const c of r.cols)
+        for (const e of c.els) {
+          if (e.type !== "embed") continue;
+          const p = e.props as { mode: string; html: string; full?: boolean };
+          if (p.mode === "html" && p.full && p.html.trim()) return p.html;
+        }
+  return null;
+}
 
 const notFound = () => new Response("Not found", { status: 404 });
 
@@ -31,8 +46,17 @@ export function embedDocument(html: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>html,body{margin:0}body{font-family:system-ui,sans-serif}</style></head><body>${html}</body></html>`;
 }
 
-export async function handleEmbed(host: string, pageId: string, elementId: string): Promise<Response> {
-  if (!isPublicHost(host) || !isUuid(pageId) || !/^[A-Za-z0-9_-]{1,80}$/.test(elementId)) return notFound();
+export async function handleEmbed(
+  host: string,
+  pageId: string,
+  elementId: string,
+): Promise<Response> {
+  if (
+    !isPublicHost(host) ||
+    !isUuid(pageId) ||
+    !/^[A-Za-z0-9_-]{1,80}$/.test(elementId)
+  )
+    return notFound();
   const [v] = await db()`
     SELECT v.project
     FROM sales.site_page p
@@ -41,7 +65,10 @@ export async function handleEmbed(host: string, pageId: string, elementId: strin
     WHERE p.id = ${pageId} AND s.domain = ${PUBLIC_HOST}`;
   const parsed = v ? parsePage(v.project) : null;
   if (!parsed?.ok) return notFound();
-  for (const sec of [...parsed.page.sections, ...parsed.page.popups.flatMap((p) => p.sections)])
+  for (const sec of [
+    ...parsed.page.sections,
+    ...parsed.page.popups.flatMap((p) => p.sections),
+  ])
     for (const r of sec.rows)
       for (const c of r.cols)
         for (const e of c.els) {
@@ -56,7 +83,8 @@ export async function handleEmbed(host: string, pageId: string, elementId: strin
               "X-Robots-Tag": "noindex",
               "Referrer-Policy": "no-referrer",
               "Cache-Control": "public, max-age=0, must-revalidate",
-              "Netlify-CDN-Cache-Control": "public, s-maxage=31536000, stale-while-revalidate=60",
+              "Netlify-CDN-Cache-Control":
+                "public, s-maxage=31536000, stale-while-revalidate=60",
               "Netlify-Cache-Tag": `page:${pageId}`,
             },
           });
