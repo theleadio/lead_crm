@@ -1,0 +1,2551 @@
+{
+  "url": "https://ai.thelead.io/en/courses/professional-ai-engineering-certification",
+  "capturedAt": "2026-12-03T03:37:43.193Z",
+  "title": "Professional AI Engineering Certification 27-28 Jan 2027 (Wed, Thurs) | 9AM - 5PM | AI365 Hub, Oval Damansara | LEAD",
+  "description": "Learn to build and deploy AI systems in 2 days. Covers LLMs, RAG, multi-agent apps, and APIs. HRDC claimable. No coding background required.",
+  "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a6b4118a4c8a1a2c3a1b25a.jpg",
+  "font": "\"Times New Roman\"",
+  "sections": [
+    {
+      "id": "rDeNNAT_zA",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1150,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "nav-menu",
+                          "id": "nav-menu-mjCHsyIL_W",
+                          "box": {},
+                          "items": [
+                            ["What You'll Learn", "#section-puGLJkCg4I"],
+                            ["Course Details", "#section--ZNvcwFg6k"],
+                            ["Trainers", "#section-tGALKrD6kq"],
+                            ["About LEAD", "#image-Wtv82g0Skq"]
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "image",
+                  "id": "image-cic0UBIKEF",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6b08e37f5374a3433db5dbd9.png",
+                  "alt": "",
+                  "width": 1150,
+                  "height": 648,
+                  "link": ""
+                },
+                {
+                  "kind": "image",
+                  "id": "image-agc23ix7pe",
+                  "device": "mobile",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6b08e37fea0f47407ea916e9.png",
+                  "alt": "",
+                  "width": 0,
+                  "height": 0,
+                  "link": ""
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-90BD6HXV4j",
+                  "box": {},
+                  "html": "<b>Professional AI Engineering Certification</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-5FPKgRSSOD",
+                  "box": {},
+                  "html": "<b>Build Real AI Systems:  From Prototype to Production in 2 Days.</b>",
+                  "style": {
+                    "size": 30,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-qL8SMlE1In",
+                  "box": {},
+                  "html": "A practical, 2-day intensive certification to architect and deploy AI-powered applications using Python, LLMs, RAG, and multi-agent systems — designed for engineers, developers, and technical leaders.",
+                  "style": {
+                    "size": 20,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-RlbFdAigMy",
+                  "box": {},
+                  "html": "<b>27-28 Jan 2027 (Wed, Thurs) | 9AM - 5PM | AI365 Hub, Oval Damansara (In-person)</b>",
+                  "style": {
+                    "size": 22,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-Q3pinw2ULS",
+                  "box": {
+                    "color": "rgb(251, 227, 59)"
+                  },
+                  "text": "Sign Up Here",
+                  "sub": "Limited Seats 🚀",
+                  "href": "https://ai.thelead.io/professional-ai-engineering-certification-payment-form",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(0, 0, 0)",
+                  "size": 20,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zWiiw2AEot",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "radius": 20
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1136,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "heading",
+                          "id": "heading-VXDblaKPjy",
+                          "box": {},
+                          "html": "<b>Who Should Attend?</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 600,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 580,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-BtTPvJLTof",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69d4798fa7dcb4cff0fb752c.png",
+                          "alt": "",
+                          "width": 440,
+                          "height": 590,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 556,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-Pv3n_C64R4",
+                                  "box": {},
+                                  "html": "<b>Professionals who want to break into AI</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-ZXMatHoBnl",
+                                  "box": {},
+                                  "html": "<b>Who are curious about AI and want to go beyond just using ChatGPT to actually building with it.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-zTrgRRqTep",
+                                  "box": {},
+                                  "html": "<b>Team leads &amp; managers driving digital transformation</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-Z1vaibNgnI",
+                                  "box": {},
+                                  "html": "<b>Who need to understand how AI systems work under the hood to make better decisions for their teams.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-phLPStgpNJ",
+                                  "box": {},
+                                  "html": "<b>Entrepreneurs &amp; business owners</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-MF0148TmX2",
+                                  "box": {},
+                                  "html": "<b>Who want to build AI-powered products, tools, or internal systems to gain a competitive edge.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-6y83SHa-9u",
+                                  "box": {},
+                                  "html": "<b>Career switchers &amp; working professionals exploring new paths</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-7oVDD7DfNX",
+                                  "box": {},
+                                  "html": "<b>Who want to future-proof their career by gaining practical, job-ready AI engineering skills. No coding background needed.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-lp8IxqNvnU",
+                  "box": {},
+                  "html": "<b>Practical Hands-on Projects</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-bi0Be8gbsX",
+                  "box": {},
+                  "height": 120
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-i4KqooxnrU",
+                  "box": {},
+                  "html": "<b><b>AI-Powered API Service</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-kb7XjaG8qw",
+                  "box": {},
+                  "html": "Build and deploy a machine learning model as a working API that other applications can connect to. Turn your AI from a notebook experiment into a real, usable service that your team or clients can access.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-EI2_Q9pnPR",
+                  "box": {},
+                  "height": 120
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-pY0pHWUPl6",
+                  "box": {},
+                  "html": "<b><b>In-House Knowledge Q&amp;A System</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-qBaCEcYgJ9",
+                  "box": {},
+                  "html": "Create a Retrieval-Augmented Generation (RAG) system that answers questions using your company's own documents and data. Think of it as having an AI expert that knows your business inside out.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-O7LhqhBJCu",
+                  "box": {},
+                  "height": 120
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-u_lcjuP00x",
+                  "box": {},
+                  "html": "<b><b>Multi-Agent AI Application</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-8viDrPmhP7",
+                  "box": {},
+                  "html": "Design and build a system where multiple AI agents work together using MCP to coordinate tasks, make decisions, and deliver results. This is the architecture behind today's most powerful AI products.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "puGLJkCg4I",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-yez3zCBLv2",
+                  "box": {},
+                  "html": "<b>TOPICS COVERED</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 395,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 365,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-wDZB5s8JCf",
+                          "box": {},
+                          "html": "<b><b>Day 1 - Foundations of AI Engineering</b></b>",
+                          "style": {
+                            "size": 18,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-q6GNUoWEFv",
+                          "box": {},
+                          "items": [
+                            "AI system architecture and engineering principles",
+                            "Python programming for AI development",
+                            "Machine learning and NLP foundations",
+                            "Structuring data and building AI pipelines",
+                            "Deploying machine learning models as APIs",
+                            "Hands-on: <br>Build an AI-powered service <br><br>Link it to external systems",
+                            "Build an AI-powered service",
+                            "Link it to external systems"
+                          ],
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 379,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-j3m81KbeJt",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69ca9f4523b082dc606b797c.jpg",
+                  "alt": "",
+                  "width": 329,
+                  "height": 589,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 387,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 187, 0)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 357,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading--Djq1xIZdS",
+                          "box": {},
+                          "html": "<b><b>Day 2 - Building AI-Powered Applications</b></b>",
+                          "style": {
+                            "size": 18,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-cYKcZOjX88",
+                          "box": {},
+                          "items": [
+                            "LLM landscape and model selection",
+                            "Prompt engineering and behaviour control",
+                            "Retrieval-Augmented Generation (RAG) for knowledge systems",
+                            "Fine-tuning for specialised use cases",
+                            "Designing automated AI workflows, cost and token optimisation",
+                            "Hands-on: <br>Build a multi-agent application with MCP<br><br>An in-house RAG Q&amp;A system",
+                            "Build a multi-agent application with MCP",
+                            "An in-house RAG Q&amp;A system",
+                            "Final assessment: <br>Design and present a production-ready AI application",
+                            "Design and present a production-ready AI application"
+                          ],
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "radius": 25
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(214, 188, 250)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-DtMLzknFZ6",
+                  "box": {},
+                  "html": "<b>What You Will Learn</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image--9hwDFFU9y",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69ca91c9ad333516fc835c42.svg",
+                                  "alt": "",
+                                  "width": 60,
+                                  "height": 60,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-1UMSc2RQn2",
+                                  "box": {},
+                                  "html": "<b>Architect and Build AI Systems</b><br>Understand how AI components fit together and learn to design systems that are ready for real-world deployment, not just experiments.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-15brwI0m4l",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69ca922ce4ec2e5eda9498b8.svg",
+                                  "alt": "",
+                                  "width": 60,
+                                  "height": 60,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-RI3zVmrahx",
+                                  "box": {},
+                                  "html": "<b>Deploy AI Models as Usable Services</b><br>Turn machine learning models into APIs that other applications can use, so your AI actually works inside your business operations.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-HUAUQawG9E",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b45c5bfb38cafc359804e9.svg",
+                                  "alt": "",
+                                  "width": 60,
+                                  "height": 60,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-9cj5HaagbL",
+                                  "box": {},
+                                  "html": "<b>Build Knowledge Systems with RAG</b><br>Create AI applications that can search, retrieve, and answer questions from your company's own documents and internal data.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-NjjZnzKIZZ",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69ca928050635e17acb13ca9.svg",
+                                  "alt": "",
+                                  "width": 60,
+                                  "height": 60,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-7wH8D5y8lu",
+                                  "box": {},
+                                  "html": "<b>Design Multi-Agent AI Applications</b><br>Build systems where multiple AI agents coordinate and work together to handle complex tasks automatically.",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "-ZNvcwFg6k",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6981c84c0e14662876f698e8.svg",
+            "color": ""
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-EIGUp4S-Ac",
+                  "box": {},
+                  "html": "<b>COURSE DETAILS</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 540,
+                      "box": {
+                        "color": "rgb(238, 244, 250)",
+                        "border": true,
+                        "borderColor": "rgb(191, 215, 234)",
+                        "radius": 10
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 540,
+                              "box": {
+                                "color": "rgb(238, 244, 250)",
+                                "border": true,
+                                "borderColor": "rgb(191, 215, 234)",
+                                "radius": 10
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Date:</b> 9-10 Dec 2026 (Wed, Thu)",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(34, 34, 34)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Time:</b> 9AM – 5PM",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(68, 68, 68)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Language:</b> English",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(68, 68, 68)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Venue:</b> AI365 Hub, Oval Damansara",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(68, 68, 68)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 540,
+                      "box": {
+                        "color": "rgb(255, 248, 231)",
+                        "border": true,
+                        "borderColor": "rgb(240, 214, 138)",
+                        "radius": 10
+                      },
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 540,
+                              "box": {
+                                "color": "rgb(255, 248, 231)",
+                                "border": true,
+                                "borderColor": "rgb(240, 214, 138)",
+                                "radius": 10
+                              },
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Date:</b> 27-28 Jan 2027 (Wed, Thu)",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(34, 34, 34)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Time:</b> 9AM – 5PM",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(68, 68, 68)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Language:</b> English",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(68, 68, 68)",
+                                    "align": "start"
+                                  }
+                                },
+                                {
+                                  "kind": "paragraph",
+                                  "box": {},
+                                  "html": "<b>Venue:</b> AI365 Hub, Oval Damansara",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 700,
+                                    "color": "rgb(68, 68, 68)",
+                                    "align": "start"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-DxfHclMkS-",
+                  "box": {},
+                  "html": "<b>KEY TECHNOLOGIES</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 190,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-r8e4H728U_",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a6b3ff8f982994d1593a346.jpg",
+                          "alt": "",
+                          "width": 160,
+                          "height": 47,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 190,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-vcua6de3NI",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3bc96cab7f74c8f9e845a.png",
+                          "alt": "",
+                          "width": 144,
+                          "height": 42,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 190,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-ezyWZ5rSSO",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce5d866c8fc9a01d9b766.png",
+                          "alt": "",
+                          "width": 144,
+                          "height": 42,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 190,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-WkxWQl4WIW",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a6c01c2cdfcf049561a9c14.jpg",
+                          "alt": "",
+                          "width": 160,
+                          "height": 47,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 190,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-lOumKiSav1",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69ca940ab837d0e2a8f4157a.png",
+                          "alt": "",
+                          "width": 160,
+                          "height": 47,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 190,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-MChabWxoGB",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a6bfe2a6e6593e30e8d7d3a.jpg",
+                          "alt": "",
+                          "width": 160,
+                          "height": 47,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-EJMH0htQU5",
+                  "box": {},
+                  "html": "<b>COURSE FEE</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-B-wGZJqGhW",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-pXG2aDFZtn",
+                  "box": {},
+                  "html": "<b><b>Self-Funded</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-bcH7BoomIo",
+                  "box": {},
+                  "html": "Kickstart your Professional AI Engineering journey",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-z4tAe4uBAq",
+                  "box": {
+                    "color": "rgb(203, 213, 224)"
+                  },
+                  "html": "<b><b>RM 3,200</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-zLV8zUX1Ix",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(32, 23, 72)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-zPIqu9vcfx",
+                  "box": {},
+                  "items": ["2 full days of in-person intensive training"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList--HhuT_nXtL",
+                  "box": {},
+                  "items": [
+                    "Complete programme materials, tools and templates"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-uki_VtSmAR",
+                  "box": {},
+                  "items": ["Certificate of Completion"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-EpTu9RY6lo",
+                  "box": {},
+                  "items": ["3-month post-training WhatsApp group support"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-hanv7mIbaC",
+                  "box": {},
+                  "items": ["Unlimited refresher class access"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-w0fJiTFQOK",
+                  "box": {},
+                  "items": [
+                    "$100USD worth of tokens for the premium LLM model."
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-YbhaetehmF",
+                  "box": {},
+                  "text": "Sign Up Now",
+                  "sub": "",
+                  "href": "https://ai.thelead.io/professional-ai-engineering-certification-payment-form",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-1zi_kiu8k6",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-R0uOc-dqH7",
+                  "box": {},
+                  "html": "<b><b>HRDC-Claimable</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-sMq7vWoV_t",
+                  "box": {},
+                  "html": "Upskill with your company's HRDC grant",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-MlSJ3RfAgG",
+                  "box": {
+                    "color": "rgb(255, 201, 81)"
+                  },
+                  "html": "<b><b>RM 3,500</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-IvrYUjSWtJ",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-5x4sobl5sx",
+                  "box": {},
+                  "items": ["2 full days of in-person intensive training"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-TyCwQsDiA-",
+                  "box": {},
+                  "items": [
+                    "Complete programme materials, tools and templates"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-0nxOq41yEC",
+                  "box": {},
+                  "items": ["Certificate of Completion"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-hnhloEI4eb",
+                  "box": {},
+                  "items": ["3-month post-training WhatsApp group support"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-Qp-OiZtZpf",
+                  "box": {},
+                  "items": ["Unlimited refresher class access"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-V658GtkMfz",
+                  "box": {},
+                  "items": [
+                    "$100USD worth of tokens for the premium LLM model."
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-Azjt1jSUD_",
+                  "box": {},
+                  "text": "Fill Up Form",
+                  "sub": "",
+                  "href": "#form-w-jBCk2ewj",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-pm4l47BrFG",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-IOP6G7YDTj",
+                  "box": {},
+                  "html": "<b><b>Certification + Coaching</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-o-hJ9Nu7Zf",
+                  "box": {},
+                  "html": "Accelerate with personalised mentorship",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-djLnmRg9H9",
+                  "box": {
+                    "color": "rgb(214, 188, 250)"
+                  },
+                  "html": "<b><b>RM 9,250</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-3WvqOE6w5S",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-hxCbJMcPbI",
+                  "box": {},
+                  "items": ["Everything in the Certification"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-Owwyx__X-Y",
+                  "box": {},
+                  "items": ["Personalised career &amp; AI skills roadmap"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-0C3Xx73csP",
+                  "box": {},
+                  "items": [
+                    "4 x 30-min personal coaching sessions with Dr. Lau or Edmund"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-G8wRaiHnng",
+                  "box": {},
+                  "items": [
+                    "1-year ongoing guidance for real-world implementation"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-6NOTZcxWmK",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "button",
+                  "id": "button-t4WFIy41SF",
+                  "box": {},
+                  "text": "Email Us",
+                  "sub": "",
+                  "href": "mailto:support@thelead.io?subject=Professional AI Engineering Certification&body=Hi%20LEAD",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-YrMRriYSae",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69821a4d6860b83311250520.png",
+                  "alt": "",
+                  "width": 250,
+                  "height": 100,
+                  "link": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Bbf3FGlzUI",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-GWvb5WDJdr",
+                  "box": {},
+                  "html": "<b>Frequently Asked Questions (FAQs)</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "faq",
+                  "id": "faq-VRidCNqvE1",
+                  "box": {},
+                  "items": [
+                    [
+                      "Is this course suitable for non-technical people?",
+                      "Yes. This course is designed to take you from the basics all the way to building real AI systems. No technical background is required. We guide you step by step through everything, including Python programming fundamentals."
+                    ],
+                    [
+                      "Is there any prerequisite?",
+                      "No deep AI or coding background needed. Just bring a strong curiosity, willingness to learn through hands-on building, and some basic familiarity with using AI tools like ChatGPT or similar."
+                    ],
+                    [
+                      "What makes this different from the AI Agentic Automation course?",
+                      "The AI Agentic Automation course focuses on building no-code AI workflows using tools like n8n. This AI Engineering course goes deeper into the technical side, covering Python programming, machine learning, LLMs, RAG, and multi-agent systems. You will learn to build AI applications from the ground up."
+                    ],
+                    [
+                      "What are the hardware requirements?",
+                      "A laptop that can connect to the Internet is sufficient. Please contact us for the list of websites to whitelist if you are using a company laptop."
+                    ]
+                  ],
+                  "text": "Is this course suitable for non-technical people?\n\nYes. This course is designed to take you from the basics all the way to building real AI systems. No technical background is required. We guide you step by step through everything, including Python programming fundamentals.\n\nIs there any prerequisite?\n\nNo deep AI or coding background needed. Just bring a strong curiosity, willingness to learn through hands-on building, and some basic familiarity with using AI tools like ChatGPT or similar.\n\nWhat makes this different from the AI Agentic Automation course?\n\nThe AI Agentic Automation course focuses on building no-code AI workflows using tools like n8n. This AI Engineering course goes deeper into the technical side, covering Python programming, machine learning, LLMs, RAG, and multi-agent systems. You will learn to build AI applications from the ground up.\n\nWhat are the hardware requirements?\n\nA laptop that can connect to the Internet is sufficient. Please contact us for the list of websites to whitelist if you are using a company laptop."
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "faq",
+                  "id": "faq-5mf5xYuahW",
+                  "box": {},
+                  "items": [
+                    [
+                      "Is this course HRDC claimable?",
+                      "Yes, this programme is 100% HRDC-claimable for all eligible Malaysian companies. We will provide all the necessary documents. For more HRDC enquiries, feel free to WhatsApp us: <a href=\"https://wa.me/60182777989?text=Hi%20LEAD%20team%2C%20I%E2%80%99m%20interested%20in%20your%20AI%20Automation%20programme%20and%20would%20like%20to%20ask%20about%20HRDC-claimable%20details%20and%20the%20application%20process.%20Could%20you%20share%20the%20requirements%2C%20steps%2C%20and%20any%20deadlines%20I%20should%20know%20about%3F\"><u>+6018-2777 989</u></a>"
+                    ],
+                    [
+                      "Will there be a certificate?",
+                      "Yes, and the evaluation is your participation during class and your contributions during the final group presentations."
+                    ],
+                    [
+                      "Will I have projects in my portfolio?",
+                      "Absolutely. You will walk away with working AI projects including an API service, a RAG-powered knowledge system, and a multi-agent application. These are real, deployable systems you can showcase to employers or implement in your organisation."
+                    ],
+                    [
+                      "Is there post-training support?",
+                      "Yes. You will be added to a 3-month WhatsApp support group where you can get guidance on refining your projects, building production-ready systems, and implementing what you learned into your actual work environment."
+                    ]
+                  ],
+                  "text": "Is this course HRDC claimable?\n\nYes, this programme is 100% HRDC-claimable for all eligible Malaysian companies. We will provide all the necessary documents. For more HRDC enquiries, feel free to WhatsApp us: +6018-2777 989\n\nWill there be a certificate?\n\nYes, and the evaluation is your participation during class and your contributions during the final group presentations.\n\nWill I have projects in my portfolio?\n\nAbsolutely. You will walk away with working AI projects including an API service, a RAG-powered knowledge system, and a multi-agent application. These are real, deployable systems you can showcase to employers or implement in your organisation.\n\nIs there post-training support?\n\nYes. You will be added to a 3-month WhatsApp support group where you can get guidance on refining your projects, building production-ready systems, and implementing what you learned into your actual work environment."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tGALKrD6kq",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-mivZGb5HZ4",
+                  "box": {},
+                  "html": "<b>YOUR EXPERT TRAINERS</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(214, 188, 250)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-Mad-AoBPCM",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b3d8277ba0de57c105d3.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-g32m1U3F45",
+                  "box": {},
+                  "html": "<b><b>Dr. Lau Cher Han</b></b><br>This Professional AI Engineering certification is designed and led by Dr. Lau, AI engineer, chief data scientist and founder of LEAD.<br><br>Dr. Lau is a highly sought-after trainer in AI, data science and emerging technology, with a strong track record of training leaders and individuals from OCBC Bank, TNB, Intel, IBM, Dell, PLUS, Shell and F&amp;N.<br><br>In 2025 alone, he trained over 1,200+ professionals across more than 200 organisations, helping them adopt AI technologies and implement real-world automation solutions.<br><br>Find out more about Dr. Lau Cher Han on:",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-NnKdPm1Bi2",
+                  "box": {},
+                  "text": "LinkedIn\nFacebook",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg",
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/facebook-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/drhanlau/"],
+                    ["Facebook", "https://www.facebook.com/drhanlau"]
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 201, 81)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-z1HZ_jbL3j",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b562bfc81f5e38dffbf9.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-EhS5EIW8yE",
+                  "box": {},
+                  "html": "<b><b>Edmund Hee</b></b><br>Edmund is a CTO and data scientist with extensive experience at AirAsia and multiple tech startups.<br><br>At LEAD, he designs and delivers hands-on programmes in Data Science 360, AI Engineering, AI Automation, and AI Analytics Certification, co-trained with Dr. Lau.<br><br>With a strong blend of corporate and startup exposure, Edmund brings practical, real-world insights into every session. He has trained teams from organizations such as JPAN Sabah, MaGIC, Hitachi, and UTHM.<br><br>Find out more about Edmund on:",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-NpibvEYEQa",
+                  "box": {},
+                  "text": "LinkedIn",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/edmundhee/"]
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yLrVCwWz7C",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image-slider",
+                  "id": "image-slider-3Wkn9En440",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a8094a799074f5ef6a89fe0.jpeg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80941e99074f5ef6a7f372.jpeg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a8094a7cf50f900f28b8819.jpeg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a8094a7255b571c8e1f6e6a.jpeg",
+                    "https://stcdn.leadconnectorhq.com/funnel/photo-video-gallery/finding-dan-dan-grinwis-O35rT6OytRo-unsplash.jpg"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-M3mpb-22NH",
+                  "box": {},
+                  "html": "<b>About LEAD</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-AUyeM5tduy",
+                  "box": {},
+                  "html": "<b>LEAD</b> was founded in 2015 by <b>Dr. Lau Cher Han</b> with a simple mission: to bridge the gap between education and industry, ensuring that learning goes beyond theory and can be meaningfully applied in real-world situations.<br><br>Eleven years on, LEAD has grown into one of Malaysia's most practice-oriented technology academies, specialising in professional training across areas such as <b>Artificial Intelligence</b>, <b>Data Science</b>, <b>Automation</b>, and <b>Vibe Coding</b>.<br><br>Guided by the philosophy of \"practical application over empty theory,\" Dr. Lau and his team have developed a hands-on learning approach that places real implementation at the centre of the learning experience. The goal is to help individuals and organisations stay ahead and evolve confidently in an AI-driven world.<br><br>To date, more than 19,000 individuals have been trained, and over 720 corporate clients have been served. Across its online and in-person programmes, LEAD works with professionals, IT specialists, business leaders, and government agencies — continuously empowering digital transformation across industries in Malaysia.",
+                  "style": {
+                    "size": 16,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "justify"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(255, 255, 255)",
+            "border": true,
+            "borderColor": "rgb(0, 0, 0)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 323,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-sHWpK4yZK4",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "11 yrs\nFounded 2015",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 97,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-1bGjeB8onB",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 341,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-Lky9EGVySy",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "18,778+\nStudents Collectively",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 96,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-saN6PvCjwA",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 313,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-fvO9qFiA5W",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "712+\nClients Across the Region",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EF-UNmgq0k",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-l-_EfhDozQ",
+                  "box": {},
+                  "html": "<b>TRUSTED BY INDUSTRY LEADERS</b>",
+                  "style": {
+                    "size": 30,
+                    "weight": 600,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "logo-showcase",
+                  "id": "logo-showcase-l89W_3YqIK",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d27f5b44055.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d7ce2b44054.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701feef54850799.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec83a50cec2a.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c779f13f7a716.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d6803b44050.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe3614850795.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e74fe63b936.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e71ad63b93a.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6eceb563b93c.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe66e1850794.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d1719b44052.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6eb91263b93b.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8dc888b44058.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e839463b935.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c77429df7a714.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ecdd820cec29.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec83ab0cec2f.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec784c0cec30.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec1a360cec2e.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec2e950cec2b.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ef88f63b939.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d29c1b44053.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701feb048850796.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe02f0850798.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ebf9863b934.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c7770d3f7a715.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8dfd6ab44057.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d7601b44056.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec92200cec2d.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe58fc850797.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ebb5263b937.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8deae1b44051.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ecd68b0cec2c.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d8b15b4404f.png"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "J_YR0jbaR9",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(251, 227, 59)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "divider",
+                  "id": "divider-U-azKIlc2J",
+                  "device": "desktop",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "form",
+                  "id": "form-w-jBCk2ewj",
+                  "box": {},
+                  "labels": [
+                    "Payment Methods *",
+                    "自费",
+                    "HRDC 津贴",
+                    "Full Name *",
+                    "Email Address *",
+                    "Phone Number *",
+                    "Please provide company name (Full name based on SSM for HRDC purpose)",
+                    "Company Address",
+                    "How many pax would you like to sign up?",
+                    "Professional AI Engineering (English) | 9-10 Dec | AI365 Hub, Oval Damansara",
+                    "Professional AI Engineering (English) | 27-28 Jan | AI365 Hub, Oval Damansara",
+                    "I'd like to have in-house training for my company (min.20pax)",
+                    "Course Selection"
+                  ],
+                  "button": "Submit",
+                  "iframe": "",
+                  "title": "Professional AI Engineering Certification Interest Form"
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-Q8GnZa0mmV",
+                  "device": "desktop",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-uhr3Q9BDJH",
+                  "box": {},
+                  "html": "<b><b>Build Real AI Systems: From Chatbots to Agents in 2 Days.</b></b><br><br>Stop just talking about AI. Start building it. In this intensive, hands-on programme, you will design and deploy real AI applications, from intelligent chatbots to autonomous agents, using the tools that run in production.<br><br>Instead of just \"learning about AI\", you'll:<br>Design AI systems using proven architecture patterns and engineering principles<br><br>Build in Python and deploy machine learning models as working APIs<br><br>Control model behaviour with prompt engineering across ChatGPT and Claude<br><br>Store and retrieve knowledge at scale with RAG on Pinecone vector databases<br><br>Build multi-agent applications with LangGraph and MCP that reason and act on real tasks<br><br>Extend agent capabilities with skills.md and fine-tuning for specialised use cases<br><br>Run powerful LLMs locally on your own machine with LM Studio<br><br>Cut cost and token usage while keeping your systems fast and reliable<br><br>By the end, you won't just have theory. You will walk away with working AI systems, real portfolio projects, and the confidence to engineer AI solutions in your organisation.",
+                  "style": {
+                    "size": 32,
+                    "weight": 700,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hO_iOUhB0G",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 305,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-gOF9Gtmn-_",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/3bebc411-90cf-4b17-bd2b-74a3ba864993.png",
+                  "alt": "",
+                  "width": 180,
+                  "height": 101,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 300,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-Hw8bv4dZDC",
+                  "box": {},
+                  "html": "<b>Course Navigation</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-xDIKLp-QcE",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-BlhUNHws7r",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-agentic-automation-certification\">AI Agentic Automation</a><br><a href=\"https://ai.thelead.io/en/courses/ai-full-stack-building-certification\">AI Full-Stack Building</a><br><a href=\"https://ai.thelead.io/en/courses/ai-for-data-science\">AI For Data Science</a><br><a href=\"https://ai.thelead.io/en/courses/professional-ai-engineering-certification\">Professional AI Engineering</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 280,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-_fePJaPiUi",
+                  "box": {},
+                  "html": "<b>Social Media Channels</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-NKsBVONp0r",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 195,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-W9Wyf4sQ1a",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-1htXbqV_ym",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-YTGMO81Vxe",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-Yci90fSlyh",
+                          "box": {},
+                          "height": 25
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 275,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-Lvioz7W9vB",
+                  "box": {},
+                  "html": "<b>Contact Us</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-ETTAjt_NGj",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-UoMuCJurI8",
+                  "box": {},
+                  "html": "<a href=\"mailto:hi@thelead.io\">hi@thelead.io</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-DQXqWYV-dI",
+                  "box": {},
+                  "html": "<a href=\"https://wa.me/60173767946\">+6017 376 7946</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-Mz9P4EpdZQ",
+                  "box": {},
+                  "html": "Copyright © 2015 - 2026.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-gcj7nQ5dnG",
+                  "box": {},
+                  "html": "UCAN Technologies Sdn Bhd (1207802-V).",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-THacIV63RQ",
+                  "box": {},
+                  "html": "All Rights Reserved.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "right"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
