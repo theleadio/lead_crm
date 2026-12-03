@@ -10,6 +10,8 @@ import { signLmsBody } from "../../lib/sales/lms/send.ts";
 
 const req: ProvisionClassRequest = {
   clientRef: "00000000-0000-4000-8000-000000000001",
+  name: "AI Agents Foundation Jan 2027",
+  crmCode: "AAF-2027-01",
   course: { id: "c1", code: "aaf", name: "AI Agents Foundation" },
   startDate: "2027-01-10",
   endDate: "2027-01-11",
@@ -18,7 +20,7 @@ const req: ProvisionClassRequest = {
 };
 const env = {
   LMS_WEBHOOK_URL: "https://lms.example.test/api/crm/events",
-  LMS_WEBHOOK_SECRET: "lms_secret",
+  LMS_HANDOFF_SECRET: "lms_secret",
 };
 const ID = "11111111-1111-4111-8111-111111111111";
 const reply = (status: number, body: unknown) =>
@@ -44,6 +46,15 @@ test("signs the body, sends the idempotency key, never the secret", async () => 
   assert.ok(!JSON.stringify(seen).includes("lms_secret"));
 });
 
+test("falls back to LMS_WEBHOOK_SECRET when no handoff secret is set", async () => {
+  const r = await provisionLmsClass(
+    req,
+    { LMS_WEBHOOK_URL: env.LMS_WEBHOOK_URL, LMS_WEBHOOK_SECRET: "old" },
+    reply(201, { id: ID, slug: "a", code: "A" }),
+  );
+  assert.equal(r.created, true);
+});
+
 test("200 is a replay of the same clientRef", async () => {
   const r = await provisionLmsClass(req, env, reply(200, { id: ID, slug: "a", code: "A" }));
   assert.equal(r.created, false);
@@ -53,7 +64,6 @@ test("errors are classified; only 429/5xx/network are retryable", async () => {
   const cases: [number, unknown, string, boolean][] = [
     [401, { error: { code: "bad_signature" } }, "bad_signature", false],
     [404, { error: { code: "course_not_found" } }, "course_not_found", false],
-    [409, { error: { code: "code_taken" } }, "code_taken", false],
     [409, { error: { code: "idempotency_conflict" } }, "idempotency_conflict", false],
     [400, { error: { code: "invalid" } }, "invalid", false],
     [429, {}, "unavailable", true],

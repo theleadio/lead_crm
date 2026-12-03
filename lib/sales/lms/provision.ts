@@ -12,7 +12,8 @@ import { signLmsBody } from "./send.ts";
 //   LMS_HANDOFF_ENABLED  same switch as the enrolment notices (send.ts)
 //   LMS_CLASSES_URL      e.g. https://class.thelead.io/api/crm/classes.
 //                        Falls back to LMS_WEBHOOK_URL's origin + /api/crm/classes
-//   LMS_WEBHOOK_SECRET   the CRM↔LMS shared secret, used to sign (never sent)
+//   LMS_HANDOFF_SECRET   the handoff secret, used to sign (never sent). Falls
+//                        back to LMS_WEBHOOK_SECRET. NOT AI365_HANDOFF_SECRET.
 // Signed exactly like the enrolment notices (x-lead-timestamp, x-lead-signature),
 // so the LMS reuses one verifier. Never commit or log the secret.
 
@@ -21,9 +22,12 @@ export type ProvisionClassRequest = {
   // makes a second cohort.
   clientRef: string;
   course: { id: string; code: string; name: string };
-  // The code the CRM would like (e.g. "AAF-2027-01"); the LMS may refuse it
-  // (409 code_taken) or, when omitted, generates one.
-  requestedCode?: string;
+  // The CRM's own class code / tracking reference (optional). The LMS keeps it
+  // as a reference and echoes it back; it never becomes the LMS code or slug.
+  // The LMS generates its own id, slug and code.
+  crmCode?: string;
+  // Display name the LMS may build its slug from.
+  name: string;
   startDate: string; // YYYY-MM-DD
   endDate: string;
   startTime?: string | null; // HH:MM
@@ -36,9 +40,10 @@ export type ProvisionClassRequest = {
 };
 
 export type ProvisionedClass = {
+  // All three are made by the LMS, never by the CRM.
   id: string; // LMS cohort uuid -> class.lms_cohort_id
   slug: string; // LMS cohort slug
-  code: string; // the class code; today the CRM uses slug as the code
+  code: string; // the LMS class code
   created: boolean; // false: this clientRef was already provisioned (replay)
 };
 
@@ -47,7 +52,6 @@ export type ProvisionErrorCode =
   | "bad_signature"
   | "invalid"
   | "course_not_found"
-  | "code_taken"
   | "idempotency_conflict"
   | "unavailable" // 429 / 5xx / network / timeout: safe to retry same clientRef
   | "bad_reply";
@@ -89,7 +93,6 @@ const KNOWN: Record<string, ProvisionErrorCode> = {
   bad_signature: "bad_signature",
   invalid: "invalid",
   course_not_found: "course_not_found",
-  code_taken: "code_taken",
   idempotency_conflict: "idempotency_conflict",
 };
 
@@ -102,12 +105,12 @@ export async function provisionLmsClass(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ProvisionedClass> {
   const url = lmsClassesUrl(env);
-  const secret = (env.LMS_WEBHOOK_SECRET ?? "").trim();
+  const secret = (env.LMS_HANDOFF_SECRET ?? env.LMS_WEBHOOK_SECRET ?? "").trim();
   if (!url || !secret)
     throw new ProvisionError(
       "not_configured",
       null,
-      "LMS_CLASSES_URL (or LMS_WEBHOOK_URL) and LMS_WEBHOOK_SECRET must be set",
+      "LMS_CLASSES_URL (or LMS_WEBHOOK_URL) and LMS_HANDOFF_SECRET must be set",
     );
   const body = JSON.stringify(req);
   const timestamp = Math.floor(Date.now() / 1000);
