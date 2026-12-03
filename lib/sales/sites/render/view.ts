@@ -61,10 +61,9 @@ const EMBED_SANDBOX =
 
 function embed(
   e: Element,
-  p: Record<string, any>,
+  p: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
   ctx: ViewCtx,
 ): React.ReactNode {
-  // eslint-disable-line @typescript-eslint/no-explicit-any
   const url = p.mode === "url" ? String(p.url ?? "") : "";
   const html = p.mode === "html" ? String(p.html ?? "") : "";
   if (!url && !html)

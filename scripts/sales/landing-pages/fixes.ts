@@ -30,6 +30,23 @@ const fixes = {
       "9-10 Dec 2026 & 27-28 Jan 2027 (Wed, Thurs) | 9AM - 5PM",
     ],
   ],
+  // The 28 Nov cohort has passed.
+  // Pay buttons go to the checkout shared with the EN page.
+  "claude-ai-mastery-cn": [
+    ["2026年 11月 28日 (六) | 9am - 5pm / ", ""],
+    ['"href": ""', '"href": "/claude-ai-mastery-payment-form"'],
+    ["超过 15,000 名", "超过 19,000 名"],
+    ["超过15,000名", "超过19,000名"],
+    ["超过 300 家", "超过 720 家"],
+    ["超过300家", "超过720家"],
+  ],
+  // The English class pays on the shared checkout, not the old English-only form.
+  "ai-agents-foundation-cn": [
+    [
+      "ai.thelead.io/ai-agents-foundation-form",
+      "ai.thelead.io/cn/ai-agents-foundation-form",
+    ],
+  ],
   // One tab mechanism: the page script (which lacked a brace), not the inline handlers too.
   "ai-agents-foundation": [
     ["AI Full-Stack Bulding", "AI Full-Stack Building"],
