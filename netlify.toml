@@ -8,6 +8,10 @@
 [build]
   command = "npm run build"
   publish = ".next"
+  # Each production deploy costs 15 Netlify credits. Skip it when only files
+  # the live app never reads changed (specs and other Markdown, docs/, tests/,
+  # scripts/, .github/). The rules and the force-build options are in the script.
+  ignore = "bash ./scripts/netlify-ignore-build.sh"
 
 # Netlify's secrets scan failed the build (PR #19) on values that are not
 # secret or not published: NEXT_PUBLIC_* are inlined into the browser bundle
