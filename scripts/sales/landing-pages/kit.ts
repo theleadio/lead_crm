@@ -153,6 +153,10 @@ export const embed = (
   height = 480,
   o: ElOpts = {},
 ) => el("embed", { mode: "url", url, html: "", height, title }, o);
+// A whole page written as HTML: the code IS the page (published address serves it
+// on its own, sandboxed). Used where the original is plain code, e.g. thank-you pages.
+export const htmlPage = (html: string, title: string, o: ElOpts = {}) =>
+  el("embed", { mode: "html", url: "", html, full: true, height: 480, title }, o);
 export const btn = (
   text: string,
   to: { url: string } | { form: true } | { next: true },
@@ -292,7 +296,12 @@ export const orderIntakes = (
   classCodes: string[],
   button: string,
   askCompany = false,
-  o: ElOpts & { custom?: CustomField[] } = {},
+  o: ElOpts & {
+    custom?: CustomField[];
+    // Ticket table (SalesProcess look): one display name per class.
+    labels?: string[];
+    ticketLabel?: string;
+  } = {},
 ) =>
   el(
     "order",
@@ -301,6 +310,13 @@ export const orderIntakes = (
         classCode: "",
         classCodes,
         askCompany,
+        ...(o.labels?.length
+          ? {
+              layout: "table",
+              labels: o.labels,
+              ...(o.ticketLabel ? { ticketLabel: o.ticketLabel } : {}),
+            }
+          : {}),
         ...(o.custom?.length ? { custom: o.custom } : {}),
       },
       button,

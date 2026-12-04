@@ -166,3 +166,137 @@ html.lead-anim [data-anim].in{opacity:1;transform:none}
 :where(.lead-form) .lead-intakes label:has(input:disabled) {
   opacity: 0.55;
 }
+
+/* Ticket-table order form (order block with layout "table"): the look of the
+   SalesProcess one-step order form. Low specificity so a page's own CSS wins. */
+:where([data-lead="order"]:has(.lead-order)) {
+  width: 100%;
+  max-width: none;
+}
+:where(.lead-order) {
+  width: 100%;
+  margin: 0;
+  max-width: none;
+  gap: 15px;
+  font: 13px/1.5 Inter, system-ui, sans-serif;
+}
+:where(.lead-order) .lead-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+:where(.lead-order) label {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+:where(.lead-order) :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  font-size: 14px;
+}
+:where(.lead-order) .lead-div {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+  height: 16px;
+  border-bottom: 2px solid #e5e7eb;
+  margin-bottom: 8px;
+}
+:where(.lead-order) .lead-div span {
+  position: relative;
+  top: 7px;
+  padding: 0 6px 0 0;
+  background: #fff;
+  color: #626262;
+  font-size: 12px;
+  font-weight: 700;
+}
+:where(.lead-order) :is(.lead-th, .lead-tr, .lead-sl, .lead-tot) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 200px;
+  align-items: center;
+  column-gap: 0;
+}
+:where(.lead-order) .lead-th {
+  padding-bottom: 6px;
+  border-bottom: 2px solid #888;
+  font-weight: 700;
+}
+:where(.lead-order) .lead-tr {
+  min-height: 34px;
+  cursor: pointer;
+}
+:where(.lead-order) .lead-tn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where(.lead-order) .lead-tn input {
+  width: 13px;
+  height: 13px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #1571a8;
+}
+:where(.lead-order) .lead-fee {
+  color: #1571a8;
+  font-weight: 700;
+  text-align: right;
+}
+:where(.lead-order) .lead-tq {
+  text-align: center;
+}
+:where(.lead-order) .lead-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:where(.lead-order) .lead-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+:where(.lead-order) .lead-sh {
+  font-weight: 400;
+}
+:where(.lead-order) :is(.lead-sl, .lead-tot) {
+  display: flex;
+  justify-content: space-between;
+  color: #333;
+  font-weight: 700;
+}
+:where(.lead-order) .lead-tot {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 2px solid #888;
+}
+:where(.lead-order) :is(.lead-sl, .lead-tot) span:last-child {
+  color: #1571a8;
+}
+:where(.lead-order) button[type="submit"] {
+  min-height: 43px;
+  padding: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+  background: #f6ad55;
+  color: #3d3d3d;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+:where(.lead-order) button[type="submit"]:hover:not(:disabled) {
+  background: #f6ad55;
+  filter: brightness(0.95);
+}
+:where(.lead-order) label:has(> input[type="checkbox"]) {
+  min-height: 0;
+  color: #9c9c9c;
+  font-size: 12px;
+}

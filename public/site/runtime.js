@@ -30,6 +30,18 @@ price: "Fee",
 dates: "Dates",
 choose: "Please choose an option.",
 intake: "Choose your intake",
+payment: "Payment",
+ph_fullName: "Full Name...",
+ph_email: "Email Address...",
+ph_phone: "Phone Number...",
+ph_companyName: "Company...",
+ticket: "Ticket",
+qty: "Quantity",
+fee: "Fee",
+orderSummary: "Order summary",
+subtotal: "Order Subtotal",
+sst: "SST (8%)",
+total: "Order Total",
 },
 zh: {
 fullName: "姓名",
@@ -60,6 +72,18 @@ price: "费用",
 dates: "日期",
 choose: "请选择一个选项。",
 intake: "请选择梯次",
+payment: "Payment",
+ph_fullName: "姓名...",
+ph_email: "电子邮箱...",
+ph_phone: "手机号码...",
+ph_companyName: "公司...",
+ticket: "Ticket 票种",
+qty: "Quantity",
+fee: "Fee",
+orderSummary: "Order summary",
+subtotal: "Order Subtotal",
+sst: "SST (8%)",
+total: "Order Total",
 },
 };
 
@@ -182,7 +206,17 @@ const many = Array.isArray(o.classCodes) && o.classCodes.length > 0;
 const codes = many ? o.classCodes : [o.classCode];
 if (codes.length > 12 || !codes.every((c) => isStr(c, 60)))
 return null;
-return { fields: o.askCompany ? ["company"] : [], askCompany: o.askCompany, classCode: codes[0], classCodes: codes, custom };
+const labels = Array.isArray(o.labels) ? o.labels.filter((x) => isStr(x, 200)).slice(0, 12) : [];
+return {
+fields: o.askCompany ? ["company"] : [],
+askCompany: o.askCompany,
+classCode: codes[0],
+classCodes: codes,
+...(o.layout === "table" ? { table: true } : {}),
+...(labels.length === codes.length ? { labels } : {}),
+...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
+custom,
+};
 }
 if (!Array.isArray(o.fields))
 return null;
@@ -327,7 +361,7 @@ onerror: () => ok(),
 document.head.append(s);
 })));
 function mountForm(host, kind) {
-var _a, _b;
+var _a, _b, _c;
 const s = parseSettings(host.dataset.settings, kind);
 if (!s)
 return;
@@ -337,7 +371,8 @@ const formId = (_a = host.dataset.id) !== null && _a !== void 0 ? _a : "";
 const siteKey = host.dataset.turnstile || document.documentElement.dataset.turnstile || "";
 const inputs = {};
 const errs = {};
-const form = el("div", { className: "lead-form" });
+const table = kind === "order" && !!s.table;
+const form = el("div", { className: table ? "lead-form lead-order" : "lead-form" });
 const classInfo = (code, into, label) => {
 fetch("/api/site/class/" + encodeURIComponent(code))
 .then((r) => (r.ok ? r.json() : null))
@@ -373,7 +408,7 @@ pickedClass = (_f = open === null || open === void 0 ? void 0 : open.value) !== 
 .catch(() => { });
 };
 let pickedClass = (_b = s.classCodes[0]) !== null && _b !== void 0 ? _b : "";
-if (kind === "order" && s.classCodes.length > 1) {
+if (kind === "order" && !table && s.classCodes.length > 1) {
 const group = el("fieldset", { className: "lead-intakes" }, el("legend", {}, t(lang, "intake")));
 s.classCodes.forEach((code, i) => {
 const radio = el("input", {
@@ -393,7 +428,7 @@ err.style.color = "#b42318";
 errs.classCode = err;
 form.append(group, err);
 }
-else if (kind === "order") {
+else if (kind === "order" && !table) {
 const info = el("div", { className: "lead-class" });
 form.append(info);
 classInfo(s.classCode, info);
@@ -444,6 +479,11 @@ inputs[name] = input;
 const err = el("div", { role: "alert" });
 err.style.color = "#b42318";
 errs[name] = err;
+if (table) {
+input.placeholder = t(lang, "ph_" + name);
+form.append(el("label", {}, el("span", { className: "lead-sr" }, t(lang, name)), input), err);
+}
+else
 form.append(el("label", {}, t(lang, name), input), err);
 };
 field("fullName", "text");
@@ -456,6 +496,65 @@ field("jobTitle", "text");
 if (s.fields.includes("message"))
 field("message", "", true);
 s.custom.forEach(custom);
+if (table) {
+const money = (n) => "RM" + n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rows = s.classCodes.map((code, i) => {
+var _a, _b;
+return ({
+code,
+name: (_b = (_a = s.labels) === null || _a === void 0 ? void 0 : _a[i]) !== null && _b !== void 0 ? _b : code,
+price: null,
+radio: el("input", { type: "radio", name: "classCode", value: code, checked: i === 0 }),
+fee: el("span", { className: "lead-fee" }, ""),
+});
+});
+const sum = el("div", { className: "lead-sum" });
+const head = (...c) => el("div", { className: "lead-th" }, ...c.map((x) => el("span", {}, x)));
+const renderSum = () => {
+var _a, _b, _c;
+const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== void 0 ? _a : rows[0];
+const p = r === null || r === void 0 ? void 0 : r.price;
+const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
+const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
+sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_c = r === null || r === void 0 ? void 0 : r.name) !== null && _c !== void 0 ? _c : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)), line(t(lang, "total"), p == null ? "" : money(p), true));
+};
+const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !== null && _c !== void 0 ? _c : t(lang, "ticket"), t(lang, "qty"), t(lang, "fee")));
+rows.forEach((r) => {
+r.radio.addEventListener("change", () => {
+pickedClass = r.code;
+renderSum();
+});
+box.append(el("label", { className: "lead-tr" }, el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)), el("span", { className: "lead-tq" }, "1"), r.fee));
+fetch("/api/site/class/" + encodeURIComponent(r.code))
+.then((x) => (x.ok ? x.json() : null))
+.then((c) => {
+if (!c || typeof c !== "object")
+return;
+const p = Number(c.priceMyr);
+if (Number.isFinite(p)) {
+r.price = p;
+r.fee.textContent = money(Math.round((p / 1.08) * 100) / 100);
+}
+if (c.status === "full") {
+r.radio.disabled = true;
+if (r.radio.checked) {
+r.radio.checked = false;
+const open = rows.find((x) => !x.radio.disabled);
+if (open) {
+open.radio.checked = true;
+pickedClass = open.code;
+}
+}
+}
+renderSum();
+})
+.catch(() => { });
+});
+const err = el("div", { role: "alert" });
+errs.classCode = err;
+form.append(el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))), box, err, sum);
+renderSum();
+}
 const consent = el("input", { type: "checkbox", checked: false });
 const consentErr = el("div", { role: "alert" });
 errs.consentMarketing = consentErr;

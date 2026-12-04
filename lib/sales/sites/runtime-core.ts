@@ -98,6 +98,11 @@ export type FormSettings = {
   classCode: string;
   // Order blocks: every class on offer (one entry for a single-class block).
   classCodes: string[];
+  // Order blocks only: "table" shows the intakes as a ticket table with an order summary.
+  table?: boolean;
+  // Order blocks only: one display name per class, in the same order as classCodes.
+  labels?: string[];
+  ticketLabel?: string;
   custom: CustomField[];
 };
 const OPTIONAL = ["company", "jobTitle", "message"];
@@ -133,7 +138,17 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
     const many = Array.isArray(o.classCodes) && o.classCodes.length > 0;
     const codes = many ? (o.classCodes as unknown[]) : [o.classCode];
     if (codes.length > 12 || !codes.every((c) => isStr(c, 60))) return null;
-    return { fields: o.askCompany ? ["company"] : [], askCompany: o.askCompany, classCode: codes[0] as string, classCodes: codes as string[], custom };
+    const labels = Array.isArray(o.labels) ? o.labels.filter((x): x is string => isStr(x, 200)).slice(0, 12) : [];
+    return {
+      fields: o.askCompany ? ["company"] : [],
+      askCompany: o.askCompany,
+      classCode: codes[0] as string,
+      classCodes: codes as string[],
+      ...(o.layout === "table" ? { table: true } : {}),
+      ...(labels.length === codes.length ? { labels } : {}),
+      ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
+      custom,
+    };
   }
   if (!Array.isArray(o.fields)) return null;
   return { fields: o.fields.filter((f: unknown) => OPTIONAL.includes(f as string)), askCompany: false, classCode: "", classCodes: [], custom };

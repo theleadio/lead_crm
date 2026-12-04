@@ -193,6 +193,12 @@ export type LeadFormSettings = z.infer<typeof leadFormSettingsSchema>;
 export const orderFormSettingsSchema = z.object({
   classCode: z.string(),
   classCodes: z.array(z.string().max(60)).max(12).optional(),
+  // "table": the block shows its classes as a ticket table with an order summary.
+  layout: z.literal("table").optional(),
+  // Ticket names for the table, one per class (same order as classCodes).
+  labels: z.array(z.string().trim().min(1).max(200)).max(12).optional(),
+  // Heading of the first column of the table (default "Ticket").
+  ticketLabel: z.string().trim().min(1).max(40).optional(),
   askCompany: z.boolean(),
   custom: customFields,
 });
