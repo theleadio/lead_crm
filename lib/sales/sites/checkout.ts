@@ -21,6 +21,7 @@ export type OrderRaw = {
   consentMarketing: boolean;
   idempotencyKey: string;
   captchaToken?: string;
+  couponCode?: string;
   firstTouch?: string;
   lastTouch?: string;
   landingUrl: string;
@@ -35,6 +36,7 @@ export type OrderResult =
   | { kind: "closed" }
   | { kind: "already_enrolled" }
   | { kind: "hrdc_contact" }
+  | { kind: "coupon_invalid" }
   | { kind: "invalid"; fields: Record<string, string> }
   | { kind: "limited" }
   | { kind: "captcha" }
@@ -88,6 +90,7 @@ export async function submitOrder(
     hrdcIntended: answers.hrdc || undefined,
     consentMarketing: raw.consentMarketing,
     captchaToken: raw.captchaToken,
+    couponCode: o.coupon && raw.couponCode?.trim() ? raw.couponCode.trim() : undefined,
     returnUrl: `https://${PUBLIC_HOST}${thanks.path}`,
     attribution,
   };

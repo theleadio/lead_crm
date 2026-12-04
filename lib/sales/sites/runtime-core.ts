@@ -100,6 +100,7 @@ export type FormSettings = {
   classCodes: string[];
   // Order blocks only: "table" shows the intakes as a ticket table with an order summary.
   table?: boolean;
+  coupon?: boolean;
   // Order blocks only: one display name per class, in the same order as classCodes.
   labels?: string[];
   ticketLabel?: string;
@@ -149,6 +150,7 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
       ...(labels.length === codes.length ? { labels } : {}),
       ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
       ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
+      ...(o.coupon === true ? { coupon: true } : {}),
       custom,
     };
   }
@@ -158,7 +160,7 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
 
 // ---- request / response ----
 export type Values = Record<string, string>;
-export type Extra = { answers?: Record<string, string | string[]>; classCode?: string };
+export type Extra = { answers?: Record<string, string | string[]>; classCode?: string; couponCode?: string };
 export function buildPayload(
   s: FormSettings,
   ids: { pageId: string; formId: string; idempotencyKey: string; landingUrl: string; referrer: string },
@@ -185,6 +187,7 @@ export function buildPayload(
     p.answers = a;
   }
   if (extra.classCode && s.classCodes.length > 1 && s.classCodes.includes(extra.classCode)) p.classCode = extra.classCode;
+  if (extra.couponCode && s.coupon) p.couponCode = extra.couponCode.slice(0, 40);
   return p;
 }
 
@@ -193,7 +196,7 @@ export type Outcome =
   | { kind: "go"; url: string };
 
 const STRIPE = "https://checkout.stripe.com/";
-const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact"];
+const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact", "coupon_invalid"];
 const WA = /^https:\/\/wa\.me\/\d+$/;
 const obj = (b: unknown): Record<string, unknown> => (b && typeof b === "object" ? (b as Record<string, unknown>) : {});
 

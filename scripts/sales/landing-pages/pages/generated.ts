@@ -107,8 +107,7 @@ const DEFS: PageDef[] = [
     basePath: "/claude-video-editing-workshop",
     pay: "/claude-ai-video-editing-payment-form",
     thanksPhone: "+6017 450 8388",
-    // The live page also links a SalesProcess companion form for 2-pax tickets. Not copied:
-    // the repo test forbids SalesProcess form links. Set twoPaxForm once we have our own form.
+    companion: true, // 2-pax tickets: our own companion-details page (was a SalesProcess form)
     chrome: false,
     notes: [],
   },

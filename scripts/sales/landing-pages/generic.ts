@@ -20,6 +20,7 @@ import {
   h2,
   h3,
   icon,
+  companionForm,
   htmlPage,
   img,
   leadForm,
@@ -356,6 +357,7 @@ export type PageDef = {
   domain?: string;
   thanksPhone?: string; // help-line number on the thank-you page (default +6017 376 7946)
   twoPaxForm?: string; // thank-you page offers a companion form for "2 pax" tickets (link to it)
+  companion?: boolean; // adds the companion-details step (second attendee of a 2-pax ticket)
 };
 
 // The SalesProcess thank-you page, as code: "Thank you!" in English and Chinese,
@@ -539,12 +541,20 @@ export function buildFunnel(
       page: paymentPage(pm, d),
     });
   }
+  const companionPath = d.basePath.replace(/\/$/, "") + "/companion";
   steps.push({
     name: "Thank You",
     kind: "thank_you",
     path: d.basePath.replace(/\/$/, "") + "/thank-you",
-    page: thankYouPage(d),
+    page: thankYouPage({ ...d, twoPaxForm: d.companion ? companionPath : d.twoPaxForm }),
   });
+  if (d.companion)
+    steps.push({
+      name: "Companion details",
+      kind: "page",
+      path: companionPath,
+      page: companionPage(d),
+    });
   return {
     slug: d.slug,
     name: d.name,
@@ -611,6 +621,7 @@ export function paymentPage(pm: PayData, d: Pick<PageDef, "lang" | "hrdc">): Pag
         labels: intakes.map(([label]) => label),
         ticketLabel: pm.col,
         feeLabel: pm.feeCol,
+        coupon: pm.coupon,
         box: { mt: 12 },
       }),
     );
@@ -634,6 +645,28 @@ export function paymentPage(pm: PayData, d: Pick<PageDef, "lang" | "hrdc">): Pag
   );
 }
 
+// Second attendee of a 2-pax ticket. The text is the SalesProcess companion section;
+// the form posts to the CRM like any other form (name "companion:<slug>").
+export function companionPage(d: Pick<PageDef, "slug">): Page {
+  return pageOf(
+    sec(
+      { name: "Companion details", width: "small", pt: 60, pb: 60 },
+      one(
+        p("2人同行 VIP", { weight: 700, size: { d: 13 }, color: "#b5502f" }),
+        h2("请填写第二位学员（同行者）的资料", { size: { d: 24, m: 22 }, weight: 900, color: "#1b1a19", align: "left" }),
+        p("你购买了 2人同行 VIP 票。请在下面填写同行者的名字、电话和电邮，方便我们为他/她安排上课。", { size: { d: 15 }, color: "#4e4943" }),
+        companionForm(
+          `companion:${d.slug}`,
+          "提交",
+          "你的付款电邮 Your payment email",
+          "谢谢！我们已收到同行者的资料。",
+          { box: { mt: 8 } },
+        ),
+      ),
+    ),
+  );
+}
+
 // The thank-you step: the SalesProcess page as code.
 export function thankYouPage(d: Pick<PageDef, "slug" | "thanksPhone" | "twoPaxForm">): Page {
   return pageOf(
@@ -651,6 +684,7 @@ export type PayData = {
   image?: string; // picture shown above the order form
   col?: string; // heading of the ticket table's first column
   feeCol?: string; // heading of the fee column
+  coupon?: boolean; // show the coupon box
   button?: string; // button text
   note?: string; // refund note
 };
@@ -668,6 +702,7 @@ export function loadPayments() {
     else if (cur && l.startsWith("image ")) cur.image = l.slice(6).trim();
     else if (cur && l.startsWith("col ")) cur.col = l.slice(4).trim();
     else if (cur && l.startsWith("fee ")) cur.feeCol = l.slice(4).trim();
+    else if (cur && l.trim() === "coupon") cur.coupon = true;
     else if (cur && l.startsWith("button ")) cur.button = l.slice(7).trim();
     else if (cur && l.startsWith("note ")) cur.note = l.slice(5).trim();
     else if (cur && l.startsWith("intake ")) {

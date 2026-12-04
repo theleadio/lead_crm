@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
       consentMarketing: b.consentMarketing === true,
       idempotencyKey: b.idempotencyKey.slice(0, 100),
       captchaToken: str(b.captchaToken, 4000),
+      couponCode: str(b.couponCode, 40),
       firstTouch: req.cookies.get("lead_first_touch")?.value,
       lastTouch: req.cookies.get("lead_last_touch")?.value,
       landingUrl: str(b.landingUrl, 2000) ?? "",
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
     case "closed":
     case "already_enrolled":
     case "hrdc_contact":
+    case "coupon_invalid":
       return Response.json({ result: r.kind }); // the runtime shows the matching message
     case "invalid":
       return Response.json({ error: "invalid", fields: r.fields }, { status: 400 });

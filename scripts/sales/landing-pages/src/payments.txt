@@ -19,6 +19,7 @@ intake AI 全栈开发认证课（中文）| 2027年2月17-18日（周三、周�
 title LEAD - Professional AI Engineering Certification Payment Form
 sub Fill up personal information & intake
 button Enroll Certification
+coupon
 col Intake
 intake Professional AI Engineering Certification 9-10 Dec 2026 (Wed, Thurs) | 9AM - 5PM | AI365 Hub, Oval Damansara ⟂ 3200 ⟂ professional-ai-engineering-certification-2026-12-09-en
 intake Professional AI Engineering Certification 27-28 Jan 2027 (Wed, Thurs) | 9AM - 5PM | AI365 Hub, Oval Damansara ⟂ 3200 ⟂ 
@@ -39,6 +40,7 @@ intake Claude AI Mastery | 29 December 2026 (Tue) | 9:00 AM - 5:00 PM | AI365 Hu
 title LEAD - Youth Vibe Coding Bootcamp Payment Form
 sub Fill up personal information & intake
 button Enroll Youth Vibe Coding Bootcamp
+coupon
 col Intake
 intake Builder – Youth Vibe Coding Bootcamp | 18 Dec 2026 ⟂ 680 ⟂ youth-vibe-coding-bootcamp-2026-12-18-builder
 @pay /cn/ai-agents-foundation-form
@@ -54,12 +56,14 @@ intake AI Agent 基础认证课 - 2027年1月25–26日（英文班） ⟂ 2700 
 title LEAD - AI Agents Online Workshop Payment Form
 sub Fill up personal information & intake
 button Sign Up Now
+coupon
 col Intake
 intake AI Agents Online Workshop | Tue, 20 Oct 2026 | 8:00–10:00pm (MYT) | Live on Zoom ⟂ 228 ⟂ ai-agents-online-workshop-2026-10-20-en-sites
 @pay /cn/aios-workshop-payment-form
 title LEAD - AI Agents 实作课 付款表格
 sub 请填写个人资料与报名信息
 button 报名 AI Agents 实作课
+coupon
 col Intake
 intake AI Agents 实作课 | 12月14日（一）| 7:00PM–10:00PM | Vouk Hotel Suites Penang ⟂ 228 ⟂ ai-agents-online-workshop-2026-12-14-zh
 @pay /claude-ai-video-editing-payment-form

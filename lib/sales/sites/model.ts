@@ -200,6 +200,8 @@ export const orderFormSettingsSchema = z.object({
   // Heading of the first column of the table (default "Ticket").
   ticketLabel: z.string().trim().min(1).max(40).optional(),
   feeLabel: z.string().trim().min(1).max(40).optional(),
+  // Show an "Enter coupon code" box (Stripe promotion codes).
+  coupon: z.boolean().optional(),
   askCompany: z.boolean(),
   custom: customFields,
 });

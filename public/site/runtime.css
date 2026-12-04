@@ -300,3 +300,18 @@ html.lead-anim [data-anim].in{opacity:1;transform:none}
   color: #9c9c9c;
   font-size: 12px;
 }
+:where(.lead-order) .lead-coupon {
+  display: flex;
+  gap: 8px;
+}
+:where(.lead-order) .lead-coupon input {
+  flex: 1;
+  min-width: 0;
+}
+:where(.lead-order) .lead-coupon button {
+  background: #f6ad55;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 16px;
+  cursor: pointer;
+}

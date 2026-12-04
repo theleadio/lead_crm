@@ -42,6 +42,12 @@ orderSummary: "Order summary",
 subtotal: "Order Subtotal",
 sst: "SST (8%)",
 total: "Order Total",
+coupon: "Enter coupon code",
+apply: "Apply",
+discount: "Discount",
+coupon_ok: "Coupon applied.",
+coupon_invalid: "This coupon code is not valid.",
+coupon_unavailable: "Could not check the coupon. Please try again.",
 },
 zh: {
 fullName: "姓名",
@@ -84,6 +90,12 @@ orderSummary: "Order summary",
 subtotal: "Order Subtotal",
 sst: "SST (8%)",
 total: "Order Total",
+coupon: "Enter coupon code",
+apply: "Apply",
+discount: "Discount",
+coupon_ok: "优惠码已使用。",
+coupon_invalid: "此优惠码无效。",
+coupon_unavailable: "无法验证优惠码，请再试一次。",
 },
 };
 
@@ -216,6 +228,7 @@ classCodes: codes,
 ...(labels.length === codes.length ? { labels } : {}),
 ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
 ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
+...(o.coupon === true ? { coupon: true } : {}),
 custom,
 };
 }
@@ -249,10 +262,12 @@ p.answers = a;
 }
 if (extra.classCode && s.classCodes.length > 1 && s.classCodes.includes(extra.classCode))
 p.classCode = extra.classCode;
+if (extra.couponCode && s.coupon)
+p.couponCode = extra.couponCode.slice(0, 40);
 return p;
 }
 const STRIPE = "https://checkout.stripe.com/";
-const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact"];
+const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact", "coupon_invalid"];
 const WA = /^https:\/\/wa\.me\/\d+$/;
 const obj = (b) => (b && typeof b === "object" ? b : {});
 function formSuccess(lang, body) {
@@ -409,6 +424,7 @@ pickedClass = (_f = open === null || open === void 0 ? void 0 : open.value) !== 
 .catch(() => { });
 };
 let pickedClass = (_b = s.classCodes[0]) !== null && _b !== void 0 ? _b : "";
+let couponGet = () => "";
 if (kind === "order" && !table && s.classCodes.length > 1) {
 const group = el("fieldset", { className: "lead-intakes" }, el("legend", {}, t(lang, "intake")));
 s.classCodes.forEach((code, i) => {
@@ -511,13 +527,22 @@ fee: el("span", { className: "lead-fee" }, ""),
 });
 const sum = el("div", { className: "lead-sum" });
 const head = (...c) => el("div", { className: "lead-th" }, ...c.map((x) => el("span", {}, x)));
+const discountOf = (p) => {
+var _a;
+return !applied
+? 0
+: applied.percentOff !== null
+? Math.round((p * 100 * applied.percentOff) / 100) / 100
+: Math.min(p, ((_a = applied.amountOffSen) !== null && _a !== void 0 ? _a : 0) / 100);
+};
+let applied = null;
 const renderSum = () => {
 var _a, _b, _c, _d;
 const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== void 0 ? _a : rows[0];
 const p = r === null || r === void 0 ? void 0 : r.price;
 const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
 const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
-sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)), line(t(lang, "total"), p == null ? "" : money(p), true));
+sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)), ...(applied && p != null ? [line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p)))] : []), line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true));
 };
 const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !== null && _c !== void 0 ? _c : t(lang, "ticket"), t(lang, "qty"), (_d = s.feeLabel) !== null && _d !== void 0 ? _d : t(lang, "fee")));
 rows.forEach((r) => {
@@ -554,6 +579,50 @@ renderSum();
 const err = el("div", { role: "alert" });
 errs.classCode = err;
 form.append(el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))), box, err, sum);
+if (s.coupon) {
+const code = el("input", { type: "text", placeholder: t(lang, "coupon"), maxLength: 40, autocomplete: "off" });
+const apply = el("button", { type: "button" }, t(lang, "apply"));
+const msg = el("div", { role: "status" });
+const run = async () => {
+const v = code.value.trim();
+if (!v)
+return;
+apply.disabled = true;
+try {
+const r = await fetch("/api/site/coupon", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ code: v }),
+});
+const b = await r.json().catch(() => ({}));
+if (r.ok && b && typeof b === "object") {
+const pct = typeof b.percentOff === "number" ? b.percentOff : null;
+const amt = typeof b.amountOffSen === "number" ? b.amountOffSen : null;
+applied = pct !== null || amt !== null ? { code: v, percentOff: pct, amountOffSen: amt } : null;
+msg.textContent = applied ? t(lang, "coupon_ok") : t(lang, "coupon_invalid");
+}
+else {
+applied = null;
+msg.textContent = t(lang, r.status === 404 ? "coupon_invalid" : "coupon_unavailable");
+}
+}
+catch {
+applied = null;
+msg.textContent = t(lang, "coupon_unavailable");
+}
+apply.disabled = false;
+renderSum();
+};
+apply.addEventListener("click", run);
+code.addEventListener("keydown", (e) => {
+if (e.key === "Enter") {
+e.preventDefault();
+run();
+}
+});
+couponGet = () => { var _a; return (_a = applied === null || applied === void 0 ? void 0 : applied.code) !== null && _a !== void 0 ? _a : ""; };
+form.append(el("div", { className: "lead-coupon" }, code, apply), msg);
+}
 renderSum();
 }
 const consent = el("input", { type: "checkbox", checked: false });
@@ -608,7 +677,7 @@ formId,
 idempotencyKey: key,
 landingUrl: location.href,
 referrer: document.referrer,
-}, v, consent.checked, token || undefined, { answers, classCode: pickedClass });
+}, v, consent.checked, token || undefined, { answers, classCode: pickedClass, couponCode: couponGet() });
 let out;
 try {
 const r = await fetch(kind === "order" ? "/api/site/checkout" : "/api/site/form", {

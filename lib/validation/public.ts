@@ -133,5 +133,7 @@ export const registerSchema = leadSchema.safeExtend({
   // Where Stripe sends the payer back (lead_sales pages). Anything off
   // https://ai.thelead.io/ is ignored in returnUrls, not rejected.
   returnUrl: text(2000),
+  // A Stripe promotion code typed on a lead_sales page; checked in register().
+  couponCode: text(40),
 });
 export type RegisterInput = z.output<typeof registerSchema>;

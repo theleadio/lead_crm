@@ -789,7 +789,7 @@ export function withCapture(f: FunnelSpec): FunnelSpec {
     const page = codePage(f, applyFixes(f.slug, readFileSync(own, "utf8")));
     return {
       ...f,
-      steps: f.steps.map((s) => (s.kind === "page" ? { ...s, page } : s)),
+      steps: f.steps.map((s, i) => (i === 0 && s.kind === "page" ? { ...s, page } : s)),
     };
   }
   const cap = loadCapture(f.slug);
@@ -825,7 +825,7 @@ export function withCapture(f: FunnelSpec): FunnelSpec {
         ...(image ? { image } : {}),
       },
     },
-    steps: f.steps.map((s) => (s.kind === "page" ? { ...s, page } : s)),
+    steps: f.steps.map((s, i) => (i === 0 && s.kind === "page" ? { ...s, page } : s)),
     notes: [...f.notes, ...new Set(notes)],
   };
 }

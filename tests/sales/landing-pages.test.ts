@@ -7,7 +7,9 @@ import { SPECS } from "../../scripts/sales/landing-pages/pages/index.ts";
 
 test("every enquiry form asks what the public /enquiry form asks", () => {
   const all = JSON.stringify(SPECS);
-  const forms = all.match(/"type":"form"/g) ?? [];
+  // The 2-pax companion form only collects the second attendee's details.
+  const companions = (all.match(/"formName":"companion:/g) ?? []).length;
+  const forms = Array.from({ length: (all.match(/"type":"form"/g) ?? []).length - companions });
   assert.ok(forms.length > 0);
   for (const key of ["preferredLanguage", "hrdc"])
     assert.equal(

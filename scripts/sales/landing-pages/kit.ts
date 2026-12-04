@@ -233,6 +233,30 @@ export const social = (
   );
 // Every enquiry form asks what the public /enquiry form asks (name, email,
 // phone and marketing consent are standard on a form block).
+// Plain "details of a second attendee" form (2-pax tickets): the standard name,
+// email and phone, plus the buyer's payment email so the two can be matched.
+export const companionForm = (
+  formName: string,
+  button: string,
+  buyerLabel: string,
+  thanks: string,
+  o: ElOpts = {},
+) =>
+  el(
+    "form",
+    {
+      settings: {
+        type: "interest",
+        formName,
+        fields: [],
+        custom: [{ key: "buyerEmail", label: buyerLabel, kind: "text", required: true }],
+        createDeal: false,
+        after: { kind: "message", text: thanks },
+      },
+      button,
+    },
+    o,
+  );
 export const leadForm = (
   settings: {
     formName: string;
@@ -284,6 +308,7 @@ export const orderForm = (
       settings: {
         classCode,
         askCompany,
+        ...(o.coupon ? { coupon: true } : {}),
         ...(o.custom?.length ? { custom: o.custom } : {}),
       },
       button,
@@ -302,6 +327,7 @@ export const orderIntakes = (
     labels?: string[];
     ticketLabel?: string;
     feeLabel?: string;
+    coupon?: boolean;
   } = {},
 ) =>
   el(
