@@ -76,7 +76,12 @@ test("every priced ticket line in payments.txt is on its checkout", () => {
     SPECS.find((s) => s.slug === "claude-video-editing-cn")!.steps,
   );
   assert.match(video, /2人同行 VIP/);
-  assert.match(video, /RM368\.00/);
+  // The ticket table fetches prices at run time, so the 2-pax ticket is checked in its data.
+  assert.ok(
+    payments
+      .get("/claude-ai-video-editing-payment-form")!
+      .intakes.some(([, price]) => price === 368),
+  );
 });
 
 test("the HRDC tick box marks the lead", () => {
