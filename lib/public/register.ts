@@ -6,6 +6,7 @@ import {
   senFromMyr,
   type CheckoutPort,
 } from "../payments/checkout.ts";
+import { findPromotion, type Promo } from "../payments/promo.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { RegisterInput } from "../validation/public.ts";
 import { captureLead, type LeadContext } from "./leads.ts";
@@ -25,6 +26,7 @@ export type RegisterResult =
   | { kind: "no_seats" }
   | { kind: "already_enrolled" }
   | { kind: "not_configured" }
+  | { kind: "coupon_invalid" }
   | { kind: "provider_failed" };
 
 // Seat statuses that mean this person is already in this class. `reserved` is
@@ -44,6 +46,8 @@ const SEAT_GUARD_EXEMPT = ["cancelled", "completed"];
 export type RegisterDeps = {
   env: Record<string, string | undefined>;
   checkout: CheckoutPort;
+  // Looks a coupon code up (default: Stripe). null = no such code.
+  promo?: (code: string) => Promise<Promo | null | "error">;
 };
 
 // Where Stripe sends the visitor back. Server configuration only: a Host,
@@ -126,6 +130,16 @@ export async function register(
     return { kind: "not_configured" };
   }
 
+  // A coupon is checked before the seat is held, so a bad code holds nothing.
+  let promotionCodeId: string | undefined;
+  const couponCode = (input.couponCode ?? "").trim();
+  if (couponCode) {
+    const found = await (deps.promo ?? ((c) => findPromotion(deps.env, c)))(couponCode);
+    if (found === "error") return { kind: "provider_failed" };
+    if (!found) return { kind: "coupon_invalid" };
+    promotionCodeId = found.id;
+  }
+
   // Step 5: the seat. One transaction under the class row lock, as every
   // other seat claim is (§7 Transactions); the database's trigger is the
   // authority and raises `no_seats` on an oversell (§12.1).
@@ -139,6 +153,7 @@ export async function register(
     amountMyr,
     productName: `${courseName(cls)} (${cls.code})`,
     expiresAt: held.expiresAt,
+    ...(promotionCodeId ? { promotionCodeId } : {}),
     ...urls,
   });
   if (session.kind === "not_configured") return { kind: "not_configured" };

@@ -20,6 +20,8 @@ import {
   h2,
   h3,
   icon,
+  companionForm,
+  htmlPage,
   img,
   leadForm,
   logos,
@@ -37,14 +39,13 @@ import {
   type StepSpec,
 } from "./kit.ts";
 import type { CustomField } from "../../../lib/sales/sites/model.ts";
-import type { Element } from "../../../lib/sales/sites/tree.ts";
+import type { Element, Page } from "../../../lib/sales/sites/tree.ts";
 import {
   aboutLead,
   aboutLeadCn,
   footer,
   footerCn,
   header,
-  LEAD_LOGO,
   trustedLogos,
 } from "./pages/shared.ts";
 
@@ -354,7 +355,39 @@ export type PageDef = {
   sessionPick?: boolean; // the form lists the "Sessions available" bullets as tick boxes, plus in-house pax
   notes: string[];
   domain?: string;
+  thanksPhone?: string; // help-line number on the thank-you page (default +6017 376 7946)
+  twoPaxForm?: string; // thank-you page offers a companion form for "2 pax" tickets (link to it)
+  companion?: boolean; // adds the companion-details step (second attendee of a 2-pax ticket)
 };
+
+// The SalesProcess thank-you page, as code: "Thank you!" in English and Chinese,
+// then the help line. It makes no promise about when we will reply.
+export function thankYouHtml(d: Pick<PageDef, "slug" | "thanksPhone" | "twoPaxForm">): string {
+  const phone = d.thanksPhone ?? "+6017 376 7946";
+  const dataScience = d.slug.startsWith("ai-for-data-science");
+  const block = (head: string, line: string, help: string) =>
+    `<section><p class="h"><span>${head}</span></p><p>${line}</p><p>&nbsp;</p><ul><li>${help}</li></ul></section>`;
+  const body = dataScience
+    ? block(
+        "Thank you!",
+        "Thank you for securing your seat.",
+        `Need help? Email: hi@thelead.io WhatsApp/call: ${phone}`,
+      )
+    : block(
+        "Thank you!",
+        "Thank you for securing your seat.",
+        `Need help? Email hi@thelead.io or WhatsApp/call ${phone}`,
+      ) +
+      block(
+        "谢谢你！",
+        "你已经成功报名.",
+        `需要协助？欢迎联系 hi@thelead.io 或 WhatsApp ${phone.replace("+6017 ", "+6017 ")}`,
+      );
+  const pax = d.twoPaxForm
+    ? `<p class="pax"><a href="${d.twoPaxForm}" target="_blank" rel="noopener">买了 2人同行 VIP 票？点这里填写同行者资料</a></p>`
+    : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thank You</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=Poppins:wght@700&display=swap"><style>html,body{margin:0;background:#fff;color:#000;font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:18px}main{box-sizing:border-box;max-width:1224px;margin:0 auto;padding:100px 70px 100px}section{margin:0 0 38px}p{margin:0;line-height:27px}.h{line-height:56px}.h span{font:700 40px/56px Poppins,"Noto Sans SC",sans-serif}ul{margin:0;padding:0 0 0 32px}li{line-height:27px}.pax{padding:20px 0;text-align:center;font:700 15px/21px "Times New Roman",serif}.pax a{color:#b5502f}</style></head><body><main>${body}</main>${pax}</body></html>`;
+}
 
 const FORM_LABEL = { en: "Submit", zh: "提交" };
 const THANKS = {
@@ -397,10 +430,7 @@ function extraQuestions(d: PageDef, parsed: Parsed): CustomField[] {
 
 export function buildFunnel(
   d: PageDef,
-  payments: Map<
-    string,
-    { title: string; sub: string; intakes: [string, number, string][] }
-  >,
+  payments: Map<string, PayData>,
 ): FunnelSpec {
   const parsed = parse(d.file + ".txt");
   const c: Ctx = { lang: d.lang, pay: d.pay, formSettings: {} };
@@ -504,86 +534,27 @@ export function buildFunnel(
   if (d.pay) {
     const pm = payments.get(d.pay);
     if (!pm) throw new Error(`${d.slug}: no payment data for ${d.pay}`);
-    const intakes = pm.intakes.filter(([, price]) => price > 0);
-    const blocks: Element[] = [
-      icon(LEAD_LOGO, "LEAD", 48),
-      h2(pm.title, { size: { d: 22, m: 19 } }),
-      p(pm.sub, { align: "center" }),
-    ];
-    const fmt = (v: number) =>
-      v.toLocaleString("en-MY", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-    const priceLine = (price: number) =>
-      `RM${fmt(price)} + SST (8%) RM${fmt(Math.round(price * 0.08 * 100) / 100)} = <b>RM${fmt(Math.round(price * 1.08 * 100) / 100)}</b>`;
-    const custom = d.hrdc ? [fundingField(d.lang)] : [];
-    const pay = d.lang === "zh" ? "付款" : "Pay now";
-    const codes = intakes.map(([, , code]) => code);
-    // Tiers of one class (same code) cannot be a picker: the picker chooses between classes.
-    if (
-      intakes.length > 1 &&
-      new Set(codes.filter(Boolean)).size === codes.filter(Boolean).length
-    ) {
-      // One checkout, the visitor picks the intake (a blank code keeps publishing blocked until the class exists).
-      blocks.push(
-        h3(d.lang === "zh" ? "可选梯次" : "Available intakes", {
-          size: { d: 16 },
-          box: { mt: 16 },
-        }),
-        ul(intakes.map(([label, price]) => `${label}: ${priceLine(price)}`)),
-        orderIntakes(codes, pay, false, { custom }),
-      );
-    } else {
-      intakes.forEach(([label, price, code]) => {
-        blocks.push(
-          h3(label, { size: { d: 16 }, box: { mt: 16 } }),
-          p(priceLine(price), { color: C.ink }),
-          orderForm(code, pay, false, { custom }),
-        );
-      });
-    }
-    blocks.push(
-      p(
-        d.lang === "zh"
-          ? "* 费用不可退还，但可转让 *"
-          : "* Payments are non-refundable but transferable *",
-        { align: "center", size: { d: 14 }, box: { mt: 16 } },
-      ),
-    );
     steps.push({
       name: "Payment Form",
       kind: "checkout",
       path: d.pay,
-      page: pageOf(
-        sec({ name: "Payment", width: "small", pt: 40 }, one(...blocks)),
-      ),
+      page: paymentPage(pm, d),
     });
   }
+  const companionPath = d.basePath.replace(/\/$/, "") + "/companion";
   steps.push({
     name: "Thank You",
     kind: "thank_you",
     path: d.basePath.replace(/\/$/, "") + "/thank-you",
-    page: pageOf(
-      sec(
-        { name: "Thank you", width: "small", pt: 80, pb: 80 },
-        one(
-          icon(LEAD_LOGO, "LEAD", 48),
-          h2(d.lang === "zh" ? "谢谢你的报名！" : "Thank you for registering!"),
-          p(
-            d.lang === "zh"
-              ? "我们已收到你的报名。课程协调员会通过 WhatsApp 联系你，告诉你上课详情。"
-              : "We have received your registration. Our course coordinator will contact you via WhatsApp with the class details.",
-            { align: "center" },
-          ),
-          p(
-            '<a href="mailto:hi@thelead.io">hi@thelead.io</a> · <a href="https://wa.me/60173767946">+6017 376 7946</a>',
-            { align: "center" },
-          ),
-        ),
-      ),
-    ),
+    page: thankYouPage({ ...d, twoPaxForm: d.companion ? companionPath : d.twoPaxForm }),
   });
+  if (d.companion)
+    steps.push({
+      name: "Companion details",
+      kind: "page",
+      path: companionPath,
+      page: companionPage(d),
+    });
   return {
     slug: d.slug,
     name: d.name,
@@ -621,23 +592,124 @@ export function buildFunnel(
   };
 }
 
+// The payment step: SalesProcess look (title, subtitle, picture, ticket table, note).
+export function paymentPage(pm: PayData, d: Pick<PageDef, "lang" | "hrdc">): Page {
+  const intakes = pm.intakes.filter(([, price]) => price > 0);
+  const fmt = (v: number) =>
+    v.toLocaleString("en-MY", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  const priceLine = (price: number) =>
+    `RM${fmt(price)} + SST (8%) RM${fmt(Math.round(price * 0.08 * 100) / 100)} = <b>RM${fmt(Math.round(price * 1.08 * 100) / 100)}</b>`;
+  // SalesProcess payment page: bold title, subtitle, (some pages) a price picture,
+  // then the order form with a ticket table and order summary, then the refund note.
+  const blocks: Element[] = [
+    p(pm.title, { align: "center", weight: 700, size: { d: 16 } }),
+    p(pm.sub, { align: "center", size: { d: 16 } }),
+    ...(pm.image ? [img(pm.image, pm.title, { box: { mt: 12 } })] : []),
+  ];
+  const custom = d.hrdc ? [fundingField(d.lang)] : [];
+  const pay = pm.button ?? (d.lang === "zh" ? "立即报名 Register Now" : "Register Now");
+  const codes = intakes.map(([, , code]) => code);
+  // Tiers of one class (same code) cannot be a picker: the picker chooses between classes.
+  if (new Set(codes.filter(Boolean)).size === codes.filter(Boolean).length) {
+    // One checkout, the visitor picks the intake (a blank code keeps publishing blocked until the class exists).
+    blocks.push(
+      orderIntakes(codes, pay, false, {
+        custom,
+        labels: intakes.map(([label]) => label),
+        ticketLabel: pm.col,
+        feeLabel: pm.feeCol,
+        coupon: pm.coupon,
+        box: { mt: 12 },
+      }),
+    );
+  } else {
+    intakes.forEach(([label, price, code]) => {
+      blocks.push(
+        h3(label, { size: { d: 16 }, box: { mt: 16 } }),
+        p(priceLine(price), { color: C.ink }),
+        orderForm(code, pay, false, { custom }),
+      );
+    });
+  }
+  blocks.push(
+    p(
+      pm.note ?? "* Payments are non-refundable but transferable *",
+      { align: "center", size: { d: 12 }, color: "#9c9c9c", box: { mt: 12 } },
+    ),
+  );
+  return pageOf(
+    sec({ name: "Payment", width: "full", pt: 20 }, one(...blocks)),
+  );
+}
+
+// Second attendee of a 2-pax ticket. The text is the SalesProcess companion section;
+// the form posts to the CRM like any other form (name "companion:<slug>").
+export function companionPage(d: Pick<PageDef, "slug">): Page {
+  return pageOf(
+    sec(
+      { name: "Companion details", width: "small", pt: 60, pb: 60 },
+      one(
+        p("2人同行 VIP", { weight: 700, size: { d: 13 }, color: "#b5502f" }),
+        h2("请填写第二位学员（同行者）的资料", { size: { d: 24, m: 22 }, weight: 900, color: "#1b1a19", align: "left" }),
+        p("你购买了 2人同行 VIP 票。请在下面填写同行者的名字、电话和电邮，方便我们为他/她安排上课。", { size: { d: 15 }, color: "#4e4943" }),
+        companionForm(
+          `companion:${d.slug}`,
+          "提交",
+          "你的付款电邮 Your payment email",
+          "谢谢！我们已收到同行者的资料。",
+          { box: { mt: 8 } },
+        ),
+      ),
+    ),
+  );
+}
+
+// The thank-you step: the SalesProcess page as code.
+export function thankYouPage(d: Pick<PageDef, "slug" | "thanksPhone" | "twoPaxForm">): Page {
+  return pageOf(
+    sec(
+      { name: "Thank you", width: "full", pt: 0, pb: 0 },
+      one(htmlPage(thankYouHtml(d), "Thank you", { box: { mt: 0 } })),
+    ),
+  );
+}
+
+export type PayData = {
+  title: string;
+  sub: string;
+  intakes: [string, number, string][];
+  image?: string; // picture shown above the order form
+  col?: string; // heading of the ticket table's first column
+  feeCol?: string; // heading of the fee column
+  coupon?: boolean; // show the coupon box
+  button?: string; // button text
+  note?: string; // refund note
+};
 export function loadPayments() {
   const m = new Map<
     string,
-    { title: string; sub: string; intakes: [string, number, string][] }
+    PayData
   >();
-  let cur: {
-    title: string;
-    sub: string;
-    intakes: [string, number, string][];
-  } | null = null;
+  let cur: PayData | null = null;
   for (const l of read("payments.txt").split("\n")) {
     if (l.startsWith("@pay "))
       m.set(l.slice(5).trim(), (cur = { title: "", sub: "", intakes: [] }));
     else if (cur && l.startsWith("title ")) cur.title = l.slice(6);
     else if (cur && l.startsWith("sub ")) cur.sub = l.slice(4);
+    else if (cur && l.startsWith("image ")) cur.image = l.slice(6).trim();
+    else if (cur && l.startsWith("col ")) cur.col = l.slice(4).trim();
+    else if (cur && l.startsWith("fee ")) cur.feeCol = l.slice(4).trim();
+    else if (cur && l.trim() === "coupon") cur.coupon = true;
+    else if (cur && l.startsWith("button ")) cur.button = l.slice(7).trim();
+    else if (cur && l.startsWith("note ")) cur.note = l.slice(5).trim();
     else if (cur && l.startsWith("intake ")) {
-      const [a, b, code] = l.slice(7).split(" ⟂ ");
+      // A blank class code may or may not keep its trailing space.
+      const [a, b, code] = l.slice(7).split(/\s*⟂\s*/);
+      if (!Number.isFinite(Number(b)))
+        throw new Error(`payments.txt: no price in "${l}"`);
       cur.intakes.push([a, Number(b), (code ?? "").trim()]);
     }
   }

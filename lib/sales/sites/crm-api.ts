@@ -35,6 +35,7 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   classCode: string;
   locale?: "en" | "zh" | null;
   returnUrl?: string | null;
+  couponCode?: string | null;
 };
 
 type Ctx = { clientIp: string | null };
@@ -51,6 +52,7 @@ export type CrmRegisterResult =
   | { kind: "closed" }
   | { kind: "already_enrolled" }
   | { kind: "hrdc_contact" }
+  | { kind: "coupon_invalid" }
   | Common;
 
 // ---- fetch (injectable for tests) ----
@@ -130,6 +132,7 @@ export async function crmRegister(input: CrmRegisterInput, ctx: Ctx): Promise<Cr
     if (code === "class_unavailable") return { kind: "closed" };
     if (code === "already_enrolled") return { kind: "already_enrolled" };
   }
+  if (r?.status === 422 && r.body?.error?.code === "coupon_invalid") return { kind: "coupon_invalid" };
   return failure(path, r);
 }
 

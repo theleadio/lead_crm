@@ -106,6 +106,8 @@ const DEFS: PageDef[] = [
     lang: "zh",
     basePath: "/claude-video-editing-workshop",
     pay: "/claude-ai-video-editing-payment-form",
+    thanksPhone: "+6017 450 8388",
+    companion: true, // 2-pax tickets: our own companion-details page (was a SalesProcess form)
     chrome: false,
     notes: [],
   },

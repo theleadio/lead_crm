@@ -1,6 +1,7 @@
 // AI Agentic Automation Certification (EN), copied from
 // https://ai.thelead.io/en/courses/ai-agentic-automation-certification and its
 // payment step on 25 Nov 2026.
+import { loadPayments, paymentPage, thankYouPage } from "../generic.ts";
 import {
   btn,
   C,
@@ -17,7 +18,6 @@ import {
   logos,
   M,
   one,
-  orderIntakes,
   p,
   pageOf,
   row,
@@ -32,7 +32,6 @@ import {
   header,
   aboutLead,
   TRUSTED_LOGOS,
-  LEAD_LOGO,
 } from "./shared.ts";
 
 const COURSE = "AI Agentic Automation Certification";
@@ -582,58 +581,11 @@ const landing = pageOf(
   footer(),
 );
 
-// ---- payment step ----------------------------------------------------------
-const INTAKES = [
-  "AI Agentic Automation Certification (English) | 7-8 December 2026 (Mon, Tues) @ AI365 Hub, Oval Damansara",
-  "AI Agentic Automation Certification (English) | 25-26 February 2027 (Thur, Fri) @ AI365 Hub, Oval Damansara",
-];
-const payment = pageOf(
-  sec(
-    { name: "Payment", width: "small", pt: 40 },
-    one(
-      icon(LEAD_LOGO, "LEAD", 48),
-      h2("LEAD - AI Agentic Automation Certification Payment Form", {
-        size: { d: 22, m: 19 },
-      }),
-      p("Fill up personal information &amp; intake", { align: "center" }),
-      h3("Available intakes", { size: { d: 16 }, box: { mt: 16 } }),
-      ul(
-        INTAKES.map(
-          (i) => `${i}: RM3,200.00 + SST (8%) RM256.00 = <b>RM3,456.00</b>`,
-        ),
-      ),
-      orderIntakes(
-        ["ai-agentic-automation-certification-2026-12-07-en", ""],
-        "Pay now",
-        false,
-        { custom: [fundingField()] },
-      ),
-      p("* Payments are non-refundable but transferable *", {
-        align: "center",
-        size: { d: 14 },
-        box: { mt: 16 },
-      }),
-    ),
-  ),
-);
-
-const thanks = pageOf(
-  sec(
-    { name: "Thank you", width: "small", pt: 80, pb: 80 },
-    one(
-      icon(LEAD_LOGO, "LEAD", 48),
-      h2("Thank you for registering!"),
-      p(
-        `Your payment for the ${COURSE} has been received. Our course coordinator will contact you via WhatsApp with the class details.`,
-        { align: "center" },
-      ),
-      p(
-        'Questions? Email <a href="mailto:hi@thelead.io">hi@thelead.io</a> or WhatsApp <a href="https://wa.me/60173767946">+6017 376 7946</a>.',
-        { align: "center" },
-      ),
-    ),
-  ),
-);
+// ---- payment and thank-you steps (shared SalesProcess look, see generic.ts) ----
+const pm = loadPayments().get(PAY);
+if (!pm) throw new Error("ai-agentic-automation-en: no payment data in payments.txt");
+const payment = paymentPage(pm, { lang: "en", hrdc: true });
+const thanks = thankYouPage({ slug: "ai-agentic-automation-en" });
 
 export const spec: FunnelSpec = {
   slug: "ai-agentic-automation-en",

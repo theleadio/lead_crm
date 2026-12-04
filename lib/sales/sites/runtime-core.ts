@@ -98,6 +98,13 @@ export type FormSettings = {
   classCode: string;
   // Order blocks: every class on offer (one entry for a single-class block).
   classCodes: string[];
+  // Order blocks only: "table" shows the intakes as a ticket table with an order summary.
+  table?: boolean;
+  coupon?: boolean;
+  // Order blocks only: one display name per class, in the same order as classCodes.
+  labels?: string[];
+  ticketLabel?: string;
+  feeLabel?: string;
   custom: CustomField[];
 };
 const OPTIONAL = ["company", "jobTitle", "message"];
@@ -133,7 +140,19 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
     const many = Array.isArray(o.classCodes) && o.classCodes.length > 0;
     const codes = many ? (o.classCodes as unknown[]) : [o.classCode];
     if (codes.length > 12 || !codes.every((c) => isStr(c, 60))) return null;
-    return { fields: o.askCompany ? ["company"] : [], askCompany: o.askCompany, classCode: codes[0] as string, classCodes: codes as string[], custom };
+    const labels = Array.isArray(o.labels) ? o.labels.filter((x): x is string => isStr(x, 200)).slice(0, 12) : [];
+    return {
+      fields: o.askCompany ? ["company"] : [],
+      askCompany: o.askCompany,
+      classCode: codes[0] as string,
+      classCodes: codes as string[],
+      ...(o.layout === "table" ? { table: true } : {}),
+      ...(labels.length === codes.length ? { labels } : {}),
+      ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
+      ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
+      ...(o.coupon === true ? { coupon: true } : {}),
+      custom,
+    };
   }
   if (!Array.isArray(o.fields)) return null;
   return { fields: o.fields.filter((f: unknown) => OPTIONAL.includes(f as string)), askCompany: false, classCode: "", classCodes: [], custom };
@@ -141,7 +160,7 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
 
 // ---- request / response ----
 export type Values = Record<string, string>;
-export type Extra = { answers?: Record<string, string | string[]>; classCode?: string };
+export type Extra = { answers?: Record<string, string | string[]>; classCode?: string; couponCode?: string };
 export function buildPayload(
   s: FormSettings,
   ids: { pageId: string; formId: string; idempotencyKey: string; landingUrl: string; referrer: string },
@@ -168,6 +187,7 @@ export function buildPayload(
     p.answers = a;
   }
   if (extra.classCode && s.classCodes.length > 1 && s.classCodes.includes(extra.classCode)) p.classCode = extra.classCode;
+  if (extra.couponCode && s.coupon) p.couponCode = extra.couponCode.slice(0, 40);
   return p;
 }
 
@@ -176,7 +196,7 @@ export type Outcome =
   | { kind: "go"; url: string };
 
 const STRIPE = "https://checkout.stripe.com/";
-const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact"];
+const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact", "coupon_invalid"];
 const WA = /^https:\/\/wa\.me\/\d+$/;
 const obj = (b: unknown): Record<string, unknown> => (b && typeof b === "object" ? (b as Record<string, unknown>) : {});
 

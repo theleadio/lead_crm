@@ -164,3 +164,10 @@ test("schedule: cached 60 s with one CRM call; errors are not cached", async () 
   assert.equal((await crmScheduleCached(t + 1)).kind, "ok");
   assert.equal(calls.length, 2);
 });
+
+test("register: 422 coupon_invalid is mapped", async () => {
+  reply(422, err("coupon_invalid"));
+  const r = await crmRegister({ fullName: "A", email: "a@b.my", classCode: "X", couponCode: "NOPE" }, none);
+  assert.deepEqual(r, { kind: "coupon_invalid" });
+  assert.equal(JSON.parse(calls[0].init.body as string).couponCode, "NOPE");
+});

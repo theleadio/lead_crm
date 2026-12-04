@@ -163,11 +163,20 @@ export function turnstile(
   };
 }
 
-// Closed unless a provider is configured. The only way to switch it off is
-// PUBLIC_CAPTCHA_DISABLED=true outside production (local development).
+// CAPTCHA is optional (owner's decision, 4 Dec 2026). It is checked only when
+// the secret and both site keys are set: with a site key missing no widget
+// renders, so requiring a token would refuse every visitor. Without it the
+// public forms rely on the per-IP and per-phone limits.
+export function captchaConfigured(env: Env): boolean {
+  return !!(
+    env.TURNSTILE_SECRET_KEY?.trim() &&
+    env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() &&
+    env.TURNSTILE_SITE_KEY?.trim()
+  );
+}
+
 export function defaultCaptcha(env: Env): CaptchaVerifier {
-  if (env.TURNSTILE_SECRET_KEY) return turnstile(env.TURNSTILE_SECRET_KEY);
-  if (env.PUBLIC_CAPTCHA_DISABLED === "true" && env.NODE_ENV !== "production")
-    return async () => true;
-  return async () => false;
+  if (captchaConfigured(env))
+    return turnstile(env.TURNSTILE_SECRET_KEY!.trim());
+  return async () => true;
 }

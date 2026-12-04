@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadPayments } from "../../scripts/sales/landing-pages/generic.ts";
 import { checkAnswers } from "../../lib/sales/sites/answers.ts";
 import { customFieldSchema } from "../../lib/sales/sites/model.ts";
 import { chosenLanguage } from "../../lib/sales/sites/forms.ts";
@@ -7,7 +9,9 @@ import { SPECS } from "../../scripts/sales/landing-pages/pages/index.ts";
 
 test("every enquiry form asks what the public /enquiry form asks", () => {
   const all = JSON.stringify(SPECS);
-  const forms = all.match(/"type":"form"/g) ?? [];
+  // The 2-pax companion form only collects the second attendee's details.
+  const companions = (all.match(/"formName":"companion:/g) ?? []).length;
+  const forms = Array.from({ length: (all.match(/"type":"form"/g) ?? []).length - companions });
   assert.ok(forms.length > 0);
   for (const key of ["preferredLanguage", "hrdc"])
     assert.equal(
@@ -44,6 +48,40 @@ test("HRDC buttons go to the page's own enquiry form until there is an HRDC form
     );
     assert.doesNotMatch(page, /待补/);
   }
+});
+
+test("every priced ticket line in payments.txt is on its checkout", () => {
+  const lines = readFileSync(
+    new URL(
+      "../../scripts/sales/landing-pages/src/payments.txt",
+      import.meta.url,
+    ),
+    "utf8",
+  ).split(/\r?\n/);
+  const payments = loadPayments();
+  let pay = "";
+  const expected = new Map<string, number>();
+  for (const l of lines) {
+    if (l.startsWith("@pay ")) pay = l.slice(5).trim();
+    else if (l.startsWith("intake ") && Number(l.split("⟂")[1]) !== 0)
+      expected.set(pay, (expected.get(pay) ?? 0) + 1);
+  }
+  for (const [path, n] of expected)
+    assert.equal(
+      payments.get(path)!.intakes.filter(([, price]) => price > 0).length,
+      n,
+      path,
+    );
+  const video = JSON.stringify(
+    SPECS.find((s) => s.slug === "claude-video-editing-cn")!.steps,
+  );
+  assert.match(video, /2人同行 VIP/);
+  // The ticket table fetches prices at run time, so the 2-pax ticket is checked in its data.
+  assert.ok(
+    payments
+      .get("/claude-ai-video-editing-payment-form")!
+      .intakes.some(([, price]) => price === 368),
+  );
 });
 
 test("the HRDC tick box marks the lead", () => {

@@ -89,7 +89,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     host.dataset.turnstile || document.documentElement.dataset.turnstile || "";
   const inputs: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
   const errs: Record<string, HTMLElement> = {};
-  const form = el("div", { className: "lead-form" });
+  const table = kind === "order" && !!s.table;
+  const form = el("div", { className: table ? "lead-form lead-order" : "lead-form" });
 
   // Order blocks show the class facts (price, dates, seats). With several
   // intakes the visitor picks one; the server only accepts the block's own.
@@ -128,7 +129,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       .catch(() => {});
   };
   let pickedClass = s.classCodes[0] ?? "";
-  if (kind === "order" && s.classCodes.length > 1) {
+  let couponGet = () => "";
+  if (kind === "order" && !table && s.classCodes.length > 1) {
     const group = el(
       "fieldset",
       { className: "lead-intakes" },
@@ -151,7 +153,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     err.style.color = "#b42318";
     errs.classCode = err;
     form.append(group, err);
-  } else if (kind === "order") {
+  } else if (kind === "order" && !table) {
     const info = el("div", { className: "lead-class" });
     form.append(info);
     classInfo(s.classCode, info);
@@ -213,7 +215,10 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     const err = el("div", { role: "alert" });
     err.style.color = "#b42318";
     errs[name] = err;
-    form.append(el("label", {}, t(lang, name), input), err);
+    if (table) {
+      input.placeholder = t(lang, "ph_" + name);
+      form.append(el("label", {}, el("span", { className: "lead-sr" }, t(lang, name)), input), err);
+    } else form.append(el("label", {}, t(lang, name), input), err);
   };
   field("fullName", "text");
   field("email", "email");
@@ -222,6 +227,137 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   if (s.fields.includes("jobTitle")) field("jobTitle", "text");
   if (s.fields.includes("message")) field("message", "", true);
   s.custom.forEach(custom);
+
+  // Ticket table (SalesProcess order form look): one row per class, then an
+  // order summary with the SST split. Prices in the CRM include 8% SST.
+  if (table) {
+    const money = (n: number) =>
+      "RM" + n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const rows = s.classCodes.map((code, i) => ({
+      code,
+      name: s.labels?.[i] ?? code,
+      price: null as number | null,
+      radio: el("input", { type: "radio", name: "classCode", value: code, checked: i === 0 }),
+      fee: el("span", { className: "lead-fee" }, ""),
+    }));
+    const sum = el("div", { className: "lead-sum" });
+    const head = (...c: string[]) =>
+      el("div", { className: "lead-th" }, ...c.map((x) => el("span", {}, x)));
+    // Coupon: the visitor's applied code and what it takes off (percent or MYR).
+    const discountOf = (p: number) =>
+      !applied
+        ? 0
+        : applied.percentOff !== null
+          ? Math.round((p * 100 * applied.percentOff) / 100) / 100
+          : Math.min(p, (applied.amountOffSen ?? 0) / 100);
+    let applied: { code: string; percentOff: number | null; amountOffSen: number | null } | null = null;
+    const renderSum = () => {
+      const r = rows.find((x) => x.code === pickedClass) ?? rows[0];
+      const p = r?.price;
+      const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
+      const line = (a: string, b: string, bold = false) =>
+        el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
+      sum.replaceChildren(
+        el("div", { className: "lead-sh" }, t(lang, "orderSummary")),
+        head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), s.feeLabel ?? t(lang, "fee")),
+        el(
+          "div",
+          { className: "lead-tr" },
+          el("span", { className: "lead-tn" }, r?.name ?? ""),
+          el("span", { className: "lead-tq" }, "1"),
+          el("span", { className: "lead-fee" }, ex == null ? "" : money(ex)),
+        ),
+        line(t(lang, "subtotal"), ex == null ? "" : money(ex)),
+        line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)),
+        ...(applied && p != null ? [line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p)))] : []),
+        line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true),
+      );
+    };
+    const box = el("div", { className: "lead-tickets" }, head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), s.feeLabel ?? t(lang, "fee")));
+    rows.forEach((r) => {
+      r.radio.addEventListener("change", () => {
+        pickedClass = r.code;
+        renderSum();
+      });
+      box.append(
+        el(
+          "label",
+          { className: "lead-tr" },
+          el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)),
+          el("span", { className: "lead-tq" }, "1"),
+          r.fee,
+        ),
+      );
+      fetch("/api/site/class/" + encodeURIComponent(r.code))
+        .then((x) => (x.ok ? x.json() : null))
+        .then((c) => {
+          if (!c || typeof c !== "object") return;
+          const p = Number(c.priceMyr);
+          if (Number.isFinite(p)) {
+            r.price = p;
+            r.fee.textContent = money(Math.round((p / 1.08) * 100) / 100);
+          }
+          if (c.status === "full") {
+            r.radio.disabled = true;
+            if (r.radio.checked) {
+              r.radio.checked = false;
+              const open = rows.find((x) => !x.radio.disabled);
+              if (open) {
+                open.radio.checked = true;
+                pickedClass = open.code;
+              }
+            }
+          }
+          renderSum();
+        })
+        .catch(() => {});
+    });
+    const err = el("div", { role: "alert" });
+    errs.classCode = err;
+    form.append(el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))), box, err, sum);
+    if (s.coupon) {
+      const code = el("input", { type: "text", placeholder: t(lang, "coupon"), maxLength: 40, autocomplete: "off" });
+      const apply = el("button", { type: "button" }, t(lang, "apply"));
+      const msg = el("div", { role: "status" });
+      const run = async () => {
+        const v = code.value.trim();
+        if (!v) return;
+        apply.disabled = true;
+        try {
+          const r = await fetch("/api/site/coupon", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code: v }),
+          });
+          const b = await r.json().catch(() => ({}));
+          if (r.ok && b && typeof b === "object") {
+            const pct = typeof b.percentOff === "number" ? b.percentOff : null;
+            const amt = typeof b.amountOffSen === "number" ? b.amountOffSen : null;
+            applied = pct !== null || amt !== null ? { code: v, percentOff: pct, amountOffSen: amt } : null;
+            msg.textContent = applied ? t(lang, "coupon_ok") : t(lang, "coupon_invalid");
+          } else {
+            applied = null;
+            msg.textContent = t(lang, r.status === 404 ? "coupon_invalid" : "coupon_unavailable");
+          }
+        } catch {
+          applied = null;
+          msg.textContent = t(lang, "coupon_unavailable");
+        }
+        apply.disabled = false;
+        renderSum();
+      };
+      apply.addEventListener("click", run);
+      code.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          run();
+        }
+      });
+      couponGet = () => applied?.code ?? "";
+      form.append(el("div", { className: "lead-coupon" }, code, apply), msg);
+    }
+    renderSum();
+  }
 
   const consent = el("input", { type: "checkbox", checked: false });
   const consentErr = el("div", { role: "alert" });
@@ -298,7 +434,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       v,
       consent.checked,
       token || undefined,
-      { answers, classCode: pickedClass },
+      { answers, classCode: pickedClass, couponCode: couponGet() },
     );
     let out: Outcome;
     try {

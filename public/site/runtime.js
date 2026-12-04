@@ -30,6 +30,24 @@ price: "Fee",
 dates: "Dates",
 choose: "Please choose an option.",
 intake: "Choose your intake",
+payment: "Payment",
+ph_fullName: "Full Name...",
+ph_email: "Email Address...",
+ph_phone: "Phone Number...",
+ph_companyName: "Company...",
+ticket: "Ticket",
+qty: "Quantity",
+fee: "Fee",
+orderSummary: "Order summary",
+subtotal: "Order Subtotal",
+sst: "SST (8%)",
+total: "Order Total",
+coupon: "Enter coupon code",
+apply: "Apply",
+discount: "Discount",
+coupon_ok: "Coupon applied.",
+coupon_invalid: "This coupon code is not valid.",
+coupon_unavailable: "Could not check the coupon. Please try again.",
 },
 zh: {
 fullName: "姓名",
@@ -60,6 +78,24 @@ price: "费用",
 dates: "日期",
 choose: "请选择一个选项。",
 intake: "请选择梯次",
+payment: "Payment",
+ph_fullName: "姓名...",
+ph_email: "电子邮箱...",
+ph_phone: "手机号码...",
+ph_companyName: "公司...",
+ticket: "Ticket 票种",
+qty: "Quantity",
+fee: "Fee",
+orderSummary: "Order summary",
+subtotal: "Order Subtotal",
+sst: "SST (8%)",
+total: "Order Total",
+coupon: "Enter coupon code",
+apply: "Apply",
+discount: "Discount",
+coupon_ok: "优惠码已使用。",
+coupon_invalid: "此优惠码无效。",
+coupon_unavailable: "无法验证优惠码，请再试一次。",
 },
 };
 
@@ -182,7 +218,19 @@ const many = Array.isArray(o.classCodes) && o.classCodes.length > 0;
 const codes = many ? o.classCodes : [o.classCode];
 if (codes.length > 12 || !codes.every((c) => isStr(c, 60)))
 return null;
-return { fields: o.askCompany ? ["company"] : [], askCompany: o.askCompany, classCode: codes[0], classCodes: codes, custom };
+const labels = Array.isArray(o.labels) ? o.labels.filter((x) => isStr(x, 200)).slice(0, 12) : [];
+return {
+fields: o.askCompany ? ["company"] : [],
+askCompany: o.askCompany,
+classCode: codes[0],
+classCodes: codes,
+...(o.layout === "table" ? { table: true } : {}),
+...(labels.length === codes.length ? { labels } : {}),
+...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
+...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
+...(o.coupon === true ? { coupon: true } : {}),
+custom,
+};
 }
 if (!Array.isArray(o.fields))
 return null;
@@ -214,10 +262,12 @@ p.answers = a;
 }
 if (extra.classCode && s.classCodes.length > 1 && s.classCodes.includes(extra.classCode))
 p.classCode = extra.classCode;
+if (extra.couponCode && s.coupon)
+p.couponCode = extra.couponCode.slice(0, 40);
 return p;
 }
 const STRIPE = "https://checkout.stripe.com/";
-const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact"];
+const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact", "coupon_invalid"];
 const WA = /^https:\/\/wa\.me\/\d+$/;
 const obj = (b) => (b && typeof b === "object" ? b : {});
 function formSuccess(lang, body) {
@@ -327,7 +377,7 @@ onerror: () => ok(),
 document.head.append(s);
 })));
 function mountForm(host, kind) {
-var _a, _b;
+var _a, _b, _c, _d;
 const s = parseSettings(host.dataset.settings, kind);
 if (!s)
 return;
@@ -337,7 +387,8 @@ const formId = (_a = host.dataset.id) !== null && _a !== void 0 ? _a : "";
 const siteKey = host.dataset.turnstile || document.documentElement.dataset.turnstile || "";
 const inputs = {};
 const errs = {};
-const form = el("div", { className: "lead-form" });
+const table = kind === "order" && !!s.table;
+const form = el("div", { className: table ? "lead-form lead-order" : "lead-form" });
 const classInfo = (code, into, label) => {
 fetch("/api/site/class/" + encodeURIComponent(code))
 .then((r) => (r.ok ? r.json() : null))
@@ -373,7 +424,8 @@ pickedClass = (_f = open === null || open === void 0 ? void 0 : open.value) !== 
 .catch(() => { });
 };
 let pickedClass = (_b = s.classCodes[0]) !== null && _b !== void 0 ? _b : "";
-if (kind === "order" && s.classCodes.length > 1) {
+let couponGet = () => "";
+if (kind === "order" && !table && s.classCodes.length > 1) {
 const group = el("fieldset", { className: "lead-intakes" }, el("legend", {}, t(lang, "intake")));
 s.classCodes.forEach((code, i) => {
 const radio = el("input", {
@@ -393,7 +445,7 @@ err.style.color = "#b42318";
 errs.classCode = err;
 form.append(group, err);
 }
-else if (kind === "order") {
+else if (kind === "order" && !table) {
 const info = el("div", { className: "lead-class" });
 form.append(info);
 classInfo(s.classCode, info);
@@ -444,6 +496,11 @@ inputs[name] = input;
 const err = el("div", { role: "alert" });
 err.style.color = "#b42318";
 errs[name] = err;
+if (table) {
+input.placeholder = t(lang, "ph_" + name);
+form.append(el("label", {}, el("span", { className: "lead-sr" }, t(lang, name)), input), err);
+}
+else
 form.append(el("label", {}, t(lang, name), input), err);
 };
 field("fullName", "text");
@@ -456,6 +513,118 @@ field("jobTitle", "text");
 if (s.fields.includes("message"))
 field("message", "", true);
 s.custom.forEach(custom);
+if (table) {
+const money = (n) => "RM" + n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rows = s.classCodes.map((code, i) => {
+var _a, _b;
+return ({
+code,
+name: (_b = (_a = s.labels) === null || _a === void 0 ? void 0 : _a[i]) !== null && _b !== void 0 ? _b : code,
+price: null,
+radio: el("input", { type: "radio", name: "classCode", value: code, checked: i === 0 }),
+fee: el("span", { className: "lead-fee" }, ""),
+});
+});
+const sum = el("div", { className: "lead-sum" });
+const head = (...c) => el("div", { className: "lead-th" }, ...c.map((x) => el("span", {}, x)));
+const discountOf = (p) => {
+var _a;
+return !applied
+? 0
+: applied.percentOff !== null
+? Math.round((p * 100 * applied.percentOff) / 100) / 100
+: Math.min(p, ((_a = applied.amountOffSen) !== null && _a !== void 0 ? _a : 0) / 100);
+};
+let applied = null;
+const renderSum = () => {
+var _a, _b, _c, _d;
+const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== void 0 ? _a : rows[0];
+const p = r === null || r === void 0 ? void 0 : r.price;
+const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
+const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
+sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)), ...(applied && p != null ? [line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p)))] : []), line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true));
+};
+const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !== null && _c !== void 0 ? _c : t(lang, "ticket"), t(lang, "qty"), (_d = s.feeLabel) !== null && _d !== void 0 ? _d : t(lang, "fee")));
+rows.forEach((r) => {
+r.radio.addEventListener("change", () => {
+pickedClass = r.code;
+renderSum();
+});
+box.append(el("label", { className: "lead-tr" }, el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)), el("span", { className: "lead-tq" }, "1"), r.fee));
+fetch("/api/site/class/" + encodeURIComponent(r.code))
+.then((x) => (x.ok ? x.json() : null))
+.then((c) => {
+if (!c || typeof c !== "object")
+return;
+const p = Number(c.priceMyr);
+if (Number.isFinite(p)) {
+r.price = p;
+r.fee.textContent = money(Math.round((p / 1.08) * 100) / 100);
+}
+if (c.status === "full") {
+r.radio.disabled = true;
+if (r.radio.checked) {
+r.radio.checked = false;
+const open = rows.find((x) => !x.radio.disabled);
+if (open) {
+open.radio.checked = true;
+pickedClass = open.code;
+}
+}
+}
+renderSum();
+})
+.catch(() => { });
+});
+const err = el("div", { role: "alert" });
+errs.classCode = err;
+form.append(el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))), box, err, sum);
+if (s.coupon) {
+const code = el("input", { type: "text", placeholder: t(lang, "coupon"), maxLength: 40, autocomplete: "off" });
+const apply = el("button", { type: "button" }, t(lang, "apply"));
+const msg = el("div", { role: "status" });
+const run = async () => {
+const v = code.value.trim();
+if (!v)
+return;
+apply.disabled = true;
+try {
+const r = await fetch("/api/site/coupon", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ code: v }),
+});
+const b = await r.json().catch(() => ({}));
+if (r.ok && b && typeof b === "object") {
+const pct = typeof b.percentOff === "number" ? b.percentOff : null;
+const amt = typeof b.amountOffSen === "number" ? b.amountOffSen : null;
+applied = pct !== null || amt !== null ? { code: v, percentOff: pct, amountOffSen: amt } : null;
+msg.textContent = applied ? t(lang, "coupon_ok") : t(lang, "coupon_invalid");
+}
+else {
+applied = null;
+msg.textContent = t(lang, r.status === 404 ? "coupon_invalid" : "coupon_unavailable");
+}
+}
+catch {
+applied = null;
+msg.textContent = t(lang, "coupon_unavailable");
+}
+apply.disabled = false;
+renderSum();
+};
+apply.addEventListener("click", run);
+code.addEventListener("keydown", (e) => {
+if (e.key === "Enter") {
+e.preventDefault();
+run();
+}
+});
+couponGet = () => { var _a; return (_a = applied === null || applied === void 0 ? void 0 : applied.code) !== null && _a !== void 0 ? _a : ""; };
+form.append(el("div", { className: "lead-coupon" }, code, apply), msg);
+}
+renderSum();
+}
 const consent = el("input", { type: "checkbox", checked: false });
 const consentErr = el("div", { role: "alert" });
 errs.consentMarketing = consentErr;
@@ -508,7 +677,7 @@ formId,
 idempotencyKey: key,
 landingUrl: location.href,
 referrer: document.referrer,
-}, v, consent.checked, token || undefined, { answers, classCode: pickedClass });
+}, v, consent.checked, token || undefined, { answers, classCode: pickedClass, couponCode: couponGet() });
 let out;
 try {
 const r = await fetch(kind === "order" ? "/api/site/checkout" : "/api/site/form", {

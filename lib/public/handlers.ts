@@ -193,6 +193,8 @@ export const handleRegister = (request: Request, d: PublicDeps = live()) =>
           );
         case "not_configured":
           return fail(d, ctx.origin, 503, "not_configured", "Not available.");
+        case "coupon_invalid":
+          return fail(d, ctx.origin, 422, "coupon_invalid", "That coupon code is not valid.");
         case "provider_failed":
           return fail(
             d,
