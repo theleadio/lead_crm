@@ -103,6 +103,7 @@ export type FormSettings = {
   // Order blocks only: one display name per class, in the same order as classCodes.
   labels?: string[];
   ticketLabel?: string;
+  feeLabel?: string;
   custom: CustomField[];
 };
 const OPTIONAL = ["company", "jobTitle", "message"];
@@ -147,6 +148,7 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
       ...(o.layout === "table" ? { table: true } : {}),
       ...(labels.length === codes.length ? { labels } : {}),
       ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
+      ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
       custom,
     };
   }

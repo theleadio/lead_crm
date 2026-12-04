@@ -301,6 +301,7 @@ export const orderIntakes = (
     // Ticket table (SalesProcess look): one display name per class.
     labels?: string[];
     ticketLabel?: string;
+    feeLabel?: string;
   } = {},
 ) =>
   el(
@@ -315,6 +316,7 @@ export const orderIntakes = (
               layout: "table",
               labels: o.labels,
               ...(o.ticketLabel ? { ticketLabel: o.ticketLabel } : {}),
+              ...(o.feeLabel ? { feeLabel: o.feeLabel } : {}),
             }
           : {}),
         ...(o.custom?.length ? { custom: o.custom } : {}),

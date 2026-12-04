@@ -250,7 +250,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
       sum.replaceChildren(
         el("div", { className: "lead-sh" }, t(lang, "orderSummary")),
-        head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), t(lang, "fee")),
+        head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), s.feeLabel ?? t(lang, "fee")),
         el(
           "div",
           { className: "lead-tr" },
@@ -263,7 +263,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         line(t(lang, "total"), p == null ? "" : money(p), true),
       );
     };
-    const box = el("div", { className: "lead-tickets" }, head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), t(lang, "fee")));
+    const box = el("div", { className: "lead-tickets" }, head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), s.feeLabel ?? t(lang, "fee")));
     rows.forEach((r) => {
       r.radio.addEventListener("change", () => {
         pickedClass = r.code;

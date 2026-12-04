@@ -215,6 +215,7 @@ classCodes: codes,
 ...(o.layout === "table" ? { table: true } : {}),
 ...(labels.length === codes.length ? { labels } : {}),
 ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
+...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
 custom,
 };
 }
@@ -361,7 +362,7 @@ onerror: () => ok(),
 document.head.append(s);
 })));
 function mountForm(host, kind) {
-var _a, _b, _c;
+var _a, _b, _c, _d;
 const s = parseSettings(host.dataset.settings, kind);
 if (!s)
 return;
@@ -511,14 +512,14 @@ fee: el("span", { className: "lead-fee" }, ""),
 const sum = el("div", { className: "lead-sum" });
 const head = (...c) => el("div", { className: "lead-th" }, ...c.map((x) => el("span", {}, x)));
 const renderSum = () => {
-var _a, _b, _c;
+var _a, _b, _c, _d;
 const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== void 0 ? _a : rows[0];
 const p = r === null || r === void 0 ? void 0 : r.price;
 const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
 const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
-sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_c = r === null || r === void 0 ? void 0 : r.name) !== null && _c !== void 0 ? _c : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)), line(t(lang, "total"), p == null ? "" : money(p), true));
+sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)), line(t(lang, "total"), p == null ? "" : money(p), true));
 };
-const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !== null && _c !== void 0 ? _c : t(lang, "ticket"), t(lang, "qty"), t(lang, "fee")));
+const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !== null && _c !== void 0 ? _c : t(lang, "ticket"), t(lang, "qty"), (_d = s.feeLabel) !== null && _d !== void 0 ? _d : t(lang, "fee")));
 rows.forEach((r) => {
 r.radio.addEventListener("change", () => {
 pickedClass = r.code;

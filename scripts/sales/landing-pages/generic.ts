@@ -38,7 +38,7 @@ import {
   type StepSpec,
 } from "./kit.ts";
 import type { CustomField } from "../../../lib/sales/sites/model.ts";
-import type { Element } from "../../../lib/sales/sites/tree.ts";
+import type { Element, Page } from "../../../lib/sales/sites/tree.ts";
 import {
   aboutLead,
   aboutLeadCn,
@@ -532,71 +532,18 @@ export function buildFunnel(
   if (d.pay) {
     const pm = payments.get(d.pay);
     if (!pm) throw new Error(`${d.slug}: no payment data for ${d.pay}`);
-    const intakes = pm.intakes.filter(([, price]) => price > 0);
-    const fmt = (v: number) =>
-      v.toLocaleString("en-MY", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-    const priceLine = (price: number) =>
-      `RM${fmt(price)} + SST (8%) RM${fmt(Math.round(price * 0.08 * 100) / 100)} = <b>RM${fmt(Math.round(price * 1.08 * 100) / 100)}</b>`;
-    // SalesProcess payment page: bold title, subtitle, (some pages) a price picture,
-    // then the order form with a ticket table and order summary, then the refund note.
-    const blocks: Element[] = [
-      p(pm.title, { align: "center", weight: 700, size: { d: 16 } }),
-      p(pm.sub, { align: "center", size: { d: 16 } }),
-      ...(pm.image ? [img(pm.image, pm.title, { box: { mt: 12 } })] : []),
-    ];
-    const custom = d.hrdc ? [fundingField(d.lang)] : [];
-    const pay = pm.button ?? (d.lang === "zh" ? "立即报名 Register Now" : "Register Now");
-    const codes = intakes.map(([, , code]) => code);
-    // Tiers of one class (same code) cannot be a picker: the picker chooses between classes.
-    if (new Set(codes.filter(Boolean)).size === codes.filter(Boolean).length) {
-      // One checkout, the visitor picks the intake (a blank code keeps publishing blocked until the class exists).
-      blocks.push(
-        orderIntakes(codes, pay, false, {
-          custom,
-          labels: intakes.map(([label]) => label),
-          ticketLabel: pm.col,
-          box: { mt: 12 },
-        }),
-      );
-    } else {
-      intakes.forEach(([label, price, code]) => {
-        blocks.push(
-          h3(label, { size: { d: 16 }, box: { mt: 16 } }),
-          p(priceLine(price), { color: C.ink }),
-          orderForm(code, pay, false, { custom }),
-        );
-      });
-    }
-    blocks.push(
-      p(
-        pm.note ?? "* Payments are non-refundable but transferable *",
-        { align: "center", size: { d: 12 }, color: "#9c9c9c", box: { mt: 12 } },
-      ),
-    );
     steps.push({
       name: "Payment Form",
       kind: "checkout",
       path: d.pay,
-      page: pageOf(
-        sec({ name: "Payment", width: "full", pt: 20 }, one(...blocks)),
-      ),
+      page: paymentPage(pm, d),
     });
   }
   steps.push({
     name: "Thank You",
     kind: "thank_you",
     path: d.basePath.replace(/\/$/, "") + "/thank-you",
-    page: pageOf(
-      sec(
-        { name: "Thank you", width: "full", pt: 0, pb: 0 },
-        one(
-          htmlPage(thankYouHtml(d), "Thank you", { box: { mt: 0 } }),
-        ),
-      ),
-    ),
+    page: thankYouPage(d),
   });
   return {
     slug: d.slug,
@@ -635,12 +582,75 @@ export function buildFunnel(
   };
 }
 
+// The payment step: SalesProcess look (title, subtitle, picture, ticket table, note).
+export function paymentPage(pm: PayData, d: Pick<PageDef, "lang" | "hrdc">): Page {
+  const intakes = pm.intakes.filter(([, price]) => price > 0);
+  const fmt = (v: number) =>
+    v.toLocaleString("en-MY", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  const priceLine = (price: number) =>
+    `RM${fmt(price)} + SST (8%) RM${fmt(Math.round(price * 0.08 * 100) / 100)} = <b>RM${fmt(Math.round(price * 1.08 * 100) / 100)}</b>`;
+  // SalesProcess payment page: bold title, subtitle, (some pages) a price picture,
+  // then the order form with a ticket table and order summary, then the refund note.
+  const blocks: Element[] = [
+    p(pm.title, { align: "center", weight: 700, size: { d: 16 } }),
+    p(pm.sub, { align: "center", size: { d: 16 } }),
+    ...(pm.image ? [img(pm.image, pm.title, { box: { mt: 12 } })] : []),
+  ];
+  const custom = d.hrdc ? [fundingField(d.lang)] : [];
+  const pay = pm.button ?? (d.lang === "zh" ? "立即报名 Register Now" : "Register Now");
+  const codes = intakes.map(([, , code]) => code);
+  // Tiers of one class (same code) cannot be a picker: the picker chooses between classes.
+  if (new Set(codes.filter(Boolean)).size === codes.filter(Boolean).length) {
+    // One checkout, the visitor picks the intake (a blank code keeps publishing blocked until the class exists).
+    blocks.push(
+      orderIntakes(codes, pay, false, {
+        custom,
+        labels: intakes.map(([label]) => label),
+        ticketLabel: pm.col,
+        feeLabel: pm.feeCol,
+        box: { mt: 12 },
+      }),
+    );
+  } else {
+    intakes.forEach(([label, price, code]) => {
+      blocks.push(
+        h3(label, { size: { d: 16 }, box: { mt: 16 } }),
+        p(priceLine(price), { color: C.ink }),
+        orderForm(code, pay, false, { custom }),
+      );
+    });
+  }
+  blocks.push(
+    p(
+      pm.note ?? "* Payments are non-refundable but transferable *",
+      { align: "center", size: { d: 12 }, color: "#9c9c9c", box: { mt: 12 } },
+    ),
+  );
+  return pageOf(
+    sec({ name: "Payment", width: "full", pt: 20 }, one(...blocks)),
+  );
+}
+
+// The thank-you step: the SalesProcess page as code.
+export function thankYouPage(d: Pick<PageDef, "slug" | "thanksPhone" | "twoPaxForm">): Page {
+  return pageOf(
+    sec(
+      { name: "Thank you", width: "full", pt: 0, pb: 0 },
+      one(htmlPage(thankYouHtml(d), "Thank you", { box: { mt: 0 } })),
+    ),
+  );
+}
+
 export type PayData = {
   title: string;
   sub: string;
   intakes: [string, number, string][];
   image?: string; // picture shown above the order form
   col?: string; // heading of the ticket table's first column
+  feeCol?: string; // heading of the fee column
   button?: string; // button text
   note?: string; // refund note
 };
@@ -657,6 +667,7 @@ export function loadPayments() {
     else if (cur && l.startsWith("sub ")) cur.sub = l.slice(4);
     else if (cur && l.startsWith("image ")) cur.image = l.slice(6).trim();
     else if (cur && l.startsWith("col ")) cur.col = l.slice(4).trim();
+    else if (cur && l.startsWith("fee ")) cur.feeCol = l.slice(4).trim();
     else if (cur && l.startsWith("button ")) cur.button = l.slice(7).trim();
     else if (cur && l.startsWith("note ")) cur.note = l.slice(5).trim();
     else if (cur && l.startsWith("intake ")) {

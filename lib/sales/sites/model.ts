@@ -199,6 +199,7 @@ export const orderFormSettingsSchema = z.object({
   labels: z.array(z.string().trim().min(1).max(200)).max(12).optional(),
   // Heading of the first column of the table (default "Ticket").
   ticketLabel: z.string().trim().min(1).max(40).optional(),
+  feeLabel: z.string().trim().min(1).max(40).optional(),
   askCompany: z.boolean(),
   custom: customFields,
 });
