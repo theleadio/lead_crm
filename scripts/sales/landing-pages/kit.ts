@@ -308,7 +308,6 @@ export const orderForm = (
       settings: {
         classCode,
         askCompany,
-        ...(o.coupon ? { coupon: true } : {}),
         ...(o.custom?.length ? { custom: o.custom } : {}),
       },
       button,
@@ -345,6 +344,7 @@ export const orderIntakes = (
               ...(o.feeLabel ? { feeLabel: o.feeLabel } : {}),
             }
           : {}),
+        ...(o.coupon ? { coupon: true } : {}),
         ...(o.custom?.length ? { custom: o.custom } : {}),
       },
       button,
