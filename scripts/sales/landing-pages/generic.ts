@@ -706,7 +706,10 @@ export function loadPayments() {
     else if (cur && l.startsWith("button ")) cur.button = l.slice(7).trim();
     else if (cur && l.startsWith("note ")) cur.note = l.slice(5).trim();
     else if (cur && l.startsWith("intake ")) {
+      // A blank class code may or may not keep its trailing space.
       const [a, b, code] = l.slice(7).split(/\s*⟂\s*/);
+      if (!Number.isFinite(Number(b)))
+        throw new Error(`payments.txt: no price in "${l}"`);
       cur.intakes.push([a, Number(b), (code ?? "").trim()]);
     }
   }
