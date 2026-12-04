@@ -11,6 +11,7 @@ import {
   ipLimited,
   rateLimitSecret,
   turnstile,
+  captchaConfigured,
   type CaptchaVerifier,
   type Env,
 } from "./guard.ts";
@@ -28,7 +29,7 @@ import {
 // Abuse protection (the §8.2 public-form protection, lib/public/guard.ts):
 //   - rate limits: 10 a minute per IP (keyed hash, never the IP itself) and
 //     3 an hour per email or phone
-//   - a CAPTCHA check runs when one is configured (TURNSTILE_SECRET_KEY);
+//   - a CAPTCHA check runs when one is configured (captchaConfigured);
 //     none is chosen yet (decided 4 Nov: start without one). Unlike the lead
 //     form, this one stays open without it.
 //   - a repeated idempotency key returns the first enquiry, never a second
@@ -98,15 +99,16 @@ export type HelpResult =
 
 // ---- Abuse protection ---------------------------------------------------------
 
-// Cloudflare Turnstile (lib/public/guard.ts), used only once
-// TURNSTILE_SECRET_KEY is set. Until a provider is chosen the form is open,
-// protected by the rate limits alone.
+// Cloudflare Turnstile (lib/public/guard.ts), used only once the secret and
+// both site keys are set. Otherwise the form is open, protected by the rate
+// limits alone.
 export function helpCaptcha(
   env: Env,
   fetchImpl: typeof fetch = fetch,
 ): CaptchaVerifier | null {
-  const secret = (env.TURNSTILE_SECRET_KEY ?? "").trim();
-  return secret ? turnstile(secret, fetchImpl) : null;
+  return captchaConfigured(env)
+    ? turnstile(env.TURNSTILE_SECRET_KEY!.trim(), fetchImpl)
+    : null;
 }
 
 export const CONTACT_LIMIT_PER_HOUR = 3;

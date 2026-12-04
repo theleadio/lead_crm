@@ -430,9 +430,8 @@ export function EnquiryForm({
         />
       </div>
 
-      {/* O39 has not delivered the keys yet. With no site key no widget is
-          rendered and no token is sent, and §8.2 refuses the submission
-          unless PUBLIC_CAPTCHA_DISABLED=true outside production. */}
+      {/* With no site key no widget is rendered and no token is sent; the
+          server then does not ask for one (captchaConfigured). */}
       {siteKey && (
         <>
           <Script
