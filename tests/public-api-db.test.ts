@@ -236,21 +236,52 @@ it("CAPTCHA: a bad or missing token is refused and nothing is written", async ()
   assert.equal(await count("person", "email_norm = $1", email), 0);
 });
 
-test("CAPTCHA default: closed with no provider; the dev switch works only outside production; Turnstile checked with a fake fetch", async () => {
-  assert.equal(await defaultCaptcha({})("good", null), false);
+test("CAPTCHA default: skipped while the site keys are missing; closed with site keys but no secret; the dev switch works only outside production; Turnstile checked with a fake fetch", async () => {
+  const keys = {
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "pub",
+    TURNSTILE_SITE_KEY: "pub",
+  };
+  // No site keys: no widget is shown, so nothing to check.
+  assert.equal(await defaultCaptcha({})("good", null), true);
   assert.equal(
-    await defaultCaptcha({ PUBLIC_CAPTCHA_DISABLED: "yes" })(null, null),
+    await defaultCaptcha({ TURNSTILE_SECRET_KEY: "s" })(null, null),
+    true,
+  );
+  // Only one of the two site keys: still skipped.
+  assert.equal(
+    await defaultCaptcha({
+      TURNSTILE_SECRET_KEY: "s",
+      TURNSTILE_SITE_KEY: "pub",
+    })(null, null),
+    true,
+  );
+  // Both site keys but no secret: closed.
+  assert.equal(await defaultCaptcha(keys)("good", null), false);
+  assert.equal(
+    await defaultCaptcha({ ...keys, PUBLIC_CAPTCHA_DISABLED: "yes" })(
+      null,
+      null,
+    ),
     false,
   );
   assert.equal(
-    await defaultCaptcha({ PUBLIC_CAPTCHA_DISABLED: "true" })(null, null),
+    await defaultCaptcha({ ...keys, PUBLIC_CAPTCHA_DISABLED: "true" })(
+      null,
+      null,
+    ),
     true,
   );
   assert.equal(
     await defaultCaptcha({
+      ...keys,
       PUBLIC_CAPTCHA_DISABLED: "true",
       NODE_ENV: "production",
     })(null, null),
+    false,
+  );
+  // Both site keys and the secret: a token is required.
+  assert.equal(
+    await defaultCaptcha({ ...keys, TURNSTILE_SECRET_KEY: "s" })(null, null),
     false,
   );
 

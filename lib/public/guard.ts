@@ -163,9 +163,19 @@ export function turnstile(
   };
 }
 
-// Closed unless a provider is configured. The only way to switch it off is
-// PUBLIC_CAPTCHA_DISABLED=true outside production (local development).
+// The check runs only when it can actually be answered: the secret key AND both
+// site keys (the one the enquiry form reads and the one the funnel pages read)
+// are set, so visitors see the widget. With the site keys missing no widget is
+// shown and no token is sent, so the check is skipped and the rate limits are
+// the only protection (Shawn, 4 Dec 2026). Adding both site keys turns it on.
+// With the site keys set but no secret it stays closed (a misconfiguration).
+// PUBLIC_CAPTCHA_DISABLED=true still switches it off outside production.
 export function defaultCaptcha(env: Env): CaptchaVerifier {
+  const siteKeys = [
+    env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+    env.TURNSTILE_SITE_KEY,
+  ].every((k) => (k ?? "").trim() !== "");
+  if (!siteKeys) return async () => true;
   if (env.TURNSTILE_SECRET_KEY) return turnstile(env.TURNSTILE_SECRET_KEY);
   if (env.PUBLIC_CAPTCHA_DISABLED === "true" && env.NODE_ENV !== "production")
     return async () => true;
