@@ -236,24 +236,20 @@ it("CAPTCHA: a bad or missing token is refused and nothing is written", async ()
   assert.equal(await count("person", "email_norm = $1", email), 0);
 });
 
-test("CAPTCHA default: closed with no provider; the dev switch works only outside production; Turnstile checked with a fake fetch", async () => {
-  assert.equal(await defaultCaptcha({})("good", null), false);
-  assert.equal(
-    await defaultCaptcha({ PUBLIC_CAPTCHA_DISABLED: "yes" })(null, null),
-    false,
-  );
-  assert.equal(
-    await defaultCaptcha({ PUBLIC_CAPTCHA_DISABLED: "true" })(null, null),
-    true,
-  );
-  assert.equal(
-    await defaultCaptcha({
-      PUBLIC_CAPTCHA_DISABLED: "true",
-      NODE_ENV: "production",
-    })(null, null),
-    false,
-  );
-
+test("CAPTCHA default: open until secret and both site keys are set; Turnstile checked with a fake fetch", async () => {
+  const keys = {
+    TURNSTILE_SECRET_KEY: "s",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "k",
+    TURNSTILE_SITE_KEY: "k",
+  };
+  assert.equal(await defaultCaptcha({})(null, null), true);
+  for (const missing of Object.keys(keys))
+    assert.equal(
+      await defaultCaptcha({ ...keys, [missing]: "" })(null, null),
+      true,
+    );
+  // Fully configured: no token is refused (before any network call).
+  assert.equal(await defaultCaptcha(keys)(null, null), false);
   const answer = (body: unknown, ok = true) =>
     (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
   assert.equal(
