@@ -919,6 +919,31 @@ it("lead: createDeal false makes person and touchpoint but no deal; LeadCaptured
   assert.equal(e.payload.dealId, null);
 });
 
+it("lead: a dated workshop form records the person and touchpoint but opens no deal and raises no LeadCaptured; a repeat key answers the same", async () => {
+  const body = form({
+    formName: ".02 LEAD - AI Vibe Coding Masterclass 18 Dec 2026",
+  });
+  const r = (await (await lead(body)).json()) as {
+    ok: true;
+    personId: string;
+    dealId: string | null;
+  };
+  assert.equal(r.dealId, null);
+  assert.equal(await count("touchpoint", "person_id = $1", r.personId), 1);
+  assert.equal(await count("deal", "person_id = $1", r.personId), 0);
+  assert.equal(
+    await count(
+      "event_outbox",
+      "type = 'LeadCaptured' AND aggregate_id = $1",
+      r.personId,
+    ),
+    0,
+  );
+  const again = await lead(body);
+  assert.equal((await ok(again)).personId, r.personId);
+  assert.equal(await count("touchpoint", "person_id = $1", r.personId), 1);
+});
+
 it("X-Lead-Client-Ip: used for the rate limit with a valid key, ignored without one", async () => {
   const ip = "203.0.113.55";
   const bucket = `ip:${createHmac("sha256", RL_SECRET).update(ip).digest("hex")}`;

@@ -2,6 +2,7 @@ import { writeAudit } from "../audit.ts";
 import { raiseEvent } from "../events/raise.ts";
 import { normalizeEmail } from "../format/email.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
+import { parseWorkshopForm } from "../import/ghl-forms.ts";
 import { findDuplicate } from "../people/dedupe.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
 import { dedupeCandidates, normaliseCompanyName } from "../people/service.ts";
@@ -72,7 +73,9 @@ export async function findReplay(key: string): Promise<LeadResult | null> {
     WHERE type = 'LeadCaptured' AND aggregate_id = ${t.person_id}
       AND payload->>'touchpointId' = ${t.id}
     LIMIT 1`;
-  return e ? { personId: t.person_id, dealId: e.deal_id } : null;
+  // A workshop sign-up has neither a deal nor a LeadCaptured row: the touchpoint
+  // alone says the first call finished.
+  return { personId: t.person_id, dealId: e?.deal_id ?? null };
 }
 
 const isReplayRace = (err: unknown) =>
@@ -108,6 +111,16 @@ async function insertLead(
   const emailNorm = input.email ? normalizeEmail(input.email) : null;
   const phoneE164 = input.phone ? normalizePhoneE164(input.phone) : null;
   const a = input.attribution;
+  // A sign-up for a free workshop (form named like "LEAD - <title> - 12 Nov
+  // 2026") is interest, not a sales opportunity: the person, touchpoint and
+  // consent are recorded, but no deal opens and no LeadCaptured fires, or
+  // every registrant (150-300 a masterclass) would start the "New lead"
+  // automation. A person who goes further (enquiry, call, payment) gets a deal
+  // then.
+  const workshop = input.formName
+    ? parseWorkshopForm(input.formName) !== null
+    : false;
+  const wantDeal = input.createDeal && !workshop;
 
   return withTransaction(async () => {
     const sql = db();
@@ -267,7 +280,7 @@ async function insertLead(
     // same course. Class code wins over course interest; unknown codes, and
     // classes the public schedule does not show (private, draft, cancelled,
     // completed), are ignored: the lead is still worth capturing.
-    const [cls] = input.createDeal && input.classCode
+    const [cls] = wantDeal && input.classCode
       ? await sql`
           SELECT id, course_id FROM class
           WHERE lower(code) = lower(${input.classCode})
@@ -285,7 +298,7 @@ async function insertLead(
     // until commit, so the second waits there and then sees the first's deal.
     // (tests/public-api-db.test.ts fails if that UPDATE is removed.) If that
     // UPDATE ever moves after this lookup, lock the row here with FOR UPDATE.
-    const [open] = input.createDeal
+    const [open] = wantDeal
       ? await sql`
       SELECT id FROM deal
       WHERE person_id = ${personId} AND deleted_at IS NULL
@@ -294,7 +307,7 @@ async function insertLead(
       ORDER BY created_at DESC LIMIT 1`
       : [];
     let dealId: string | null = null;
-    if (!input.createDeal) {
+    if (!wantDeal) {
       // no deal
     } else if (open) {
       dealId = open.id;
@@ -316,7 +329,8 @@ async function insertLead(
       });
     }
 
-    // 7. LeadCaptured, in this transaction (§11.1).
+    // 7. LeadCaptured, in this transaction (§11.1). Not for a workshop sign-up.
+    if (workshop) return { personId, dealId };
     await raiseEvent(
       "LeadCaptured",
       personId,
