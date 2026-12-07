@@ -20,14 +20,6 @@ if [ "$CONTEXT" != "production" ]; then
   exit 1
 fi
 
-# The old site is retired: leadcrmv2 serves the app now. Skip every production
-# build on theleadiocrm so it stops costing credits (Shawn, 4 Dec). To
-# bring it back, delete this block. Deploy Previews above still build.
-if [ "$SITE_NAME" = "theleadiocrm" ]; then
-  echo "ignore: site theleadiocrm is retired, skipping production deploy"
-  exit 0
-fi
-
 if [ -z "$CACHED_COMMIT_REF" ] || [ -z "$COMMIT_REF" ] || [ "$CACHED_COMMIT_REF" = "$COMMIT_REF" ]; then
   echo "ignore: no earlier built commit to compare with, building"
   exit 1
