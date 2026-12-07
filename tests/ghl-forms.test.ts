@@ -19,10 +19,23 @@ test("a Chinese form is zh, and the dash before the date is dropped", () => {
       ".02 LEAD - AI Vibe Coding 氛围编程讲座表格 - 12 Nov 2026",
     ),
     {
-      title: "AI Vibe Coding 氛围编程讲座表格",
+      title: "AI Vibe Coding 氛围编程讲座",
       language: "zh",
       date: "2026-11-12",
     },
+  );
+});
+
+test("a trailing form word is not part of the title, so both spellings are one workshop", () => {
+  const a = parseWorkshopForm(".02 LEAD - AI Vibe Coding 氛围编程讲座表格 - 12 Nov 2026");
+  const b = parseWorkshopForm(".02 LEAD - AI Vibe Coding 氛围编程讲座 - 12 Nov 2026");
+  const c = parseWorkshopForm(".02 LEAD - AI Vibe Coding 氛围编程讲座报名表格 - 12 Nov 2026");
+  assert.deepEqual(a, b);
+  assert.deepEqual(c, b);
+  assert.equal(b?.language, "zh");
+  assert.equal(
+    parseWorkshopForm("LEAD - AI Agents Workshop Form - 3 Dec 2026")?.title,
+    "AI Agents Workshop",
   );
 });
 

@@ -43,7 +43,13 @@ const CJK = /\p{Script=Han}/u;
 export function parseWorkshopForm(name: string): WorkshopKey | null {
   const m = WORKSHOP_FORM.exec(name);
   if (!m) return null;
-  const title = m[1].replace(/\s*-\s*$/, "").trim();
+  // "…讲座表格 - 12 Nov 2026" and "…讲座 - 12 Nov 2026" are one workshop: a
+  // trailing form word is not part of its title, so the two sources merge.
+  const title = m[1]
+    .replace(/\s*-\s*$/, "")
+    .replace(/\s*(报名表格|报名表|表格|表单|Form)\s*$/i, "")
+    .replace(/\s*-\s*$/, "")
+    .trim();
   const month = MONTHS.indexOf(m[3].toLowerCase());
   const day = Number(m[2]);
   const year = Number(m[4]);
