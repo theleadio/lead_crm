@@ -2,7 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import type { Role } from "../auth/roles.ts";
 import { db, withTransaction } from "../sql.ts";
 import { guard } from "./admin.ts";
-import { isPublicHost, PUBLIC_HOST } from "./host.ts";
+import { isPublicHost, isSiteApiHost, PUBLIC_HOST } from "./host.ts";
 import { formNameFor, leadFormSettingsSchema, normalizePath, pageSlug } from "./model.ts";
 import { components } from "./publish.ts";
 
@@ -31,10 +31,15 @@ export const isUuid = (s: unknown): s is string => typeof s === "string" && UUID
 const VIEW_LIMIT_PER_MIN = 60;
 
 // Origin (or Referer) must be the public host, over https (site.localhost excepted).
-export function fromPublicOrigin(origin: string | null, referer: string | null): boolean {
+// With env, a host in SITE_API_TEST_HOSTS also counts (see isSiteApiHost).
+export function fromPublicOrigin(
+  origin: string | null,
+  referer: string | null,
+  env?: Record<string, string | undefined>,
+): boolean {
   try {
     const from = new URL(origin || referer || "");
-    return isPublicHost(from.host) && (from.protocol === "https:" || from.hostname === "site.localhost");
+    return (env ? isSiteApiHost(from.host, env) : isPublicHost(from.host)) && (from.protocol === "https:" || from.hostname === "site.localhost");
   } catch {
     return false;
   }
