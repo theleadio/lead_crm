@@ -1,13 +1,13 @@
 import type { NextRequest } from "next/server";
 import { crmScheduleCached } from "@/lib/sales/sites/crm-api";
-import { isPublicHost } from "@/lib/sales/sites/host";
+import { isSiteApiHost } from "@/lib/sales/sites/host";
 
 export const dynamic = "force-dynamic";
 
 // Public class facts for a funnel's order form: price, dates, availability.
 // The CRM feed lists only public, open/few-seats/full classes; anything else is 404.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {
-  if (!isPublicHost(req.headers.get("host") ?? "")) return new Response("Not found", { status: 404 });
+  if (!isSiteApiHost(req.headers.get("host") ?? "", process.env)) return new Response("Not found", { status: 404 });
   const { code } = await params;
   const r = await crmScheduleCached();
   if (r.kind === "error") return Response.json({ error: "unavailable" }, { status: 502 });

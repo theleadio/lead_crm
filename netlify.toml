@@ -20,7 +20,9 @@
 # since 25 Nov, every preview failed from #113): values that are not secret and
 # turn up all over the code. DEV_ROLE (a role name, acts only outside
 # production), PUBLIC_WEBSITE_URL and PUBLIC_ALLOWED_ORIGINS (https://thelead.io),
-# APP_BASE_URL and EMAIL_FROM (an app address and the email sender),
+# APP_BASE_URL, CRM_BASE_URL and EMAIL_FROM (the app address, twice, and the
+# email sender; CRM_BASE_URL is the same public address and failed the 8 Dec
+# preview of #152 once it was set to https://crm.thelead.io),
 # PAYMENT_PROOF_BUCKET (the private storage bucket name, "payment-proofs": a
 # name, not a credential; it is the code default in lib/uploads/signer.ts, so
 # it is in the server bundle by design and access is guarded by the service key).
@@ -29,7 +31,7 @@
 # landing page generator, never deployed; its copy holds the public CDN
 # location id and website URL).
 [build.environment]
-  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,DEV_ROLE,PUBLIC_WEBSITE_URL,PUBLIC_ALLOWED_ORIGINS,APP_BASE_URL,EMAIL_FROM,PAYMENT_PROOF_BUCKET"
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,DEV_ROLE,PUBLIC_WEBSITE_URL,PUBLIC_ALLOWED_ORIGINS,APP_BASE_URL,CRM_BASE_URL,EMAIL_FROM,PAYMENT_PROOF_BUCKET"
   SECRETS_SCAN_OMIT_PATHS = ".netlify/.next/cache/**,docs/**,scripts/sales/landing-pages/**"
 
 # TEMPORARY, 4 Dec: WATI keeps calling /api/webhooks/wati and gets 401 (its

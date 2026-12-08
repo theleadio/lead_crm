@@ -7,6 +7,21 @@ export function isPublicHost(host: string): boolean {
   return h === PUBLIC_HOST || h === "site.localhost";
 }
 
+// The order form's own API (class facts, coupon, checkout) answers on the
+// public host, and also on any host named in SITE_API_TEST_HOSTS (comma list,
+// empty by default). That lets the editor preview on the CRM host be tested
+// end to end before the public host points here. It only widens those three
+// routes; it never makes the CRM host serve public pages. Unset it after.
+export function isSiteApiHost(host: string, env: Record<string, string | undefined> = {}): boolean {
+  if (isPublicHost(host)) return true;
+  const h = host.toLowerCase().replace(/:\d+$/, "");
+  return (env.SITE_API_TEST_HOSTS ?? "")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(h);
+}
+
 export type Route =
   | { action: "pass" } // public host, served as is (static runtime, site API, _next)
   | { action: "rewrite"; to: string }

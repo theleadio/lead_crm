@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { submitOrder } from "@/lib/sales/sites/checkout";
-import { isPublicHost } from "@/lib/sales/sites/host";
+import { isSiteApiHost } from "@/lib/sales/sites/host";
 import { readCapped } from "@/lib/sales/sites/public-request";
 import { clientIp, fromPublicOrigin } from "@/lib/sales/sites/stats";
 
@@ -11,8 +11,8 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max
 // An order-form submission from a funnel's Payment Form step. POST JSON; the
 // class and return URL come from the published site, not from the body.
 export async function POST(req: NextRequest) {
-  if (!isPublicHost(req.headers.get("host") ?? "")) return new Response("Not found", { status: 404 });
-  if (!fromPublicOrigin(req.headers.get("origin"), req.headers.get("referer"))) return new Response("Forbidden", { status: 403 });
+  if (!isSiteApiHost(req.headers.get("host") ?? "", process.env)) return new Response("Not found", { status: 404 });
+  if (!fromPublicOrigin(req.headers.get("origin"), req.headers.get("referer"), process.env)) return new Response("Forbidden", { status: 403 });
   let b: Record<string, unknown> = {};
   try {
     const text = await readCapped(req, 16 * 1024);

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { ipLimited, rateLimitSecret } from "@/lib/public/guard";
 import { findPromotion } from "@/lib/payments/promo";
-import { isPublicHost } from "@/lib/sales/sites/host";
+import { isSiteApiHost } from "@/lib/sales/sites/host";
 import { readCapped } from "@/lib/sales/sites/public-request";
 import { clientIp, fromPublicOrigin } from "@/lib/sales/sites/stats";
 
@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 // off? Only a preview; the checkout asks Stripe again and Stripe has the last
 // word. Shares the per-IP limit of the lead routes so codes can't be guessed.
 export async function POST(req: NextRequest) {
-  if (!isPublicHost(req.headers.get("host") ?? "")) return new Response("Not found", { status: 404 });
-  if (!fromPublicOrigin(req.headers.get("origin"), req.headers.get("referer"))) return new Response("Forbidden", { status: 403 });
+  if (!isSiteApiHost(req.headers.get("host") ?? "", process.env)) return new Response("Not found", { status: 404 });
+  if (!fromPublicOrigin(req.headers.get("origin"), req.headers.get("referer"), process.env)) return new Response("Forbidden", { status: 403 });
   let code = "";
   try {
     const text = await readCapped(req, 1024);
