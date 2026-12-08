@@ -20,6 +20,16 @@ if [ "$CONTEXT" != "production" ]; then
   exit 1
 fi
 
+# The old site (theleadiocrm-old) is still linked to this repo and deployed
+# every merge a second time, ~15 credits each (8 Dec). The live app is
+# crm.thelead.io, on the site named theleadiocrm. Skip production builds on the
+# old site by its NAME only; never match theleadiocrm (the keeper). Previews
+# above still build (no credits). Delete this block when the old site is deleted.
+if [ "$SITE_NAME" = "theleadiocrm-old" ]; then
+  echo "ignore: site theleadiocrm-old is retired, skipping production deploy"
+  exit 0
+fi
+
 if [ -z "$CACHED_COMMIT_REF" ] || [ -z "$COMMIT_REF" ] || [ "$CACHED_COMMIT_REF" = "$COMMIT_REF" ]; then
   echo "ignore: no earlier built commit to compare with, building"
   exit 1
