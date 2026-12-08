@@ -1,12 +1,10 @@
-// Every "get in touch" on the public site is built here (§10.3), and the two
-// things it must carry together are the locale and the class code. Dropping
-// the locale puts a Chinese reader on the English form; dropping the code
-// loses what they were asking about. Both are silent in a browser.
+// The public pages' links: the locale on every path, and the marketing site
+// for the schedule and enquiry pages, which moved there on 8 Dec 2026.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { alternates } from "../app/(public)/alternates.ts";
-import { enquiryUrl } from "../app/(public)/enquiry-link.ts";
+import { websiteUrl } from "../lib/public/links.ts";
 import {
   LOCALE_LANG,
   localePath,
@@ -14,45 +12,19 @@ import {
 } from "../app/(public)/locale.ts";
 import { siteUrl } from "../app/(public)/site-url.ts";
 
-test("the enquiry link carries the locale", () => {
-  assert.equal(enquiryUrl("en"), "/enquiry");
-  assert.equal(enquiryUrl("zh"), "/zh/enquiry");
-});
-
-test("the locale and the class code travel together", () => {
-  assert.equal(enquiryUrl("en", "AIA-2611-KL"), "/enquiry?class=AIA-2611-KL");
-  assert.equal(
-    enquiryUrl("zh", "AIA-2611-KL"),
-    "/zh/enquiry?class=AIA-2611-KL",
-  );
-});
-
-test("an absent, blank or odd code leaves a usable link", () => {
-  assert.equal(enquiryUrl("zh", null), "/zh/enquiry");
-  assert.equal(enquiryUrl("zh", undefined), "/zh/enquiry");
-  assert.equal(enquiryUrl("zh", "   "), "/zh/enquiry");
-  assert.equal(
-    enquiryUrl("zh", " AIA-2611-KL "),
-    "/zh/enquiry?class=AIA-2611-KL",
-  );
-  // A code is only ever a reference, so it is escaped rather than trusted.
-  assert.equal(enquiryUrl("zh", "a&b=c"), "/zh/enquiry?class=a%26b%3Dc");
-});
-
-test("an unrecognised locale falls back to English, never to Chinese", () => {
-  // The type is the real guard — these two calls do not compile. What is
-  // asserted here is the behaviour if one ever slips past it: only "zh"
-  // routes a visitor into the Chinese tree, so a bad value costs them a
-  // translation rather than dropping them on a page they cannot read.
-  // @ts-expect-error — the locale is required.
-  assert.equal(enquiryUrl(), "/enquiry");
-  // @ts-expect-error — "ms" is not a locale this site serves.
-  assert.equal(enquiryUrl("ms", "AIA-2611-KL"), "/enquiry?class=AIA-2611-KL");
-});
-
 // §10.4's pages. The register link has to carry the same two things as the
 // enquiry link, and the thank-you pair has to exist in both locales, or a
 // Chinese payer comes back to an English page after paying.
+test("schedule and enquiry links go to the marketing site", () => {
+  const env = { PUBLIC_WEBSITE_URL: "https://thelead.io/" };
+  assert.equal(websiteUrl("/events/", env), "https://thelead.io/events/");
+  // Unset still gives a working link, never an empty href.
+  assert.equal(
+    websiteUrl("/contact-us-lead/", {}),
+    "https://thelead.io/contact-us-lead/",
+  );
+});
+
 test("the register page's path carries the locale and the class code", () => {
   for (const [locale, want] of [
     ["en", "/register/AIA-2611-KL"],
@@ -95,10 +67,6 @@ test("every public route declares its alternates, with its own locale", () => {
   // a Chinese page calling alternates("en", …) would claim the English URL as
   // its own canonical and hand the pair to a crawler as duplicates.
   for (const [file, call] of [
-    ["(en)/schedule/page.tsx", 'alternates("en", "/schedule")'],
-    ["zh/schedule/page.tsx", 'alternates("zh", "/schedule")'],
-    ["(en)/enquiry/page.tsx", 'alternates("en", "/enquiry")'],
-    ["zh/enquiry/page.tsx", 'alternates("zh", "/enquiry")'],
     ["(en)/register/[classCode]/page.tsx", 'alternates("en", path)'],
     ["zh/register/[classCode]/page.tsx", 'alternates("zh", path)'],
     [
@@ -180,18 +148,6 @@ test("<html lang> is the page's own language, set by a root layout per locale", 
   // The CRM keeps a root of its own, so its lang is a statement about its own
   // screens rather than a default the public pages inherit.
   assert.match(read("(app)/layout.tsx"), /<html\s[\s\S]*?lang="en"/);
-});
-
-test("/zh is a page, not a 404", () => {
-  // A visitor who shortens the URL by hand, or a crawler that trims the /zh
-  // hreflang, used to get a 404. There is no Chinese landing page, so this
-  // goes to the schedule.
-  const src = readFileSync(
-    new URL("../app/(public)/zh/page.tsx", import.meta.url),
-    "utf8",
-  );
-  assert.match(src, /redirect\("\/zh\/schedule"\)/);
-  assert.match(src, /from "next\/navigation"/);
 });
 
 test("siteUrl reads APP_BASE_URL, and says so when it cannot be used", () => {

@@ -10,6 +10,17 @@ export function websiteBase(env: Env): string | null {
   return (env.PUBLIC_WEBSITE_URL ?? "").trim().replace(/\/+$/, "") || null;
 }
 
+// A page on the marketing site, for the links /register and /help keep now that
+// the schedule and enquiry pages live there (8 Dec 2026). Falls back to the real
+// site rather than null: these are navigation links, never empty.
+export function websiteUrl(path: string, env: Env = process.env): string {
+  return `${websiteBase(env) ?? "https://thelead.io"}${path}`;
+}
+
+// The website's class list and contact form.
+export const WEBSITE_EVENTS = "/events/";
+export const WEBSITE_CONTACT = "/contact-us-lead/";
+
 // The privacy notice beside a consent box (§10.3, §10.4). This app serves no
 // privacy page, so the link points at the marketing site's and is null when
 // PUBLIC_WEBSITE_URL is unset — a dead link next to a consent box is worse
