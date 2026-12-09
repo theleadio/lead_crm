@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { dictionary } from "../dictionaries";
-import { enquiryUrl } from "../enquiry-link";
-import { localePath, type Locale } from "../locale";
+import {
+  WEBSITE_CONTACT,
+  WEBSITE_EVENTS,
+  websiteUrl,
+} from "@/lib/public/links";
+import type { Locale } from "../locale";
 
 // §10.4's last step: the page Stripe returns a payer to. It confirms in plain
 // words and creates nothing — the enrolment is confirmed by the payment
@@ -52,13 +56,13 @@ export async function ThankYouPage({
           or anything else the page cannot stand behind (§13). */}
       <div className="flex flex-wrap gap-4 text-sm">
         <Link
-          href={localePath(locale, "/schedule")}
+          href={websiteUrl(WEBSITE_EVENTS)}
           className="text-ink underline underline-offset-4"
         >
           {t["register.toSchedule"]}
         </Link>
         <Link
-          href={enquiryUrl(locale)}
+          href={websiteUrl(WEBSITE_CONTACT)}
           className="text-ink-muted hover:text-ink underline underline-offset-4"
         >
           {t["chrome.enquiry"]}

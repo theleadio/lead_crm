@@ -14,22 +14,6 @@ export const en = {
   "chrome.enquiry": "Talk to us",
   "chrome.language": "Change language",
 
-  "schedule.title": "Class schedule — LEAD",
-  "schedule.description":
-    "Upcoming LEAD classes: dates, language, venue, price and HRDC claimability.",
-  "schedule.heading": "Class schedule",
-  // §4: the timezone belongs here, not only beside each date — every
-  // class LEAD runs is on Malaysian time and a visitor reading from
-  // Singapore or Jakarta cannot tell from a bare date.
-  "schedule.standfirst":
-    "Upcoming public classes. Dates and times are Malaysian time.",
-  "schedule.lastUpdated": "Schedule last updated {when}.",
-  "schedule.empty.heading": "No public classes scheduled right now",
-  "schedule.empty.cta": "Tell us what you're looking for",
-  "schedule.error.heading": "The schedule isn't loading right now",
-  "schedule.error.body": "Please try again in a moment.",
-  "schedule.error.retry": "Try again",
-
   "filter.language": "Language",
   "filter.track": "Track",
   "filter.city": "City",
@@ -60,18 +44,6 @@ export const en = {
   "track.workshop": "Workshop",
   "track.conference": "Conference",
   "track.corporate": "Corporate",
-
-  "enquiry.title": "Enquire — LEAD",
-  "enquiry.description":
-    "Tell us what you're looking for and we'll get back to you about LEAD's classes.",
-  "enquiry.heading": "Talk to us",
-  "enquiry.heading.class": "Enquire about {course}",
-  "enquiry.standfirst":
-    "Tell us what you're looking for and we'll come back to you about dates, pricing and HRDC claims.",
-  "enquiry.class.meta": "{code} · starts {date}.",
-  "enquiry.class.metaCity": "{code} · starts {date} · {city}.",
-  "enquiry.class.invite":
-    "Tell us what you'd like to know and we'll come back to you.",
 
   "form.required": "(required)",
   "form.fullName": "Full name",
@@ -169,7 +141,7 @@ export const en = {
   "register.closed.body":
     "We can't take card payments for this class yet. Tell us you're interested and we'll come back to you.",
   "register.toSchedule": "See the schedule",
-  "register.toEnquiry": "Ask about this class",
+  "register.toEnquiry": "Talk to us",
 
   // The page Stripe returns a payer to. It confirms and creates nothing: the
   // enrolment is confirmed by the payment webhook (§11.2).

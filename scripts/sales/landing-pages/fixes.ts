@@ -3,14 +3,15 @@
 // keeps them. "*" is every captured page.
 type Fix = [string | RegExp, string];
 
-// No HRDC form yet, for now. A page with a form of its own ("#") or with one
-// added by from-capture ("#enquiry") sends the button there. A code page has
-// neither, so it opens the CRM's public enquiry form.
+// A page with a form of its own ("#") or with one added by from-capture
+// ("#enquiry") sends the HRDC button there. A code page has neither, so it
+// opens the website's HRDC quotation form (8 Dec 2026: the CRM's public
+// enquiry page is gone). The website has no Chinese HRDC form.
 const HRDC_WIDGET =
   "https://link.salesprocess.com/widget/form/YtjknDr0Dk6O7J2lYtuC";
-const hrdcToCrm = (path: string): Fix => [
+const hrdcToWebsite: Fix = [
   /href="https:\/\/link\.salesprocess\.com\/widget\/form\/\w+" onclick="[^"]*"/g,
-  `href="https://theleadiocrm.netlify.app${path}" target="_blank" rel="noopener"`,
+  `href="https://thelead.io/hrdc/" target="_blank" rel="noopener"`,
 ];
 
 const fixes: Record<string, Fix[]> = {
@@ -82,7 +83,7 @@ const fixes: Record<string, Fix[]> = {
   ],
   // The English class pays on the shared checkout, not the old English-only form.
   "ai-agents-foundation-cn": [
-    hrdcToCrm("/zh/enquiry"),
+    hrdcToWebsite,
     [
       "ai.thelead.io/ai-agents-foundation-form",
       "ai.thelead.io/cn/ai-agents-foundation-form",
@@ -90,7 +91,7 @@ const fixes: Record<string, Fix[]> = {
   ],
   // One tab mechanism: the page script (which lacked a brace), not the inline handlers too.
   "ai-agents-foundation": [
-    hrdcToCrm("/enquiry"),
+    hrdcToWebsite,
     ["AI Full-Stack Bulding", "AI Full-Stack Building"],
     [
       ` onclick="var r=this.closest('.L');r.querySelectorAll('.tb').forEach(function(x){x.classList.remove('on')});r.querySelectorAll('.tp').forEach(function(x){x.classList.remove('on')});this.classList.add('on');r.querySelector('#'+this.dataset.p).classList.add('on')"`,
