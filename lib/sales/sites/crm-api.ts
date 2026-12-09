@@ -36,6 +36,8 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   locale?: "en" | "zh" | null;
   returnUrl?: string | null;
   couponCode?: string | null;
+  // Ask for the card form inside the page (the CRM may still answer with a URL).
+  embedded?: boolean | null;
 };
 
 type Ctx = { clientIp: string | null };
@@ -48,6 +50,7 @@ type Common =
 export type CrmLeadResult = { kind: "ok"; personId: string; dealId: string | null } | Common;
 export type CrmRegisterResult =
   | { kind: "checkout"; url: string }
+  | { kind: "embedded"; clientSecret: string; publishableKey: string; uiMode: "embedded_page" | "embedded" }
   | { kind: "full" }
   | { kind: "closed" }
   | { kind: "already_enrolled" }
@@ -62,7 +65,7 @@ export function setCrmFetch(f: typeof fetch) {
   crmFetch = f;
 }
 
-type Raw = { status: number; body: { error?: { code?: string; fields?: Record<string, string> }; personId?: unknown; dealId?: unknown; next?: unknown; checkoutUrl?: unknown } | null } | null;
+type Raw = { status: number; body: { error?: { code?: string; fields?: Record<string, string> }; personId?: unknown; dealId?: unknown; next?: unknown; checkoutUrl?: unknown; clientSecret?: unknown; publishableKey?: unknown; uiMode?: unknown } | null } | null;
 
 async function post(path: string, input: unknown, ctx: Ctx): Promise<Raw> {
   const base = process.env.CRM_BASE_URL;
@@ -123,6 +126,14 @@ export async function crmRegister(input: CrmRegisterInput, ctx: Ctx): Promise<Cr
     console.error("crm: unexpected checkout url");
     return { kind: "error" };
   }
+  if (
+    r?.status === 201 &&
+    r.body?.next === "embedded" &&
+    typeof r.body.clientSecret === "string" &&
+    typeof r.body.publishableKey === "string" &&
+    (r.body.uiMode === "embedded_page" || r.body.uiMode === "embedded")
+  )
+    return { kind: "embedded", clientSecret: r.body.clientSecret, publishableKey: r.body.publishableKey, uiMode: r.body.uiMode };
   // HRDC claimed: the CRM contacts the company, no checkout URL.
   if (r?.status === 201 && r.body?.next === "hrdc_contact") return { kind: "hrdc_contact" };
   // 409 from register(): handlers.ts handleRegister finish() switch.

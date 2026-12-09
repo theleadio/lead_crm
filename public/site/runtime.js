@@ -27,6 +27,12 @@ available: "Seats available",
 few_seats: "Few seats left",
 classFull: "Full",
 notOpen: "Not open yet",
+companionTitle: "Second participant",
+companionName: "Second participant's full name",
+companionEmail: "Second participant's email",
+companionPhone: "Second participant's phone",
+cardLoading: "Loading the secure card form…",
+cardFailed: "The card form could not load. Please refresh the page or WhatsApp us.",
 price: "Fee",
 dates: "Dates",
 choose: "Please choose an option.",
@@ -76,6 +82,12 @@ available: "尚有名额",
 few_seats: "名额不多",
 classFull: "已满",
 notOpen: "尚未开放",
+companionTitle: "同行者资料",
+companionName: "同行者姓名",
+companionEmail: "同行者电子邮件",
+companionPhone: "同行者手机号码",
+cardLoading: "正在载入安全付款表单…",
+cardFailed: "付款表单无法载入，请刷新页面或通过 WhatsApp 联系我们。",
 price: "费用",
 dates: "日期",
 choose: "请选择一个选项。",
@@ -221,6 +233,7 @@ const codes = many ? o.classCodes : [o.classCode];
 const okCode = (c) => (many ? typeof c === "string" && c.length <= 60 : isStr(c, 60));
 if (codes.length > 12 || !codes.every(okCode))
 return null;
+const seats = Array.isArray(o.seats) && o.seats.length === codes.length && o.seats.every((x) => x === 1 || x === 2) ? o.seats : undefined;
 const labels = Array.isArray(o.labels) ? o.labels.filter((x) => isStr(x, 200)).slice(0, 12) : [];
 return {
 fields: o.askCompany ? ["company"] : [],
@@ -232,12 +245,18 @@ classCodes: codes,
 ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
 ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
 ...(o.coupon === true ? { coupon: true } : {}),
+...((seats === null || seats === void 0 ? void 0 : seats.includes(2)) ? { seats } : {}),
 custom,
 };
 }
 if (!Array.isArray(o.fields))
 return null;
 return { fields: o.fields.filter((f) => OPTIONAL.includes(f)), askCompany: false, classCode: "", classCodes: [], custom };
+}
+function seatsFor(s, classCode) {
+var _a;
+const i = s.classCodes.indexOf(classCode);
+return i >= 0 && ((_a = s.seats) === null || _a === void 0 ? void 0 : _a[i]) === 2 ? 2 : 1;
 }
 function buildPayload(s, ids, v, consent, captchaToken, extra = {}) {
 var _a, _b, _c, _d, _e, _f;
@@ -267,6 +286,14 @@ if (extra.classCode && s.classCodes.length > 1 && s.classCodes.includes(extra.cl
 p.classCode = extra.classCode;
 if (extra.couponCode && s.coupon)
 p.couponCode = extra.couponCode.slice(0, 40);
+const picked = p.classCode ? String(p.classCode) : s.classCodes[0];
+if (extra.companion && seatsFor(s, picked) === 2) {
+p.companion = {
+fullName: extra.companion.fullName.slice(0, 200),
+email: extra.companion.email.slice(0, 320),
+phone: extra.companion.phone.slice(0, 50),
+};
+}
 return p;
 }
 const STRIPE = "https://checkout.stripe.com/";
@@ -285,6 +312,11 @@ return { kind: "text", ok: true, text: t(lang, "success") };
 }
 function checkoutSuccess(lang, body) {
 const b = obj(body);
+const e = obj(b.embedded);
+if (typeof e.clientSecret === "string" && /^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
+typeof e.publishableKey === "string" && /^pk_(test|live)_[A-Za-z0-9]+$/.test(e.publishableKey) &&
+(e.uiMode === "embedded_page" || e.uiMode === "embedded"))
+return { kind: "embed", clientSecret: e.clientSecret, publishableKey: e.publishableKey, uiMode: e.uiMode };
 if (typeof b.redirect === "string" && b.redirect.startsWith(STRIPE))
 return { kind: "go", url: b.redirect };
 if (typeof b.result === "string" && RESULTS.includes(b.result)) {
@@ -379,8 +411,32 @@ onerror: () => ok(),
 });
 document.head.append(s);
 })));
+const loadScript = (src) => new Promise((ok, bad) => {
+document.head.append(el("script", { src, async: true, onload: () => ok(), onerror: () => bad(new Error("script")) }));
+});
+async function mountCard(host, lang, o) {
+const holder = el("div", { className: "lead-card" }, el("div", { role: "status" }, t(lang, "cardLoading")));
+host.replaceChildren(holder);
+try {
+const embedded = o.uiMode === "embedded_page";
+await loadScript(embedded ? "https://js.stripe.com/endive/stripe.js" : "https://js.stripe.com/v3");
+const make = window.Stripe;
+if (!make)
+throw new Error("no stripe");
+const stripe = make(o.publishableKey);
+const create = embedded ? stripe.createEmbeddedCheckoutPage : stripe.initEmbeddedCheckout;
+if (!create)
+throw new Error("no embedded checkout");
+const checkout = await create.call(stripe, { fetchClientSecret: async () => o.clientSecret });
+holder.replaceChildren();
+checkout.mount(holder);
+}
+catch {
+holder.replaceChildren(el("div", { role: "alert" }, t(lang, "cardFailed")));
+}
+}
 function mountForm(host, kind) {
-var _a, _b, _c, _d;
+var _a, _b, _c, _d, _e;
 const s = parseSettings(host.dataset.settings, kind);
 if (!s)
 return;
@@ -641,6 +697,32 @@ form.append(el("div", { className: "lead-coupon" }, code, apply), msg);
 }
 renderSum();
 }
+if (kind === "order" && ((_e = s.seats) === null || _e === void 0 ? void 0 : _e.includes(2))) {
+const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, t(lang, "companionTitle")));
+const keys = [
+["companionFullName", "text", "companionName"],
+["companionEmail", "email", "companionEmail"],
+["companionPhone", "tel", "companionPhone"],
+];
+for (const [name, type, copy] of keys) {
+const input = el("input", { type });
+input.name = name;
+inputs[name] = input;
+const err = el("div", { role: "alert" });
+err.style.color = "#b42318";
+errs[name] = err;
+box.append(el("label", {}, t(lang, copy), input), err);
+}
+const refreshCompanion = () => {
+const two = seatsFor(s, pickedClass) === 2;
+box.hidden = !two;
+for (const [name] of keys)
+inputs[name].required = two;
+};
+form.append(box);
+refreshCompanion();
+form.addEventListener("change", refreshCompanion);
+}
 const consent = el("input", { type: "checkbox", checked: false });
 const consentErr = el("div", { role: "alert" });
 errs.consentMarketing = consentErr;
@@ -662,6 +744,10 @@ const status = el("div", { role: "status" });
 form.append(btn, status);
 const show = (o) => {
 var _a, _b, _c;
+if (o.kind === "embed") {
+void mountCard(host, lang, o);
+return;
+}
 if (o.kind === "go") {
 location.assign(o.url);
 return;
@@ -676,7 +762,7 @@ e.textContent = o.kind === "text" ? ((_b = (_a = o.fields) === null || _a === vo
 }
 };
 const submit = async () => {
-var _a;
+var _a, _b, _c, _d;
 if (kind === "order" && !pickedClass)
 return show({ kind: "text", ok: false, text: t(lang, "notOpen") });
 if (siteKey && !token)
@@ -695,7 +781,12 @@ formId,
 idempotencyKey: key,
 landingUrl: location.href,
 referrer: document.referrer,
-}, v, consent.checked, token || undefined, { answers, classCode: pickedClass, couponCode: couponGet() });
+}, v, consent.checked, token || undefined, {
+answers,
+classCode: pickedClass,
+couponCode: couponGet(),
+companion: { fullName: (_a = v.companionFullName) !== null && _a !== void 0 ? _a : "", email: (_b = v.companionEmail) !== null && _b !== void 0 ? _b : "", phone: (_c = v.companionPhone) !== null && _c !== void 0 ? _c : "" },
+});
 let out;
 try {
 const r = await fetch(kind === "order" ? "/api/site/checkout" : "/api/site/form", {
@@ -715,11 +806,12 @@ out = failure(lang, 0, {});
 }
 show(out);
 if (!(out.kind === "go" ||
+out.kind === "embed" ||
 (out.kind === "text" && out.ok && kind === "form")))
 btn.disabled = false;
 if (out.kind === "text" && !out.ok && siteKey) {
 token = "";
-(_a = window.turnstile) === null || _a === void 0 ? void 0 : _a.reset();
+(_d = window.turnstile) === null || _d === void 0 ? void 0 : _d.reset();
 }
 };
 form.addEventListener("keydown", (e) => {

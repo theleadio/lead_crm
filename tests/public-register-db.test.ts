@@ -161,6 +161,34 @@ it("a registration reserves a seat for 24 hours and answers with the payment pag
   assert.equal(events, 1);
 });
 
+it("embedded: with a publishable key the answer carries the client secret, not a URL", async () => {
+  const classId = await newClass({ capacity: 5, priceMyr: "100.00" });
+  const stripe = fakeCheckout({ kind: "ok", id: "cs_test_emb", url: null, clientSecret: "cs_test_emb_secret_x" });
+  const res = await post(form(await classCode(classId), { embedded: true }), {
+    checkout: stripe.port,
+    env: { ...ENV, STRIPE_PUBLISHABLE_KEY: "pk_test_abc123" },
+  });
+  assert.equal(res.status, 201, await res.clone().text());
+  const out = (await res.json()) as Record<string, unknown>;
+  assert.equal(out.next, "embedded");
+  assert.equal(out.clientSecret, "cs_test_emb_secret_x");
+  assert.equal(out.publishableKey, "pk_test_abc123");
+  assert.equal(out.uiMode, "embedded_page");
+  assert.equal(out.checkoutUrl, undefined);
+  assert.equal(stripe.calls[0].embedded, "embedded_page");
+  const [d] = await db()`SELECT checkout_url, checkout_session_id FROM deal WHERE id = ${out.dealId as string}`;
+  assert.equal(d.checkout_url, null);
+  assert.equal(d.checkout_session_id, "cs_test_emb");
+});
+
+it("embedded is ignored without a publishable key: the usual payment page", async () => {
+  const classId = await newClass({ capacity: 5, priceMyr: "100.00" });
+  const stripe = fakeCheckout();
+  const out = await created(await post(form(await classCode(classId), { embedded: true }), { checkout: stripe.port }));
+  assert.equal(out.next, "checkout");
+  assert.equal(stripe.calls[0].embedded, undefined);
+});
+
 it("the session carries the three metadata ids and the class's own price", async () => {
   const courseId = await newCourse();
   // No class price: the course list price is what is charged (§8.3).

@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
       companyName: str(b.companyName, 200),
       classCode: str(b.classCode, 60),
       answers: b.answers,
+      companion: b.companion,
       consentMarketing: b.consentMarketing === true,
       idempotencyKey: b.idempotencyKey.slice(0, 100),
       captchaToken: str(b.captchaToken, 4000),
@@ -49,6 +50,8 @@ export async function POST(req: NextRequest) {
   switch (r.kind) {
     case "redirect":
       return Response.json({ redirect: r.url });
+    case "embedded":
+      return Response.json({ embedded: { clientSecret: r.clientSecret, publishableKey: r.publishableKey, uiMode: r.uiMode } });
     case "full":
     case "closed":
     case "already_enrolled":

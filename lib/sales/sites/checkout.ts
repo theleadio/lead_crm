@@ -1,6 +1,7 @@
 import { db } from "../sql.ts";
 import { trimUrl } from "../crm/attribution.ts";
 import { fbcFrom, queueCapi } from "./capi.ts";
+import { isValidEmail } from "../../format/email.ts";
 import { checkAnswers, withAnswers } from "./answers.ts";
 import { crmRegister, type CrmRegisterInput } from "./crm-api.ts";
 import { PUBLIC_HOST } from "./host.ts";
@@ -18,6 +19,8 @@ export type OrderRaw = {
   companyName?: string;
   classCode?: string;
   answers?: unknown;
+  // Second participant of a two-person ticket; checked against the page's own settings.
+  companion?: unknown;
   consentMarketing: boolean;
   idempotencyKey: string;
   captchaToken?: string;
@@ -32,6 +35,7 @@ export type OrderRaw = {
 
 export type OrderResult =
   | { kind: "redirect"; url: string }
+  | { kind: "embedded"; clientSecret: string; publishableKey: string; uiMode: "embedded_page" | "embedded" }
   | { kind: "full" }
   | { kind: "closed" }
   | { kind: "already_enrolled" }
@@ -71,6 +75,12 @@ export async function submitOrder(
   }
   const answers = checkAnswers(o.custom, raw.answers);
   if (!answers.ok) return { kind: "invalid", fields: answers.fields };
+  // A two-person ticket needs the second participant before anyone pays. One
+  // price covers both; the details travel with the registration so staff see
+  // both people, and are never taken from a ticket the page does not mark as 2.
+  const seats = o.seats?.[offered.indexOf(classCode)] === 2 ? 2 : 1;
+  const companion = seats === 2 ? checkCompanion(raw.companion, raw.email) : null;
+  if (companion && !companion.ok) return { kind: "invalid", fields: companion.fields };
   const [thanks] = await db()`
     SELECT path FROM sales.site_page WHERE site_id = ${page.site_id} AND kind = 'thank_you' AND active_version_id IS NOT NULL
     ORDER BY position LIMIT 1`;
@@ -86,17 +96,18 @@ export async function submitOrder(
     phone: raw.phone,
     companyName: o.askCompany ? raw.companyName : undefined,
     classCode,
-    message: withAnswers(undefined, answers.lines),
+    message: withAnswers(undefined, [...answers.lines, ...(companion?.ok ? companion.lines : [])]),
     hrdcIntended: answers.hrdc || undefined,
     consentMarketing: raw.consentMarketing,
     captchaToken: raw.captchaToken,
     couponCode: o.coupon && raw.couponCode?.trim() ? raw.couponCode.trim() : undefined,
     returnUrl: `https://${PUBLIC_HOST}${thanks.path}`,
+    embedded: true,
     attribution,
   };
   const r = await (ctx.crm ?? crmRegister)(input, { clientIp: ctx.clientIp });
   if (r.kind === "error") return { kind: "error", whatsapp: whatsappFallback(page.settings) };
-  if (r.kind !== "checkout") return r;
+  if (r.kind !== "checkout" && r.kind !== "embedded") return r;
 
   if (site.success && site.data.capi) {
     const fbclid = q.get("fbclid");
@@ -118,5 +129,26 @@ export async function submitOrder(
       console.error("site-checkout: capi queue failed"); // the checkout URL exists; never fail the visitor over it
     }
   }
+  if (r.kind === "embedded")
+    return { kind: "embedded", clientSecret: r.clientSecret, publishableKey: r.publishableKey, uiMode: r.uiMode };
   return { kind: "redirect", url: r.url };
+}
+
+export type CompanionCheck = { ok: true; lines: string[] } | { ok: false; fields: Record<string, string> };
+
+// Name, a real email and a phone number, all required; the second person must
+// not be the buyer.
+export function checkCompanion(raw: unknown, buyerEmail: string): CompanionCheck {
+  const c = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const fullName = str(c.fullName, 200);
+  const email = str(c.email, 320);
+  const phone = str(c.phone, 50);
+  const bad: Record<string, string> = {};
+  if (!fullName) bad.companionFullName = "required";
+  if (!email || !isValidEmail(email)) bad.companionEmail = "invalid";
+  else if (email.toLowerCase() === buyerEmail.trim().toLowerCase()) bad.companionEmail = "same_as_buyer";
+  if (phone.replace(/\D/g, "").length < 7) bad.companionPhone = "invalid";
+  if (Object.keys(bad).length) return { ok: false, fields: bad };
+  return { ok: true, lines: [`Second participant: ${fullName.replace(/\s+/g, " ")}`, `Second participant email: ${email}`, `Second participant phone: ${phone}`] };
 }

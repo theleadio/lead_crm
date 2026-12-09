@@ -135,5 +135,11 @@ export const registerSchema = leadSchema.safeExtend({
   returnUrl: text(2000),
   // A Stripe promotion code typed on a lead_sales page; checked in register().
   couponCode: text(40),
+  // The page can show Stripe's card form inside itself. Only honoured when the
+  // server has a publishable key; otherwise the answer is the usual payment URL.
+  embedded: z
+    .boolean()
+    .nullish()
+    .transform((v) => v === true),
 });
 export type RegisterInput = z.output<typeof registerSchema>;

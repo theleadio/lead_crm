@@ -3,8 +3,11 @@ import {
   MIN_EXPIRY_MS,
   appBase,
   checkoutConfigured,
+  embeddedMode,
+  publishableKey,
   senFromMyr,
   type CheckoutPort,
+  type EmbeddedMode,
 } from "../payments/checkout.ts";
 import { findPromotion, type Promo } from "../payments/promo.ts";
 import { db, withTransaction } from "../sql.ts";
@@ -21,6 +24,16 @@ import { captureLead, type LeadContext } from "./leads.ts";
 
 export type RegisterResult =
   | { kind: "checkout"; personId: string; dealId: string; checkoutUrl: string }
+  // The card form in the visitor's page: the session's client secret instead of
+  // a payment URL. Only when the caller asked and a publishable key is set.
+  | {
+      kind: "embedded";
+      personId: string;
+      dealId: string;
+      clientSecret: string;
+      publishableKey: string;
+      uiMode: EmbeddedMode;
+    }
   | { kind: "hrdc"; personId: string; dealId: string }
   | { kind: "class_unavailable" }
   | { kind: "no_seats" }
@@ -145,6 +158,7 @@ export async function register(
   // authority and raises `no_seats` on an oversell (§12.1).
   const held = await holdSeat(lead, cls);
   if (held.kind !== "ok") return held;
+  const embeddedKey = input.embedded ? publishableKey(deps.env) : null;
 
   const session = await deps.checkout({
     dealId: lead.dealId,
@@ -154,6 +168,7 @@ export async function register(
     productName: `${courseName(cls)} (${cls.code})`,
     expiresAt: held.expiresAt,
     ...(promotionCodeId ? { promotionCodeId } : {}),
+    ...(embeddedKey ? { embedded: embeddedMode(deps.env) } : {}),
     ...urls,
   });
   if (session.kind === "not_configured") return { kind: "not_configured" };
@@ -172,6 +187,19 @@ export async function register(
     SET checkout_url = ${session.url}, checkout_session_id = ${session.id},
         checkout_sent_at = now()
     WHERE id = ${lead.dealId}`;
+
+  // An embedded session has no URL, only the secret for the card form.
+  if (session.url === null) {
+    if (!session.clientSecret || !embeddedKey) return { kind: "provider_failed" };
+    return {
+      kind: "embedded",
+      personId: lead.personId,
+      dealId: lead.dealId,
+      clientSecret: session.clientSecret,
+      publishableKey: embeddedKey,
+      uiMode: embeddedMode(deps.env),
+    };
+  }
 
   return {
     kind: "checkout",

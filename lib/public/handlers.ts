@@ -171,6 +171,7 @@ export const handleRegister = (request: Request, d: PublicDeps = live()) =>
       });
       switch (result.kind) {
         case "checkout":
+        case "embedded":
         case "hrdc":
           return registerOk(d, ctx.origin, result);
         case "class_unavailable":
@@ -220,6 +221,14 @@ function registerOk(
         dealId: string;
         checkoutUrl: string;
       }
+    | {
+        kind: "embedded";
+        personId: string;
+        dealId: string;
+        clientSecret: string;
+        publishableKey: string;
+        uiMode: "embedded_page" | "embedded";
+      }
     | { kind: "hrdc"; personId: string; dealId: string },
 ) {
   const body =
@@ -231,7 +240,17 @@ function registerOk(
           personId: r.personId,
           dealId: r.dealId,
         }
-      : {
+      : r.kind === "embedded"
+        ? {
+            ok: true,
+            next: "embedded",
+            clientSecret: r.clientSecret,
+            publishableKey: r.publishableKey,
+            uiMode: r.uiMode,
+            personId: r.personId,
+            dealId: r.dealId,
+          }
+        : {
           ok: true,
           next: "hrdc_contact",
           personId: r.personId,

@@ -202,6 +202,10 @@ export const orderFormSettingsSchema = z.object({
   feeLabel: z.string().trim().min(1).max(40).optional(),
   // Show an "Enter coupon code" box (Stripe promotion codes).
   coupon: z.boolean().optional(),
+  // People each intake covers, same order as classCodes (default 1). An intake
+  // of 2 asks the buyer for a second participant's name, email and phone
+  // before checkout. One price covers both.
+  seats: z.array(z.union([z.literal(1), z.literal(2)])).max(12).optional(),
   askCompany: z.boolean(),
   custom: customFields,
 });

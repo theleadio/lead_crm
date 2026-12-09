@@ -7,7 +7,9 @@ import assert from "node:assert/strict";
 import {
   appBase,
   checkoutConfigured,
+  embeddedMode,
   idempotencyKey,
+  publishableKey,
   senFromMyr,
   sessionBody,
   createCheckoutSession,
@@ -246,4 +248,58 @@ test("the base is an origin, with any path or trailing slash dropped", () => {
   );
   assert.equal(appBase({ APP_BASE_URL: "lead.test" }), null);
   assert.equal(appBase({}), null);
+});
+
+test("embedded session: ui_mode and return_url, no success or cancel url", () => {
+  const f = sessionBody(input({ embedded: "embedded_page" }), 320000);
+  assert.equal(f.get("ui_mode"), "embedded_page");
+  assert.equal(f.get("return_url"), input().successUrl);
+  assert.equal(f.get("success_url"), null);
+  assert.equal(f.get("cancel_url"), null);
+  // the three names the webhook matches on are unchanged
+  assert.equal(f.get("metadata[enrolment_id]"), "e-1");
+  assert.equal(f.get("client_reference_id"), "e-1");
+  // a hosted session is as before
+  const h = sessionBody(input(), 320000);
+  assert.equal(h.get("ui_mode"), null);
+  assert.equal(h.get("success_url"), input().successUrl);
+});
+
+test("embedded session answers with the client secret and no url", async () => {
+  const stripe = fakeStripe({ body: { id: "cs_test_1", url: null, client_secret: "cs_test_1_secret_x" } });
+  const r = await createCheckoutSession({ STRIPE_SECRET_KEY: "sk_test_x" }, stripe.fetch)(input({ embedded: "embedded_page" }));
+  assert.deepEqual(r, { kind: "ok", id: "cs_test_1", url: null, clientSecret: "cs_test_1_secret_x" });
+  assert.equal(stripe.calls.length, 1);
+  assert.match(String((stripe.calls[0].init.headers as Record<string, string>)["idempotency-key"]), /:embedded_page$/);
+});
+
+test("when Stripe refuses the embedded form the visitor still gets a hosted page", async () => {
+  const calls: URLSearchParams[] = [];
+  const f = (async (_u: string, init: RequestInit) => {
+    const body = new URLSearchParams(String(init.body as URLSearchParams));
+    calls.push(body);
+    return body.get("ui_mode")
+      ? new Response(JSON.stringify({ error: { type: "invalid_request_error", code: "parameter_invalid_enum" } }), { status: 400 })
+      : new Response(JSON.stringify({ id: "cs_test_2", url: "https://pay.test/s" }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const err = console.error;
+  console.error = () => {};
+  try {
+    const r = await createCheckoutSession({ STRIPE_SECRET_KEY: "sk_test_x" }, f)(input({ embedded: "embedded_page" }));
+    assert.deepEqual(r, { kind: "ok", id: "cs_test_2", url: "https://pay.test/s" });
+  } finally {
+    console.error = err;
+  }
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].get("ui_mode"), null);
+  assert.equal(calls[1].get("success_url"), input().successUrl);
+});
+
+test("the publishable key must look like one, and ui_mode defaults to embedded_page", () => {
+  assert.equal(publishableKey({ STRIPE_PUBLISHABLE_KEY: "pk_test_abc123" }), "pk_test_abc123");
+  assert.equal(publishableKey({ STRIPE_PUBLISHABLE_KEY: "sk_test_abc123" }), null);
+  assert.equal(publishableKey({}), null);
+  assert.equal(embeddedMode({}), "embedded_page");
+  assert.equal(embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "embedded" }), "embedded");
+  assert.equal(embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "junk" }), "embedded_page");
 });

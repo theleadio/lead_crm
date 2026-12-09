@@ -166,36 +166,56 @@ export function OrderFormBlock({ settings, classes, onCommit }: { classes: Class
       ) : (
         <InputField label="Class code (the class list could not be loaded)" value={draft.classCode} onChange={(classCode) => set({ ...draft, classCode })} {...focus} />
       ))}
+      {!many && (
+        <Toggle
+          label="Two-person ticket (asks for a second participant)"
+          on={draft.seats?.[0] === 2}
+          onChange={(two) => set({ ...draft, seats: two ? [2] : undefined }, true)}
+        />
+      )}
       <p className="note">Payment goes through the CRM&apos;s Stripe checkout.</p>
       <Toggle label="Offer several intakes" on={many} onChange={(on) => set(on ? { ...draft, classCodes: [draft.classCode, ""] } : { ...draft, classCode: draft.classCodes?.[0] ?? "", classCodes: undefined }, true)} />
       {many && (
         <ListEditor
           label="Intakes"
           itemLabel="Intake"
-          items={draft.classCodes ?? []}
-          onChange={(classCodes) => set({ ...draft, classCodes }, true)}
-          blank={() => ""}
+          items={(draft.classCodes ?? []).map((code, i) => ({ code, label: draft.labels?.[i], seats: (draft.seats?.[i] === 2 ? 2 : 1) as 1 | 2 }))}
+          onChange={(items) => {
+            // The ticket names and the two-person flags follow their intake when it moves or goes.
+            const named = draft.labels && items.every((x) => x.label);
+            set({
+              ...draft,
+              classCodes: items.map((x) => x.code),
+              labels: named ? items.map((x) => x.label as string) : undefined,
+              seats: items.some((x) => x.seats === 2) ? items.map((x): 1 | 2 => (x.seats === 2 ? 2 : 1)) : undefined,
+            }, true);
+          }}
+          blank={() => ({ code: "", label: undefined as string | undefined, seats: 1 as 1 | 2 })}
           addLabel="＋ Add intake"
           max={12}
-          row={(code, i, upd) =>
-            classes.length > 0 ? (
-              <SelectField
-                label={`Intake ${i + 1} class`}
-                value={code}
-                options={[
-                  ...(code && !classes.some((c) => c.code === code) ? [[code, code] as [string, string]] : []),
-                  ["", "Choose a class"],
-                  ...classes.map((c) => [c.code, `${c.courseName} (${c.code}) ${c.startDate}`] as [string, string]),
-                ]}
-                onPick={upd}
-              />
-            ) : (
-              <InputField label={`Intake ${i + 1} class code`} value={code} onChange={upd} {...focus} />
-            )
-          }
+          row={(item, i, upd) => (
+            <>
+              {classes.length > 0 ? (
+                <SelectField
+                  label={`Intake ${i + 1} class`}
+                  value={item.code}
+                  options={[
+                    ...(item.code && !classes.some((c) => c.code === item.code) ? [[item.code, item.code] as [string, string]] : []),
+                    ["", "Choose a class"],
+                    ...classes.map((c) => [c.code, `${c.courseName} (${c.code}) ${c.startDate}`] as [string, string]),
+                  ]}
+                  onPick={(code) => upd({ ...item, code })}
+                />
+              ) : (
+                <InputField label={`Intake ${i + 1} class code`} value={item.code} onChange={(code) => upd({ ...item, code })} {...focus} />
+              )}
+              <Toggle label="Two-person ticket" on={item.seats === 2} onChange={(two) => upd({ ...item, seats: two ? 2 : 1 })} />
+            </>
+          )}
         />
       )}
       {many && <p className="note">Visitors pick one intake at checkout. Publishing is blocked while any intake has no class.</p>}
+      <Toggle label="Show coupon box" on={draft.coupon === true} onChange={(on) => set({ ...draft, coupon: on ? true : undefined }, true)} />
       <Toggle label="Ask for company" on={draft.askCompany} onChange={(askCompany) => set({ ...draft, askCompany }, true)} />
       <CustomFieldsBlock custom={draft.custom ?? []} onChange={(custom) => set({ ...draft, custom: custom.length ? custom : undefined }, true)} />
       {!res.success && <ErrText msg="Not saved yet: check the settings above." />}
