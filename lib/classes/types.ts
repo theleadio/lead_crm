@@ -1,5 +1,6 @@
 // Shapes and display rules for classes (spec §5 `class`, §9.8, §12.1). Pure
 // data — no database import — so both server and client components can use it.
+import { formatDateRange } from "../format/date.ts";
 
 // §5 `class_status`. The list reports the stored value and never recomputes
 // it: §12.1 derives status in the database, and draft, cancelled and
@@ -155,6 +156,53 @@ export type ClassNoticeRecord = {
   sentAt: string | null;
   sendError: string | null;
 };
+
+// A class's on-screen name. LMS classes carry the cohort slug as their code
+// ("youth-vibe-coding-bootcamp-2026-12-18-builder"), so the name is the course
+// plus whatever follows the date, minus the language the card already shows:
+// "Youth Vibe Coding Bootcamp · Builder". Any other code (SalesProcess
+// imports, hand-typed: "full-stack-building-2-3-Dec") is never shown: the
+// course name stands alone, and screens keep the code for hover.
+const SLUG_TAIL = /^[a-z0-9-]+-\d{4}-\d{2}-\d{2}(?:-([a-z0-9-]+))?$/;
+// Language is shown on its own. "sites" stays: a Sites funnel import copied an
+// older class of the same course and day, and is told apart only by it.
+const SKIP_WORDS = new Set(["en", "zh", "cn"]);
+const UPPER_WORDS = new Set(["ai", "vip", "hrdc", "lc", "kl", "pg", "jb"]);
+
+export function classTitle(code: string, courseName: string): string {
+  const variant = (SLUG_TAIL.exec(code)?.[1] ?? "")
+    .split("-")
+    // All digits is the end of a date range ("…-2026-12-02-03"), not a variant.
+    .filter((w) => w && !SKIP_WORDS.has(w) && !/^\d+$/.test(w))
+    .map((w) =>
+      UPPER_WORDS.has(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1),
+    )
+    .join(" ");
+  return variant ? `${courseName} · ${variant}` : courseName;
+}
+
+// classTitle for screens with no language of their own (enrolments list,
+// timeline): a Chinese run is marked, an English one is the default.
+export function classLabel(
+  code: string,
+  courseName: string,
+  language: string,
+): string {
+  const title = classTitle(code, courseName);
+  return language === "zh" ? `${title} · Chinese` : title;
+}
+
+// The person timeline's enrolment line: "Enrolment in AI Agentic Automation
+// Certification, 11 – 12 Nov 2026: confirmed".
+export function enrolmentLine(
+  code: string,
+  cls: { course: string; language: string; start: string; end: string },
+  status: string,
+): string {
+  const name = classLabel(code, cls.course, cls.language);
+  const dates = formatDateRange(cls.start, cls.end);
+  return `Enrolment in ${name}, ${dates}: ${status.replace(/_/g, " ")}`;
+}
 
 // An enum value as a label: "payment_pending" reads "Payment pending". One
 // formatter beats a map per column, and a value the screen doesn't know

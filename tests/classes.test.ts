@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import {
   CLASS_STATUSES,
   classStatusBadge,
+  classLabel,
+  classTitle,
+  enrolmentLine,
   seatBarColor,
 } from "../lib/classes/types.ts";
 import {
@@ -136,4 +139,75 @@ test("level mix counts seat-holders only, a person in every group they fit", asy
   });
   // LMS unreachable: LC is unknown, not 0.
   assert.equal(levelMix([row({ leadersClub: null })]).leadersClub, null);
+});
+
+test("classTitle: an LMS slug reads as the course plus its variant", () => {
+  const youth = "Youth Vibe Coding Bootcamp";
+  assert.equal(
+    classTitle(
+      "professional-ai-engineering-certification-2026-12-09-en",
+      "Professional AI Engineering Certification",
+    ),
+    "Professional AI Engineering Certification",
+  );
+  assert.equal(
+    classTitle(
+      "ai-agents-online-workshop-2026-12-14-zh",
+      "AI Agents Online Workshop",
+    ),
+    "AI Agents Online Workshop",
+  );
+  assert.equal(
+    classTitle("youth-vibe-coding-bootcamp-2026-12-18-builder", youth),
+    `${youth} · Builder`,
+  );
+  assert.equal(
+    classTitle(
+      "youth-vibe-coding-bootcamp-2026-12-18-young-founder-vip",
+      youth,
+    ),
+    `${youth} · Young Founder VIP`,
+  );
+  assert.equal(
+    classTitle("claude-ai-mastery-2026-12-29", "Claude AI Mastery"),
+    "Claude AI Mastery",
+  );
+  // Any other code is never shown: the course name stands alone.
+  assert.equal(
+    classTitle("full-stack-building-2-3-Dec", "AI Full-Stack Building"),
+    "AI Full-Stack Building",
+  );
+  assert.equal(
+    classTitle("vibe-coding-kl-2026-10-25-zh-sites", "AI Vibe Coding"),
+    "AI Vibe Coding · Sites",
+  );
+  // A date range's last day is not a variant; a city reads in capitals.
+  assert.equal(
+    classTitle("full-stack-2026-12-02-03", "AI Full-Stack"),
+    "AI Full-Stack",
+  );
+  assert.equal(
+    classTitle("full-stack-2026-12-02-03-kl", "AI Full-Stack"),
+    "AI Full-Stack · KL",
+  );
+});
+
+test("classLabel marks a Chinese run; enrolmentLine reads as words", () => {
+  const course = "AI Agents Online Workshop";
+  const code = "ai-agents-online-workshop-2026-12-14-zh";
+  assert.equal(classLabel(code, course, "zh"), `${course} · Chinese`);
+  assert.equal(classLabel(code, course, "en"), course);
+  assert.equal(
+    enrolmentLine(
+      "ai-agentic-automation-certification-2026-11-11-en",
+      {
+        course: "AI Agentic Automation Certification",
+        language: "en",
+        start: "2026-11-11",
+        end: "2026-11-12",
+      },
+      "payment_pending",
+    ),
+    "Enrolment in AI Agentic Automation Certification, 11 – 12 Nov 2026: payment pending",
+  );
 });

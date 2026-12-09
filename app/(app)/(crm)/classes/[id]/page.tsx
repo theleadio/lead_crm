@@ -18,7 +18,11 @@ import { listRoster } from "@/lib/classes/roster";
 import { getCourse, listCourses } from "@/lib/courses/service";
 import { courseListQuerySchema } from "@/lib/validation/course";
 import { getClass, type ClassRecord } from "@/lib/classes/service";
-import { classStatusBadge, seatBarColor } from "@/lib/classes/types";
+import {
+  classStatusBadge,
+  classTitle,
+  seatBarColor,
+} from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { ClassForm } from "../class-form";
 import { ClassControls } from "./class-controls";
@@ -138,6 +142,7 @@ function ClassHeader({
   websiteGaps: string[];
 }) {
   const badge = classStatusBadge(cls.status);
+  const title = classTitle(cls.code, cls.courseName);
   const sold = cls.confirmedCount + cls.reservedCount;
   const pct = Math.min(100, Math.round((sold / cls.capacity) * 100));
 
@@ -145,7 +150,7 @@ function ClassHeader({
     <DetailHeader
       title={
         <span className="flex flex-wrap items-center gap-3">
-          {cls.code}
+          <span title={cls.code}>{title}</span>
           <Badge variant={badge.variant}>{badge.label}</Badge>
           <Badge variant={cls.isPublic ? "default" : "secondary"}>
             {cls.isPublic ? "Public" : "Hidden"}
@@ -154,7 +159,6 @@ function ClassHeader({
       }
       meta={
         <>
-          <span>{cls.courseName}</span>
           <span>{formatDateRange(cls.startDate, cls.endDate)}</span>
           {/* The numbers are written out beside the bar, so the colour is
               never the only signal (§13). */}
