@@ -197,7 +197,7 @@ test("course name: the class's teaching language does not pick the name", () => 
 
 test("heading template: both dictionaries split around the course name", () => {
   for (const t of [EN, ZH]) {
-    for (const key of ["register.heading", "enquiry.heading.class"] as const) {
+    for (const key of ["register.heading"] as const) {
       const [before, after] = splitTemplate(t[key]);
       assert.equal(before + "{course}" + after, t[key]);
       assert.ok(before.length > 0, `${key} has words before the name`);

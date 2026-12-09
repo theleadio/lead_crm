@@ -41,18 +41,18 @@ test("an untranslated or empty key renders English", () => {
   // Against the overlay directly, because zh translates every key today: a
   // loop over untranslatedKeys("zh") runs zero times and proves nothing, so
   // the two cases are built here instead.
-  const missing = overlay(en, { "schedule.heading": "课程时间表" });
-  assert.equal(missing["schedule.heading"], "课程时间表");
+  const missing = overlay(en, { "chrome.schedule": "课程时间表" });
+  assert.equal(missing["chrome.schedule"], "课程时间表");
   assert.equal(
-    missing["schedule.description"],
-    en["schedule.description"],
+    missing["chrome.enquiry"],
+    en["chrome.enquiry"],
     "a key the overlay never had renders English",
   );
 
-  const blank = overlay(en, { "schedule.heading": "" });
+  const blank = overlay(en, { "chrome.schedule": "" });
   assert.equal(
-    blank["schedule.heading"],
-    en["schedule.heading"],
+    blank["chrome.schedule"],
+    en["chrome.schedule"],
     "an empty string is not translated yet, not render nothing",
   );
 
@@ -60,8 +60,8 @@ test("an untranslated or empty key renders English", () => {
   const dict = dictionary("zh");
   for (const key of untranslatedKeys("zh")) assert.equal(dict[key], en[key]);
   // The translated ones are Chinese, not English.
-  assert.equal(dict["schedule.heading"], zh["schedule.heading"]);
-  assert.notEqual(dict["schedule.heading"], en["schedule.heading"]);
+  assert.equal(dict["chrome.schedule"], zh["chrome.schedule"]);
+  assert.notEqual(dict["chrome.schedule"], en["chrome.schedule"]);
 });
 
 test("English asks for no overlay", () => {

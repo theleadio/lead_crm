@@ -14,18 +14,6 @@ export const zh: Partial<Dict> = {
   "chrome.enquiry": "联系我们",
   "chrome.language": "切换语言",
 
-  "schedule.title": "课程时间表 — LEAD",
-  "schedule.description":
-    "LEAD 近期课程：日期、授课语言、地点、价格，以及是否可申请 HRDC 津贴。",
-  "schedule.heading": "课程时间表",
-  "schedule.standfirst": "近期公开课程。日期与时间均为马来西亚时间。",
-  "schedule.lastUpdated": "课程时间表最后更新于 {when}。",
-  "schedule.empty.heading": "目前没有安排公开课程",
-  "schedule.empty.cta": "告诉我们您想上什么课",
-  "schedule.error.heading": "课程时间表暂时无法加载",
-  "schedule.error.body": "请稍后再试。",
-  "schedule.error.retry": "重试",
-
   "filter.language": "授课语言",
   "filter.track": "课程类别",
   "filter.city": "城市",
@@ -54,16 +42,6 @@ export const zh: Partial<Dict> = {
   "track.workshop": "工作坊",
   "track.conference": "大会",
   "track.corporate": "企业内训",
-
-  "enquiry.title": "咨询 — LEAD",
-  "enquiry.description": "告诉我们您想了解什么，我们会就 LEAD 的课程与您联系。",
-  "enquiry.heading": "联系我们",
-  "enquiry.heading.class": "咨询 {course}",
-  "enquiry.standfirst":
-    "告诉我们您想了解什么，我们会就日期、价格与 HRDC 申请与您联系。",
-  "enquiry.class.meta": "{code} · {date} 开课。",
-  "enquiry.class.metaCity": "{code} · {date} 开课 · {city}。",
-  "enquiry.class.invite": "告诉我们您想了解什么，我们会尽快回复您。",
 
   "form.required": "（必填）",
   "form.fullName": "姓名",
@@ -138,7 +116,7 @@ export const zh: Partial<Dict> = {
   "register.closed.body":
     "这个班次暂时无法用银行卡付款。告诉我们您有兴趣，我们会回复您。",
   "register.toSchedule": "查看课表",
-  "register.toEnquiry": "咨询这个班次",
+  "register.toEnquiry": "联系我们",
 
   "thankYou.title": "谢谢 — LEAD",
   "thankYou.description": "报名已经完成，以下是接下来的安排。",
