@@ -110,6 +110,19 @@
 }
 
 @theme inline {
+  /* Tokens the sales screens (merged from lead_sales) use, mapped onto the
+     CRM's own so they follow light and dark mode. */
+  --color-hover-row: var(--surface-muted);
+  --color-hover-nav: var(--surface-sunken);
+  --color-action: var(--lead-blue);
+  --color-action-ink: var(--on-blue);
+  --color-ok: var(--success);
+  --color-ok-soft: var(--success-soft);
+  --color-warn: var(--warning);
+  --color-warn-soft: var(--warning-soft);
+  --color-info: var(--blue-ink);
+  --color-info-soft: var(--blue-soft);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
@@ -236,5 +249,28 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* Loading placeholders (app/(app)/(crm)/loading.tsx). */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-sunken) 0%,
+    var(--surface-muted) 50%,
+    var(--surface-sunken) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton 1.2s infinite linear;
+  border-radius: 8px;
+}
+@keyframes skeleton {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
   }
 }

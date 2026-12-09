@@ -1,0 +1,3084 @@
+{
+  "url": "https://ai.thelead.io/en/courses/ai-agentic-automation-certification",
+  "capturedAt": "2026-12-03T03:35:12.443Z",
+  "title": "AI Agentic Automation Certification | 7 - 8 December 2026 (Mon, Tues) | 9AM - 5PM | AI365 Hub, Oval Damansara | LEAD",
+  "description": "Master AI agent automation with n8n & LLMs in 2 days. Build real workflows, deploy AI agents & automate operations. HRDC claimable. Limited seats.",
+  "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a22902afc95b24549824526.jpeg",
+  "font": "\"Times New Roman\"",
+  "sections": [
+    {
+      "id": "kos4bu-w-y",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1150,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "nav-menu",
+                          "id": "nav-menu-0GZgbSuQ_5",
+                          "box": {},
+                          "items": [
+                            ["What You'll Learn", "#section-EW83WNploi"],
+                            ["Course Details", "#section-nVoQHpU8yw"],
+                            ["Trainers", "#section-p9TU0sgzhI"],
+                            ["About LEAD", "#image-Wtv82g0Skq"]
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "image",
+                  "id": "image-raDLAAkQDG",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://files.leadconnectorhq.com/file/6a22902afc95b24549824526/img-0055.jpeg",
+                  "alt": "",
+                  "width": 1150,
+                  "height": 648,
+                  "link": ""
+                },
+                {
+                  "kind": "image",
+                  "id": "image-H3u5xfF4n8",
+                  "device": "mobile",
+                  "box": {},
+                  "src": "https://files.leadconnectorhq.com/file/6af92814fdf6b54fd735ddad/program-posters-ending-poster-4.png",
+                  "alt": "",
+                  "width": 0,
+                  "height": 0,
+                  "link": ""
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-RzaFyt-yTr",
+                  "box": {},
+                  "html": "<b>AI Agentic Automation Certification</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-4BJSNRyOtm",
+                  "box": {},
+                  "html": "<b>Build Practical AI Agents and Automations in 2 Days</b>",
+                  "style": {
+                    "size": 30,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-FWC2Grm1jK",
+                  "box": {},
+                  "html": "Learn how AI agents and automation work, then use n8n and modern large language models to build workflows around real business processes.<br><br>The workshop focuses on implementation. You will learn how to spot work where AI could improve efficiency and output by 2x, 3x, or even 5x to 10x. You will also look at tasks that were difficult or impossible before AI.",
+                  "style": {
+                    "size": 20,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-A6crdGsdWI",
+                  "box": {},
+                  "html": "<b>7 - 8 December 2026 (Mon, Tues) | 9AM - 5PM | AI365 Hub, Oval Damansara (In-person)</b>",
+                  "style": {
+                    "size": 22,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-0V9aqeJLnG",
+                  "box": {
+                    "color": "rgb(251, 227, 59)"
+                  },
+                  "text": "Sign Up Here",
+                  "sub": "Limited Seats 🚀",
+                  "href": "https://ai.thelead.io/ai-agentic-automation-certification-payment-form",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(0, 0, 0)",
+                  "size": 20,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d0MRxlIG0R",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "radius": 20
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1136,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "heading",
+                          "id": "heading-8-Jhu8LtuC",
+                          "box": {},
+                          "html": "<b>Who Should Attend?</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 600,
+                            "color": "rgb(20, 26, 22)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 580,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-RY3GrVLbpH",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a74abb66da442d0ad72589b.jpeg",
+                          "alt": "",
+                          "width": 550,
+                          "height": 734,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 556,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-U54FOjzpYv",
+                                  "box": {},
+                                  "html": "<b>Founders, C-Suite leaders</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-Au5RTTqTwN",
+                                  "box": {},
+                                  "html": "<b>You want to find practical uses for AI automation across the business and increase output without adding more manual work.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(20, 26, 22)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-i04nY03LyO",
+                                  "box": {},
+                                  "html": "<b>Managers in HR, Marketing, Finance, Operations, and Customer Care</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-XWSJPXo5Qx",
+                                  "box": {},
+                                  "html": "<b>Your team spends too much time handling documents, spreadsheets, email, reports, content, or internal requests. This course shows how to connect those tasks in an automated workflow.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(20, 26, 22)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-L4cdBfwc4b",
+                                  "box": {},
+                                  "html": "<b>Business professionals and digital consultants</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-QSB6V3HB-K",
+                                  "box": {},
+                                  "html": "<b>You are responsible for AI adoption and need working n8n examples and implementation patterns, not theory alone.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(20, 26, 22)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 536,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-MzJaSEp6Pe",
+                                  "box": {},
+                                  "html": "<b>Beginners, non-engineers, and non-programmers</b>",
+                                  "style": {
+                                    "size": 20,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-GihlAQoFBn",
+                                  "box": {},
+                                  "html": "<b>You do not need a technical background. n8n has a visual, drag-and-drop interface for connecting triggers, actions, apps, and AI models without traditional coding.</b>",
+                                  "style": {
+                                    "size": 16,
+                                    "weight": 400,
+                                    "color": "rgb(20, 26, 22)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-RplaZzSsm-",
+                  "box": {},
+                  "html": "<b>Practical Hands-on Projects</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-hAnRx04hZW",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a74a97b9a9c7792ea12cb46.png",
+                  "alt": "",
+                  "width": 230,
+                  "height": 230,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-fQQNWCxupg",
+                  "box": {},
+                  "html": "<b><b>HR chat agent</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-2pW75NfxkC",
+                  "box": {},
+                  "html": "Build an HR specialist that responds when an employee sends a chat message. The agent uses a Google Gemini chat model, keeps track of the conversation with simple memory, and retrieves information from Google Docs before answering. This lab introduces the three parts of an AI agent: a model, memory, and tools.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-eEDCj4TtYa",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a74a9ba568ec73524c1ffd1.png",
+                  "alt": "",
+                  "width": 230,
+                  "height": 230,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-nZLPUIAZF4",
+                  "box": {},
+                  "html": "<b><b>Receipt to Google Sheets</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-OkTTPq3x_c",
+                  "box": {},
+                  "html": "Create an expense claim workflow that receives a receipt through a form and reads it with AI image analysis. It extracts the restaurant name, date, service charge, and total amount, then records the data in Google Sheets. The lab combines Gemini for OCR with OpenAI for structured information extraction.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-MsLCp2gYn9",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a74a97b568ec73524c1302f.png",
+                  "alt": "",
+                  "width": 230,
+                  "height": 230,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-CnogROuev-",
+                  "box": {},
+                  "html": "<b><b>Receipt to email</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-UH_7rgpbPy",
+                  "box": {},
+                  "html": "Build another expense claim workflow, this time with email as the final destination. A form receives the receipt, AI analyses the image, and a language model processes the extracted information. The workflow combines the original submission with the AI output, then sends the completed result through Gmail.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-mWKSKbDOhT",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a74a97b5bc1e4f91ba54bb7.png",
+                  "alt": "",
+                  "width": 230,
+                  "height": 230,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-y0d9QqQh-C",
+                  "box": {},
+                  "html": "<b><b>Financial report analyser</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-G4yo8nd-hD",
+                  "box": {},
+                  "html": "Turn an uploaded financial report into an AI-summarised HTML dashboard. The workflow reads the PDF, summarises the report, identifies financial ratios, and generates a themed dashboard. It then converts the HTML into a file and returns it to the user as an immediate download from the form completion page.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-IJuYPz9s2v",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a74a97b5bc1e4f91ba54baa.png",
+                  "alt": "",
+                  "width": 230,
+                  "height": 230,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-n0sRufKXN8",
+                  "box": {},
+                  "html": "<b><b>Restaurant order receipt</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-ir2OnXsvbt",
+                  "box": {},
+                  "html": "Create a workflow that turns a form submission into a structured restaurant order receipt. An AI agent uses an OpenAI chat model and a structured output parser to organise the result. The workflow places the output into an HTML template and displays the finished receipt on the form completion page.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-fyOMMTZNyS",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a74a97bbd6349ece22ef8ab.png",
+                  "alt": "",
+                  "width": 230,
+                  "height": 230,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-kYvjF8Iz9f",
+                  "box": {},
+                  "html": "<b><b>Personalised greeting cards</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-r3oXR7Qskc",
+                  "box": {},
+                  "html": "Generate a personalised New Year greeting card for every customer in a Google Sheet. The workflow reads each customer's name and industry, then uses an image model to create a photorealistic card with relevant visual details and custom text. One workflow run can process the full customer list.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EW83WNploi",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-zFhFRKL5sX",
+                  "box": {},
+                  "html": "<b>TOPICS COVERED</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 387,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 357,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-UQS17o_qRh",
+                          "box": {},
+                          "html": "<b><b>Day 1 - AI, agent, and automation foundations</b></b>",
+                          "style": {
+                            "size": 18,
+                            "weight": 700,
+                            "color": "rgb(20, 26, 22)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-_ntejk8xCp",
+                          "box": {},
+                          "items": [
+                            "<b><i>Three levels of AI adoption: </i></b>Understand how enterprises progress from using standalone AI tools to connected automation and agentic workflows.",
+                            "<b><i>n8n workflow fundamentals:</i> </b>Learn how the visual workflow builder connects apps and services without traditional coding.",
+                            "<b><i>Triggers, nodes, and workflow logic:</i></b> See how an event starts a workflow and how each connected node carries out the next action.",
+                            "<b><i>CO-STAR agent prompting: </i></b>Define Context, Objective, Style, Tone, Audience, and Response so an AI agent behaves more consistently.",
+                            "<b><i>HR chat agent: </i></b>Build an HR specialist with a Google Gemini chat model, simple memory, and access to information stored in Google Docs.",
+                            "<b><i>Expense claim automation: </i></b>Read uploaded receipts with AI, extract structured information, record it in Google Sheets, and send results through Gmail."
+                          ],
+                          "style": {
+                            "size": 16,
+                            "weight": 700,
+                            "color": "rgb(20, 26, 22)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 387,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-VCfO2AfbnQ",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a74ad27f4dee0f60f56d838.jpeg",
+                  "alt": "",
+                  "width": 357,
+                  "height": 634,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 387,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 187, 0)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 357,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-EmlTNlj5fk",
+                          "box": {},
+                          "html": "<b><b>Day 2 - Applied workflows, cost, and deployment</b></b>",
+                          "style": {
+                            "size": 18,
+                            "weight": 700,
+                            "color": "rgb(20, 26, 22)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-TAApn3uybz",
+                          "box": {},
+                          "items": [
+                            "<b><i>Financial report analyser: </i></b>Read an uploaded PDF, summarise the report, identify financial ratios, and return a themed HTML dashboard as a download.",
+                            "<b><i>Restaurant order receipt: </i></b>Use an AI agent and structured output parser to turn a form submission into a finished HTML receipt.",
+                            "<b><i>Personalised greeting cards: </i></b>Read a customer list from Google Sheets and generate an industry-specific greeting card for every customer in one workflow run.",
+                            "<b><i>Business automation workflows: </i></b>Build a Telegram assistant for text and voice, validate timesheets, and turn meeting recordings into to-do items in Google Sheets.",
+                            "<b><i>Additional workflow patterns: </i></b>Analyse survey sentiment, scrape websites on a schedule, send alerts, and generate single or multiple images with AI.",
+                            "<b><i>AI cost, models, and hosting: </i></b>Compare subscriptions with APIs, estimate token costs, understand the agentic automation stack, explore Ollama and LM Studio, and review n8n hosting options."
+                          ],
+                          "style": {
+                            "size": 16,
+                            "weight": 700,
+                            "color": "rgb(20, 26, 22)",
+                            "align": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "radius": 25
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(214, 188, 250)",
+                "radius": 25
+              },
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-N9AgvZSP9c",
+                  "box": {},
+                  "html": "<b>What You Will Learn</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-7PmjEalhYR",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b45c5bcab7f7cc72b5d969.svg",
+                                  "alt": "",
+                                  "width": 60,
+                                  "height": 60,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-GxIo89Bp8v",
+                                  "box": {},
+                                  "html": "<b>Build visual automation workflows</b><br><br>Connect triggers and nodes in n8n, then chain actions together to automate a process without traditional coding.",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 700,
+                                    "color": "rgb(20, 26, 22)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-HDOlxDIO10",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b45c5be8487c5cd67f97dc.svg",
+                                  "alt": "",
+                                  "width": 60,
+                                  "height": 60,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-Hsqpvnj1Ue",
+                                  "box": {},
+                                  "html": "<b>Create more consistent AI agents</b><br><br>Combine chat models, memory, and tools. Use the CO-STAR framework to define the agent's persona, objective, writing style, tone, audience, and response format.",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 700,
+                                    "color": "rgb(20, 26, 22)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-Lr22_CtEiR",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b45c5bfb38cafc359804e9.svg",
+                                  "alt": "",
+                                  "width": 60,
+                                  "height": 60,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-91M9AfJOqm",
+                                  "box": {},
+                                  "html": "<b>Turn business inputs into usable outputs</b><br><br>Work with receipts, PDFs, spreadsheets, survey responses, images, and recordings. Extract structured information and send the results to Google Sheets, Gmail, Telegram, downloadable files, or HTML dashboards.",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 700,
+                                    "color": "rgb(20, 26, 22)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 565,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 163,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "image",
+                                  "id": "image-2rTXs0fYzr",
+                                  "box": {},
+                                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b45c5bd5481730a0272dc6.svg",
+                                  "alt": "",
+                                  "width": 60,
+                                  "height": 60,
+                                  "link": ""
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "col",
+                              "width": 382,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-GqgfumnrMe",
+                                  "box": {},
+                                  "html": "<b>Plan for cost, infrastructure, and deployment</b><br><br>Compare SaaS subscriptions with usage-based APIs. Use token counts to estimate costs, compare models against actual tasks, explore local model options, and understand managed and self-hosted n8n deployments.",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 700,
+                                    "color": "rgb(20, 26, 22)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "-SUnSaxYcM-0",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 0,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-m0kTewOxbm",
+                  "box": {},
+                  "html": "<b>REAL PROJECTS. REAL RESULTS.</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-L3HP8phgCm-0",
+      "box": {
+        "color": "rgb(255, 255, 255)"
+      },
+      "width": 499,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 499,
+              "box": {
+                "color": "rgb(240, 238, 255)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 499,
+                      "box": {
+                        "color": "rgb(240, 238, 255)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a5a1d238a5f1469bffd3c3.gif",
+                          "alt": "Internal Knowledge Base Chatbot",
+                          "width": 499,
+                          "height": 280,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 569,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "box": {},
+                  "html": "Internal Knowledge Base Chatbot",
+                  "style": {
+                    "size": 20,
+                    "weight": 800,
+                    "color": "rgb(26, 26, 46)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "AI now handles about 70% of routine customer questions, so the support team can focus on the ones that actually need a human.",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(85, 85, 85)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 249,
+                      "box": {
+                        "color": "rgb(255, 248, 236)",
+                        "border": true,
+                        "borderColor": "rgb(245, 199, 106)",
+                        "radius": 6
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "70% of routine queries automated",
+                          "style": {
+                            "size": 13,
+                            "weight": 700,
+                            "color": "rgb(176, 118, 0)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-L3HP8phgCm-1",
+      "box": {
+        "color": "rgb(255, 255, 255)"
+      },
+      "width": 499,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 499,
+              "box": {
+                "color": "rgb(240, 238, 255)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 499,
+                      "box": {
+                        "color": "rgb(240, 238, 255)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a5a1d287d8670790a4cc2f.gif",
+                          "alt": "Content Marketing Automation",
+                          "width": 499,
+                          "height": 280,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 569,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "box": {},
+                  "html": "Content Marketing Automation",
+                  "style": {
+                    "size": 20,
+                    "weight": 800,
+                    "color": "rgb(26, 26, 46)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "From drafting articles to pushing posts live on social. The whole content flow now runs automatically, with output roughly doubled and performance fully trackable.",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(85, 85, 85)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 274,
+                      "box": {
+                        "color": "rgb(255, 248, 236)",
+                        "border": true,
+                        "borderColor": "rgb(245, 199, 106)",
+                        "radius": 6
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "2× content output, zero manual effort",
+                          "style": {
+                            "size": 13,
+                            "weight": 700,
+                            "color": "rgb(176, 118, 0)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-L3HP8phgCm-2",
+      "box": {
+        "color": "rgb(255, 255, 255)"
+      },
+      "width": 499,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 499,
+              "box": {
+                "color": "rgb(240, 238, 255)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 499,
+                      "box": {
+                        "color": "rgb(240, 238, 255)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a5a1d2e07e3612eff83b66.gif",
+                          "alt": "Invoice Archiving + Report Generation",
+                          "width": 499,
+                          "height": 280,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 569,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "box": {},
+                  "html": "Invoice Archiving + Report Generation",
+                  "style": {
+                    "size": 20,
+                    "weight": 800,
+                    "color": "rgb(26, 26, 46)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "Invoices are auto-filed and monthly reports generated without manual work — saving around 40 hours every month and greatly reducing data errors.",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(85, 85, 85)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 213,
+                      "box": {
+                        "color": "rgb(255, 248, 236)",
+                        "border": true,
+                        "borderColor": "rgb(245, 199, 106)",
+                        "radius": 6
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "40 hours saved every month",
+                          "style": {
+                            "size": 13,
+                            "weight": 700,
+                            "color": "rgb(176, 118, 0)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-code-L3HP8phgCm-3",
+      "box": {
+        "color": "rgb(255, 255, 255)"
+      },
+      "width": 499,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 499,
+              "box": {
+                "color": "rgb(240, 238, 255)"
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 499,
+                      "box": {
+                        "color": "rgb(240, 238, 255)"
+                      },
+                      "children": [
+                        {
+                          "kind": "image",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a5a1d2b617a73bf4869f8f.gif",
+                          "alt": "Customer Onboarding Automation",
+                          "width": 499,
+                          "height": 280,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 569,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "box": {},
+                  "html": "Customer Onboarding Automation",
+                  "style": {
+                    "size": 20,
+                    "weight": 800,
+                    "color": "rgb(26, 26, 46)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "box": {},
+                  "html": "New leads now move smoothly from CRM to calendar booking to email follow-ups — helping increase conversion by about 30%.",
+                  "style": {
+                    "size": 14,
+                    "weight": 400,
+                    "color": "rgb(85, 85, 85)",
+                    "align": "start"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 241,
+                      "box": {
+                        "color": "rgb(255, 248, 236)",
+                        "border": true,
+                        "borderColor": "rgb(245, 199, 106)",
+                        "radius": 6
+                      },
+                      "children": [
+                        {
+                          "kind": "paragraph",
+                          "box": {},
+                          "html": "~30% increase in conversion rate",
+                          "style": {
+                            "size": 13,
+                            "weight": 700,
+                            "color": "rgb(176, 118, 0)",
+                            "align": "start"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nVoQHpU8yw",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6981c84c0e14662876f698e8.svg",
+            "color": ""
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-BUBHvl-VgU",
+                  "box": {},
+                  "html": "<b>COURSE DETAILS</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "custom-code",
+                  "id": "custom-code-bHTY1QNOH0",
+                  "box": {},
+                  "text": "Date: 7-8 Dec 2026 (Mon, Tue)\nTime: 9AM – 5PM\nLanguage: English\nVenue: AI365 Hub, Oval Damansara",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-ujSDgObdu_",
+                  "box": {},
+                  "html": "<b>KEY TECHNOLOGIES</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 228,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-x1f3TEdbe_",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3bc96cab7f783b19e845b.png",
+                          "alt": "",
+                          "width": 218,
+                          "height": 64,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 228,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-lGNp4aqdP2",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3bc96cab7f74c8f9e845a.png",
+                          "alt": "",
+                          "width": 198,
+                          "height": 58,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 228,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-vusFv01FEO",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3bc96bfc81ffd41e0d03a.png",
+                          "alt": "",
+                          "width": 198,
+                          "height": 58,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 228,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-rzHkAxX3nH",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69c2845275ee053efe5b0c9f.jpg",
+                          "alt": "",
+                          "width": 198,
+                          "height": 58,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 228,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-QepCfU6NJ3",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a6b3ff8f982994d1593a346.jpg",
+                          "alt": "",
+                          "width": 198,
+                          "height": 58,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-R5tVizIKp0",
+                  "box": {},
+                  "html": "<b>COURSE FEE</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-C0o_8PzoPM",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-aQXDKefogi",
+                  "box": {},
+                  "html": "<b><b>Self-Funded</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-p4wO0okWSJ",
+                  "box": {},
+                  "html": "Kickstart your AI Automation journey",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-hiIVI10zrY",
+                  "box": {
+                    "color": "rgb(203, 213, 224)"
+                  },
+                  "html": "<b><b>RM 3,200</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-yeed93H56p",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(32, 23, 72)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-YXkOcpCoOz",
+                  "box": {},
+                  "items": ["2 full days of in-person intensive training"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-29PCGni24e",
+                  "box": {},
+                  "items": [
+                    "Lunch Included (Provided by a Halal-Certified Caterer)"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-5lEr46uhWm",
+                  "box": {},
+                  "items": [
+                    "Complete programme materials, tools and templates"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-ZswLrgOWF7",
+                  "box": {},
+                  "items": ["Certificate of Completion"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-ABguP2y9CS",
+                  "box": {},
+                  "items": ["3-month post-training WhatsApp group support"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-sriBO_o2zX",
+                  "box": {},
+                  "items": ["Unlimited refresher class access*"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-twPr7StOPa",
+                  "box": {},
+                  "items": [
+                    "<b>Bonus 1: Premium AI Model Tokens (US$100 in Free Credits)</b>"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 700,
+                    "color": "rgb(233, 61, 61)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "image",
+                  "id": "image-It1rH_6eTF",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a7409e9ac7d7ffc64029b10.jpg",
+                  "alt": "",
+                  "width": 238,
+                  "height": 70,
+                  "link": ""
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-r7xJxmFoMi",
+                  "box": {},
+                  "items": ["<b>Bonus 2: Three (3) Months of n8n Hosting</b>"],
+                  "style": {
+                    "size": 15,
+                    "weight": 700,
+                    "color": "rgb(233, 61, 61)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-xTEqwvQ_Cn",
+                  "box": {},
+                  "text": "Sign Up Now",
+                  "sub": "",
+                  "href": "https://ai.thelead.io/ai-agentic-automation-certification-payment-form",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-H6XLm4IMr5",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading--_OfSy4xsC",
+                  "box": {},
+                  "html": "<b><b>HRDC-Claimable</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-u7FdWYr2mE",
+                  "box": {},
+                  "html": "Upskill with your company's HRDC grant",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-CPXyoY7LX8",
+                  "box": {
+                    "color": "rgb(255, 201, 81)"
+                  },
+                  "html": "<b><b>RM 3,500</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-eed9g53Pmv",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-5bM1H3ueES",
+                  "box": {},
+                  "items": ["2 full days of in-person intensive training"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-u5x9-whuaD",
+                  "box": {},
+                  "items": [
+                    "Lunch Included (Provided by a Halal-Certified Caterer)"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-Ad844YuDfM",
+                  "box": {},
+                  "items": [
+                    "Complete programme materials, tools and templates"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-3Mdk_Un9Iz",
+                  "box": {},
+                  "items": ["Certificate of Completion"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-62L9_cUWCx",
+                  "box": {},
+                  "items": ["3-month post-training WhatsApp group support"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-U9S5y2ZjtK",
+                  "box": {},
+                  "items": ["Unlimited refresher class access*"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-XDswNy--B9",
+                  "box": {},
+                  "items": [
+                    "<b>Bonus 1: Premium AI Model Tokens (US$100 in Free Credits)</b>"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 700,
+                    "color": "rgb(233, 61, 61)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "image",
+                  "id": "image-FdR7eFu0BX",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a7409e9ac7d7ffc64029b10.jpg",
+                  "alt": "",
+                  "width": 238,
+                  "height": 70,
+                  "link": ""
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-TGXGOurC3d",
+                  "box": {},
+                  "items": ["<b>Bonus 2: Three (3) Months of n8n Hosting</b>"],
+                  "style": {
+                    "size": 15,
+                    "weight": 700,
+                    "color": "rgb(233, 61, 61)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-OU4DjULTpQ",
+                  "box": {},
+                  "text": "Fill Up Form",
+                  "sub": "",
+                  "href": "#form-k7RY0ECVXj",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 390,
+              "box": {},
+              "children": [
+                {
+                  "kind": "svg",
+                  "id": "svg-EwRrfBPjsa",
+                  "box": {},
+                  "height": 89
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-hIM8MWiaFm",
+                  "box": {},
+                  "html": "<b><b>Certification + Coaching</b></b>",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(84, 66, 165)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-UIhsLq9wRe",
+                  "box": {},
+                  "html": "Accelerate with personalised mentorship",
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-UIqcZxwdhY",
+                  "box": {
+                    "color": "rgb(214, 188, 250)"
+                  },
+                  "html": "<b><b>RM 9,250</b></b>",
+                  "style": {
+                    "size": 24,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-H1uqVdZFUc",
+                  "box": {},
+                  "html": "<b>+8% SST</b>",
+                  "style": {
+                    "size": 13,
+                    "weight": 500,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "right"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-lLs6ZmqkeH",
+                  "box": {},
+                  "items": ["Everything in the Certification"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-YQap8yxKDs",
+                  "box": {},
+                  "items": ["Personalised career &amp; AI skills roadmap"],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-vMkt6v82wF",
+                  "box": {},
+                  "items": [
+                    "4 x 30-min personal coaching sessions with Dr. Lau or Edmund"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "bullet-list",
+                  "id": "bulletList-ZnHNIrmgR_",
+                  "box": {},
+                  "items": [
+                    "1-year ongoing guidance for real-world implementation"
+                  ],
+                  "style": {
+                    "size": 15,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-DhcEdb7izH",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "button",
+                  "id": "button-hItxoirMrY",
+                  "box": {},
+                  "text": "Email Us",
+                  "sub": "",
+                  "href": "mailto:support@thelead.io?subject=Interested%20to%20AI%20Automation%20Certification%20%2B%20Coaching&body=Hi%20LEAD%2C%0A%0A",
+                  "bg": "",
+                  "fg": "rgb(129, 69, 252)",
+                  "size": 15,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-Sj7LMBXP5m",
+                  "box": {},
+                  "html": "* Graduates are entitled to unlimited access to refresher classes, subject to an RM300 administrative fee.",
+                  "style": {
+                    "size": 11,
+                    "weight": 400,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-IUGbJIQTZS",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69821a4d6860b83311250520.png",
+                  "alt": "",
+                  "width": 250,
+                  "height": 100,
+                  "link": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xc-iAEYorx",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-wVeKswl82G",
+                  "box": {},
+                  "html": "<b>Frequently Asked Questions (FAQs)</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "faq",
+                  "id": "faq-WRurINsXYy",
+                  "box": {},
+                  "items": [
+                    [
+                      "Is this course suitable for beginners?",
+                      "Yes. The programme is for business professionals, complete beginners, non-engineers, and non-programmers. n8n uses a visual, drag-and-drop interface. The course covers the basics of triggers and nodes before moving on to AI agents, memory, tools, and hands-on workflows."
+                    ],
+                    [
+                      "Is there any prerequisite?",
+                      "You do not need programming experience. You only need curiosity, an interest in applying AI to real business processes, and some exposure to ChatGPT or a similar AI tool."
+                    ],
+                    [
+                      "What are the hardware requirements?",
+                      "A laptop with a reliable internet connection is enough. If you use a company-managed laptop, contact us for the list of websites that may need to be whitelisted."
+                    ]
+                  ],
+                  "text": "Is this course suitable for beginners?\n\nYes. The programme is for business professionals, complete beginners, non-engineers, and non-programmers. n8n uses a visual, drag-and-drop interface. The course covers the basics of triggers and nodes before moving on to AI agents, memory, tools, and hands-on workflows.\n\nIs there any prerequisite?\n\nYou do not need programming experience. You only need curiosity, an interest in applying AI to real business processes, and some exposure to ChatGPT or a similar AI tool.\n\nWhat are the hardware requirements?\n\nA laptop with a reliable internet connection is enough. If you use a company-managed laptop, contact us for the list of websites that may need to be whitelisted."
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "faq",
+                  "id": "faq-GaB1IiDBGM",
+                  "box": {},
+                  "items": [
+                    [
+                      "Is this course HRDC claimable?",
+                      "Yes. The programme is 100% HRDC-claimable for eligible Malaysian companies, and we will provide the required documents. For HRDC enquiries, WhatsApp us at <a href=\"https://wa.me/60182777989?text=Hi%20LEAD%20team%2C%20I%E2%80%99m%20interested%20in%20your%20AI%20Automation%20programme%20and%20would%20like%20to%20ask%20about%20HRDC-claimable%20details%20and%20the%20application%20process.%20Could%20you%20share%20the%20requirements%2C%20steps%2C%20and%20any%20deadlines%20I%20should%20know%20about%3F\"><u>+6018-2777 989</u></a>"
+                    ],
+                    [
+                      "Will there be a certificate?",
+                      "Yes. We assess your participation in class and your contribution to the final presentation."
+                    ],
+                    [
+                      "Will I have projects in my portfolio?",
+                      "Yes. You will work on n8n workflows such as an HR chat agent, receipt OCR, PDF analysis, image generation, a Telegram assistant for text and voice, timesheet validation, and meeting-to-do automation. For each workflow, you will see how it starts, processes information, connects models and tools, and produces a useful output."
+                    ]
+                  ],
+                  "text": "Is this course HRDC claimable?\n\nYes. The programme is 100% HRDC-claimable for eligible Malaysian companies, and we will provide the required documents. For HRDC enquiries, WhatsApp us at +6018-2777 989\n\nWill there be a certificate?\n\nYes. We assess your participation in class and your contribution to the final presentation.\n\nWill I have projects in my portfolio?\n\nYes. You will work on n8n workflows such as an HR chat agent, receipt OCR, PDF analysis, image generation, a Telegram assistant for text and voice, timesheet validation, and meeting-to-do automation. For each workflow, you will see how it starts, processes information, connects models and tools, and produces a useful output."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p9TU0sgzhI",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-NkjeaUiC29",
+                  "box": {},
+                  "html": "<b>YOUR EXPERT TRAINERS</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(214, 188, 250)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-cmx2CMPhF0",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b3d8277ba0de57c105d3.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-fOkjLazQRt",
+                  "box": {},
+                  "html": "<b><b>Dr. Lau Cher Han</b></b><br>This Agentic AI Automation certification is designed and led by Dr. Lau, AI engineer, chief data scientist and founder of LEAD.<br><br>Dr. Lau is a highly sought-after trainer in AI, data science and emerging technology, with a strong track record of training leaders and individuals from OCBC Bank, TNB, Intel, IBM, Dell, PLUS, Shell and F&amp;N.<br><br>In 2025 alone, he trained over 1,200+ professionals across more than 200 organisations, helping them adopt AI technologies and implement real-world automation solutions.<br><br>Find out more about Dr. Lau Cher Han on:",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-RPZdGbQJsW",
+                  "box": {},
+                  "text": "LinkedIn\nFacebook",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg",
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/facebook-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/drhanlau/"],
+                    ["Facebook", "https://www.facebook.com/drhanlau"]
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 201, 81)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-1JFftPH75Y",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b82002913053317e17e7ea.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-2kFBn8JPrU",
+                  "box": {},
+                  "html": "<b><b>YeeSheng, Choon</b></b><br>YeeSheng Choon, CFP®, is a Bank Negara approved Financial Adviser Representative who specialises in turning complex, regulation heavy workflows into structured, automated systems.<br><br>At LEAD, YeeSheng focuses on practical AI automation and using AI agents to read information, make decisions and trigger actions with human in the loop control.<br><br>He helps professionals build automations that are efficient, auditable and compliant, tightly aligned with real business outcomes in industries where trust and precision matter.<br><br>Find out more about YeeSheng on:",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-cueWwTBXsq",
+                  "box": {},
+                  "text": "LinkedIn",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/yeeshengchoon/"]
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rXs8UCmn6B",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image-slider",
+                  "id": "image-slider-Rw89aBRI-s",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846d01b71315ed520d3020.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846c62b39b2fad7f8bea20.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846c627998683b3c97420a.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846d017998683b3c97f6a3.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a846c62fcf70e5609595027.jpg"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-ceyNo5GHru",
+                  "box": {},
+                  "html": "<b>About LEAD</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-XXSdeE1MH_",
+                  "box": {},
+                  "html": "<b>LEAD</b> was founded in 2015 by <b>Dr. Lau Cher Han</b> with a simple mission: to bridge the gap between education and industry, ensuring that learning goes beyond theory and can be meaningfully applied in real-world situations.<br><br>Eleven years on, LEAD has grown into one of Malaysia's most practice-oriented technology academies, specialising in professional training across areas such as <b>Artificial Intelligence</b>, <b>Data Science</b>, <b>Automation</b>, and <b>Vibe Coding</b>.<br><br>Guided by the philosophy of \"practical application over empty theory,\" Dr. Lau and his team have developed a hands-on learning approach that places real implementation at the centre of the learning experience. The goal is to help individuals and organisations stay ahead and evolve confidently in an AI-driven world.<br><br>To date, more than 19,000 individuals have been trained, and over 720 corporate clients have been served. Across its online and in-person programmes, LEAD works with professionals, IT specialists, business leaders, and government agencies — continuously empowering digital transformation across industries in Malaysia.",
+                  "style": {
+                    "size": 16,
+                    "weight": 700,
+                    "color": "rgb(20, 26, 22)",
+                    "align": "justify"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(255, 255, 255)",
+            "border": true,
+            "borderColor": "rgb(0, 0, 0)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 323,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-STeIjn2rfI",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "11 yrs\nFounded 2015",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 97,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-qAs63GmZdp",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 341,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-MJoUJ5udgN",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "18,818+\nStudents Collectively",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 96,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-kYO8tgS8Yh",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 313,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-sYfwE1StEy",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "713+\nClients Across the Region",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EF-UNmgq0k",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-l-_EfhDozQ",
+                  "box": {},
+                  "html": "<b>TRUSTED BY INDUSTRY LEADERS</b>",
+                  "style": {
+                    "size": 30,
+                    "weight": 600,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "logo-showcase",
+                  "id": "logo-showcase-l89W_3YqIK",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d27f5b44055.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d7ce2b44054.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701feef54850799.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec83a50cec2a.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c779f13f7a716.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d6803b44050.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe3614850795.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e74fe63b936.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e71ad63b93a.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6eceb563b93c.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe66e1850794.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d1719b44052.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6eb91263b93b.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8dc888b44058.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6e839463b935.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c77429df7a714.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ecdd820cec29.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec83ab0cec2f.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec784c0cec30.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec1a360cec2e.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec2e950cec2b.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ef88f63b939.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d29c1b44053.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701feb048850796.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe02f0850798.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ebf9863b934.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804394b6c7770d3f7a715.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8dfd6ab44057.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d7601b44056.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ec92200cec2d.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439b701fe58fc850797.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a8043966ab6ebb5263b937.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8deae1b44051.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a804392782ecd68b0cec2c.png",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a80439618c8d8b15b4404f.png"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m80jV6-Bsu",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(251, 227, 59)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "divider",
+                  "id": "divider-r5FPA00A_M",
+                  "device": "desktop",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "form",
+                  "id": "form-k7RY0ECVXj",
+                  "box": {},
+                  "labels": [
+                    "Payment Methods *",
+                    "自费",
+                    "HRDC 津贴",
+                    "Full Name *",
+                    "Email Address *",
+                    "Phone Number *",
+                    "Please provide company name (Full name based on SSM for HRDC purpose)",
+                    "Company Address",
+                    "How many pax would you like to sign up?",
+                    "AI Agentic Automation (English) | 7-8 Dec | AI365 Hub, Oval Damansara",
+                    "I'd like to have in-house training for my company (min.20pax)",
+                    "Course Selection"
+                  ],
+                  "button": "Submit",
+                  "iframe": "",
+                  "title": "AI Agentic Automation Interest Form"
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-3ur7Hi9ODj",
+                  "device": "desktop",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {},
+              "children": [
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-qhWzVTeVyB",
+                  "box": {},
+                  "html": "<b><b>Learn how the pieces of AI automation fit together</b></b><br>AI automation connects business inputs, APIs and data formats, an orchestration tool such as n8n, AI models, agent memory and tools, and output channels such as Gmail, Microsoft Teams, Telegram, Google Sheets, and downloadable files.<br><br>During the two-day workshop, you will build n8n workflows that:<br>Respond to chat messages using context, memory, and tools<br><br>Read receipts, PDFs, spreadsheets, images, and recordings<br><br>Extract structured data and make rule-based decisions<br><br>Create reports, dashboards, personalised images, and action lists<br><br>Send results to the business tools your team already uses<br><br>Estimate token costs, compare access models, and review hosting options<br><br>By the end of the programme, you will know what to automate, how to structure an AI workflow, and how models and tools work together in a business system.",
+                  "style": {
+                    "size": 32,
+                    "weight": 700,
+                    "color": "rgb(61, 61, 61)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-CRZXgAkJuT",
+                  "device": "desktop",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hO_iOUhB0G",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 305,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-gOF9Gtmn-_",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/3bebc411-90cf-4b17-bd2b-74a3ba864993.png",
+                  "alt": "",
+                  "width": 180,
+                  "height": 101,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 300,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-Hw8bv4dZDC",
+                  "box": {},
+                  "html": "<b>Course Navigation</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-xDIKLp-QcE",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-BlhUNHws7r",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-agentic-automation-certification\">AI Agentic Automation</a><br><a href=\"https://ai.thelead.io/en/courses/ai-full-stack-building-certification\">AI Full-Stack Building</a><br><a href=\"https://ai.thelead.io/en/courses/ai-for-data-science\">AI For Data Science</a><br><a href=\"https://ai.thelead.io/en/courses/professional-ai-engineering-certification\">Professional AI Engineering</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 280,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-_fePJaPiUi",
+                  "box": {},
+                  "html": "<b>Social Media Channels</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-NKsBVONp0r",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 195,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-W9Wyf4sQ1a",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-1htXbqV_ym",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-YTGMO81Vxe",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-Yci90fSlyh",
+                          "box": {},
+                          "height": 25
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 275,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-Lvioz7W9vB",
+                  "box": {},
+                  "html": "<b>Contact Us</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-ETTAjt_NGj",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-UoMuCJurI8",
+                  "box": {},
+                  "html": "<a href=\"mailto:hi@thelead.io\">hi@thelead.io</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-DQXqWYV-dI",
+                  "box": {},
+                  "html": "<a href=\"https://wa.me/60173767946\">+6017 376 7946</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-Mz9P4EpdZQ",
+                  "box": {},
+                  "html": "Copyright © 2015 - 2026.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-gcj7nQ5dnG",
+                  "box": {},
+                  "html": "UCAN Technologies Sdn Bhd (1207802-V).",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-THacIV63RQ",
+                  "box": {},
+                  "html": "All Rights Reserved.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "right"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

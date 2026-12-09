@@ -1,0 +1,6 @@
+@/cn/courses/ai-vibe-coding-certification
+~AI 氛围编程应用开发培训 | 两天快速原型与部署课程
+~参加我们的两天AI 氛围编程工作坊，无需编码经验，快速学习原型设计、数据分析与可视化工具，提升职业技能。
+~https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69d3e3bbfe1d4056ec944c14.jpg
+#
+h1 AI 氛围编程应用开发培训

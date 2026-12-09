@@ -1,4 +1,14 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { clientIp, writeAudit } from "../audit.ts";
+import { isUuid } from "../people/service.ts";
+import { db } from "../sql.ts";
+import {
+  handoffConfig,
+  isHandoffApp,
+  isHandoffState,
+  mayHandOff,
+  signHandoff,
+} from "./handoff.ts";
 import {
   SESSION_COOKIE,
   SESSION_TTL,
@@ -6,6 +16,7 @@ import {
   readCookie,
   redirectWith,
   signSession,
+  verifySession,
 } from "./session.ts";
 import { safeNext, signIn, signOut } from "./sign-in.ts";
 
@@ -31,15 +42,20 @@ function ai365Config(): { base: string; secret: string } | null {
   return base && secret && sessionSecret.length >= 32 ? { base, secret } : null;
 }
 
-const toSignIn = (request: Request, error: string) =>
-  new URL(`/sign-in?error=${error}`, request.url);
+// Keeps where the user was going (e.g. a hand-off to the website admin), so a
+// retry from the sign-in page goes back there, not to the default page.
+const toSignIn = (request: Request, error: string, next = "/people") => {
+  const url = new URL(`/sign-in?error=${error}`, request.url);
+  if (next !== "/people") url.searchParams.set("next", next);
+  return url;
+};
 
 // GET /auth/ai365/start?next=/deals
 export function startSignIn(request: Request): Response {
-  const config = ai365Config();
-  if (!config) return redirectWith(toSignIn(request, "unavailable"), []);
-  const state = randomBytes(32).toString("base64url");
   const next = safeNext(new URL(request.url).searchParams.get("next"));
+  const config = ai365Config();
+  if (!config) return redirectWith(toSignIn(request, "unavailable", next), []);
+  const state = randomBytes(32).toString("base64url");
   const handoff = new URL(`${config.base}/api/sso/handoff`);
   handoff.search = new URLSearchParams({ client: "crm", state }).toString();
   return redirectWith(handoff, [
@@ -83,7 +99,8 @@ export async function finishSignIn(
     cookieHeader(request, STATE_COOKIE, "", 0, FLOW_PATH),
     cookieHeader(request, NEXT_COOKIE, "", 0, FLOW_PATH),
   ];
-  const fail = (error: string) => redirectWith(toSignIn(request, error), clear);
+  const fail = (error: string) =>
+    redirectWith(toSignIn(request, error, next), clear);
 
   if (!sent || !kept || !sameString(sent, kept)) return fail("state");
   if (params.has("error"))
@@ -152,8 +169,10 @@ export async function devSignIn(request: Request): Promise<Response> {
     request.headers.get("x-forwarded-for"),
   );
   if (!userId) return noAccess([], null);
+  const form = await request.formData().catch(() => null);
+  const next = safeNext(form?.get("next"));
   return redirectWith(
-    new URL("/people", request.url),
+    new URL(next, request.url),
     [
       cookieHeader(
         request,
@@ -204,5 +223,88 @@ function noAccess(setCookies: string[], base: string | null): Response {
 <a href="${again}" style="font-size:.875rem;color:#1d4ed8">Sign in with a different account</a>
 </main></body></html>`,
     { status: 403, headers },
+  );
+}
+
+// GET /auth/handoff?app=website&state=… — the CRM as the sign-in for another
+// staff tool (lib/auth/handoff.ts). The tool made `state` and kept it in a
+// cookie; the code goes only to the tool's address from env, never one from
+// the request. Not signed in: CRM sign-in first, then back here (safeNext
+// keeps the query). Every code issued or refused is audited.
+export async function handOff(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const app = url.searchParams.get("app");
+  const state = url.searchParams.get("state");
+  if (!isHandoffApp(app) || !isHandoffState(state))
+    return new Response("Bad request", { status: 400 });
+  const config = handoffConfig(app);
+  if (!config)
+    return messagePage(
+      "Sign-in unavailable",
+      "Sign-in to this tool isn't working right now. Tell a super admin if it keeps happening.",
+      503,
+    );
+
+  const session = await verifySession(readCookie(request, SESSION_COOKIE));
+  if (!session) {
+    const signInUrl = new URL("/sign-in", request.url);
+    signInUrl.searchParams.set("next", url.pathname + url.search);
+    return redirectWith(signInUrl, []);
+  }
+
+  const [user] = isUuid(session.uid)
+    ? await db()`SELECT id, role_code, is_active FROM app_user
+                 WHERE id = ${session.uid}`
+    : [];
+  const allowed = !!user?.is_active && mayHandOff(app, user.role_code);
+  await writeAudit({
+    userId: user?.id ?? null,
+    action: allowed ? "sso_handoff" : "sso_handoff_denied",
+    entity: "app_user",
+    entityId: user?.id ?? null,
+    before: null,
+    after: { app },
+    ip: clientIp(request.headers.get("x-forwarded-for")),
+  });
+  if (!allowed)
+    return messagePage(
+      "You don't have access to this",
+      user?.is_active
+        ? "Your role in Lead CRM can't open this tool. Ask a super admin if you need it."
+        : "Your Lead CRM account isn't active. Ask a super admin to turn it back on.",
+      403,
+    );
+
+  const to = new URL(config.returnUrl);
+  to.searchParams.set(
+    "code",
+    await signHandoff(
+      { uid: user.id, role: user.role_code, app, state },
+      config.secret,
+    ),
+  );
+  to.searchParams.set("state", state);
+  const res = redirectWith(to, []);
+  // The code is in the URL: don't hand it to the next page as a referrer.
+  res.headers.set("referrer-policy", "no-referrer");
+  return res;
+}
+
+// A plain page from a route handler, in the no-access page's look.
+function messagePage(title: string, text: string, status: number): Response {
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#f5f6f8;color:#111827;padding:16px">
+<main style="max-width:24rem;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:32px">
+<h1 style="font-size:1.125rem;margin:0 0 12px">${title}</h1>
+<p style="font-size:.875rem;color:#4b5563;margin:0">${text}</p>
+</main></body></html>`,
+    {
+      status,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+      },
+    },
   );
 }

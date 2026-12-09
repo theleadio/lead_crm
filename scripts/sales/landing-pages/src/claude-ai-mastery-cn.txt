@@ -1,0 +1,6 @@
+@/cn/workshop/claude-ai-mastery
+~Claude AI 实战课 | 2026年 12月 29日 (二) | LEAD 科技学院
+~深入掌握Claude核心能力，学习AI Agent实战、自动化工具应用，全面开启Claude生态系统，提升AI开发与自动化效率。
+~https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a75f8acf15730d0a16b071f.jpg
+#
+h1 深入理解 Claude 核心能力, 玩转 Claude 旗下各种应用

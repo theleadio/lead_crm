@@ -24,6 +24,8 @@ function root(): Sql {
       // functions don't hold the pool: "max clients reached in session mode".
       max: process.env.AWS_LAMBDA_FUNCTION_NAME ? 1 : 5,
       idle_timeout: 20,
+      // "already exists, skipping" notices from IF NOT EXISTS are noise.
+      onnotice: () => {},
       // Supabase's pooler (port 6543, transaction mode) drops prepared
       // statements between queries: Postgres 26000, "prepared statement ...
       // does not exist", from routine FetchPreparedStatement. Parallel reads
@@ -40,6 +42,15 @@ const txStore = new AsyncLocalStorage<postgres.TransactionSql>();
 // The current transaction if one is open, else the pool.
 export function db(): Sql {
   return (txStore.getStore() as unknown as Sql) ?? root();
+}
+
+// Runs fn on the pool, outside any open transaction, so what it writes
+// commits on its own (with its own withTransaction). For a record that must
+// survive whatever the caller's transaction does next, such as a WhatsApp
+// send saved before WATI is called (lib/wati/sender.ts). Needs a second
+// connection: not for a one-connection (Lambda) pool.
+export function outsideTransaction<T>(fn: () => Promise<T>): Promise<T> {
+  return txStore.exit(fn);
 }
 
 // Spec §7 Transactions: check + write in one transaction. A nested call joins

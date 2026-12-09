@@ -5,9 +5,17 @@ import { FlashToast } from "@/components/flash-toast";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { navFor } from "@/lib/auth/nav";
 import { teamsOf } from "@/lib/enquiries/access";
-import { SignOutButton } from "./sign-out-button";
+import { attentionCount, COUNTED } from "@/lib/sales/home/attention";
+import { TopNav } from "./top-nav";
+import { UserMenu } from "./user-menu";
 import { Sidebar } from "./sidebar";
+import { MobileMenu } from "./mobile-menu";
 import { SIDEBAR_COLLAPSED, SIDEBAR_COOKIE } from "./sidebar-state";
+
+const roleLabel = (role: string) => {
+  const s = role.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 
 // Shell per spec Section 9: role-filtered sidebar (lib/auth/nav.ts) + top bar
 // (global people search, signed-in user, sign out). Styled after design.pen
@@ -26,18 +34,49 @@ export default async function CrmLayout({
   // A team member sees Inbox and Enquiries whatever their role (019).
   const inTeam = (await teamsOf(user.id)).length > 0;
 
+  const nav = navFor(user, inTeam);
+  const of = (g: string) => nav.filter((i) => i.group === g);
+  // Red numbers for things waiting on a person (failed automations, payments
+  // to match, social posts to act on). Each count fails to 0, never the page.
+  const counts = new Map<string, number>(
+    await Promise.all(
+      nav
+        .filter((i) => (COUNTED as readonly string[]).includes(i.href))
+        .map(
+          async (i) =>
+            [i.href, await attentionCount(user, i.href)] as [string, number],
+        ),
+    ),
+  );
+  const topGroups = ["Programmes", "Marketing"]
+    .map((name) => ({
+      name,
+      items: of(name).map((i) => ({ ...i, count: counts.get(i.href) ?? 0 })),
+    }))
+    .filter((g) => g.items.length > 0);
+
+  const mobileSections = [
+    { name: "Main", items: of("Main") },
+    ...topGroups,
+    { name: "Account", items: of("Account") },
+  ].filter((s) => s.items.length > 0);
+
   return (
     <div className="bg-surface flex min-h-screen gap-4 p-4">
-      <Sidebar
-        items={navFor(user, inTeam)}
-        initialCollapsed={sidebarCollapsed}
-      />
+      {/* Below md the drawer in the top bar replaces the sidebar rail. */}
+      <div className="max-md:hidden">
+        <Sidebar items={of("Main")} initialCollapsed={sidebarCollapsed} />
+      </div>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <header className="border-line bg-surface-raised flex items-center justify-between gap-4 rounded-full border py-2.5 pr-2.5 pl-3.5">
+          <MobileMenu sections={mobileSections} />
+          <div className="max-md:hidden">
+            <TopNav groups={topGroups} />
+          </div>
           <form
             action="/people"
             method="get"
-            className="relative min-w-0 flex-1"
+            className="relative hidden min-w-0 flex-1 sm:block"
           >
             <Search
               aria-hidden="true"
@@ -54,14 +93,12 @@ export default async function CrmLayout({
             />
           </form>
           <div className="text-ink flex shrink-0 items-center gap-3 text-sm">
-            <span className="hidden truncate sm:inline">{user.email}</span>
-            <SignOutButton />
-            <span
-              aria-hidden="true"
-              className="bg-lead-blue text-on-blue flex size-9 items-center justify-center rounded-full text-[13px] font-bold"
-            >
-              {(user.email ?? "?").slice(0, 2).toUpperCase()}
-            </span>
+            <UserMenu
+              fullName={user.fullName}
+              email={user.email}
+              roleLabel={roleLabel(user.role)}
+              links={of("Account")}
+            />
           </div>
         </header>
         <main className="text-ink min-w-0 flex-1">{children}</main>

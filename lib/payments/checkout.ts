@@ -25,6 +25,8 @@ export type CheckoutInput = {
   expiresAt: Date;
   successUrl: string;
   cancelUrl: string;
+  // A Stripe promotion code id (promo_...), already checked by findPromotion.
+  promotionCodeId?: string;
 };
 
 export type CheckoutResult =
@@ -121,14 +123,18 @@ export function sessionBody(
     "line_items[0][price_data][unit_amount]": String(sen),
     "line_items[0][price_data][product_data][name]": input.productName,
   });
+  if (input.promotionCodeId)
+    body.set("discounts[0][promotion_code]", input.promotionCodeId);
   return body;
 }
 
 // One key per reservation, not per submission: a retry for the same seat must
 // return the same payment page, and a client-chosen key must not be able to
 // collide across two enrolments.
-export const idempotencyKey = (enrolmentId: string) =>
-  `enrolment:${enrolmentId}`;
+// A different coupon is a different request, so it gets its own key (Stripe
+// refuses one key reused with other parameters).
+export const idempotencyKey = (enrolmentId: string, promotionCodeId?: string) =>
+  promotionCodeId ? `enrolment:${enrolmentId}:${promotionCodeId}` : `enrolment:${enrolmentId}`;
 
 // §8.3's session call, named as the spec names it (v1.24, #13), because it is
 // shared: `POST /api/public/register` injects it and `POST /api/deals/:id/
@@ -153,7 +159,7 @@ export function createCheckoutSession(
         headers: {
           authorization: `Bearer ${secret}`,
           "content-type": "application/x-www-form-urlencoded",
-          "idempotency-key": idempotencyKey(input.enrolmentId),
+          "idempotency-key": idempotencyKey(input.enrolmentId, input.promotionCodeId),
         },
         body: sessionBody(input, sen),
         signal: AbortSignal.timeout(TIMEOUT_MS),

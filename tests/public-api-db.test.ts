@@ -3,9 +3,9 @@
 // schedule's leak check. Handlers are called with a plain Request and a fake
 // env and CAPTCHA (no network). Rolled-back tests, except the one concurrency
 // test, which commits and cleans up after itself. Skipped without DATABASE_URL.
+import { isGatedPath } from "../lib/auth/gated-routes.ts";
 import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
   allowedOrigins,
   checkApiKey,
@@ -131,22 +131,18 @@ test("allowedOrigins: no wildcard, https only (http for localhost), junk dropped
   assert.deepEqual(allowedOrigins({}), []);
 });
 
-test("proxy matcher: /api/public/* skips the session proxy, CRM routes and other APIs do not", () => {
-  const src = readFileSync(new URL("../proxy.ts", import.meta.url), "utf8");
-  // The array wraps once it holds more than a couple of exclusions, so the
-  // reader cannot assume the string sits on the `matcher:` line.
-  const matcher = /matcher:\s*\[\s*"([^"]+)"/.exec(src)?.[1];
-  assert.ok(matcher, "matcher not found in proxy.ts");
-  const re = new RegExp(`^${matcher}$`);
+test("proxy matcher: /api/public/* needs no session; CRM screens do", () => {
+  // The matcher itself only skips static files (public host pages must reach
+  // the proxy); which paths need a session is lib/auth/gated-routes.ts.
   for (const p of [
     "/api/public/schedule",
     "/api/public/leads",
     "/schedule",
     "/enquiry",
   ])
-    assert.equal(re.test(p), false, `${p} should bypass the proxy`);
-  for (const p of ["/people", "/deals", "/api/people", "/api/classes", "/"])
-    assert.equal(re.test(p), true, `${p} should go through the proxy`);
+    assert.equal(isGatedPath(p), false, `${p} should not need a session`);
+  for (const p of ["/people", "/deals", "/home", "/sites"])
+    assert.equal(isGatedPath(p), true, `${p} should need a session`);
 });
 
 test("proxy: an API call with no session is never redirected to sign-in (handlers authenticate themselves)", async () => {
@@ -240,24 +236,20 @@ it("CAPTCHA: a bad or missing token is refused and nothing is written", async ()
   assert.equal(await count("person", "email_norm = $1", email), 0);
 });
 
-test("CAPTCHA default: closed with no provider; the dev switch works only outside production; Turnstile checked with a fake fetch", async () => {
-  assert.equal(await defaultCaptcha({})("good", null), false);
-  assert.equal(
-    await defaultCaptcha({ PUBLIC_CAPTCHA_DISABLED: "yes" })(null, null),
-    false,
-  );
-  assert.equal(
-    await defaultCaptcha({ PUBLIC_CAPTCHA_DISABLED: "true" })(null, null),
-    true,
-  );
-  assert.equal(
-    await defaultCaptcha({
-      PUBLIC_CAPTCHA_DISABLED: "true",
-      NODE_ENV: "production",
-    })(null, null),
-    false,
-  );
-
+test("CAPTCHA default: open until secret and both site keys are set; Turnstile checked with a fake fetch", async () => {
+  const keys = {
+    TURNSTILE_SECRET_KEY: "s",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "k",
+    TURNSTILE_SITE_KEY: "k",
+  };
+  assert.equal(await defaultCaptcha({})(null, null), true);
+  for (const missing of Object.keys(keys))
+    assert.equal(
+      await defaultCaptcha({ ...keys, [missing]: "" })(null, null),
+      true,
+    );
+  // Fully configured: no token is refused (before any network call).
+  assert.equal(await defaultCaptcha(keys)(null, null), false);
   const answer = (body: unknown, ok = true) =>
     (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
   assert.equal(
@@ -925,6 +917,31 @@ it("lead: createDeal false makes person and touchpoint but no deal; LeadCaptured
     SELECT payload FROM event_outbox
     WHERE type = 'LeadCaptured' AND aggregate_id = ${r.personId}`;
   assert.equal(e.payload.dealId, null);
+});
+
+it("lead: a dated workshop form records the person and touchpoint but opens no deal and raises no LeadCaptured; a repeat key answers the same", async () => {
+  const body = form({
+    formName: ".02 LEAD - AI Vibe Coding Masterclass 18 Dec 2026",
+  });
+  const r = (await (await lead(body)).json()) as {
+    ok: true;
+    personId: string;
+    dealId: string | null;
+  };
+  assert.equal(r.dealId, null);
+  assert.equal(await count("touchpoint", "person_id = $1", r.personId), 1);
+  assert.equal(await count("deal", "person_id = $1", r.personId), 0);
+  assert.equal(
+    await count(
+      "event_outbox",
+      "type = 'LeadCaptured' AND aggregate_id = $1",
+      r.personId,
+    ),
+    0,
+  );
+  const again = await lead(body);
+  assert.equal((await ok(again)).personId, r.personId);
+  assert.equal(await count("touchpoint", "person_id = $1", r.personId), 1);
 });
 
 it("X-Lead-Client-Ip: used for the rate limit with a valid key, ignored without one", async () => {
