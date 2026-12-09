@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TabStrip } from "@/components/tab-strip";
 import {
-  ACTION_LABELS,
+  ACTION_OPTIONS,
   actionLabel,
   changedFields,
   ENTITY_LABELS,
@@ -123,7 +123,7 @@ async function AuditLog({
       datesReversed={f.datesReversed}
       users={users.map((u) => [u.id, u.fullName])}
       entities={options(ENTITY_LABELS)}
-      actions={options(ACTION_LABELS)}
+      actions={ACTION_OPTIONS}
     />
   );
 }

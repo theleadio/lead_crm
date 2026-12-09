@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  ACTION_OPTIONS,
   actionLabel,
   changedFields,
   entityLabel,
@@ -109,4 +110,23 @@ test("neither side: nothing; non-objects: one Value line", () => {
   assert.deepEqual(changedFields(["a", "b"], ["b", "a"]), [
     { field: "Value", old: '["a","b"]', new: '["b","a"]' },
   ]);
+});
+
+test("a person delete (soft_delete) reads Deleted; the filter lists Deleted once", () => {
+  assert.equal(actionLabel("soft_delete"), "Deleted");
+  assert.equal(ACTION_OPTIONS.filter(([, l]) => l === "Deleted").length, 1);
+  assert.equal(
+    parseAuditFilters({ action: "soft_delete" }, NOW).action,
+    "soft_delete",
+  );
+});
+
+test("built-in object names are not labels or filter values", () => {
+  assert.equal(actionLabel("constructor"), "Constructor");
+  assert.equal(entityLabel("__proto__"), "Proto");
+  const f = parseAuditFilters(
+    { entity: "constructor", action: "toString" },
+    NOW,
+  );
+  assert.deepEqual([f.entity, f.action], [null, null]);
 });

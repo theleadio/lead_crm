@@ -6,8 +6,9 @@ import { db } from "./sql.ts";
 
 export const PAGE_SIZE = 50;
 
-// Every action writeAudit() takes (lib/audit.ts), plus merge and erase from
-// the DB functions (migration 002). Also the action filter's options.
+// Every action writeAudit() takes (lib/audit.ts), plus merge, erase and
+// soft_delete from the DB functions (migration 002). soft_delete is how a
+// person is deleted, so it reads "Deleted" and the Deleted filter covers it.
 export const ACTION_LABELS: Record<string, string> = {
   create: "Created",
   update: "Updated",
@@ -23,7 +24,13 @@ export const ACTION_LABELS: Record<string, string> = {
   sso_handoff_denied: "Refused another staff tool",
   merge: "Merged",
   erase: "Erased",
+  soft_delete: "Deleted",
 };
+
+// The action filter's options: one "Deleted", which also matches soft_delete.
+export const ACTION_OPTIONS = Object.entries(ACTION_LABELS)
+  .filter(([a]) => a !== "soft_delete")
+  .sort((x, y) => x[1].localeCompare(y[1]));
 
 // The record kinds written on main (9 Dec). Also the record type filter's
 // options; a kind not listed here still shows, through humanise().
@@ -45,6 +52,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   enquiry_category: "Enquiry category",
   enquiry_rule: "Enquiry rule",
   enquiry_settings: "Enquiry settings",
+  global_section: "Global section",
   enrolment: "Enrolment",
   holiday: "Holiday",
   lost_reason: "Lost reason",
@@ -52,8 +60,12 @@ export const ENTITY_LABELS: Record<string, string> = {
   person: "Person",
   site: "Site",
   site_image: "Site image",
+  site_folder: "Site folder",
   site_page: "Site page",
   site_route: "Site route",
+  site_template: "Site template",
+  // A denied call names the §6 resource; Settings routes deny as "settings".
+  settings: "Settings",
   social_media: "Social media account",
   social_post: "Social post",
   tag: "Tag",
@@ -72,8 +84,11 @@ export function humanise(value: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export const actionLabel = (a: string) => ACTION_LABELS[a] ?? humanise(a);
-export const entityLabel = (e: string) => ENTITY_LABELS[e] ?? humanise(e);
+// Object.hasOwn, not `in` or a bare lookup: "constructor" is in every object.
+export const actionLabel = (a: string) =>
+  Object.hasOwn(ACTION_LABELS, a) ? ACTION_LABELS[a] : humanise(a);
+export const entityLabel = (e: string) =>
+  Object.hasOwn(ENTITY_LABELS, e) ? ENTITY_LABELS[e] : humanise(e);
 
 export type AuditFilters = {
   userId: string | null;
@@ -121,8 +136,8 @@ export function parseAuditFilters(
   const page = Number(one(params.page));
   return {
     userId: isUuid(user) ? user : null,
-    entity: entity in ENTITY_LABELS ? entity : null,
-    action: action in ACTION_LABELS ? action : null,
+    entity: Object.hasOwn(ENTITY_LABELS, entity) ? entity : null,
+    action: Object.hasOwn(ACTION_LABELS, action) ? action : null,
     fromDate: from ? one(params.from) : "",
     toDate: toStart ? one(params.to) : "",
     since: from ?? new Date((until ?? now).getTime() - 7 * DAY),
@@ -154,7 +169,13 @@ export async function listAuditLog(
     ${f.until ? sql`AND a.at < ${f.until}` : sql``}
     ${f.userId ? sql`AND a.user_id = ${f.userId}` : sql``}
     ${f.entity ? sql`AND a.entity = ${f.entity}` : sql``}
-    ${f.action ? sql`AND a.action = ${f.action}` : sql``}`;
+    ${
+      f.action === "delete"
+        ? sql`AND a.action IN ('delete', 'soft_delete')`
+        : f.action
+          ? sql`AND a.action = ${f.action}`
+          : sql``
+    }`;
   const [rows, [{ total }]] = await Promise.all([
     sql<AuditRow[]>`
       SELECT a.id, a.at, coalesce(u.full_name, 'System') AS who, a.action,
@@ -172,9 +193,13 @@ export async function listAuditLog(
 }
 
 // Record kinds with a CRM page. The table name comes from this map, never
-// from the row; person, company and deal have soft delete.
-const LINKABLE: Record<string, { path: string; softDelete: boolean }> = {
-  person: { path: "/people", softDelete: true },
+// from the row; person, company and deal have soft delete. A merged person
+// keeps deleted_at NULL but its page is not found, so it links to nothing.
+const LINKABLE: Record<
+  string,
+  { path: string; softDelete: boolean; merges?: true }
+> = {
+  person: { path: "/people", softDelete: true, merges: true },
   company: { path: "/companies", softDelete: true },
   deal: { path: "/deals", softDelete: true },
   class: { path: "/classes", softDelete: false },
@@ -191,7 +216,7 @@ export async function recordLinks(
   const sql = db();
   const byEntity = new Map<string, Set<string>>();
   for (const r of rows)
-    if (r.entity && r.entityId && LINKABLE[r.entity])
+    if (r.entity && r.entityId && Object.hasOwn(LINKABLE, r.entity))
       byEntity.set(
         r.entity,
         (byEntity.get(r.entity) ?? new Set()).add(r.entityId),
@@ -201,7 +226,8 @@ export async function recordLinks(
     [...byEntity].map(async ([entity, ids]) => {
       const found = await sql<{ id: string }[]>`
         SELECT id FROM ${sql(entity)} WHERE id = ANY(${[...ids]}::uuid[])
-        ${LINKABLE[entity].softDelete ? sql`AND deleted_at IS NULL` : sql``}`;
+        ${LINKABLE[entity].softDelete ? sql`AND deleted_at IS NULL` : sql``}
+        ${LINKABLE[entity].merges ? sql`AND merged_into_id IS NULL` : sql``}`;
       for (const { id } of found) alive.add(`${entity}:${id}`);
     }),
   );

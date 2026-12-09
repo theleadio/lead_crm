@@ -106,6 +106,9 @@ it("a row with no user shows System", async () => {
 it("links only records that still exist and have a page", async () => {
   const [live] = await db()`
     INSERT INTO person (full_name) VALUES ('Live person') RETURNING id`;
+  const [merged] = await db()`
+    INSERT INTO person (full_name, merged_into_id) VALUES ('Merged person', ${live.id})
+    RETURNING id`;
   const [gone] = await db()`
     INSERT INTO person (full_name, deleted_at) VALUES ('Gone person', now())
     RETURNING id`;
@@ -115,6 +118,20 @@ it("links only records that still exist and have a page", async () => {
     { id: "r3", entity: "tag", entityId: crypto.randomUUID() },
     { id: "r4", entity: null, entityId: null },
     { id: "r5", entity: "deal", entityId: crypto.randomUUID() },
+    { id: "r6", entity: "person", entityId: merged.id },
+    // A built-in object name must not be taken for a table.
+    { id: "r7", entity: "constructor", entityId: crypto.randomUUID() },
   ];
   assert.deepEqual(await recordLinks(rows), { r1: `/people/${live.id}` });
+});
+
+it("the Deleted filter also finds person deletes (soft_delete)", async () => {
+  const user = await newUser("Delete Tester");
+  await audit(user, "delete", ago(1), "tag");
+  await audit(user, "soft_delete", ago(1), "person");
+  await audit(user, "update", ago(1), "person");
+  const count = async (action: string) =>
+    (await listAuditLog(parseAuditFilters({ user, action }))).total;
+  assert.equal(await count("delete"), 2);
+  assert.equal(await count("soft_delete"), 1);
 });
