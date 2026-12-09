@@ -22,6 +22,9 @@ export type LeadContext = {
   // Already cleaned by cleanUrl(); chosen by the route from body and headers.
   landingUrl: string | null;
   referrer: string | null;
+  // POST /api/public/register: the person's own seat, so always the
+  // Individual pipeline, even when their employer claims HRDC.
+  registration?: boolean;
 };
 
 // O14 fallback (decision calendar, 16 Oct): keep only the path and utm_*,
@@ -318,6 +321,20 @@ async function insertLead(
             SELECT id FROM course WHERE lower(code) = lower(${input.courseInterest})`
         : [];
     const courseId: string | null = cls?.course_id ?? crs?.id ?? null;
+    // An HRDC request from a lead form is a company's: the Corporate pipeline,
+    // in New, which may still lack the company (sales link it from "From
+    // form"). The person's company only when the form linked exactly one.
+    const pipeline =
+      input.hrdcIntended && !ctx.registration ? "corporate" : "individual";
+    const companies =
+      wantDeal && pipeline === "corporate"
+        ? await sql`
+            SELECT company_id FROM company_membership
+            WHERE person_id = ${personId} AND end_date IS NULL`
+        : [];
+    const companyId: string | null =
+      companies.length === 1 ? (companies[0].company_id as string) : null;
+    const fundingType = input.hrdcIntended ? "hrdc" : null;
 
     // Two submissions at once for one person must not both miss each other's
     // new deal. They cannot: step 4's UPDATE of the person row holds its lock
@@ -329,6 +346,7 @@ async function insertLead(
       SELECT id FROM deal
       WHERE person_id = ${personId} AND deleted_at IS NULL
         AND stage NOT IN ('won', 'lost')
+        AND pipeline = ${pipeline}
         AND course_id IS NOT DISTINCT FROM ${courseId}::uuid
       ORDER BY created_at DESC LIMIT 1`
       : [];
@@ -337,12 +355,42 @@ async function insertLead(
       // no deal
     } else if (open) {
       dealId = open.id;
+      // A repeat request fills what the deal still lacks; what sales (or an
+      // earlier request) set stays.
+      const [filled] = await sql`
+        UPDATE deal d SET
+          class_id = coalesce(d.class_id, ${cls?.id ?? null}::uuid),
+          funding_type = coalesce(d.funding_type, ${fundingType}),
+          headcount = coalesce(d.headcount, ${input.headcount}::int),
+          company_id = coalesce(d.company_id, ${companyId}::uuid),
+          updated_at = now()
+        FROM deal o
+        WHERE d.id = ${dealId} AND o.id = d.id
+          AND ((o.class_id IS NULL AND ${cls?.id ?? null}::uuid IS NOT NULL)
+            OR (o.funding_type IS NULL AND ${fundingType}::text IS NOT NULL)
+            OR (o.headcount IS NULL AND ${input.headcount}::int IS NOT NULL)
+            OR (o.company_id IS NULL AND ${companyId}::uuid IS NOT NULL))
+        RETURNING json_build_object('class_id', o.class_id,
+                    'funding_type', o.funding_type, 'headcount', o.headcount,
+                    'company_id', o.company_id) AS before,
+                  json_build_object('class_id', d.class_id,
+                    'funding_type', d.funding_type, 'headcount', d.headcount,
+                    'company_id', d.company_id) AS after`;
+      if (filled)
+        await writeAudit({
+          userId: null,
+          action: "update",
+          entity: "deal",
+          entityId: dealId,
+          before: filled.before,
+          after: { source: "public_form", ...filled.after },
+        });
     } else {
       const [d] = await sql`
-        INSERT INTO deal (pipeline, stage, person_id, course_id, class_id,
-                          funding_type, source_touchpoint_id)
-        VALUES ('individual', 'new', ${personId}, ${courseId}, ${cls?.id ?? null},
-                ${input.hrdcIntended ? "hrdc" : null}, ${tp.id})
+        INSERT INTO deal (pipeline, stage, person_id, company_id, course_id,
+                          class_id, headcount, funding_type, source_touchpoint_id)
+        VALUES (${pipeline}, 'new', ${personId}, ${companyId}, ${courseId},
+                ${cls?.id ?? null}, ${input.headcount}, ${fundingType}, ${tp.id})
         RETURNING id`;
       dealId = d.id;
       await writeAudit({
@@ -351,7 +399,7 @@ async function insertLead(
         entity: "deal",
         entityId: dealId,
         before: null,
-        after: { source: "public_form", pipeline: "individual", stage: "new" },
+        after: { source: "public_form", pipeline, stage: "new" },
       });
     }
 

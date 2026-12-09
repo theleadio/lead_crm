@@ -616,6 +616,80 @@ it("lead: hrdcIntended true makes the new deal funding_type 'hrdc'; absent or fa
   assert.equal(await f(dflt.dealId), null);
 });
 
+it("lead: an HRDC request makes a Corporate deal in New with the headcount, HRDC funding and the person's company", async () => {
+  const name = `Hrdc${crypto.randomUUID().slice(0, 8).replace(/\d/g, "x")}`;
+  const [co] = await db()`
+    INSERT INTO company (legal_name) VALUES (${`${name} Sdn. Bhd.`}) RETURNING id`;
+  const linked = await ok(
+    await lead(
+      form({ hrdcIntended: true, companyName: `${name} Sdn Bhd`, headcount: 12 }),
+    ),
+  );
+  const [d] = await db()`
+    SELECT pipeline, stage, headcount, funding_type, company_id
+    FROM deal WHERE id = ${linked.dealId}`;
+  assert.deepEqual(
+    { ...d },
+    {
+      pipeline: "corporate",
+      stage: "new",
+      headcount: 12,
+      funding_type: "hrdc",
+      company_id: co.id,
+    },
+  );
+
+  // No company in the CRM yet: still Corporate, company left for sales.
+  const unlinked = await ok(
+    await lead(
+      form({ hrdcIntended: true, companyName: "No Such Co Pte", headcount: 2 }),
+    ),
+  );
+  const [u] = await db()`
+    SELECT pipeline, company_id, headcount FROM deal WHERE id = ${unlinked.dealId}`;
+  assert.equal(u.pipeline, "corporate");
+  assert.equal(u.company_id, null);
+  assert.equal(u.headcount, 2);
+});
+
+it("lead: an HRDC request leaves an open Individual deal alone; a repeat reuses its Corporate deal and fills only empty fields", async () => {
+  const email = uniqueEmail();
+  const plain = await ok(await lead(form({ email })));
+  const first = await ok(await lead(form({ email, hrdcIntended: true })));
+  assert.notEqual(first.dealId, plain.dealId);
+  const [p] =
+    await db()`SELECT pipeline, funding_type FROM deal WHERE id = ${plain.dealId}`;
+  assert.equal(p.pipeline, "individual");
+  assert.equal(p.funding_type, null);
+
+  const second = await ok(
+    await lead(form({ email, hrdcIntended: true, headcount: 4 })),
+  );
+  assert.equal(second.dealId, first.dealId);
+  const third = await ok(
+    await lead(form({ email, hrdcIntended: true, headcount: 9 })),
+  );
+  assert.equal(third.dealId, first.dealId);
+  const [c] =
+    await db()`SELECT headcount, funding_type FROM deal WHERE id = ${first.dealId}`;
+  assert.equal(c.headcount, 4, "filled once, never overwritten");
+  assert.equal(c.funding_type, "hrdc");
+  const fills = await db()`
+    SELECT before->>'headcount' AS was, after->>'headcount' AS now
+    FROM audit_log
+    WHERE entity = 'deal' AND entity_id = ${first.dealId} AND action = 'update'`;
+  assert.deepEqual(
+    fills.map((f) => ({ ...f })),
+    [{ was: null, now: "4" }],
+    "one audit row, for the fill only",
+  );
+});
+
+it("lead: headcount must be a whole number from 1", async () => {
+  for (const headcount of [0, 2.5, "5"])
+    assert.equal((await lead(form({ headcount }))).status, 400, String(headcount));
+});
+
 it("lead: classCode sets class and course on the deal; an unknown code or course is ignored, not an error", async () => {
   const courseId = await newCourse();
   const code = `K-${crypto.randomUUID().slice(0, 8)}`;

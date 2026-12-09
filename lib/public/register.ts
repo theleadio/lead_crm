@@ -104,7 +104,10 @@ export async function register(
   // attribution, its consent and its deal behind — a visitor who clicked a
   // stale link is still worth having.
   // A registration always has a deal: createDeal is not the register route's.
-  const lead = (await captureLead({ ...input, createDeal: true }, ctx)) as {
+  const lead = (await captureLead(
+    { ...input, createDeal: true },
+    { ...ctx, registration: true },
+  )) as {
     personId: string;
     dealId: string;
   };

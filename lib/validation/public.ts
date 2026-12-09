@@ -102,6 +102,14 @@ export const leadSchema = z
       .boolean()
       .nullish()
       .transform((v) => v === true),
+    // How many people a company request is for (an HRDC quotation's pax).
+    headcount: z
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .nullish()
+      .transform((v) => v ?? null),
     // false = capture the person and touchpoint only; no deal made or attached.
     createDeal: z
       .boolean()
