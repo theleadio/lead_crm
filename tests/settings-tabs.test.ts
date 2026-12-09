@@ -1,7 +1,7 @@
 // Spec §9.15 settings-screen: which tabs each role sees and which one opens.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ROLES } from "../lib/auth/permissions.ts";
+import { permissionFor, ROLES } from "../lib/auth/permissions.ts";
 import { pickSettingsTab, settingsTabsFor } from "../lib/settings/tabs.ts";
 
 const ids = (role: (typeof ROLES)[number]) =>
@@ -14,6 +14,7 @@ test("super_admin sees every tab, in the spec's order", () => {
     "tags",
     "templates",
     "enquiries",
+    "audit-log",
   ]);
 });
 
@@ -33,4 +34,14 @@ test("an unknown or forbidden tab opens the viewer's first tab", () => {
   assert.equal(pickSettingsTab(admin, ["tags", "users"]), "users");
   const mgmt = settingsTabsFor("management");
   assert.equal(pickSettingsTab(mgmt, "users"), "enquiries");
+  assert.equal(pickSettingsTab(mgmt, "audit-log"), "enquiries");
+});
+
+test("only super_admin may read the audit log (§6, O13)", () => {
+  for (const role of ROLES)
+    assert.equal(
+      permissionFor({ id: "", role }, "audit_log", "read").allowed,
+      role === "super_admin",
+      role,
+    );
 });
