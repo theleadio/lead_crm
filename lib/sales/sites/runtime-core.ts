@@ -139,7 +139,10 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
     if (typeof o.askCompany !== "boolean") return null;
     const many = Array.isArray(o.classCodes) && o.classCodes.length > 0;
     const codes = many ? (o.classCodes as unknown[]) : [o.classCode];
-    if (codes.length > 12 || !codes.every((c) => isStr(c, 60))) return null;
+    // With several intakes, an empty code is an intake that has no CRM class yet
+    // ("not open yet"); it must not hide the intakes that do. A single code must be real.
+    const okCode = (c: unknown) => (many ? typeof c === "string" && c.length <= 60 : isStr(c, 60));
+    if (codes.length > 12 || !codes.every(okCode)) return null;
     const labels = Array.isArray(o.labels) ? o.labels.filter((x): x is string => isStr(x, 200)).slice(0, 12) : [];
     return {
       fields: o.askCompany ? ["company"] : [],

@@ -141,3 +141,25 @@ test("countdownParts", () => {
   assert.equal(countdownParts("2025-01-01T00:00:00Z", now).done, true);
   assert.equal(countdownParts("garbage", now).done, true);
 });
+
+test("order block: an intake with no CRM class does not hide the others", () => {
+  const raw = JSON.stringify({
+    askCompany: false,
+    classCode: "",
+    classCodes: ["pro-2026-12-09-en", ""],
+    labels: ["9-10 Dec", "27-28 Jan"],
+    layout: "table",
+    coupon: true,
+  });
+  const s = parseSettings(raw, "order");
+  assert.ok(s, "block must still parse");
+  assert.deepEqual(s?.classCodes, ["pro-2026-12-09-en", ""]);
+  assert.equal(s?.coupon, true);
+  // a single order block with an empty code is still invalid
+  assert.equal(parseSettings(JSON.stringify({ askCompany: false, classCode: "" }), "order"), null);
+  // a code that is too long is still rejected
+  assert.equal(
+    parseSettings(JSON.stringify({ askCompany: false, classCode: "", classCodes: ["x".repeat(61)] }), "order"),
+    null,
+  );
+});
