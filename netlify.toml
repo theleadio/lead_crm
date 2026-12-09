@@ -33,15 +33,3 @@
 [build.environment]
   SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,DEV_ROLE,PUBLIC_WEBSITE_URL,PUBLIC_ALLOWED_ORIGINS,APP_BASE_URL,CRM_BASE_URL,EMAIL_FROM,PAYMENT_PROOF_BUCKET"
   SECRETS_SCAN_OMIT_PATHS = ".netlify/.next/cache/**,docs/**,scripts/sales/landing-pages/**"
-
-# TEMPORARY, 4 Dec: WATI keeps calling /api/webhooks/wati and gets 401 (its
-# token no longer matches WATI_WEBHOOK_SECRET), ~38k calls in 48 hours, each
-# one a Next.js server handler run that costs Netlify credits. A forced
-# redirect rule is answered by Netlify's edge before the handler runs.
-# 503 (not 200) so WATI sees the message was not taken. Remove this block once
-# the secret and the WATI URL match again, or incoming WhatsApp stays off.
-[[redirects]]
-  from = "/api/webhooks/wati"
-  to = "/wati-paused.txt"
-  status = 503
-  force = true
