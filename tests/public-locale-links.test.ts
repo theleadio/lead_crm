@@ -17,7 +17,10 @@ import { siteUrl } from "../app/(public)/site-url.ts";
 // Chinese payer comes back to an English page after paying.
 test("schedule and enquiry links go to the marketing site", () => {
   const env = { PUBLIC_WEBSITE_URL: "https://thelead.io/" };
-  assert.equal(websiteUrl("/events/", env), "https://thelead.io/events/");
+  assert.equal(
+    websiteUrl("/programmes-events/", env),
+    "https://thelead.io/programmes-events/",
+  );
   // Unset still gives a working link, never an empty href.
   assert.equal(
     websiteUrl("/contact-us-lead/", {}),

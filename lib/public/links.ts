@@ -18,7 +18,7 @@ export function websiteUrl(path: string, env: Env = process.env): string {
 }
 
 // The website's class list and contact form.
-export const WEBSITE_EVENTS = "/events/";
+export const WEBSITE_EVENTS = "/programmes-events/";
 export const WEBSITE_CONTACT = "/contact-us-lead/";
 
 // The privacy notice beside a consent box (§10.3, §10.4). This app serves no

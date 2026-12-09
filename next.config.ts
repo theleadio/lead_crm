@@ -13,8 +13,8 @@ const SITES_HOST = [
 ];
 const WEBSITE = "https://thelead.io";
 const moved: [string, string][] = [
-  ["/schedule", "/events/"],
-  ["/zh/schedule", "/events/"],
+  ["/schedule", "/programmes-events/"],
+  ["/zh/schedule", "/programmes-events/"],
   ["/enquiry/:path*", "/contact-us-lead/"],
   ["/zh/enquiry/:path*", "/contact-us-lead/"],
   // There is no Chinese landing page; /zh used to redirect to the schedule.
