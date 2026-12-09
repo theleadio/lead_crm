@@ -59,7 +59,8 @@ function orderSql(sql: postgres.Sql, q: ClassListQuery) {
   const dir = sort.startsWith("-") ? sql`DESC` : sql`ASC`;
   switch (sort.replace("-", "")) {
     case "code":
-      return sql`c.code ${dir}, c.id`;
+      // The code is hidden on screen: sort as the name reads, course then date.
+      return sql`lower(co.name_en) ${dir}, c.start_date ${dir}, c.code ${dir}, c.id`;
     case "course":
       return sql`lower(co.name_en) ${dir}, c.start_date, c.id`;
     default:

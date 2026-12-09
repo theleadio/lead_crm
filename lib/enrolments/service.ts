@@ -6,6 +6,7 @@ import {
   type Viewer,
 } from "../auth/permissions.ts";
 import { SEAT_STATUSES, seatCountSql } from "../classes/seats.ts";
+import { classLabel } from "../classes/types.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { db, withTransaction } from "../sql.ts";
@@ -47,11 +48,14 @@ export async function getEnrolment(
            p.full_name, p.phone,
            b.full_name AS booker_full_name, b.phone AS booker_phone,
            c.id AS class_id, c.code AS class_code, c.course_id,
+           c.language AS class_language,
            c.capacity, c.status AS class_status,
            to_char(c.start_date, 'YYYY-MM-DD') AS class_start_date,
            to_char(c.end_date, 'YYYY-MM-DD') AS class_end_date,
            co.name_en AS course_name,
            tc.code AS transferred_to_class_code,
+           tc.language AS transferred_to_class_language,
+           tco.name_en AS transferred_to_course_name,
            ${seatCountSql(sql, false)} AS confirmed_count,
            ${seatCountSql(sql, true)} AS reserved_count
     FROM enrolment e
@@ -61,6 +65,7 @@ export async function getEnrolment(
     LEFT JOIN person b ON b.id = e.booker_person_id
     LEFT JOIN enrolment te ON te.id = e.transferred_to_enrolment_id
     LEFT JOIN class tc ON tc.id = te.class_id
+    LEFT JOIN course tco ON tco.id = tc.course_id
     WHERE e.id = ${id}`;
   if (!r) return null;
 
@@ -87,6 +92,7 @@ export async function getEnrolment(
     classId: r.class_id as string,
     classCode: r.class_code as string,
     courseName: r.course_name as string,
+    classLanguage: r.class_language as string,
     classStartDate: r.class_start_date as string,
     classEndDate: r.class_end_date as string,
     classCourseId: r.course_id as string,
@@ -107,6 +113,14 @@ export async function getEnrolment(
     completedAt: iso(r.completed_at),
     transferredToEnrolmentId: r.transferred_to_enrolment_id as string | null,
     transferredToClassCode: r.transferred_to_class_code as string | null,
+    transferredToClassName:
+      r.transferred_to_class_code === null
+        ? null
+        : classLabel(
+            r.transferred_to_class_code as string,
+            r.transferred_to_course_name as string,
+            r.transferred_to_class_language as string,
+          ),
     createdAt: iso(r.created_at) as string,
     // §6 payment row: null where the viewer may not read payments at all, so
     // no access and an empty list read differently on screen.

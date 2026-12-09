@@ -123,6 +123,9 @@ export type DealSummary = {
 export type EnrolmentSummary = {
   id: string;
   classCode: string;
+  // classLabel() and the date range, ready to show.
+  className: string;
+  classDates: string;
   status: string;
   pricePaidMyr: string | null;
 };

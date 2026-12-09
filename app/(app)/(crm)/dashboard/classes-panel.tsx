@@ -2,7 +2,11 @@ import Link from "next/link";
 import { kualaLumpurDay } from "@/lib/validation/report";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { classStatusBadge, seatBarColor } from "@/lib/classes/types";
+import {
+  classStatusBadge,
+  classTitle,
+  seatBarColor,
+} from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import type { HomeClass } from "@/lib/home/types";
 
@@ -83,6 +87,7 @@ export function ClassesPanel({
 
 function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
   const status = classStatusBadge(c.status);
+  const title = classTitle(c.code, c.courseName);
   const share = c.capacity > 0 ? c.sold / c.capacity : 0;
   const pct = Math.min(100, Math.round(share * 100));
   const left = Math.max(0, c.capacity - c.sold);
@@ -103,9 +108,8 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
     >
       <span className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[13px] font-bold">{c.code}</span>
-          <span className="text-ink-muted truncate text-xs">
-            {c.courseName}
+          <span className="truncate text-[13px] font-bold" title={c.code}>
+            {title}
           </span>
         </span>
         <Badge variant={status.variant}>{status.label}</Badge>

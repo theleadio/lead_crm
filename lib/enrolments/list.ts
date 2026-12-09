@@ -37,7 +37,8 @@ function orderSql(
     case "person":
       return sql`lower(coalesce(p.full_name, '')) ${dir}, e.id`;
     case "class":
-      return sql`c.code ${dir}, e.id`;
+      // In the order the names on screen read: course, then date.
+      return sql`co.name_en ${dir}, c.start_date ${dir}, c.code ${dir}, e.id`;
     case "status":
       return sql`e.status ${dir}, e.id`;
     case "enrolled":
@@ -111,6 +112,7 @@ export async function listEnrolments(
                -- displayName() below decides what leaves here.
                p.full_name, p.phone,
                c.code AS class_code, co.name_en AS course_name,
+               c.language AS class_language,
                to_char(c.start_date, 'YYYY-MM-DD') AS class_start_date,
                to_char(c.end_date, 'YYYY-MM-DD') AS class_end_date,
                ${seatTakenSql(sql)} AS holds_seat
@@ -131,6 +133,7 @@ export async function listEnrolments(
       classId: r.class_id as string,
       classCode: r.class_code as string,
       courseName: r.course_name as string,
+      classLanguage: r.class_language as string,
       classStartDate: r.class_start_date as string,
       classEndDate: r.class_end_date as string,
       status: r.status as EnrolmentStatus,
