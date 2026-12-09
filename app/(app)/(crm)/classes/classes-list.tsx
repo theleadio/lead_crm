@@ -409,8 +409,9 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
   );
 }
 
-// One column, two sorts: the cell shows the class name (course first), and
-// Class sorts by the hidden code while Course sorts by the course name.
+// One column, two sorts: the cell shows the class name (course first). Class
+// sorts as the name reads (course, then date, both ways); Course sorts by the
+// course name, soonest date first.
 function ClassHead({
   sort,
   onSort,

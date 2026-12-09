@@ -190,6 +190,11 @@ test("classTitle: an LMS slug reads as the course plus its variant", () => {
     classTitle("full-stack-2026-12-02-03-kl", "AI Full-Stack"),
     "AI Full-Stack · KL",
   );
+  // A number inside the variant stays, so two batches don't read the same.
+  assert.equal(
+    classTitle("full-stack-2026-12-02-batch-2", "AI Full-Stack"),
+    "AI Full-Stack · Batch 2",
+  );
 });
 
 test("classLabel marks a Chinese run; enrolmentLine reads as words", () => {

@@ -19,8 +19,8 @@ import { getCourse, listCourses } from "@/lib/courses/service";
 import { courseListQuerySchema } from "@/lib/validation/course";
 import { getClass, type ClassRecord } from "@/lib/classes/service";
 import {
+  classLabel,
   classStatusBadge,
-  classTitle,
   seatBarColor,
 } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
@@ -142,7 +142,8 @@ function ClassHeader({
   websiteGaps: string[];
 }) {
   const badge = classStatusBadge(cls.status);
-  const title = classTitle(cls.code, cls.courseName);
+  // The header has no language of its own (it is on the Details tab).
+  const title = classLabel(cls.code, cls.courseName, cls.language);
   const sold = cls.confirmedCount + cls.reservedCount;
   const pct = Math.min(100, Math.round((sold / cls.capacity) * 100));
 

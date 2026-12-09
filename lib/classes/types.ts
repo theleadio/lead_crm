@@ -170,10 +170,13 @@ const SKIP_WORDS = new Set(["en", "zh", "cn"]);
 const UPPER_WORDS = new Set(["ai", "vip", "hrdc", "lc", "kl", "pg", "jb"]);
 
 export function classTitle(code: string, courseName: string): string {
-  const variant = (SLUG_TAIL.exec(code)?.[1] ?? "")
-    .split("-")
-    // All digits is the end of a date range ("…-2026-12-02-03"), not a variant.
-    .filter((w) => w && !SKIP_WORDS.has(w) && !/^\d+$/.test(w))
+  const words = (SLUG_TAIL.exec(code)?.[1] ?? "").split("-");
+  // Digits right after the date end a date range ("…-2026-12-02-03"); digits
+  // later on belong to the variant ("…-batch-2" reads "Batch 2").
+  const dateEnd = words.findIndex((w) => !/^\d+$/.test(w));
+  const variant = words
+    .slice(dateEnd === -1 ? words.length : dateEnd)
+    .filter((w) => w && !SKIP_WORDS.has(w))
     .map((w) =>
       UPPER_WORDS.has(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1),
     )
