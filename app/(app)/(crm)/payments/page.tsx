@@ -99,10 +99,14 @@ function Who({ row }: { row: PaymentRow }) {
       <span>
         <b className="text-danger">Unmatched</b>
         <span className="text-ink-muted block text-xs">
+          {/* Same app now: the match screen (§11.3), not a CRM_BASE_URL link. */}
           {row.openMatchTaskId ? (
-            <CrmLink path="/tasks?mine=false&type=match_payment">
-              Match in CRM
-            </CrmLink>
+            <Link
+              href={`/payments/${row.id}/match`}
+              className="font-medium hover:underline"
+            >
+              Match payment
+            </Link>
           ) : (
             "Match in CRM"
           )}
