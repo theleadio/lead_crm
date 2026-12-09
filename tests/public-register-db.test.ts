@@ -161,6 +161,43 @@ it("a registration reserves a seat for 24 hours and answers with the payment pag
   assert.equal(events, 1);
 });
 
+const pal = () => ({ fullName: "Lim Wei", email: uniqueEmail(), phone: uniquePhone() });
+
+it("a two-person ticket holds two seats and passes the second seat to the payment", async () => {
+  const classId = await newClass({ capacity: 5, priceMyr: "368.00" });
+  const stripe = fakeCheckout();
+  const out = await created(await post(form(await classCode(classId), { companion: pal() }), { checkout: stripe.port }));
+  const rows = await db()`
+    SELECT id, person_id, status, booker_person_id, price_paid_myr FROM enrolment WHERE class_id = ${classId}`;
+  assert.equal(rows.length, 2);
+  const buyer = rows.find((r) => r.person_id === out.personId)!;
+  const second = rows.find((r) => r.person_id !== out.personId)!;
+  assert.equal(String(buyer.price_paid_myr), "368.00");
+  assert.equal(second.status, "reserved");
+  assert.equal(second.booker_person_id, out.personId);
+  assert.equal(String(second.price_paid_myr), "0.00");
+  // Stripe is told about the second seat so the webhook can confirm it
+  assert.equal(stripe.calls[0].companionEnrolmentId, second.id);
+  assert.equal(stripe.calls[0].enrolmentId, buyer.id);
+});
+
+it("a two-person ticket needs two free seats", async () => {
+  const classId = await newClass({ capacity: 1, priceMyr: "368.00" });
+  const res = await post(form(await classCode(classId), { companion: pal() }));
+  await refused(res, 409, "no_seats");
+  const [{ n: held }] = await db()`SELECT count(*)::int AS n FROM enrolment WHERE class_id = ${classId}`;
+  assert.equal(held, 0);
+});
+
+it("the second participant cannot be the buyer", async () => {
+  const classId = await newClass({ capacity: 5, priceMyr: "368.00" });
+  const email = uniqueEmail();
+  const res = await post(form(await classCode(classId), { email, companion: { fullName: "Same", email, phone: uniquePhone() } }));
+  await refused(res, 409, "companion_unavailable");
+  const [{ n: held }] = await db()`SELECT count(*)::int AS n FROM enrolment WHERE class_id = ${classId}`;
+  assert.equal(held, 0);
+});
+
 it("embedded: with a publishable key the answer carries the client secret, not a URL", async () => {
   const classId = await newClass({ capacity: 5, priceMyr: "100.00" });
   const stripe = fakeCheckout({ kind: "ok", id: "cs_test_emb", url: null, clientSecret: "cs_test_emb_secret_x" });

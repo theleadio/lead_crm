@@ -31,6 +31,9 @@ export type CheckoutInput = {
   // page. The value is Stripe's `ui_mode`. If Stripe refuses it the session is
   // made again as a normal hosted one, so a payment is never lost to this.
   embedded?: EmbeddedMode;
+  // The second seat of a two-person ticket. The webhook confirms it together
+  // with the buyer's seat when the one payment arrives.
+  companionEnrolmentId?: string;
 };
 
 export type EmbeddedMode = "embedded_page" | "embedded";
@@ -143,6 +146,8 @@ export function sessionBody(
   });
   if (input.promotionCodeId)
     body.set("discounts[0][promotion_code]", input.promotionCodeId);
+  if (input.companionEnrolmentId)
+    body.set("metadata[companion_enrolment_id]", input.companionEnrolmentId);
   return body;
 }
 

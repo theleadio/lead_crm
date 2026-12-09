@@ -139,3 +139,44 @@ it("order answers reach the CRM as message lines; an HRDC choice sets hrdcIntend
   assert.deepEqual(await submitOrder(raw(pay.id), { clientIp: null, crm }), { kind: "invalid", fields: { funding: "required" } });
   assert.equal(calls.length, 1);
 });
+
+// ---- Embedded card form and two-person tickets ----
+
+const TWO = { classCode: "", classCodes: ["SOLO-1", "PAIR-2"], seats: [1, 2], askCompany: false };
+const pal = { fullName: "Lim Wei", email: "wei@example.com", phone: "0187654321" };
+
+it("an embedded answer from the CRM reaches the visitor as the card form", async () => {
+  const { pay } = await funnel();
+  const embedded = { kind: "embedded", clientSecret: "cs_test_a_secret_b", publishableKey: "pk_test_abc", uiMode: "embedded_page" } as const;
+  const { calls, crm } = fakeCrm(embedded);
+  assert.deepEqual(await submitOrder(raw(pay.id), { clientIp: null, crm }), embedded);
+  assert.equal(calls[0].embedded, true);
+});
+
+it("a two-person ticket needs the second participant, checked on the server", async () => {
+  const { pay } = await funnel(TWO);
+  const { calls, crm } = fakeCrm();
+  const missing = await submitOrder(raw(pay.id, { classCode: "PAIR-2" }), { clientIp: null, crm });
+  assert.equal(missing.kind, "invalid");
+  assert.equal(calls.length, 0);
+  const same = await submitOrder(raw(pay.id, { classCode: "PAIR-2", companion: { ...pal, email: "ANN@example.com" } }), { clientIp: null, crm });
+  assert.equal(same.kind, "invalid");
+  const ok = await submitOrder(raw(pay.id, { classCode: "PAIR-2", companion: pal }), { clientIp: null, crm });
+  assert.equal(ok.kind, "redirect");
+  assert.deepEqual(calls[0].companion, pal);
+  assert.match(calls[0].message ?? "", /Second participant: Lim Wei/);
+});
+
+it("a one-person ticket ignores any companion the request carries", async () => {
+  const { pay } = await funnel(TWO);
+  const { calls, crm } = fakeCrm();
+  const r = await submitOrder(raw(pay.id, { classCode: "SOLO-1", companion: pal }), { clientIp: null, crm });
+  assert.equal(r.kind, "redirect");
+  assert.equal(calls[0].companion, undefined);
+});
+
+it("a second participant who is already registered is refused before payment", async () => {
+  const { pay } = await funnel(TWO);
+  const r = await submitOrder(raw(pay.id, { classCode: "PAIR-2", companion: pal }), { clientIp: null, crm: fakeCrm({ kind: "companion_unavailable" }).crm });
+  assert.deepEqual(r, { kind: "invalid", fields: { companionEmail: "already_registered" } });
+});

@@ -103,10 +103,13 @@ export async function submitOrder(
     couponCode: o.coupon && raw.couponCode?.trim() ? raw.couponCode.trim() : undefined,
     returnUrl: `https://${PUBLIC_HOST}${thanks.path}`,
     embedded: true,
+    ...(companion?.ok ? { companion: companion.person } : {}),
     attribution,
   };
   const r = await (ctx.crm ?? crmRegister)(input, { clientIp: ctx.clientIp });
   if (r.kind === "error") return { kind: "error", whatsapp: whatsappFallback(page.settings) };
+  if (r.kind === "companion_unavailable")
+    return { kind: "invalid", fields: { companionEmail: "already_registered" } };
   if (r.kind !== "checkout" && r.kind !== "embedded") return r;
 
   if (site.success && site.data.capi) {
@@ -134,7 +137,7 @@ export async function submitOrder(
   return { kind: "redirect", url: r.url };
 }
 
-export type CompanionCheck = { ok: true; lines: string[] } | { ok: false; fields: Record<string, string> };
+export type CompanionCheck = { ok: true; lines: string[]; person: { fullName: string; email: string; phone: string } } | { ok: false; fields: Record<string, string> };
 
 // Name, a real email and a phone number, all required; the second person must
 // not be the buyer.
@@ -150,5 +153,5 @@ export function checkCompanion(raw: unknown, buyerEmail: string): CompanionCheck
   else if (email.toLowerCase() === buyerEmail.trim().toLowerCase()) bad.companionEmail = "same_as_buyer";
   if (phone.replace(/\D/g, "").length < 7) bad.companionPhone = "invalid";
   if (Object.keys(bad).length) return { ok: false, fields: bad };
-  return { ok: true, lines: [`Second participant: ${fullName.replace(/\s+/g, " ")}`, `Second participant email: ${email}`, `Second participant phone: ${phone}`] };
+  return { ok: true, person: { fullName: fullName.replace(/\s+/g, " "), email, phone }, lines: [`Second participant: ${fullName.replace(/\s+/g, " ")}`, `Second participant email: ${email}`, `Second participant phone: ${phone}`] };
 }

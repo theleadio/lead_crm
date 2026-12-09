@@ -429,6 +429,13 @@ async function recordMatched(
         after: { status: "confirmed", payment_id: payment.id },
       });
 
+    // A two-person ticket: the one payment confirms the second person's held
+    // seat too. If that hold is gone (it ran out, or was cancelled), the buyer
+    // is still confirmed and Ops get a task to seat the second person by hand.
+    const companionId = str(paid.metadata.companion_enrolment_id);
+    if (companionId && isUuid(companionId))
+      await confirmCompanion(companionId, enrolment, enrolmentId, paid, payment.id as string);
+
     return {
       kind: "recorded" as const,
       paymentId: payment.id as string,
@@ -436,6 +443,52 @@ async function recordMatched(
       statusMoved,
     };
   });
+}
+
+async function confirmCompanion(
+  companionId: string,
+  buyer: Record<string, unknown>,
+  buyerEnrolmentId: string,
+  paid: PaidSession,
+  paymentId: string,
+): Promise<void> {
+  const sql = db();
+  const [c] = await sql`
+    SELECT e.id, e.status, e.person_id, e.class_id, p.preferred_language AS language
+    FROM enrolment e JOIN person p ON p.id = e.person_id
+    WHERE e.id = ${companionId} AND e.booker_person_id = ${buyer.person_id as string}
+      AND e.class_id = ${buyer.class_id as string}
+    FOR UPDATE OF e`;
+  if (c && c.status === "reserved") {
+    await sql`UPDATE enrolment SET status = 'confirmed' WHERE id = ${companionId}`;
+    await sql`
+      INSERT INTO event_outbox (type, aggregate_type, aggregate_id, payload)
+      VALUES ('EnrolmentConfirmed', 'enrolment', ${companionId},
+              ${sql.json({
+                enrolmentId: companionId,
+                personId: c.person_id as string,
+                classId: c.class_id as string,
+                language: c.language as string,
+              })})`;
+    await writeAudit({
+      userId: null,
+      action: "update",
+      entity: "enrolment",
+      entityId: companionId,
+      before: { status: "reserved" },
+      after: { status: "confirmed", payment_id: paymentId, booked_by: buyer.person_id },
+    });
+    return;
+  }
+  await sql`
+    INSERT INTO task (type, title, person_id, enrolment_id, assigned_user_id,
+                      due_at, notes, source_key)
+    VALUES ('other', 'Two-person ticket paid: the second seat needs attention',
+            ${buyer.person_id as string}, ${buyerEnrolmentId},
+            ${await dutySuperAdmin()}, now(),
+            ${`The buyer paid RM ${paid.amountMyr} for two people, but the second person's held seat is ${c ? String(c.status) : "missing"}. Add them to the class by hand (their details are in the registration message).`},
+            ${`stripe:${paid.sessionId}:companion`})
+    ON CONFLICT (source_key) WHERE source_key IS NOT NULL DO NOTHING`;
 }
 
 // §11.3: real money that can't be matched is stored and handed to Ops, with

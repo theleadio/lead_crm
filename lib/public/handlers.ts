@@ -192,6 +192,14 @@ export const handleRegister = (request: Request, d: PublicDeps = live()) =>
             "already_enrolled",
             "You are already registered for that class.",
           );
+        case "companion_unavailable":
+          return fail(
+            d,
+            ctx.origin,
+            409,
+            "companion_unavailable",
+            "The second participant is already registered for that class.",
+          );
         case "not_configured":
           return fail(d, ctx.origin, 503, "not_configured", "Not available.");
         case "coupon_invalid":

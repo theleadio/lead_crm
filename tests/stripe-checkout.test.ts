@@ -303,3 +303,10 @@ test("the publishable key must look like one, and ui_mode defaults to embedded_p
   assert.equal(embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "embedded" }), "embedded");
   assert.equal(embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "junk" }), "embedded_page");
 });
+
+test("a two-person ticket puts the second seat on the session for the webhook", () => {
+  const f = sessionBody(input({ companionEnrolmentId: "e-2" }), 36800);
+  assert.equal(f.get("metadata[companion_enrolment_id]"), "e-2");
+  assert.equal(f.get("metadata[enrolment_id]"), "e-1");
+  assert.equal(sessionBody(input(), 36800).get("metadata[companion_enrolment_id]"), null);
+});

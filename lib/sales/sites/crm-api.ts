@@ -38,6 +38,8 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   couponCode?: string | null;
   // Ask for the card form inside the page (the CRM may still answer with a URL).
   embedded?: boolean | null;
+  // Second participant of a two-person ticket: their seat is held with the buyer's.
+  companion?: { fullName: string; email: string; phone: string } | null;
 };
 
 type Ctx = { clientIp: string | null };
@@ -54,6 +56,7 @@ export type CrmRegisterResult =
   | { kind: "full" }
   | { kind: "closed" }
   | { kind: "already_enrolled" }
+  | { kind: "companion_unavailable" }
   | { kind: "hrdc_contact" }
   | { kind: "coupon_invalid" }
   | Common;
@@ -142,6 +145,7 @@ export async function crmRegister(input: CrmRegisterInput, ctx: Ctx): Promise<Cr
     if (code === "no_seats") return { kind: "full" };
     if (code === "class_unavailable") return { kind: "closed" };
     if (code === "already_enrolled") return { kind: "already_enrolled" };
+    if (code === "companion_unavailable") return { kind: "companion_unavailable" };
   }
   if (r?.status === 422 && r.body?.error?.code === "coupon_invalid") return { kind: "coupon_invalid" };
   return failure(path, r);

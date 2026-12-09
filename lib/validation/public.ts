@@ -141,5 +141,19 @@ export const registerSchema = leadSchema.safeExtend({
     .boolean()
     .nullish()
     .transform((v) => v === true),
+  // The second participant of a two-person ticket. Their seat is held with the
+  // buyer's and confirmed with the one payment.
+  companion: z
+    .object({
+      fullName: z.string().trim().min(1).max(200),
+      email: z
+        .string()
+        .trim()
+        .max(254)
+        .refine((v) => isValidEmail(v), "Enter a valid email"),
+      phone: z.string().trim().min(5).max(40),
+    })
+    .nullish()
+    .transform((v) => v ?? null),
 });
 export type RegisterInput = z.output<typeof registerSchema>;
