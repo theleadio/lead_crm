@@ -43,6 +43,11 @@ export default async function PaymentMatchPage(
 
   const refunded = payment.status === "refunded";
   const open = payment.matchStatus === "unmatched" && !refunded;
+  // The webhook's "Metadata:" line is record ids, not words: left off screen.
+  const notes = payment.taskNotes
+    ?.split("\n")
+    .filter((l) => !l.startsWith("Metadata:"))
+    .join("\n");
 
   return (
     <div className="space-y-6">
@@ -88,8 +93,8 @@ export default async function PaymentMatchPage(
         </Panel>
 
         <Panel title="Why it wasn't matched">
-          {payment.taskNotes ? (
-            <p className="text-sm whitespace-pre-wrap">{payment.taskNotes}</p>
+          {notes ? (
+            <p className="text-sm whitespace-pre-wrap">{notes}</p>
           ) : (
             <p className="text-ink-muted text-sm">No notes were left.</p>
           )}

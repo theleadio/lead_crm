@@ -63,10 +63,11 @@ function selectRows(sql: postgres.Sql, where: Fragment, tail: Fragment) {
     ${tail}`;
 }
 
-// The payer's name from the match task's notes, which lead_sales writes as
-// "Payer: <name>, <email>." (recordUnmatched). The email is left out.
-// shortcut: parses another repo's text; a payer column on the task or
-// payment would replace it if the wording ever changes.
+// The payer's name from the match task's notes, which the Stripe webhook
+// writes as "Payer: <name>, <email>." (lib/sales/payments/stripe-webhook.ts
+// recordUnmatched). The email is left out.
+// shortcut: parses the webhook's text (tests/tasks-payer-name.test.ts pins
+// it); a payer column on the task or payment would replace it.
 export function payerName(notes: string | null): string | null {
   const m = /^Payer: (.+?), [^,]*\.?$/m.exec(notes ?? "");
   const name = m?.[1].trim();
