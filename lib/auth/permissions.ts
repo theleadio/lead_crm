@@ -48,7 +48,8 @@ const MATRIX: Record<
   task: ["F", "R", "E", "E", "E", "E", "A"],
   consent: ["F", "R", "R", "R", "E", "R", "-"],
   settings: ["F", "-", "-", "-", "-", "-", "-"], // also covers app_user
-  audit_log: ["R", "R", "-", "-", "-", "-", "-"],
+  // §6 table and O13 (v1.12): super_admin only; §9.16's "+ management" is older.
+  audit_log: ["R", "-", "-", "-", "-", "-", "-"],
 };
 
 export type Action = "read" | "write" | "delete";
