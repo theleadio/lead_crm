@@ -128,7 +128,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       })
       .catch(() => {});
   };
-  let pickedClass = s.classCodes[0] ?? "";
+  let pickedClass = s.classCodes.find((c) => c) ?? ""; // first intake that has a class
   let couponGet = () => "";
   if (kind === "order" && !table && s.classCodes.length > 1) {
     const group = el(
@@ -136,18 +136,19 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       { className: "lead-intakes" },
       el("legend", {}, t(lang, "intake")),
     );
-    s.classCodes.forEach((code, i) => {
+    s.classCodes.forEach((code) => {
       const radio = el("input", {
         type: "radio",
         name: "classCode",
         value: code,
-        checked: i === 0,
+        checked: !!code && code === pickedClass,
+        disabled: !code,
       });
       radio.addEventListener("change", () => (pickedClass = code));
-      const info = el("span", { className: "lead-class" }, code);
+      const info = el("span", { className: "lead-class" }, code || t(lang, "notOpen"));
       const label = el("label", {}, radio, info);
       group.append(label);
-      classInfo(code, info, label);
+      if (code) classInfo(code, info, label);
     });
     const err = el("div", { role: "alert" });
     err.style.color = "#b42318";
@@ -156,7 +157,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   } else if (kind === "order" && !table) {
     const info = el("div", { className: "lead-class" });
     form.append(info);
-    classInfo(s.classCode, info);
+    if (s.classCode) classInfo(s.classCode, info);
+    else info.textContent = t(lang, "notOpen");
   }
 
   // Extra questions (settings.custom). Each reads its own answer on submit.
@@ -237,8 +239,14 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       code,
       name: s.labels?.[i] ?? code,
       price: null as number | null,
-      radio: el("input", { type: "radio", name: "classCode", value: code, checked: i === 0 }),
-      fee: el("span", { className: "lead-fee" }, ""),
+      radio: el("input", {
+        type: "radio",
+        name: "classCode",
+        value: code,
+        checked: !!code && code === pickedClass,
+        disabled: !code,
+      }),
+      fee: el("span", { className: "lead-fee" }, code ? "" : t(lang, "notOpen")),
     }));
     const sum = el("div", { className: "lead-sum" });
     const head = (...c: string[]) =>
@@ -288,6 +296,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           r.fee,
         ),
       );
+      if (!r.code) return; // no CRM class yet: shown as "not open yet", nothing to fetch
       fetch("/api/site/class/" + encodeURIComponent(r.code))
         .then((x) => (x.ok ? x.json() : null))
         .then((c) => {
@@ -414,6 +423,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   };
 
   const submit = async () => {
+    if (kind === "order" && !pickedClass)
+      return show({ kind: "text", ok: false, text: t(lang, "notOpen") });
     if (siteKey && !token)
       return show({ kind: "text", ok: false, text: t(lang, "captcha") });
     btn.disabled = true;

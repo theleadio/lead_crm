@@ -26,6 +26,7 @@ invalid: "Please check this field.",
 available: "Seats available",
 few_seats: "Few seats left",
 classFull: "Full",
+notOpen: "Not open yet",
 price: "Fee",
 dates: "Dates",
 choose: "Please choose an option.",
@@ -74,6 +75,7 @@ invalid: "请检查此栏位。",
 available: "尚有名额",
 few_seats: "名额不多",
 classFull: "已满",
+notOpen: "尚未开放",
 price: "费用",
 dates: "日期",
 choose: "请选择一个选项。",
@@ -216,7 +218,8 @@ if (typeof o.askCompany !== "boolean")
 return null;
 const many = Array.isArray(o.classCodes) && o.classCodes.length > 0;
 const codes = many ? o.classCodes : [o.classCode];
-if (codes.length > 12 || !codes.every((c) => isStr(c, 60)))
+const okCode = (c) => (many ? typeof c === "string" && c.length <= 60 : isStr(c, 60));
+if (codes.length > 12 || !codes.every(okCode))
 return null;
 const labels = Array.isArray(o.labels) ? o.labels.filter((x) => isStr(x, 200)).slice(0, 12) : [];
 return {
@@ -423,21 +426,23 @@ pickedClass = (_f = open === null || open === void 0 ? void 0 : open.value) !== 
 })
 .catch(() => { });
 };
-let pickedClass = (_b = s.classCodes[0]) !== null && _b !== void 0 ? _b : "";
+let pickedClass = (_b = s.classCodes.find((c) => c)) !== null && _b !== void 0 ? _b : "";
 let couponGet = () => "";
 if (kind === "order" && !table && s.classCodes.length > 1) {
 const group = el("fieldset", { className: "lead-intakes" }, el("legend", {}, t(lang, "intake")));
-s.classCodes.forEach((code, i) => {
+s.classCodes.forEach((code) => {
 const radio = el("input", {
 type: "radio",
 name: "classCode",
 value: code,
-checked: i === 0,
+checked: !!code && code === pickedClass,
+disabled: !code,
 });
 radio.addEventListener("change", () => (pickedClass = code));
-const info = el("span", { className: "lead-class" }, code);
+const info = el("span", { className: "lead-class" }, code || t(lang, "notOpen"));
 const label = el("label", {}, radio, info);
 group.append(label);
+if (code)
 classInfo(code, info, label);
 });
 const err = el("div", { role: "alert" });
@@ -448,7 +453,10 @@ form.append(group, err);
 else if (kind === "order" && !table) {
 const info = el("div", { className: "lead-class" });
 form.append(info);
+if (s.classCode)
 classInfo(s.classCode, info);
+else
+info.textContent = t(lang, "notOpen");
 }
 const readers = {};
 const custom = (f) => {
@@ -521,8 +529,14 @@ return ({
 code,
 name: (_b = (_a = s.labels) === null || _a === void 0 ? void 0 : _a[i]) !== null && _b !== void 0 ? _b : code,
 price: null,
-radio: el("input", { type: "radio", name: "classCode", value: code, checked: i === 0 }),
-fee: el("span", { className: "lead-fee" }, ""),
+radio: el("input", {
+type: "radio",
+name: "classCode",
+value: code,
+checked: !!code && code === pickedClass,
+disabled: !code,
+}),
+fee: el("span", { className: "lead-fee" }, code ? "" : t(lang, "notOpen")),
 });
 });
 const sum = el("div", { className: "lead-sum" });
@@ -551,6 +565,8 @@ pickedClass = r.code;
 renderSum();
 });
 box.append(el("label", { className: "lead-tr" }, el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)), el("span", { className: "lead-tq" }, "1"), r.fee));
+if (!r.code)
+return;
 fetch("/api/site/class/" + encodeURIComponent(r.code))
 .then((x) => (x.ok ? x.json() : null))
 .then((c) => {
@@ -661,6 +677,8 @@ e.textContent = o.kind === "text" ? ((_b = (_a = o.fields) === null || _a === vo
 };
 const submit = async () => {
 var _a;
+if (kind === "order" && !pickedClass)
+return show({ kind: "text", ok: false, text: t(lang, "notOpen") });
 if (siteKey && !token)
 return show({ kind: "text", ok: false, text: t(lang, "captcha") });
 btn.disabled = true;

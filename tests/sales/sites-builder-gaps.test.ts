@@ -222,7 +222,7 @@ test("order settings: classCodes, effective codes, old settings unchanged", () =
   );
 });
 
-test("runtime reads intakes and extra questions; a blank intake or a bad question is refused or dropped", () => {
+test("runtime reads intakes and extra questions; a bad question is dropped, an intake with no class yet is kept, an empty list is refused", () => {
   const multi = parseSettings(
     JSON.stringify({
       classCode: "",
@@ -238,12 +238,14 @@ test("runtime reads intakes and extra questions; a blank intake or a bad questio
     multi.custom.map((c) => c.key),
     ["funding"],
   );
-  assert.equal(
+  // An intake with no CRM class yet is kept (shown as "not open yet"); it no
+  // longer hides the intakes that do have one.
+  assert.deepEqual(
     parseSettings(
       '{"classCode":"","classCodes":["A",""],"askCompany":false}',
       "order",
-    ),
-    null,
+    )?.classCodes,
+    ["A", ""],
   );
   assert.equal(
     parseSettings(
