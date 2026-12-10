@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       fbp: req.cookies.get("_fbp")?.value,
       userAgent: req.headers.get("user-agent") ?? undefined,
     },
-    { clientIp: clientIp(req.headers), returnOrigin: returnOrigin(req.headers.get("origin"), req.headers.get("referer")) },
+    { clientIp: clientIp(req.headers), returnOrigin: returnOrigin(req.headers.get("origin"), req.headers.get("referer"), process.env) },
   );
   switch (r.kind) {
     case "redirect":
