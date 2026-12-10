@@ -1,20 +1,19 @@
 # The sales background jobs (from lead_sales): lms, meta, automations, capi,
 # email, social. They are the same jobs lead_sales runs today.
 #
-# SWITCHED OFF ON PURPOSE. lead_sales' own `schedule` workflow still runs these
-# every 5 minutes against the same database. Running both would send every
-# email and notice twice. At the cutover: turn the lead_sales schedule off,
-# then uncomment the `schedule:` lines below in the same change.
+# SWITCHED ON at the cutover (9 Dec 2026). lead_sales' own `schedule` workflow
+# must be OFF first: running both would send every email and notice twice.
+# Only one of the two repos may have its schedule on at any time. To roll
+# back, comment the `schedule:` lines out here and turn lead_sales' back on.
 #
-# Until then this can be started by hand (Actions > sales-jobs > Run workflow)
-# to try a job, with the same secrets. Each job is skipped, not failed, when
-# its secrets are not set on THIS repo.
+# Can also be started by hand (Actions > sales-jobs > Run workflow). Each job
+# is skipped, not failed, when its secrets are not set on THIS repo.
 #
 name: sales-jobs
 
 on:
-  # schedule:
-  #   - cron: "*/5 * * * *"
+  schedule:
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:

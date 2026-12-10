@@ -5,10 +5,10 @@ and the same settings as lead_sales.
 
 - Background jobs (`lms-run`, `meta-run`, `automations-run`, `capi-run`,
   `email-run`, `social-run`): run by `.github/workflows/sales-jobs.yml`.
-  **That workflow has its schedule switched off.** lead_sales' own
-  `schedule` workflow still runs the same jobs against the same database, and
-  running both would send every email and notice twice. At the cutover: turn
-  lead_sales' schedule off, then uncomment the `schedule:` lines here.
+  **That workflow's schedule is on after the cutover.** lead_sales' own
+  `schedule` workflow must stay off: running both would send every email and
+  notice twice. Roll back by commenting the `schedule:` lines out here and
+  turning lead_sales' schedule back on.
 - `migrate.ts`: applies `db/migrations/*.sql` to the `sales` schema only.
 - `build-runtime.ts`: rebuilds `public/site/runtime.js` and `runtime.css`.
 - `seed-site-templates.ts`, `consent-import.ts`, `lms-backfill.ts`,
