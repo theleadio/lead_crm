@@ -2,7 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import type { Role } from "../auth/roles.ts";
 import { db, withTransaction } from "../sql.ts";
 import { guard } from "./admin.ts";
-import { isPublicHost, isSiteApiHost, PUBLIC_HOST } from "./host.ts";
+import { isPublicHost, isSiteApiHost, isWebsiteHost, PUBLIC_HOST } from "./host.ts";
 import { formNameFor, leadFormSettingsSchema, normalizePath, pageSlug } from "./model.ts";
 import { components } from "./publish.ts";
 
@@ -24,6 +24,16 @@ export const resetViewWarnings = () => warned.clear();
 export const clientIp = (h: Headers): string | null =>
   h.get("x-nf-client-connection-ip")?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
 
+// Where the visitor came from, for the Stripe return URL: the website host when
+// the request came through its proxy, otherwise the public host.
+export function returnOrigin(origin: string | null, referer: string | null): string {
+  try {
+    const from = new URL(origin || referer || "");
+    if (from.protocol === "https:" && isWebsiteHost(from.host)) return from.origin;
+  } catch {}
+  return `https://${PUBLIC_HOST}`;
+}
+
 export const viewsEnabled = () => (process.env.PAGE_VIEW_SALT ?? "").length >= 16;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,7 +49,7 @@ export function fromPublicOrigin(
 ): boolean {
   try {
     const from = new URL(origin || referer || "");
-    return (env ? isSiteApiHost(from.host, env) : isPublicHost(from.host)) && (from.protocol === "https:" || from.hostname === "site.localhost");
+    return (isWebsiteHost(from.host) || (env ? isSiteApiHost(from.host, env) : isPublicHost(from.host))) && (from.protocol === "https:" || from.hostname === "site.localhost");
   } catch {
     return false;
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  FIRST, LAST, buildPayload, checkoutSuccess, cookieValue, cookiesToWrite, failure, formSuccess, parseSettings, t,
+  FIRST, LAST, buildPayload, checkoutSuccess, cookieValue, cookiesToWrite, failure, formSuccess, parseSettings, seatsFor, t,
 } from "../../lib/sales/sites/runtime-core.ts";
 import { COPY } from "../../lib/sales/sites/runtime-copy.ts";
 
@@ -162,4 +162,50 @@ test("order block: an intake with no CRM class does not hide the others", () => 
     parseSettings(JSON.stringify({ askCompany: false, classCode: "", classCodes: ["x".repeat(61)] }), "order"),
     null,
   );
+});
+
+const TWO = JSON.stringify({
+  askCompany: false,
+  classCode: "",
+  classCodes: ["solo-2026-12-30-en", "pair-2026-12-30-en"],
+  seats: [1, 2],
+});
+const pairIds = { pageId: "p", formId: "f", idempotencyKey: "k-12345678", landingUrl: "https://ai.thelead.io/x", referrer: "" };
+const buyer = { fullName: "A", email: "a@x.test", phone: "+60123456789" };
+const pal = { fullName: "B", email: "b@x.test", phone: "+60187654321" };
+
+test("two-person ticket: seats are read per intake and only a 2 sends the second participant", () => {
+  const s = parseSettings(TWO, "order");
+  assert.ok(s);
+  assert.equal(seatsFor(s, "solo-2026-12-30-en"), 1);
+  assert.equal(seatsFor(s, "pair-2026-12-30-en"), 2);
+  const solo = buildPayload(s, pairIds, buyer, false, undefined, { classCode: "solo-2026-12-30-en", companion: pal });
+  assert.equal("companion" in solo, false);
+  const pair = buildPayload(s, pairIds, buyer, false, undefined, { classCode: "pair-2026-12-30-en", companion: pal });
+  assert.deepEqual(pair.companion, pal);
+});
+
+test("seats that do not line up with the intakes are ignored", () => {
+  const bad = JSON.stringify({ askCompany: false, classCode: "", classCodes: ["a", "b"], seats: [2] });
+  assert.equal(parseSettings(bad, "order")?.seats, undefined);
+  const junk = JSON.stringify({ askCompany: false, classCode: "", classCodes: ["a", "b"], seats: [3, 1] });
+  assert.equal(parseSettings(junk, "order")?.seats, undefined);
+});
+
+test("embedded card form: only a well-formed client secret and publishable key are followed", () => {
+  const ok = checkoutSuccess("en", { embedded: { clientSecret: "cs_test_abc_secret_def", publishableKey: "pk_test_abc123", uiMode: "embedded_page" } });
+  assert.equal(ok.kind, "embed");
+  for (const embedded of [
+    { clientSecret: "cs_test_abc", publishableKey: "sk_test_abc", uiMode: "embedded_page" },
+    { clientSecret: "nope", publishableKey: "pk_test_abc", uiMode: "embedded_page" },
+    { clientSecret: "cs_test_abc", publishableKey: "pk_test_abc", uiMode: "evil" },
+  ])
+    assert.notEqual(checkoutSuccess("en", { embedded }).kind, "embed");
+  assert.deepEqual(checkoutSuccess("en", { redirect: "https://checkout.stripe.com/x" }), { kind: "go", url: "https://checkout.stripe.com/x" });
+});
+
+test("runtime copy has the new strings in both languages", () => {
+  for (const k of ["companionTitle", "companionName", "companionEmail", "companionPhone", "cardLoading", "cardFailed"]) {
+    assert.ok(COPY.en[k] && COPY.zh[k], k);
+  }
 });

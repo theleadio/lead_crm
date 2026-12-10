@@ -101,6 +101,8 @@ export type FormSettings = {
   // Order blocks only: "table" shows the intakes as a ticket table with an order summary.
   table?: boolean;
   coupon?: boolean;
+  // Order blocks only: people each intake covers (1 or 2), same order as classCodes.
+  seats?: number[];
   // Order blocks only: one display name per class, in the same order as classCodes.
   labels?: string[];
   ticketLabel?: string;
@@ -143,6 +145,7 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
     // ("not open yet"); it must not hide the intakes that do. A single code must be real.
     const okCode = (c: unknown) => (many ? typeof c === "string" && c.length <= 60 : isStr(c, 60));
     if (codes.length > 12 || !codes.every(okCode)) return null;
+    const seats = Array.isArray(o.seats) && o.seats.length === codes.length && o.seats.every((x) => x === 1 || x === 2) ? (o.seats as number[]) : undefined;
     const labels = Array.isArray(o.labels) ? o.labels.filter((x): x is string => isStr(x, 200)).slice(0, 12) : [];
     return {
       fields: o.askCompany ? ["company"] : [],
@@ -154,6 +157,7 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
       ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
       ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
       ...(o.coupon === true ? { coupon: true } : {}),
+      ...(seats?.includes(2) ? { seats } : {}),
       custom,
     };
   }
@@ -163,7 +167,14 @@ export function parseSettings(raw: string | null | undefined, kind: "form" | "or
 
 // ---- request / response ----
 export type Values = Record<string, string>;
-export type Extra = { answers?: Record<string, string | string[]>; classCode?: string; couponCode?: string };
+export type Companion = { fullName: string; email: string; phone: string };
+export type Extra = { answers?: Record<string, string | string[]>; classCode?: string; couponCode?: string; companion?: Companion };
+
+// People the picked intake covers: 2 for a two-person ticket, otherwise 1.
+export function seatsFor(s: Pick<FormSettings, "classCodes" | "seats">, classCode: string): number {
+  const i = s.classCodes.indexOf(classCode);
+  return i >= 0 && s.seats?.[i] === 2 ? 2 : 1;
+}
 export function buildPayload(
   s: FormSettings,
   ids: { pageId: string; formId: string; idempotencyKey: string; landingUrl: string; referrer: string },
@@ -191,12 +202,23 @@ export function buildPayload(
   }
   if (extra.classCode && s.classCodes.length > 1 && s.classCodes.includes(extra.classCode)) p.classCode = extra.classCode;
   if (extra.couponCode && s.coupon) p.couponCode = extra.couponCode.slice(0, 40);
+  // A two-person ticket sends the second participant; the server checks it again.
+  const picked = p.classCode ? String(p.classCode) : s.classCodes[0];
+  if (extra.companion && seatsFor(s, picked) === 2) {
+    p.companion = {
+      fullName: extra.companion.fullName.slice(0, 200),
+      email: extra.companion.email.slice(0, 320),
+      phone: extra.companion.phone.slice(0, 50),
+    };
+  }
   return p;
 }
 
 export type Outcome =
   | { kind: "text"; text: string; ok: boolean; fields?: Record<string, string>; whatsapp?: string }
-  | { kind: "go"; url: string };
+  | { kind: "go"; url: string }
+  // The card form inside the page (Stripe embedded Checkout).
+  | { kind: "embed"; clientSecret: string; publishableKey: string; uiMode: "embedded_page" | "embedded" };
 
 const STRIPE = "https://checkout.stripe.com/";
 const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact", "coupon_invalid"];
@@ -215,6 +237,13 @@ export function formSuccess(lang: Lang, body: unknown): Outcome {
 // 200 from /api/site/checkout: only a Stripe Checkout URL is followed.
 export function checkoutSuccess(lang: Lang, body: unknown): Outcome {
   const b = obj(body);
+  const e = obj(b.embedded);
+  if (
+    typeof e.clientSecret === "string" && /^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
+    typeof e.publishableKey === "string" && /^pk_(test|live)_[A-Za-z0-9]+$/.test(e.publishableKey) &&
+    (e.uiMode === "embedded_page" || e.uiMode === "embedded")
+  )
+    return { kind: "embed", clientSecret: e.clientSecret, publishableKey: e.publishableKey, uiMode: e.uiMode };
   if (typeof b.redirect === "string" && b.redirect.startsWith(STRIPE)) return { kind: "go", url: b.redirect };
   if (typeof b.result === "string" && RESULTS.includes(b.result)) {
     return { kind: "text", ok: b.result === "already_enrolled" || b.result === "hrdc_contact", text: t(lang, b.result) };

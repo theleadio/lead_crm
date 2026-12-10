@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { submitForm } from "@/lib/sales/sites/forms";
 import { readCapped } from "@/lib/sales/sites/public-request";
-import { isPublicHost } from "@/lib/sales/sites/host";
+import { isSiteApiHost } from "@/lib/sales/sites/host";
 import { clientIp, fromPublicOrigin } from "@/lib/sales/sites/stats";
 
 export const dynamic = "force-dynamic";
@@ -11,8 +11,8 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max
 // A LEAD form submission from the public runtime. POST JSON; the form's
 // settings are read from the published page, not from the body.
 export async function POST(req: NextRequest) {
-  if (!isPublicHost(req.headers.get("host") ?? "")) return new Response("Not found", { status: 404 });
-  if (!fromPublicOrigin(req.headers.get("origin"), req.headers.get("referer"))) return new Response("Forbidden", { status: 403 });
+  if (!isSiteApiHost(req.headers.get("host") ?? "", process.env)) return new Response("Not found", { status: 404 });
+  if (!fromPublicOrigin(req.headers.get("origin"), req.headers.get("referer"), process.env)) return new Response("Forbidden", { status: 403 });
   let b: Record<string, unknown> = {};
   try {
     const text = await readCapped(req, 16 * 1024);

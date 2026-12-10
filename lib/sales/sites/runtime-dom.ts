@@ -15,6 +15,7 @@ import {
   langOf,
   parseSettings,
   popupShouldOpen,
+  seatsFor,
   t,
 } from "./runtime-core.ts";
 import type { FormSettings, Outcome } from "./runtime-core.ts";
@@ -78,6 +79,36 @@ const loadTurnstile = () =>
     });
     document.head.append(s);
   }));
+
+const loadScript = (src: string) =>
+  new Promise<void>((ok, bad) => {
+    document.head.append(el("script", { src, async: true, onload: () => ok(), onerror: () => bad(new Error("script")) }));
+  });
+
+// Stripe's own card form, inside the page. Everything on it is Stripe's; this
+// only loads Stripe.js and hands it the session's client secret.
+type StripeJs = {
+  createEmbeddedCheckoutPage?: (o: { fetchClientSecret: () => Promise<string> }) => Promise<{ mount: (n: HTMLElement) => void }>;
+  initEmbeddedCheckout?: (o: { fetchClientSecret: () => Promise<string> }) => Promise<{ mount: (n: HTMLElement) => void }>;
+};
+async function mountCard(host: HTMLElement, lang: ReturnType<typeof langOf>, o: Extract<Outcome, { kind: "embed" }>) {
+  const holder = el("div", { className: "lead-card" }, el("div", { role: "status" }, t(lang, "cardLoading")));
+  host.replaceChildren(holder);
+  try {
+    const embedded = o.uiMode === "embedded_page";
+    await loadScript(embedded ? "https://js.stripe.com/endive/stripe.js" : "https://js.stripe.com/v3");
+    const make = (window as unknown as { Stripe?: (k: string) => StripeJs }).Stripe;
+    if (!make) throw new Error("no stripe");
+    const stripe = make(o.publishableKey);
+    const create = embedded ? stripe.createEmbeddedCheckoutPage : stripe.initEmbeddedCheckout;
+    if (!create) throw new Error("no embedded checkout");
+    const checkout = await create.call(stripe, { fetchClientSecret: async () => o.clientSecret });
+    holder.replaceChildren();
+    checkout.mount(holder);
+  } catch {
+    holder.replaceChildren(el("div", { role: "alert" }, t(lang, "cardFailed")));
+  }
+}
 
 function mountForm(host: HTMLElement, kind: "form" | "order") {
   const s: FormSettings | null = parseSettings(host.dataset.settings, kind);
@@ -368,6 +399,33 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     renderSum();
   }
 
+  // Two-person tickets: the second participant's details, asked before payment.
+  if (kind === "order" && s.seats?.includes(2)) {
+    const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, t(lang, "companionTitle")));
+    const keys: [string, string, string][] = [
+      ["companionFullName", "text", "companionName"],
+      ["companionEmail", "email", "companionEmail"],
+      ["companionPhone", "tel", "companionPhone"],
+    ];
+    for (const [name, type, copy] of keys) {
+      const input = el("input", { type });
+      input.name = name;
+      inputs[name] = input;
+      const err = el("div", { role: "alert" });
+      err.style.color = "#b42318";
+      errs[name] = err;
+      box.append(el("label", {}, t(lang, copy), input), err);
+    }
+    const refreshCompanion = () => {
+      const two = seatsFor(s, pickedClass) === 2;
+      box.hidden = !two;
+      for (const [name] of keys) inputs[name].required = two;
+    };
+    form.append(box);
+    refreshCompanion();
+    form.addEventListener("change", refreshCompanion);
+  }
+
   const consent = el("input", { type: "checkbox", checked: false });
   const consentErr = el("div", { role: "alert" });
   errs.consentMarketing = consentErr;
@@ -401,6 +459,10 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   form.append(btn, status);
 
   const show = (o: Outcome) => {
+    if (o.kind === "embed") {
+      void mountCard(host, lang, o);
+      return;
+    }
     if (o.kind === "go") {
       location.assign(o.url);
       return;
@@ -445,7 +507,12 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       v,
       consent.checked,
       token || undefined,
-      { answers, classCode: pickedClass, couponCode: couponGet() },
+      {
+        answers,
+        classCode: pickedClass,
+        couponCode: couponGet(),
+        companion: { fullName: v.companionFullName ?? "", email: v.companionEmail ?? "", phone: v.companionPhone ?? "" },
+      },
     );
     let out: Outcome;
     try {
@@ -470,6 +537,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     // A form that was accepted stays disabled; a failure can be retried (same key replays).
     if (!(
       out.kind === "go" ||
+      out.kind === "embed" ||
       (out.kind === "text" && out.ok && kind === "form")
     ))
       btn.disabled = false;

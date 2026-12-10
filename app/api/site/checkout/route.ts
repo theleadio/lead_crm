@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { submitOrder } from "@/lib/sales/sites/checkout";
 import { isSiteApiHost } from "@/lib/sales/sites/host";
 import { readCapped } from "@/lib/sales/sites/public-request";
-import { clientIp, fromPublicOrigin } from "@/lib/sales/sites/stats";
+import { clientIp, fromPublicOrigin, returnOrigin } from "@/lib/sales/sites/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
       companyName: str(b.companyName, 200),
       classCode: str(b.classCode, 60),
       answers: b.answers,
+      companion: b.companion,
       consentMarketing: b.consentMarketing === true,
       idempotencyKey: b.idempotencyKey.slice(0, 100),
       captchaToken: str(b.captchaToken, 4000),
@@ -44,11 +45,13 @@ export async function POST(req: NextRequest) {
       fbp: req.cookies.get("_fbp")?.value,
       userAgent: req.headers.get("user-agent") ?? undefined,
     },
-    { clientIp: clientIp(req.headers) },
+    { clientIp: clientIp(req.headers), returnOrigin: returnOrigin(req.headers.get("origin"), req.headers.get("referer")) },
   );
   switch (r.kind) {
     case "redirect":
       return Response.json({ redirect: r.url });
+    case "embedded":
+      return Response.json({ embedded: { clientSecret: r.clientSecret, publishableKey: r.publishableKey, uiMode: r.uiMode } });
     case "full":
     case "closed":
     case "already_enrolled":

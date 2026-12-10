@@ -382,3 +382,53 @@ it("events it doesn't handle are acknowledged and ignored", async () => {
   };
   assert.equal((await processStripeEvent(event, deps())).kind, "ignored");
 });
+
+// ---- Two-person ticket: one payment confirms both held seats ---------------
+
+async function twoSeats() {
+  const { classId, enrolmentId } = await reservedEnrolment(10);
+  const { person_id: buyerId } = await enrolmentRow(enrolmentId);
+  const companionId = await enrol(classId, "reserved", { pricePaid: "0" });
+  await db()`UPDATE enrolment SET booker_person_id = ${buyerId} WHERE id = ${companionId}`;
+  return { classId, enrolmentId, companionId };
+}
+const withCompanion = (enrolmentId: string, companionId: string) =>
+  paidSession(enrolmentId, {
+    metadata: { enrolment_id: enrolmentId, class_id: "c", deal_id: "d", companion_enrolment_id: companionId },
+  });
+
+it("a two-person payment confirms the second person's held seat too", async () => {
+  await newUser("super_admin");
+  const { enrolmentId, companionId } = await twoSeats();
+  const r = await processStripeEvent(withCompanion(enrolmentId, companionId), deps("card"));
+  assert.equal(r.kind, "recorded");
+  assert.equal((await enrolmentRow(enrolmentId)).status, "confirmed");
+  assert.equal((await enrolmentRow(companionId)).status, "confirmed");
+  // one payment, on the buyer; the second seat carries no money of its own
+  assert.equal((await paymentsOf(enrolmentId)).length, 1);
+  assert.equal((await paymentsOf(companionId)).length, 0);
+  assert.deepEqual(await eventTypes(companionId), ["EnrolmentConfirmed"]);
+});
+
+it("a two-person payment whose second hold is gone still confirms the buyer and tells Ops", async () => {
+  await newUser("super_admin");
+  const { enrolmentId, companionId } = await twoSeats();
+  await db()`UPDATE enrolment SET status = 'cancelled' WHERE id = ${companionId}`;
+  const event = withCompanion(enrolmentId, companionId);
+  const r = await processStripeEvent(event, deps("card"));
+  assert.equal(r.kind, "recorded");
+  assert.equal((await enrolmentRow(enrolmentId)).status, "confirmed");
+  assert.equal((await enrolmentRow(companionId)).status, "cancelled");
+  const tasks = await db()`SELECT title FROM task WHERE source_key = ${`stripe:${event.data.object.id}:companion`}`;
+  assert.equal(tasks.length, 1);
+});
+
+it("a companion id that belongs to someone else's booking is not confirmed", async () => {
+  await newUser("super_admin");
+  const { enrolmentId } = await twoSeats();
+  const { classId } = await reservedEnrolment(10);
+  const stranger = await enrol(classId, "reserved");
+  const r = await processStripeEvent(withCompanion(enrolmentId, stranger), deps("card"));
+  assert.equal(r.kind, "recorded");
+  assert.equal((await enrolmentRow(stranger)).status, "reserved");
+});

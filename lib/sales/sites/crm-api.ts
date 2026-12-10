@@ -36,6 +36,10 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   locale?: "en" | "zh" | null;
   returnUrl?: string | null;
   couponCode?: string | null;
+  // Ask for the card form inside the page (the CRM may still answer with a URL).
+  embedded?: boolean | null;
+  // Second participant of a two-person ticket: their seat is held with the buyer's.
+  companion?: { fullName: string; email: string; phone: string } | null;
 };
 
 type Ctx = { clientIp: string | null };
@@ -48,9 +52,11 @@ type Common =
 export type CrmLeadResult = { kind: "ok"; personId: string; dealId: string | null } | Common;
 export type CrmRegisterResult =
   | { kind: "checkout"; url: string }
+  | { kind: "embedded"; clientSecret: string; publishableKey: string; uiMode: "embedded_page" | "embedded" }
   | { kind: "full" }
   | { kind: "closed" }
   | { kind: "already_enrolled" }
+  | { kind: "companion_unavailable" }
   | { kind: "hrdc_contact" }
   | { kind: "coupon_invalid" }
   | Common;
@@ -62,7 +68,7 @@ export function setCrmFetch(f: typeof fetch) {
   crmFetch = f;
 }
 
-type Raw = { status: number; body: { error?: { code?: string; fields?: Record<string, string> }; personId?: unknown; dealId?: unknown; next?: unknown; checkoutUrl?: unknown } | null } | null;
+type Raw = { status: number; body: { error?: { code?: string; fields?: Record<string, string> }; personId?: unknown; dealId?: unknown; next?: unknown; checkoutUrl?: unknown; clientSecret?: unknown; publishableKey?: unknown; uiMode?: unknown } | null } | null;
 
 async function post(path: string, input: unknown, ctx: Ctx): Promise<Raw> {
   const base = process.env.CRM_BASE_URL;
@@ -123,6 +129,14 @@ export async function crmRegister(input: CrmRegisterInput, ctx: Ctx): Promise<Cr
     console.error("crm: unexpected checkout url");
     return { kind: "error" };
   }
+  if (
+    r?.status === 201 &&
+    r.body?.next === "embedded" &&
+    typeof r.body.clientSecret === "string" &&
+    typeof r.body.publishableKey === "string" &&
+    (r.body.uiMode === "embedded_page" || r.body.uiMode === "embedded")
+  )
+    return { kind: "embedded", clientSecret: r.body.clientSecret, publishableKey: r.body.publishableKey, uiMode: r.body.uiMode };
   // HRDC claimed: the CRM contacts the company, no checkout URL.
   if (r?.status === 201 && r.body?.next === "hrdc_contact") return { kind: "hrdc_contact" };
   // 409 from register(): handlers.ts handleRegister finish() switch.
@@ -131,6 +145,7 @@ export async function crmRegister(input: CrmRegisterInput, ctx: Ctx): Promise<Cr
     if (code === "no_seats") return { kind: "full" };
     if (code === "class_unavailable") return { kind: "closed" };
     if (code === "already_enrolled") return { kind: "already_enrolled" };
+    if (code === "companion_unavailable") return { kind: "companion_unavailable" };
   }
   if (r?.status === 422 && r.body?.error?.code === "coupon_invalid") return { kind: "coupon_invalid" };
   return failure(path, r);

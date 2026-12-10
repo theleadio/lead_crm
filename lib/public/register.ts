@@ -3,12 +3,15 @@ import {
   MIN_EXPIRY_MS,
   appBase,
   checkoutConfigured,
+  embeddedMode,
+  publishableKey,
   senFromMyr,
   type CheckoutPort,
+  type EmbeddedMode,
 } from "../payments/checkout.ts";
 import { findPromotion, type Promo } from "../payments/promo.ts";
 import { db, withTransaction } from "../sql.ts";
-import type { RegisterInput } from "../validation/public.ts";
+import { leadSchema, type RegisterInput } from "../validation/public.ts";
 import { captureLead, type LeadContext } from "./leads.ts";
 
 // Spec §8.3 steps 2-4 (step 1 is §8.2's, run by the shared intake flow).
@@ -21,10 +24,23 @@ import { captureLead, type LeadContext } from "./leads.ts";
 
 export type RegisterResult =
   | { kind: "checkout"; personId: string; dealId: string; checkoutUrl: string }
+  // The card form in the visitor's page: the session's client secret instead of
+  // a payment URL. Only when the caller asked and a publishable key is set.
+  | {
+      kind: "embedded";
+      personId: string;
+      dealId: string;
+      clientSecret: string;
+      publishableKey: string;
+      uiMode: EmbeddedMode;
+    }
   | { kind: "hrdc"; personId: string; dealId: string }
   | { kind: "class_unavailable" }
   | { kind: "no_seats" }
   | { kind: "already_enrolled" }
+  // The second participant of a two-person ticket is already in this class (or
+  // is the buyer). Nothing is held and nothing is charged.
+  | { kind: "companion_unavailable" }
   | { kind: "not_configured" }
   | { kind: "coupon_invalid" }
   | { kind: "provider_failed" };
@@ -54,6 +70,7 @@ export type RegisterDeps = {
 // Origin or forwarded header could be spoofed, and a payer would land on
 // someone else's site. The locale picks the path, which is the only thing the
 // body's `locale` is for.
+const OWN_RETURN_PREFIXES = ["https://ai.thelead.io/", "https://thelead.io/", "https://www.thelead.io/"];
 export function returnUrls(
   env: RegisterDeps["env"],
   locale: "en" | "zh",
@@ -63,7 +80,7 @@ export function returnUrls(
   const base = appBase(env);
   if (!base) return null;
   // A lead_sales page brings its own thank-you address; only ours is believed.
-  if (returnUrl?.startsWith("https://ai.thelead.io/"))
+  if (returnUrl && OWN_RETURN_PREFIXES.some((x) => returnUrl.startsWith(x)))
     return {
       successUrl: `${returnUrl}${returnUrl.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: returnUrl,
@@ -143,8 +160,28 @@ export async function register(
   // Step 5: the seat. One transaction under the class row lock, as every
   // other seat claim is (§7 Transactions); the database's trigger is the
   // authority and raises `no_seats` on an oversell (§12.1).
-  const held = await holdSeat(lead, cls);
+  // A two-person ticket: the second participant becomes a person now, so the
+  // seat for them is held with the buyer's and both die together if unpaid.
+  let companionPersonId: string | null = null;
+  if (input.companion) {
+    const c = (await captureLead(
+      leadSchema.parse({
+        fullName: input.companion.fullName,
+        email: input.companion.email,
+        phone: input.companion.phone,
+        createDeal: false,
+        preferredLanguage: input.preferredLanguage,
+      }),
+      ctx,
+    )) as { personId: string };
+    if (c.personId === lead.personId) return { kind: "companion_unavailable" };
+    companionPersonId = c.personId;
+  }
+
+  const held = await holdSeat(lead, cls, companionPersonId);
+  if (held.kind === "companion_enrolled") return { kind: "companion_unavailable" };
   if (held.kind !== "ok") return held;
+  const embeddedKey = input.embedded ? publishableKey(deps.env) : null;
 
   const session = await deps.checkout({
     dealId: lead.dealId,
@@ -153,7 +190,9 @@ export async function register(
     amountMyr,
     productName: `${courseName(cls)} (${cls.code})`,
     expiresAt: held.expiresAt,
+    ...(held.companionEnrolmentId ? { companionEnrolmentId: held.companionEnrolmentId } : {}),
     ...(promotionCodeId ? { promotionCodeId } : {}),
+    ...(embeddedKey ? { embedded: embeddedMode(deps.env) } : {}),
     ...urls,
   });
   if (session.kind === "not_configured") return { kind: "not_configured" };
@@ -173,6 +212,19 @@ export async function register(
         checkout_sent_at = now()
     WHERE id = ${lead.dealId}`;
 
+  // An embedded session has no URL, only the secret for the card form.
+  if (session.url === null) {
+    if (!session.clientSecret || !embeddedKey) return { kind: "provider_failed" };
+    return {
+      kind: "embedded",
+      personId: lead.personId,
+      dealId: lead.dealId,
+      clientSecret: session.clientSecret,
+      publishableKey: embeddedKey,
+      uiMode: embeddedMode(deps.env),
+    };
+  }
+
   return {
     kind: "checkout",
     personId: lead.personId,
@@ -191,13 +243,15 @@ function courseName(cls: ClassRow): string {
 }
 
 type HeldSeat =
-  | { kind: "ok"; enrolmentId: string; expiresAt: Date }
+  | { kind: "ok"; enrolmentId: string; expiresAt: Date; companionEnrolmentId?: string }
   | { kind: "no_seats" }
-  | { kind: "already_enrolled" };
+  | { kind: "already_enrolled" }
+  | { kind: "companion_enrolled" };
 
 async function holdSeat(
   lead: { personId: string; dealId: string },
   cls: ClassRow,
+  companionPersonId: string | null = null,
 ): Promise<HeldSeat> {
   const classId = cls.id as string;
   const price = cls.price_myr as string;
@@ -205,6 +259,65 @@ async function holdSeat(
     return await withTransaction(async (): Promise<HeldSeat> => {
       const sql = db();
       await sql`SELECT id FROM class WHERE id = ${classId} FOR UPDATE`;
+
+      // The second seat of a two-person ticket, held beside the buyer's. One
+      // price covers both, so this row carries no price. It is booked by the
+      // buyer, holds the same moment, and is confirmed by the payment webhook
+      // together with the buyer's (metadata.companion_enrolment_id).
+      const holdCompanion = async (
+        expiresAt: Date,
+      ): Promise<{ id: string } | "companion_enrolled" | "no_seats" | null> => {
+        if (!companionPersonId) return null;
+        const [theirs] = await sql`
+          SELECT id, status, booker_person_id FROM enrolment
+          WHERE person_id = ${companionPersonId} AND class_id = ${classId}
+            AND status NOT IN ('cancelled', 'refunded', 'transferred')`;
+        if (theirs) {
+          // Our own earlier hold (the buyer came back to pay): keep it, and
+          // move it to the same moment as the buyer's.
+          if (theirs.status === "reserved" && theirs.booker_person_id === lead.personId) {
+            await sql`UPDATE enrolment SET seat_reserved_until = ${expiresAt} WHERE id = ${theirs.id}`;
+            return { id: theirs.id as string };
+          }
+          return "companion_enrolled";
+        }
+        if (
+          !SEAT_GUARD_EXEMPT.includes(cls.status as string) &&
+          (await seatsTaken(classId)) >= (cls.capacity as number)
+        )
+          return "no_seats";
+        const [made] = await sql`
+          INSERT INTO enrolment (person_id, class_id, deal_id, booker_person_id,
+                                 status, payer_type, price_paid_myr,
+                                 seat_reserved_until)
+          VALUES (${companionPersonId}, ${classId}, ${lead.dealId}, ${lead.personId},
+                  'reserved', 'self', 0, ${expiresAt})
+          RETURNING id`;
+        await sql`
+          INSERT INTO event_outbox (type, aggregate_type, aggregate_id, payload)
+          VALUES ('EnrolmentCreated', 'enrolment', ${made.id},
+                  ${sql.json({
+                    enrolmentId: made.id as string,
+                    personId: companionPersonId,
+                    classId,
+                    status: "reserved",
+                  })})`;
+        await writeAudit({
+          userId: null,
+          action: "create",
+          entity: "enrolment",
+          entityId: made.id as string,
+          before: null,
+          after: { source: "public_register", status: "reserved", booked_by: lead.personId },
+        });
+        return { id: made.id as string };
+      };
+      const finish = async (enrolmentId: string, expiresAt: Date): Promise<HeldSeat> => {
+        const c = await holdCompanion(expiresAt);
+        if (c === "companion_enrolled" || c === "no_seats")
+          return c === "no_seats" ? { kind: "no_seats" } : { kind: "companion_enrolled" };
+        return { kind: "ok", enrolmentId, expiresAt, ...(c ? { companionEnrolmentId: c.id } : {}) };
+      };
 
       // A reservation of their own is reused rather than doubled: §5 refuses
       // a second live row anyway, and a visitor who came back to pay should
@@ -221,11 +334,7 @@ async function holdSeat(
         // More than Stripe's minimum left, so the payment page can be given
         // this exact moment and the seat and the page die together.
         if (hold.getTime() > Date.now() + MIN_EXPIRY_MS)
-          return {
-            kind: "ok",
-            enrolmentId: mine.id as string,
-            expiresAt: hold,
-          };
+          return finish(mine.id as string, hold);
         // Otherwise the hold is refreshed rather than reused, which covers
         // two cases at once.
         //
@@ -251,18 +360,19 @@ async function holdSeat(
                 WHERE key = 'stripe_reservation_hours'), 24))
           WHERE id = ${mine.id}
           RETURNING id, seat_reserved_until`;
-        return {
-          kind: "ok",
-          enrolmentId: refreshed.id as string,
-          expiresAt: new Date(refreshed.seat_reserved_until as string),
-        };
+        return finish(
+          refreshed.id as string,
+          new Date(refreshed.seat_reserved_until as string),
+        );
       }
 
       // The service's own check, for the friendly answer; the trigger is the
-      // authority and would refuse an oversell anyway (§12.1).
+      // authority and would refuse an oversell anyway (§12.1). A two-person
+      // ticket needs both seats free before either is held.
       if (
         !SEAT_GUARD_EXEMPT.includes(cls.status as string) &&
-        (await seatsTaken(classId)) >= (cls.capacity as number)
+        (await seatsTaken(classId)) + (companionPersonId ? 1 : 0) >=
+          (cls.capacity as number)
       )
         return { kind: "no_seats" };
 
@@ -299,11 +409,10 @@ async function holdSeat(
         after: { source: "public_register", status: "reserved" },
       });
 
-      return {
-        kind: "ok",
-        enrolmentId: created.id as string,
-        expiresAt: new Date(created.seat_reserved_until as string),
-      };
+      return finish(
+        created.id as string,
+        new Date(created.seat_reserved_until as string),
+      );
     });
   } catch (err) {
     if (isNoSeats(err)) return { kind: "no_seats" };

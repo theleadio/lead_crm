@@ -1,5 +1,5 @@
 import { db } from "../sql.ts";
-import { isPublicHost, PUBLIC_HOST } from "./host.ts";
+import { isRenderHost, PUBLIC_HOST } from "./host.ts";
 import { parsePage } from "./tree-server.ts";
 import { isUuid } from "./stats.ts";
 import { withAutoHeight } from "./render/auto-height.ts";
@@ -53,7 +53,7 @@ export async function handleEmbed(
   elementId: string,
 ): Promise<Response> {
   if (
-    !isPublicHost(host) ||
+    !isRenderHost(host, process.env) ||
     !isUuid(pageId) ||
     !/^[A-Za-z0-9_-]{1,80}$/.test(elementId)
   )

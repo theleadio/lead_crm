@@ -357,3 +357,11 @@ test("the thank-you page confirms and creates nothing", () => {
       `the thank-you markup must not carry ${leak}`,
     );
 });
+
+test("a thelead.io thank-you address is believed, a lookalike is not", () => {
+  const env = { APP_BASE_URL: "https://lead.test" };
+  const ok = returnUrls(env, "en", "X", "https://thelead.io/certifications/thanks");
+  assert.equal(ok?.successUrl, "https://thelead.io/certifications/thanks?session_id={CHECKOUT_SESSION_ID}");
+  const bad = returnUrls(env, "en", "X", "https://thelead.io.evil.test/thanks");
+  assert.match(bad?.successUrl ?? "", /^https:\/\/lead\.test\//);
+});
