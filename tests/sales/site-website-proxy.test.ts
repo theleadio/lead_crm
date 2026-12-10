@@ -124,3 +124,9 @@ test("requestHost: X-Forwarded-Host counts when it is a render host, Host otherw
     "crm.thelead.io",
   );
 });
+
+test("/certifications route: a non-render host is refused before any lookup", async () => {
+  const { handleRender } = await import("../../lib/sales/sites/serve.ts");
+  const r = await handleRender("crm.thelead.io", "/certifications/anything");
+  assert.equal(r.status, 404);
+});
