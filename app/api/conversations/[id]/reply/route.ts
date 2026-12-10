@@ -55,7 +55,18 @@ export async function POST(
       return apiError(
         502,
         "send_failed",
-        "WhatsApp did not accept the message. Try again, or check the WATI connection.",
+        `WhatsApp did not accept the message (${r.detail ?? "no detail"}). ${sendHint(r.detail)}`,
       );
   }
+}
+
+// What to check, from the status WATI gave.
+function sendHint(detail?: string): string {
+  if (detail?.includes("(401)"))
+    return "WATI rejected the token: check WATI_API_TOKEN.";
+  if (detail?.includes("(403)"))
+    return "The WATI token may lack permission to send (needs the api or conversationsv3:write scope).";
+  if (detail?.includes("(404)")) return "Check WATI_API_HOST.";
+  if (detail?.includes("not a valid address")) return "Check WATI_API_HOST.";
+  return "Try again, or check the WATI connection.";
 }

@@ -26,10 +26,12 @@ export const clientIp = (h: Headers): string | null =>
 
 // Where the visitor came from, for the Stripe return URL: the website host when
 // the request came through its proxy, otherwise the public host.
-export function returnOrigin(origin: string | null, referer: string | null): string {
+// With env, a host in SITE_API_TEST_HOSTS (a website deploy preview under test)
+// also counts, so a test buyer comes back to the preview.
+export function returnOrigin(origin: string | null, referer: string | null, env: Record<string, string | undefined> = {}): string {
   try {
     const from = new URL(origin || referer || "");
-    if (from.protocol === "https:" && isWebsiteHost(from.host)) return from.origin;
+    if (from.protocol === "https:" && (isWebsiteHost(from.host) || isSiteApiHost(from.host, env))) return from.origin;
   } catch {}
   return `https://${PUBLIC_HOST}`;
 }

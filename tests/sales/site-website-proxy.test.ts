@@ -34,3 +34,11 @@ test("render test hosts: off by default, listed hosts serve pages", async () => 
   assert.deepEqual(routeFor("preview.example.dev", "/certifications/x"), { action: "app" });
   assert.deepEqual(routeFor("preview.example.dev", "/api/site/form", env), { action: "pass" });
 });
+
+test("Stripe return origin: a SITE_API_TEST_HOSTS preview counts only when env is passed", () => {
+  const env = { SITE_API_TEST_HOSTS: "deploy-preview-31--lead-website.netlify.app" };
+  const o = "https://deploy-preview-31--lead-website.netlify.app";
+  assert.equal(returnOrigin(o, null), "https://ai.thelead.io");
+  assert.equal(returnOrigin(o, null, env), o);
+  assert.equal(returnOrigin("https://evil.example", null, env), "https://ai.thelead.io");
+});

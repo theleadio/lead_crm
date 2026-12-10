@@ -19,6 +19,15 @@ export class WatiRefused extends Error {}
 // and the same message can go again in a minute. Not the name or number.
 export class WatiBusy extends WatiRefused {}
 
+// What to show for a failed send: the status line only (never a body, which
+// can echo the number). Anything else (network, timeout) is "no answer".
+export function failureDetail(e: unknown): string {
+  const m = e instanceof Error ? e.message : "";
+  return e instanceof WatiRefused || /^WATI answered \d{3}$/.test(m)
+    ? m
+    : "no answer from WATI";
+}
+
 async function post(o: WatiOpts, path: string, body: unknown): Promise<void> {
   let origin: string;
   try {
