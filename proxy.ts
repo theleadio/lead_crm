@@ -5,7 +5,7 @@ import {
   verifySession,
 } from "./lib/auth/session.ts";
 import { isGatedPath } from "./lib/auth/gated-routes.ts";
-import { routeFor } from "./lib/sales/sites/host.ts";
+import { requestHost, routeFor } from "./lib/sales/sites/host.ts";
 
 // Gates the CRM screens on a validly signed, unexpired session cookie
 // (lib/auth/session.ts). No database call here: a deactivated user with a
@@ -17,7 +17,18 @@ export async function proxy(request: NextRequest) {
   const { pathname } = new URL(request.url);
   // Public host first (sites and funnels on ai.thelead.io): marketing-authored
   // pages are served or rewritten here and must never meet a session cookie.
-  const route = routeFor(request.headers.get("host") ?? "", pathname, process.env);
+  const host = requestHost(request.headers, process.env);
+  const route = routeFor(host, pathname, process.env);
+  // TEMPORARY: find which Host a proxied /certifications/ request carries.
+  if (route.action === "app" && pathname.startsWith("/certifications/"))
+    console.log(
+      "certifications probe",
+      JSON.stringify({
+        host: request.headers.get("host"),
+        xfh: request.headers.get("x-forwarded-host"),
+        url: request.url,
+      }),
+    );
   if (route.action === "notfound") return new Response(null, { status: 404 });
   if (route.action === "pass") return;
   if (route.action === "rewrite") {

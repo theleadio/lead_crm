@@ -6,7 +6,8 @@ export const PUBLIC_HOST = "ai.thelead.io";
 // the public host, so the browser sends Origin/Referer of these hosts.
 export const WEBSITE_HOSTS = ["thelead.io", "www.thelead.io"];
 export const WEBSITE_CERT_PREFIX = "/certifications/";
-export const isWebsiteHost = (host: string): boolean => WEBSITE_HOSTS.includes(host.toLowerCase().replace(/:\d+$/, ""));
+export const isWebsiteHost = (host: string): boolean =>
+  WEBSITE_HOSTS.includes(host.toLowerCase().replace(/:\d+$/, ""));
 
 export function isPublicHost(host: string): boolean {
   const h = host.toLowerCase().replace(/:\d+$/, "");
@@ -18,7 +19,10 @@ export function isPublicHost(host: string): boolean {
 // empty by default). That lets the editor preview on the CRM host be tested
 // end to end before the public host points here. It only widens those three
 // routes; it never makes the CRM host serve public pages. Unset it after.
-export function isSiteApiHost(host: string, env: Record<string, string | undefined> = {}): boolean {
+export function isSiteApiHost(
+  host: string,
+  env: Record<string, string | undefined> = {},
+): boolean {
   if (isRenderHost(host, env)) return true;
   const h = host.toLowerCase().replace(/:\d+$/, "");
   return (env.SITE_API_TEST_HOSTS ?? "")
@@ -33,7 +37,10 @@ export function isSiteApiHost(host: string, env: Record<string, string | undefin
 // deploy preview be pointed at a dedicated test host before ai.thelead.io moves
 // here. Use a dedicated host only: on a listed host the whole app is replaced by
 // the public pages, so never list crm.thelead.io. Unset it after testing.
-export function isRenderHost(host: string, env: Record<string, string | undefined> = {}): boolean {
+export function isRenderHost(
+  host: string,
+  env: Record<string, string | undefined> = {},
+): boolean {
   if (isPublicHost(host)) return true;
   const h = host.toLowerCase().replace(/:\d+$/, "");
   return (env.SITE_RENDER_TEST_HOSTS ?? "")
@@ -41,6 +48,23 @@ export function isRenderHost(host: string, env: Record<string, string | undefine
     .map((x) => x.trim().toLowerCase())
     .filter(Boolean)
     .includes(h);
+}
+
+// The host a request was addressed to. Behind a proxy (the marketing website's
+// /certifications/* rewrite) the browser-facing host arrives in X-Forwarded-Host
+// while Host may be the upstream one. Prefer a forwarded or direct host that is
+// a render/API host, so either header can carry it; otherwise fall back to Host.
+// Matching is only widening what the lists already allow, never the app host.
+export function requestHost(
+  headers: { get(name: string): string | null },
+  env: Record<string, string | undefined> = {},
+): string {
+  const host = headers.get("host") ?? "";
+  const fwd = (headers.get("x-forwarded-host") ?? "").split(",")[0].trim();
+  for (const h of [fwd, host]) {
+    if (h && (isRenderHost(h, env) || isSiteApiHost(h, env))) return h;
+  }
+  return host;
 }
 
 export type Route =
@@ -68,16 +92,22 @@ function normalise(raw: string): string | null {
   } catch {
     return null;
   }
-  if (/[\\\u0000-\u001f\u007f]/.test(p) || p.split("/").includes("..")) return null;
+  if (/[\\\u0000-\u001f\u007f]/.test(p) || p.split("/").includes(".."))
+    return null;
   return p.replace(/\/+/g, "/");
 }
 
-export function routeFor(host: string, path: string, env: Record<string, string | undefined> = {}): Route {
+export function routeFor(
+  host: string,
+  path: string,
+  env: Record<string, string | undefined> = {},
+): Route {
   const p = normalise(path);
   if (p === null) return { action: "notfound" };
   // The render route never answers a direct request, on either host.
   const lower = p.toLowerCase();
-  if (lower === "/site-render" || lower.startsWith("/site-render/")) return { action: "notfound" };
+  if (lower === "/site-render" || lower.startsWith("/site-render/"))
+    return { action: "notfound" };
   if (isRenderHost(host, env)) {
     if (PASS.some((r) => r.test(p))) return { action: "pass" };
     return { action: "rewrite", to: `/site-render${p === "/" ? "" : p}` };
