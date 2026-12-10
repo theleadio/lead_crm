@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {
   MAX_ATTEMPTS,
   eventKey,
+  isReaction,
   processWatiEvent,
   recordWatiEvent,
   runWatiQueue,
@@ -45,6 +46,16 @@ test("event key: type plus the WhatsApp message id; none = no key", () => {
   );
   assert.equal(eventKey({ eventType: "message" }), null);
   assert.equal(eventKey({ id: "rec-1" }), null);
+});
+
+test("a reaction is recognised by its message type, whichever way it went", () => {
+  assert.equal(
+    isReaction({ eventType: "sessionMessageSent", type: "reaction" }),
+    true,
+  );
+  assert.equal(isReaction({ eventType: "message", type: "reaction" }), true);
+  assert.equal(isReaction({ eventType: "message", type: "text" }), false);
+  assert.equal(isReaction({ eventType: "message" }), false);
 });
 
 const rnd = () => crypto.randomUUID().slice(0, 8);
@@ -476,6 +487,59 @@ it("a reply typed in the WATI app stops the reply deadline of the thread's open 
     timestamp: "1767225720",
   });
   assert.ok(await firstResponse(), "a typed reply is");
+});
+
+it("a reaction is ignored: a staff 👍 does not stop the reply deadline, a customer 👍 saves nothing", async () => {
+  const wa = phone();
+  await handle(inbound(wa));
+  const [c] = await db()`
+    SELECT id, person_id FROM conversation
+    WHERE channel = 'whatsapp' AND external_thread_id = ${wa}`;
+  const made = await createEnquiry(
+    {
+      personId: c.person_id,
+      conversationId: c.id,
+      channel: "whatsapp",
+      category: "other",
+      subject: "Asked about seats",
+    },
+    null,
+    new Set(),
+  );
+  assert.equal(made.kind, "ok");
+  if (made.kind !== "ok") return;
+  const before = (await messagesOf(c.person_id)).length;
+
+  const staff = await handle({
+    eventType: "sessionMessageSent",
+    id: `rec-${rnd()}`,
+    whatsappMessageId: `wamid.${rnd()}`,
+    waId: wa,
+    text: "👍",
+    type: "reaction",
+    owner: true,
+    timestamp: "1767225780",
+  });
+  assert.equal(staff.kind, "ignored");
+  assert.equal(
+    (
+      await db()`SELECT first_response_at FROM enquiry WHERE id = ${made.enquiry.id}`
+    )[0].first_response_at,
+    null,
+    "a reaction is not a reply",
+  );
+  assert.equal((await messagesOf(c.person_id)).length, before);
+
+  const other = phone();
+  const customer = await handle(
+    inbound(other, { text: "👍", type: "reaction" }),
+  );
+  assert.equal(customer.kind, "ignored");
+  assert.equal(
+    (await db()`SELECT 1 FROM person WHERE phone_e164 = ${`+${other}`}`).length,
+    0,
+    "a customer's reaction makes no person, thread or enquiry",
+  );
 });
 
 // Click-to-WhatsApp: an inbound message carrying Meta's referral is also an
