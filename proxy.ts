@@ -19,19 +19,43 @@ export async function proxy(request: NextRequest) {
   // pages are served or rewritten here and must never meet a session cookie.
   const host = requestHost(request.headers, process.env);
   const route = routeFor(host, pathname, process.env);
-  // TEMPORARY: find which Host a proxied /certifications/ request carries.
-  if (request.url.includes("probe="))
-    console.log(
-      "certifications probe",
-      JSON.stringify({
-        action: route.action,
-        picked: host,
-        path: pathname,
-        host: request.headers.get("host"),
-        xfh: request.headers.get("x-forwarded-host"),
-        url: request.url,
-      }),
+  // TEMPORARY: echo routing facts for ?probe= requests (no cookies or auth).
+  if (request.url.includes("probe=")) {
+    const keep = [
+      "host",
+      "x-forwarded-host",
+      "x-forwarded-proto",
+      "x-forwarded-for",
+      "forwarded",
+      "x-nf-client-connection-ip",
+      "x-nf-request-id",
+      "x-original-host",
+      "referer",
+      "origin",
+    ];
+    const headers: Record<string, string | null> = {};
+    for (const k of keep) headers[k] = request.headers.get(k);
+    return new Response(
+      JSON.stringify(
+        {
+          action: route.action,
+          picked: host,
+          path: pathname,
+          url: request.url,
+          headers,
+        },
+        null,
+        1,
+      ),
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        },
+      },
     );
+  }
   if (route.action === "notfound") return new Response(null, { status: 404 });
   if (route.action === "pass") return;
   if (route.action === "rewrite") {
