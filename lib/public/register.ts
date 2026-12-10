@@ -70,6 +70,7 @@ export type RegisterDeps = {
 // Origin or forwarded header could be spoofed, and a payer would land on
 // someone else's site. The locale picks the path, which is the only thing the
 // body's `locale` is for.
+const OWN_RETURN_PREFIXES = ["https://ai.thelead.io/", "https://thelead.io/", "https://www.thelead.io/"];
 export function returnUrls(
   env: RegisterDeps["env"],
   locale: "en" | "zh",
@@ -79,7 +80,7 @@ export function returnUrls(
   const base = appBase(env);
   if (!base) return null;
   // A lead_sales page brings its own thank-you address; only ours is believed.
-  if (returnUrl?.startsWith("https://ai.thelead.io/"))
+  if (returnUrl && OWN_RETURN_PREFIXES.some((x) => returnUrl.startsWith(x)))
     return {
       successUrl: `${returnUrl}${returnUrl.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: returnUrl,

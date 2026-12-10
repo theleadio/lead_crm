@@ -6,7 +6,7 @@ import { fullPageCode, SANDBOX_CSP } from "./embed.ts";
 import { AUTO_HEIGHT } from "./render/auto-height.ts";
 import { FONTS_URL } from "./fonts.ts";
 import { holdingHtml } from "./holding.ts";
-import { isPublicHost, PUBLIC_HOST } from "./host.ts";
+import { isPublicHost, isRenderHost, PUBLIC_HOST, WEBSITE_CERT_PREFIX, WEBSITE_HOSTS } from "./host.ts";
 import {
   normalizePath,
   siteSettingsSchema,
@@ -30,6 +30,7 @@ export type Resolved =
       site: SiteRow;
       values?: Map<string, string>;
       code?: string | null;
+      path?: string;
     }
   | { kind: "redirect"; to: string }
   | { kind: "holding"; language: "en" | "zh"; status: 200 | 404 };
@@ -79,6 +80,7 @@ export async function resolve(
         site: toSite(p as never),
         values: await loadValues(),
         code: fullPageCode(p.project),
+        path,
       };
   }
   // Unpublished (route kept, no page): holding page. Unknown path: holding + 404.
@@ -141,7 +143,7 @@ function pixels(p: SiteSettings["pixels"], nonce: string): string {
 }
 
 function headTags(
-  page: { pageId?: string; values?: Map<string, string> },
+  page: { pageId?: string; path?: string; values?: Map<string, string> },
   site: Pick<SiteRow, "settings">,
   alternates: { lang: string; url: string }[] = [],
 ): string {
@@ -158,6 +160,10 @@ function headTags(
       `<meta property="og:description" content="${sub(esc(seo.description))}">`,
     seo.image && `<meta property="og:image" content="${esc(seo.image)}">`,
     seo.noindex && `<meta name="robots" content="noindex">`,
+    // Pages under /certifications/ are also served by the website (a proxy), whose
+    // URL is the canonical one.
+    page.path?.startsWith(WEBSITE_CERT_PREFIX) &&
+      `<link rel="canonical" href="${esc(`https://${WEBSITE_HOSTS[0]}${page.path}`)}">`,
     favicon && `<link rel="icon" href="${esc(favicon)}">`,
     ...alternates.map(
       (a) =>
@@ -172,7 +178,7 @@ function headTags(
 // sandbox CSP (no allow-same-origin) makes it an opaque origin, as in the embed
 // route: no cookies, no access to this site. So no pixels and no runtime.js.
 export function codeResponse(
-  page: { code: string; pageId?: string; values?: Map<string, string> },
+  page: { code: string; pageId?: string; path?: string; values?: Map<string, string> },
   site: Pick<SiteRow, "language" | "settings">,
   headers: Record<string, string>,
 ): Response {
@@ -197,6 +203,7 @@ export function renderDocument(
     html: string;
     css: string;
     pageId?: string;
+    path?: string;
     values?: Map<string, string>;
   },
   site: Pick<SiteRow, "language" | "settings">,
@@ -249,7 +256,7 @@ export async function handleRender(
   host: string,
   path: string,
 ): Promise<Response> {
-  if (!isPublicHost(host)) return new Response("Not found", { status: 404 });
+  if (!isRenderHost(host, process.env)) return new Response("Not found", { status: 404 });
   const r = await resolve(host, path);
   if (r.kind === "redirect") {
     return new Response(null, {
