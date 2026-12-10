@@ -2,6 +2,12 @@
 // or Next imports: the proxy must stay light.
 export const PUBLIC_HOST = "ai.thelead.io";
 
+// The marketing website proxies /certifications/, /site/ and /api/site/* to
+// the public host, so the browser sends Origin/Referer of these hosts.
+export const WEBSITE_HOSTS = ["thelead.io", "www.thelead.io"];
+export const WEBSITE_CERT_PREFIX = "/certifications/";
+export const isWebsiteHost = (host: string): boolean => WEBSITE_HOSTS.includes(host.toLowerCase().replace(/:\d+$/, ""));
+
 export function isPublicHost(host: string): boolean {
   const h = host.toLowerCase().replace(/:\d+$/, "");
   return h === PUBLIC_HOST || h === "site.localhost";

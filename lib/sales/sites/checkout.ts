@@ -49,7 +49,7 @@ export type OrderResult =
 // the block's own classes; anything else is refused.
 export async function submitOrder(
   raw: OrderRaw,
-  ctx: { clientIp: string | null; crm?: typeof crmRegister },
+  ctx: { clientIp: string | null; returnOrigin?: string; crm?: typeof crmRegister },
 ): Promise<OrderResult> {
   if (!isUuid(raw.pageId)) return { kind: "not_found" };
   if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(raw.idempotencyKey)) return { kind: "invalid", fields: { idempotencyKey: "invalid" } };
@@ -91,7 +91,7 @@ export async function submitOrder(
     consentMarketing: raw.consentMarketing,
     captchaToken: raw.captchaToken,
     couponCode: o.coupon && raw.couponCode?.trim() ? raw.couponCode.trim() : undefined,
-    returnUrl: `https://${PUBLIC_HOST}${thanks.path}`,
+    returnUrl: `${ctx.returnOrigin ?? `https://${PUBLIC_HOST}`}${thanks.path}`,
     attribution,
   };
   const r = await (ctx.crm ?? crmRegister)(input, { clientIp: ctx.clientIp });
