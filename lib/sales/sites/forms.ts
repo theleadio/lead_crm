@@ -1,9 +1,7 @@
-import { db } from "../sql.ts";
 import { trimUrl } from "../crm/attribution.ts";
 import { fbcFrom, queueCapi } from "./capi.ts";
 import { checkAnswers, withAnswers } from "./answers.ts";
 import { crmLead, type CrmLeadInput } from "./crm-api.ts";
-import { PUBLIC_HOST } from "./host.ts";
 import {
   formNameFor,
   leadFormSettingsSchema,
@@ -11,6 +9,7 @@ import {
   siteSettingsSchema,
   type LeadFormSettings,
 } from "./model.ts";
+import { hostFor, loadLivePage, loadStepPath, type PageSource } from "./page-source.ts";
 import { components } from "./publish.ts";
 import { landingAndAttribution, whatsappFallback } from "./public-request.ts";
 import { isUuid } from "./stats.ts";
@@ -65,16 +64,13 @@ export function chosenLanguage(
 
 export async function submitForm(
   raw: FormRaw,
-  ctx: { clientIp: string | null; crm?: typeof crmLead },
+  ctx: { clientIp: string | null; crm?: typeof crmLead; source?: PageSource },
 ): Promise<FormResult> {
   if (!isUuid(raw.pageId)) return { kind: "not_found" };
   if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(raw.idempotencyKey))
     return { kind: "invalid", fields: { idempotencyKey: "invalid" } };
-  const [page] = await db()`
-    SELECT p.path, s.settings, v.html
-    FROM sales.site_page p JOIN sales.site s ON s.id = p.site_id
-    JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
-    WHERE p.id = ${raw.pageId} AND s.domain = ${PUBLIC_HOST}`;
+  const source = ctx.source ?? "sales";
+  const page = await loadLivePage(source, raw.pageId);
   if (!page) return { kind: "not_found" };
   const form = components(page.html ?? "", "form").find(
     (c) => c.id === raw.formId,
@@ -86,7 +82,7 @@ export async function submitForm(
   const answers = checkAnswers(f.custom, raw.answers);
   if (!answers.ok) return { kind: "invalid", fields: answers.fields };
 
-  const { landing, q, attribution } = landingAndAttribution(page.path, raw);
+  const { landing, q, attribution } = landingAndAttribution(page.path, raw, hostFor(source));
 
   const input: CrmLeadInput = {
     idempotencyKey: raw.idempotencyKey,
@@ -139,14 +135,11 @@ export async function submitForm(
   // A step target becomes that step's live path on this site; a step that
   // is not published (or not on this site) falls back to the message kind.
   if (f.after.kind === "step") {
-    const [t] = await db()`
-      SELECT p.path FROM sales.site_page p
-      WHERE p.id::text = ${f.after.pageId} AND p.site_id = (SELECT site_id FROM sales.site_page WHERE id = ${raw.pageId})
-        AND p.active_version_id IS NOT NULL`;
+    const t = await loadStepPath(source, f.after.pageId, raw.pageId);
     return {
       kind: "ok",
       after: t
-        ? { kind: "step", path: t.path as string }
+        ? { kind: "step", path: t }
         : { kind: "message", text: "" },
     };
   }

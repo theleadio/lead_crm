@@ -26,6 +26,7 @@
     "participants:map": "node --env-file-if-exists=.env.local scripts/map-participant-label.ts",
     "wati:ctwa": "node --env-file-if-exists=.env.local scripts/sync-wati-ctwa.ts",
     "reservations:expire": "node --env-file-if-exists=.env.local scripts/expire-reservations.ts",
+    "website:import": "node --env-file-if-exists=.env.local scripts/website-import.ts",
     "sales:build-runtime": "node scripts/sales/build-runtime.ts",
     "sales:sites-seed": "node --env-file-if-exists=.env.local scripts/sales/seed-site-templates.ts",
     "sales:migrate": "node --env-file-if-exists=.env.local scripts/sales/migrate.ts",
