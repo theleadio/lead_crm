@@ -24,3 +24,13 @@ test("canonical only for /certifications/ pages, pointing to thelead.io", () => 
   assert.match(a, /<link rel="canonical" href="https:\/\/thelead\.io\/certifications\/ai-x">/);
   assert.doesNotMatch(renderDocument({ html: "", css: "", path: "/other" }, site, "N"), /canonical/);
 });
+
+test("render test hosts: off by default, listed hosts serve pages", async () => {
+  const { routeFor, isRenderHost } = await import("../../lib/sales/sites/host.ts");
+  const env = { SITE_RENDER_TEST_HOSTS: " Preview.example.dev " };
+  assert.equal(isRenderHost("preview.example.dev"), false);
+  assert.equal(isRenderHost("preview.example.dev", env), true);
+  assert.deepEqual(routeFor("preview.example.dev", "/certifications/x", env), { action: "rewrite", to: "/site-render/certifications/x" });
+  assert.deepEqual(routeFor("preview.example.dev", "/certifications/x"), { action: "app" });
+  assert.deepEqual(routeFor("preview.example.dev", "/api/site/form", env), { action: "pass" });
+});

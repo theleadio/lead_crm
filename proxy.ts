@@ -17,7 +17,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = new URL(request.url);
   // Public host first (sites and funnels on ai.thelead.io): marketing-authored
   // pages are served or rewritten here and must never meet a session cookie.
-  const route = routeFor(request.headers.get("host") ?? "", pathname);
+  const route = routeFor(request.headers.get("host") ?? "", pathname, process.env);
   if (route.action === "notfound") return new Response(null, { status: 404 });
   if (route.action === "pass") return;
   if (route.action === "rewrite") {

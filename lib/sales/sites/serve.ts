@@ -6,7 +6,7 @@ import { fullPageCode, SANDBOX_CSP } from "./embed.ts";
 import { AUTO_HEIGHT } from "./render/auto-height.ts";
 import { FONTS_URL } from "./fonts.ts";
 import { holdingHtml } from "./holding.ts";
-import { isPublicHost, PUBLIC_HOST, WEBSITE_CERT_PREFIX, WEBSITE_HOSTS } from "./host.ts";
+import { isPublicHost, isRenderHost, PUBLIC_HOST, WEBSITE_CERT_PREFIX, WEBSITE_HOSTS } from "./host.ts";
 import {
   normalizePath,
   siteSettingsSchema,
@@ -256,7 +256,7 @@ export async function handleRender(
   host: string,
   path: string,
 ): Promise<Response> {
-  if (!isPublicHost(host)) return new Response("Not found", { status: 404 });
+  if (!isRenderHost(host, process.env)) return new Response("Not found", { status: 404 });
   const r = await resolve(host, path);
   if (r.kind === "redirect") {
     return new Response(null, {
