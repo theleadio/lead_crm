@@ -20,10 +20,13 @@ export async function proxy(request: NextRequest) {
   const host = requestHost(request.headers, process.env);
   const route = routeFor(host, pathname, process.env);
   // TEMPORARY: find which Host a proxied /certifications/ request carries.
-  if (route.action === "app" && pathname.startsWith("/certifications/"))
+  if (request.url.includes("probe="))
     console.log(
       "certifications probe",
       JSON.stringify({
+        action: route.action,
+        picked: host,
+        path: pathname,
         host: request.headers.get("host"),
         xfh: request.headers.get("x-forwarded-host"),
         url: request.url,
