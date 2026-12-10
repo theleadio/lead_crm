@@ -49,7 +49,7 @@ jobs:
         uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - if: steps.ready.outputs.go == 'true'
-        run: npm ci --omit=dev
+        run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/lms-run.ts
 
@@ -75,7 +75,7 @@ jobs:
         uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - if: steps.ready.outputs.go == 'true'
-        run: npm ci --omit=dev
+        run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/meta-run.ts
 
@@ -104,7 +104,7 @@ jobs:
         uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - if: steps.ready.outputs.go == 'true'
-        run: npm ci --omit=dev
+        run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/automations-run.ts
 
@@ -132,7 +132,7 @@ jobs:
         uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - if: steps.ready.outputs.go == 'true'
-        run: npm ci --omit=dev
+        run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/capi-run.ts
 
@@ -162,7 +162,7 @@ jobs:
         uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - if: steps.ready.outputs.go == 'true'
-        run: npm ci --omit=dev
+        run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/email-run.ts
 
@@ -190,6 +190,6 @@ jobs:
         uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - if: steps.ready.outputs.go == 'true'
-        run: npm ci --omit=dev
+        run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/social-run.ts
