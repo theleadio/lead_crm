@@ -67,7 +67,7 @@ function Delta({
   );
 }
 
-function Stat({
+export function Stat({
   label,
   value,
   children,
@@ -94,7 +94,7 @@ const formatSeen = (iso: string) =>
     timeZone: "Asia/Kuala_Lumpur",
   });
 
-const pct = (part: number, whole: number) =>
+export const pct = (part: number, whole: number) =>
   whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
 
 // `week`: the Weekly tab, where the range is exactly one week and `current`
@@ -345,7 +345,7 @@ function SignupsByClassCompact({ summary }: { summary: WeeklySummary }) {
   );
 }
 
-const SOURCE_TEXT: Record<SourceBucket, string> = {
+export const SOURCE_TEXT: Record<SourceBucket, string> = {
   whatsapp_ad: "WhatsApp ad opt-in",
   lead_form: "Meta Lead Ads form",
   web_form: "Website form",

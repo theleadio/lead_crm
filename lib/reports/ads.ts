@@ -496,7 +496,7 @@ export function firstCampaignSql(sql: postgres.Sql) {
 // payments plus CRM `payment` rows, net of refunds, paid in the range. Shared
 // by `revenuePerCampaign` and `paidInRange`, so the panel's "of RM Y paid"
 // is the same money its bars are cut from.
-function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
+export function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
   return sql`
     paid AS (
       SELECT DISTINCT b.person_id, sp.id, coalesce(sp.order_id, sp.id) AS order_key,
@@ -769,4 +769,29 @@ export async function whatsappOptinRows(
     total: rows[0]?.total_people ?? 0,
     dropped: Math.max(0, (rows[0]?.group_count ?? 0) - rows.length),
   };
+}
+
+// Revenue and orders per Kuala Lumpur day, from the same `paid` set as the
+// ROAS panel (SalesProcess payments plus CRM payments), so the daily chart,
+// the total and the ROAS tile are one money. Not credited to a campaign: this
+// is everything paid that day.
+export async function dailyRevenue(
+  viewer: Viewer,
+  q: AdsReportQuery,
+): Promise<{ day: string; revenue: string; orders: number }[]> {
+  requireReportReader(viewer);
+  const sql = db();
+  const rows = await sql`
+    WITH ${paidSql(sql, q)}
+    SELECT to_char((paid_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date, 'YYYY-MM-DD') AS day,
+           sum(net)::numeric(14, 2)::text AS revenue,
+           count(DISTINCT order_key)::int AS orders
+    FROM paid
+    GROUP BY 1
+    ORDER BY 1`;
+  return rows.map((r) => ({
+    day: r.day as string,
+    revenue: r.revenue as string,
+    orders: r.orders as number,
+  }));
 }
