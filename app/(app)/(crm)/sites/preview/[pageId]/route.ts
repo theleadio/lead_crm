@@ -15,10 +15,28 @@ import { db } from "@/lib/sales/sql";
 export const dynamic = "force-dynamic";
 
 // Draft preview on the app host, same renderer as the live page.
+// ?thumb=1 is the small picture on the funnel page: the CRM itself may frame
+// it (frame-ancestors 'self'), and no tracking pixels are added.
 export async function GET(
-  _req: Request,
+  req: Request,
   ctx: { params: Promise<{ pageId: string }> },
 ) {
+  const thumb = new URL(req.url).searchParams.get("thumb") === "1";
+  const res = await draft(ctx, thumb);
+  if (!thumb) return res;
+  const policy = res.headers.get("Content-Security-Policy");
+  if (policy)
+    res.headers.set(
+      "Content-Security-Policy",
+      policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+    );
+  return res;
+}
+
+async function draft(
+  ctx: { params: Promise<{ pageId: string }> },
+  thumb: boolean,
+): Promise<Response> {
   const user = await getCurrentUser();
   if (!user || !canViewSites(user.role))
     return new Response("Not found", { status: 404 });
@@ -32,7 +50,10 @@ export async function GET(
     JOIN sales.site s ON s.id = p.site_id
     WHERE p.id = ${pageId}`;
   if (!p) return new Response("Not found", { status: 404 });
-  const site = toSite(p as never);
+  const site0 = toSite(p as never);
+  const site = thumb
+    ? { ...site0, settings: { ...site0.settings, pixels: {} } }
+    : site0;
   const code = fullPageCode(p.project);
   if (code)
     return codeResponse({ code, values: await loadValues(code) }, site, {

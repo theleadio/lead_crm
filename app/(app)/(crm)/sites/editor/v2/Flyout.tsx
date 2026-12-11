@@ -12,7 +12,8 @@ import type {
 import AddFlyout, { type AddCat } from "./AddFlyout";
 import { LayersFlyout, PagesFlyout, PopupsFlyout } from "./PageFlyouts";
 import type { Prebuilt } from "./prebuilt";
-import { FLY_TITLE } from "./Rail";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Rail, { FLY_ICON, FLY_TITLE, PAGE_ITEMS, PanelTabs } from "./Rail";
 import { BgFlyout, SeoFlyout, TrackFlyout, TypeFlyout } from "./SiteFlyouts";
 import type { FlyName, SiteSettingsView, StepInfo, ValueRow } from "./types";
 import ValuesFlyout from "./ValuesFlyout";
@@ -47,7 +48,6 @@ export type FlyActions = {
 
 type Props = {
   fly: FlyName | null;
-  onClose: () => void;
   readOnly: boolean;
   page: Page;
   popupId: string | null;
@@ -67,10 +67,12 @@ type Props = {
   a: FlyActions;
 };
 
-export default function Flyout(p: Props) {
+export default function Flyout(
+  p: Props & { onFly: (f: FlyName | null) => void },
+) {
   const { a } = p;
   let body: React.ReactNode = null;
-  const editing = p.fly !== "layers" && p.fly !== "pages";
+  const editing = p.fly !== "layers" && p.fly !== "pages" && p.fly !== "page";
   switch (p.fly) {
     case "add":
       body = (
@@ -94,6 +96,27 @@ export default function Flyout(p: Props) {
           sel={p.sel}
           onSelect={a.selectNode}
         />
+      );
+      break;
+    case "page":
+      body = (
+        <div className="pmenu">
+          {PAGE_ITEMS.map(([f, hint]) => {
+            const I = FLY_ICON[f];
+            return (
+              <button key={f} type="button" onClick={() => p.onFly(f)}>
+                <span className="pi">
+                  <I aria-hidden />
+                </span>
+                <span className="grow">
+                  <b>{FLY_TITLE[f]}</b>
+                  <small>{hint}</small>
+                </span>
+                <ChevronRight aria-hidden="true" className="chev" />
+              </button>
+            );
+          })}
+        </div>
       );
       break;
     case "pages":
@@ -148,34 +171,29 @@ export default function Flyout(p: Props) {
       body = <TrackFlyout s={p.settings} onChange={a.changeSettings} />;
       break;
   }
+  if (!p.fly) return <Rail onFly={p.onFly} />;
+  const sub = p.fly !== "add" && p.fly !== "layers" && p.fly !== "page";
   return (
-    <aside
-      className={`fly${p.fly ? "open" : ""}`}
-      aria-label="Tool panel"
-      inert={!p.fly}
-    >
-      {p.fly && (
-        <div className="in">
+    <aside className="fly open" aria-label="Tool panel">
+      <div className="in">
+        <PanelTabs fly={p.fly} onFly={p.onFly} />
+        {sub && (
           <h2>
-            {FLY_TITLE[p.fly]}
             <button
-              className="x"
+              className="back"
               type="button"
-              aria-label="Close panel"
-              onClick={p.onClose}
+              onClick={() => p.onFly("page")}
             >
-              ×
+              <ChevronLeft aria-hidden="true" />
+              Page
             </button>
+            <span className="grow">{FLY_TITLE[p.fly]}</span>
           </h2>
-          <div className="body">
-            {editing && p.readOnly ? (
-              <fieldset disabled>{body}</fieldset>
-            ) : (
-              body
-            )}
-          </div>
+        )}
+        <div className="body">
+          {editing && p.readOnly ? <fieldset disabled>{body}</fieldset> : body}
         </div>
-      )}
+      </div>
     </aside>
   );
 }
