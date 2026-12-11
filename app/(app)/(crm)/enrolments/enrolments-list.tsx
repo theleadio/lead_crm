@@ -475,7 +475,7 @@ export function EnrolmentsList({
                   {row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—"}
                 </TableCell>
                 <TableCell className="text-ink-muted">
-                  {formatDate(row.createdAt)}
+                  {formatDate(row.signedUpAt)}
                 </TableCell>
               </LinkRow>
             ))}

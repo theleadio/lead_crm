@@ -221,7 +221,11 @@ async function dispatch(
 async function methodOf(
   paymentIntent: string,
   deps: StripeDeps,
-): Promise<{ method: "stripe_card" | "stripe_fpx"; type: string }> {
+): Promise<{
+  method: "stripe_card" | "stripe_fpx";
+  type: string;
+  receiptUrl: string | null;
+}> {
   if (!deps.secretKey)
     throw new Error(
       "STRIPE_SECRET_KEY is not set: cannot read the payment method",
@@ -235,12 +239,24 @@ async function methodOf(
   });
   if (!res.ok) throw new Error(`Stripe charges lookup failed: ${res.status}`);
   const body = (await res.json()) as {
-    data?: { payment_method_details?: { type?: string } | null }[];
+    data?: {
+      payment_method_details?: { type?: string } | null;
+      receipt_url?: string | null;
+    }[];
   };
   const type = body.data?.[0]?.payment_method_details?.type;
+  const receipt = body.data?.[0]?.receipt_url;
+  const receiptUrl =
+    typeof receipt === "string" && receipt.startsWith("https://")
+      ? receipt
+      : null;
   if (!type)
     throw new Error("Stripe charges lookup: no charge for this payment yet");
-  return { method: type === "fpx" ? "stripe_fpx" : "stripe_card", type };
+  return {
+    method: type === "fpx" ? "stripe_fpx" : "stripe_card",
+    type,
+    receiptUrl,
+  };
 }
 
 // ---- Paid session → payment --------------------------------------------------
@@ -252,6 +268,7 @@ type PaidSession = {
   paidAt: Date;
   method: "stripe_card" | "stripe_fpx";
   methodType: string;
+  receiptUrl: string | null;
   enrolmentId: string | null;
   metadata: Record<string, unknown>;
   customer: { name: string | null; email: string | null };
@@ -280,7 +297,7 @@ async function onPaid(
 
   const metadata = obj(o.metadata);
   const customer = obj(o.customer_details);
-  const { method, type } = await methodOf(paymentIntent, deps);
+  const { method, type, receiptUrl } = await methodOf(paymentIntent, deps);
   const paid: PaidSession = {
     sessionId,
     paymentIntent,
@@ -288,6 +305,7 @@ async function onPaid(
     paidAt: new Date((event.created ?? Math.floor(Date.now() / 1000)) * 1000),
     method,
     methodType: type,
+    receiptUrl,
     enrolmentId: str(metadata.enrolment_id) ?? str(o.client_reference_id),
     metadata,
     customer: { name: str(customer.name), email: str(customer.email) },
@@ -368,10 +386,11 @@ async function recordMatched(
     const [payment] = await sql`
       INSERT INTO payment (enrolment_id, deal_id, match_status, method, status,
                            amount_myr, stripe_payment_intent_id,
-                           stripe_checkout_session_id, paid_at, notes)
+                           stripe_checkout_session_id, paid_at, receipt_url,
+                           notes)
       VALUES (${enrolmentId}, ${enrolment.deal_id}, 'matched', ${paid.method},
               'succeeded', ${paid.amountMyr}, ${paid.paymentIntent},
-              ${paid.sessionId}, ${paid.paidAt},
+              ${paid.sessionId}, ${paid.paidAt}, ${paid.receiptUrl},
               ${`Stripe ${paid.methodType} payment`})
       RETURNING id`;
 
@@ -434,7 +453,13 @@ async function recordMatched(
     // is still confirmed and Ops get a task to seat the second person by hand.
     const companionId = str(paid.metadata.companion_enrolment_id);
     if (companionId && isUuid(companionId))
-      await confirmCompanion(companionId, enrolment, enrolmentId, paid, payment.id as string);
+      await confirmCompanion(
+        companionId,
+        enrolment,
+        enrolmentId,
+        paid,
+        payment.id as string,
+      );
 
     return {
       kind: "recorded" as const,
@@ -476,7 +501,11 @@ async function confirmCompanion(
       entity: "enrolment",
       entityId: companionId,
       before: { status: "reserved" },
-      after: { status: "confirmed", payment_id: paymentId, booked_by: buyer.person_id },
+      after: {
+        status: "confirmed",
+        payment_id: paymentId,
+        booked_by: buyer.person_id,
+      },
     });
     return;
   }
@@ -502,9 +531,10 @@ async function recordUnmatched(
     const [payment] = await sql`
       INSERT INTO payment (match_status, method, status, amount_myr,
                            stripe_payment_intent_id, stripe_checkout_session_id,
-                           paid_at, notes)
+                           paid_at, receipt_url, notes)
       VALUES ('unmatched', ${paid.method}, 'succeeded', ${paid.amountMyr},
               ${paid.paymentIntent}, ${paid.sessionId}, ${paid.paidAt},
+              ${paid.receiptUrl},
               ${`Unmatched Stripe ${paid.methodType} payment: ${reason}`})
       RETURNING id`;
 

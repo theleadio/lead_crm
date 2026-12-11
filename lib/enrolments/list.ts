@@ -42,9 +42,9 @@ function orderSql(
     case "status":
       return sql`e.status ${dir}, e.id`;
     case "enrolled":
-      return sql`e.created_at ${dir}, e.id`;
+      return sql`coalesce(e.signed_up_at, e.created_at) ${dir}, e.id`;
     default:
-      return sql`e.created_at DESC, e.id`;
+      return sql`coalesce(e.signed_up_at, e.created_at) DESC, e.id`;
   }
 }
 
@@ -81,9 +81,13 @@ function whereSql(sql: postgres.Sql, q: EnrolmentListQuery) {
         : sql`e.price_paid_myr IS NULL`,
     );
   if (q.enrolledFrom)
-    parts.push(sql`e.created_at >= ${klStartOfDay(q.enrolledFrom)}`);
+    parts.push(
+      sql`coalesce(e.signed_up_at, e.created_at) >= ${klStartOfDay(q.enrolledFrom)}`,
+    );
   if (q.enrolledTo)
-    parts.push(sql`e.created_at <= ${klEndOfDay(q.enrolledTo)}`);
+    parts.push(
+      sql`coalesce(e.signed_up_at, e.created_at) <= ${klEndOfDay(q.enrolledTo)}`,
+    );
 
   return and(sql, parts);
 }
@@ -107,7 +111,7 @@ export async function listEnrolments(
     // Dates formatted by the database: a JS `Date` would drag the server's
     // timezone into a plain calendar date (§4).
     sql`SELECT e.id, e.person_id, e.class_id, e.status, e.payer_type,
-               e.price_paid_myr, e.created_at, e.seat_reserved_until,
+               e.price_paid_myr, e.created_at, e.signed_up_at, e.seat_reserved_until,
                -- The phone is read to stand in for a missing name (§11.2);
                -- displayName() below decides what leaves here.
                p.full_name, p.phone,
@@ -142,6 +146,9 @@ export async function listEnrolments(
       // §4: money as a decimal string, never a float. §12.7: the snapshot.
       pricePaidMyr: r.price_paid_myr === null ? null : String(r.price_paid_myr),
       createdAt: new Date(r.created_at as string).toISOString(),
+      signedUpAt: new Date(
+        (r.signed_up_at ?? r.created_at) as string,
+      ).toISOString(),
       seatReservedUntil:
         r.seat_reserved_until === null
           ? null

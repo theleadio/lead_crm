@@ -136,8 +136,12 @@ export default async function EnrolmentDetailPage(
             </span>
           </Row>
           <Row>
-            <span className="text-ink-muted">Enrolled on</span>
-            <span>{formatDate(enrolment.createdAt)}</span>
+            <span className="text-ink-muted">Signed up on</span>
+            <span>{formatDate(enrolment.signedUpAt)}</span>
+          </Row>
+          <Row>
+            <span className="text-ink-muted">Source</span>
+            <span>{value(enrolment.signupSource)}</span>
           </Row>
         </Panel>
 
@@ -159,6 +163,22 @@ export default async function EnrolmentDetailPage(
                 : "Not recorded"}
             </span>
           </Row>
+          {enrolment.payments && (
+            <Row>
+              <span className="text-ink-muted">Payment</span>
+              <span>
+                {enrolment.payments.some((x) => x.status === "succeeded")
+                  ? "Paid"
+                  : enrolment.payments.some((x) => x.status === "pending")
+                    ? "Pending"
+                    : enrolment.payments.some((x) =>
+                          x.status.includes("refunded"),
+                        )
+                      ? "Refunded"
+                      : "Not paid yet"}
+              </span>
+            </Row>
+          )}
           <Row>
             <span className="text-ink-muted">Onboarding step</span>
             <span>{enrolment.onboardingStep}</span>
@@ -230,6 +250,20 @@ export default async function EnrolmentDetailPage(
                 <span>{enumLabel(payment.status)}</span>
                 <span>
                   {payment.paidAt ? formatDate(payment.paidAt) : NOT_SET}
+                </span>
+                <span>
+                  {payment.receiptUrl ? (
+                    <a
+                      href={payment.receiptUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-ink hover:underline"
+                    >
+                      Receipt
+                    </a>
+                  ) : (
+                    NOT_SET
+                  )}
                 </span>
                 <span>
                   {payment.hasProof ? (
