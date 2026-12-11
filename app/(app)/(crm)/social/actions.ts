@@ -65,6 +65,33 @@ export async function newPostAction(form: FormData) {
   done(`/social/${id}`);
 }
 
+// A copy of a post as a new draft: same words, link, images and channels,
+// no time.
+export async function duplicatePostAction(form: FormData) {
+  const a = await actor();
+  const p = z.object({ id: uuid }).safeParse({ id: form.get("id") });
+  if (!p.success) redirect("/social?result=invalid");
+  let id: string;
+  try {
+    const src = await getPost(p.data.id);
+    if (!src) throw new SocialError("not_found", "That post is gone.");
+    id = await createPost(a, null);
+    await savePost(a, {
+      id,
+      body: src.body,
+      link: src.link ?? "",
+      mediaIds: src.media.map((m) => m.id),
+      channels: src.channels.map((c) => c.channel),
+      scheduledAt: null,
+      intent: "draft",
+    });
+  } catch (e) {
+    if (!(e instanceof SocialError)) throw e;
+    redirect(`/social/${p.data.id}?result=${code(e)}${detail(e)}`);
+  }
+  done(`/social/${id}?result=saved`);
+}
+
 const saveSchema = z.object({
   id: uuid,
   body: z.string().max(20000),
@@ -88,8 +115,7 @@ export async function savePostAction(form: FormData) {
   let result = p.data.intent === "schedule" ? "scheduled" : "saved";
   let why = "";
   try {
-    if (when && !scheduledAt)
-      throw new SocialError("invalid", "bad_time");
+    if (when && !scheduledAt) throw new SocialError("invalid", "bad_time");
     const input = {
       id: p.data.id,
       body: p.data.body,
@@ -145,7 +171,9 @@ const channelSchema = z.object({
 });
 
 const backTo = (id: string, back: string | undefined, result: string) =>
-  back === "planner" ? `/social?result=${result}` : `/social/${id}?result=${result}`;
+  back === "planner"
+    ? `/social?result=${result}`
+    : `/social/${id}?result=${result}`;
 
 export async function markPostedAction(form: FormData) {
   const a = await actor();
