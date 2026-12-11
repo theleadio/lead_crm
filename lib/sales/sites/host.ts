@@ -6,6 +6,11 @@ export const PUBLIC_HOST = "ai.thelead.io";
 // the public host, so the browser sends Origin/Referer of these hosts.
 export const WEBSITE_HOSTS = ["thelead.io", "www.thelead.io"];
 export const WEBSITE_CERT_PREFIX = "/certifications/";
+// Paths the website serves from this app: certification courses, and Mastery,
+// workshops and free AI events.
+export const WEBSITE_PAGE_PREFIXES = [WEBSITE_CERT_PREFIX, "/programmes-events/"];
+export const isWebsitePagePath = (path: string): boolean =>
+  WEBSITE_PAGE_PREFIXES.some((p) => path.startsWith(p));
 export const isWebsiteHost = (host: string): boolean =>
   WEBSITE_HOSTS.includes(host.toLowerCase().replace(/:\d+$/, ""));
 

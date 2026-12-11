@@ -1,10 +1,11 @@
+import { db } from "../sql.ts";
 import { trimUrl } from "../crm/attribution.ts";
 import { fbcFrom, queueCapi } from "./capi.ts";
 import { isValidEmail } from "../../format/email.ts";
 import { checkAnswers, withAnswers } from "./answers.ts";
 import { crmRegister, type CrmRegisterInput } from "./crm-api.ts";
+import { PUBLIC_HOST } from "./host.ts";
 import { orderClassCodes, orderFormSettingsSchema, siteSettingsSchema } from "./model.ts";
-import { hostFor, loadLivePage, loadThankYouPath, type PageSource } from "./page-source.ts";
 import { landingAndAttribution, whatsappFallback } from "./public-request.ts";
 import { components } from "./publish.ts";
 import { isUuid } from "./stats.ts";
@@ -52,12 +53,15 @@ export type OrderResult =
 // the block's own classes; anything else is refused.
 export async function submitOrder(
   raw: OrderRaw,
-  ctx: { clientIp: string | null; returnOrigin?: string; crm?: typeof crmRegister; source?: PageSource },
+  ctx: { clientIp: string | null; returnOrigin?: string; crm?: typeof crmRegister; host?: string },
 ): Promise<OrderResult> {
   if (!isUuid(raw.pageId)) return { kind: "not_found" };
   if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(raw.idempotencyKey)) return { kind: "invalid", fields: { idempotencyKey: "invalid" } };
-  const source = ctx.source ?? "sales";
-  const page = await loadLivePage(source, raw.pageId, "checkout");
+  const [page] = await db()`
+    SELECT p.path, p.site_id, s.settings, v.html
+    FROM sales.site_page p JOIN sales.site s ON s.id = p.site_id
+    JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
+    WHERE p.id = ${raw.pageId} AND s.domain = ${PUBLIC_HOST} AND p.kind = 'checkout'`;
   if (!page) return { kind: "not_found" };
   const order = components(page.html ?? "", "order").find((c) => c.id === raw.formId);
   const parsed = orderFormSettingsSchema.safeParse(order?.settings);
@@ -77,11 +81,13 @@ export async function submitOrder(
   const seats = o.seats?.[offered.indexOf(classCode)] === 2 ? 2 : 1;
   const companion = seats === 2 ? checkCompanion(raw.companion, raw.email) : null;
   if (companion && !companion.ok) return { kind: "invalid", fields: companion.fields };
-  const thanks = await loadThankYouPath(source, page.groupId);
+  const [thanks] = await db()`
+    SELECT path FROM sales.site_page WHERE site_id = ${page.site_id} AND kind = 'thank_you' AND active_version_id IS NOT NULL
+    ORDER BY position LIMIT 1`;
   if (!thanks) return { kind: "not_found" };
   const site = siteSettingsSchema.safeParse(page.settings);
 
-  const { landing, q, attribution } = landingAndAttribution(page.path, raw, hostFor(source));
+  const { landing, q, attribution } = landingAndAttribution(page.path, raw, ctx.host);
   const input: CrmRegisterInput = {
     idempotencyKey: raw.idempotencyKey,
     formName: `order:${classCode}`,
@@ -95,7 +101,7 @@ export async function submitOrder(
     consentMarketing: raw.consentMarketing,
     captchaToken: raw.captchaToken,
     couponCode: o.coupon && raw.couponCode?.trim() ? raw.couponCode.trim() : undefined,
-    returnUrl: `${ctx.returnOrigin ?? `https://${hostFor(source)}`}${thanks}`,
+    returnUrl: `${ctx.returnOrigin ?? `https://${ctx.host ?? PUBLIC_HOST}`}${thanks.path}`,
     embedded: true,
     ...(companion?.ok ? { companion: companion.person } : {}),
     attribution,

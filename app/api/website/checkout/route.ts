@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { submitOrder } from "@/lib/sales/sites/checkout";
 import { readSigned } from "@/lib/website/auth";
+import { WEBSITE_HOST } from "@/lib/website/client";
 import {
   parseJson,
   parseVisitor,
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     {
       clientIp: v.ip,
       returnOrigin: returnOriginFor(v.origin),
-      source: "website",
+      host: WEBSITE_HOST,
     },
   );
   switch (r.kind) {

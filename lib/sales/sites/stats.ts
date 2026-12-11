@@ -2,7 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import type { Role } from "../auth/roles.ts";
 import { db, withTransaction } from "../sql.ts";
 import { guard } from "./admin.ts";
-import { isPublicHost, isSiteApiHost, isWebsiteHost, PUBLIC_HOST } from "./host.ts";
+import { isPublicHost, isSiteApiHost, isWebsiteHost, PUBLIC_HOST, WEBSITE_HOSTS } from "./host.ts";
 import { formNameFor, leadFormSettingsSchema, normalizePath, pageSlug } from "./model.ts";
 import { components } from "./publish.ts";
 
@@ -144,7 +144,10 @@ export async function recordView(pageId: string, variant: string, visitorId: str
 export function pathOn(url: string | null, domain: string): string | null {
   try {
     const u = new URL(url ?? "");
-    return u.hostname.toLowerCase() === domain.toLowerCase() ? normalizePath(u.pathname) : null;
+    const h = u.hostname.toLowerCase();
+    // Pages served by the website (thelead.io) count as the public host.
+    const same = h === domain.toLowerCase() || (domain.toLowerCase() === PUBLIC_HOST && WEBSITE_HOSTS.includes(h));
+    return same ? normalizePath(u.pathname) : null;
   } catch {
     return null;
   }

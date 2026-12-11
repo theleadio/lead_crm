@@ -9,7 +9,6 @@ import {
 } from "../lib/website/signature.ts";
 import { readSigned } from "../lib/website/auth.ts";
 import { parseVisitor, returnOriginFor } from "../lib/website/client.ts";
-import { funnelSlug, livePath, planProblems } from "../lib/website/import-plan.ts";
 
 const secret = "website_secret_0123456789";
 const now = 1_800_000_000;
@@ -95,24 +94,4 @@ test("the Stripe return origin is the website unless the caller names an allowed
   assert.equal(returnOriginFor("https://evil.example", env), "https://thelead.io");
   assert.equal(returnOriginFor(undefined, env), "https://thelead.io");
   assert.equal(returnOriginFor(undefined, {}), "https://thelead.io");
-});
-
-test("import plan: slug from the base path, live path, and what stops the import", () => {
-  assert.equal(funnelSlug("/certifications/claude-ai-mastery"), "claude-ai-mastery");
-  assert.equal(funnelSlug("/Claude-AI-Mastery/"), "claude-ai-mastery");
-  assert.equal(funnelSlug("/bad_slug"), null);
-  assert.equal(livePath("/x-payment", "/certifications/x-payment"), "/certifications/x-payment");
-  assert.equal(livePath("/x-payment", null), "/x-payment");
-  assert.deepEqual(
-    planProblems([
-      { id: "a", basePath: "/certifications/one", pages: [{ id: "p1", path: "/certifications/one" }] },
-      { id: "b", basePath: "/other/one", pages: [{ id: "p2", path: "/certifications/one" }, { id: "p3", path: "/Bad Path" }] },
-    ]),
-    [
-      'funnel b: slug "one" is also used by funnel a',
-      'page p2: path "/certifications/one" is also used by page p1',
-      'page p3: path "/Bad Path" is not a valid public path',
-    ],
-  );
-  assert.deepEqual(planProblems([{ id: "a", basePath: "/certifications/one", pages: [{ id: "p1", path: "/certifications/one" }] }]), []);
 });

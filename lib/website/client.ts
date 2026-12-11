@@ -1,3 +1,7 @@
+// The host the visitor sees: used as the landing page host in attribution and
+// as the default place Stripe returns to.
+export const WEBSITE_HOST = "thelead.io";
+
 // What Astro's server passes along about the visitor, inside the signed body:
 // the browser never talks to /api/website/* itself, so the CRM cannot read the
 // visitor's IP, cookies or headers from the request.

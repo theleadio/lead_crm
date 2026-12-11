@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { submitForm } from "@/lib/sales/sites/forms";
 import { readSigned } from "@/lib/website/auth";
+import { WEBSITE_HOST } from "@/lib/website/client";
 import { parseJson, parseVisitor, str } from "@/lib/website/client";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
       fbp: v.fbp,
       userAgent: v.userAgent,
     },
-    { clientIp: v.ip, source: "website" },
+    { clientIp: v.ip, host: WEBSITE_HOST },
   );
   switch (r.kind) {
     case "ok":

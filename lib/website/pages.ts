@@ -1,8 +1,7 @@
 import { db } from "../sales/sql.ts";
-import { loadValues } from "../sales/sites/custom-values.ts";
-import { fullPageCode } from "../sales/sites/embed.ts";
+import { isWebsitePagePath, PUBLIC_HOST } from "../sales/sites/host.ts";
 import { normalizePath } from "../sales/sites/model.ts";
-import { pageResponse, toSite } from "../sales/sites/serve.ts";
+import { pageResponse, resolve } from "../sales/sites/serve.ts";
 
 export type WebsiteStep = {
   pageId: string;
@@ -18,59 +17,58 @@ export type WebsitePage =
       pageId: string;
       path: string;
       pageKind: "page" | "checkout" | "thank_you";
-      funnel: { id: string; slug: string; name: string; language: "en" | "zh" };
+      funnel: { id: string; name: string; language: "en" | "zh" };
       settings: unknown;
       html: string;
       css: string;
       // Set when the author's page is a whole HTML document ("whole page" block).
       code: string | null;
-      // Custom values ({{key}}) already applied to html by the CRM when `document` is built.
+      // The CRM's custom values ({{key}}), for a caller that renders html itself.
       values: Record<string, string>;
+      // The funnel's live steps, in order.
       steps: WebsiteStep[];
-      // Only with ?render=1: the finished HTML document the CRM would serve,
-      // and the headers that must go with it (CSP, robots).
+      // Only with render: the finished HTML document the CRM would serve, and
+      // the headers that must go with it (CSP, robots).
       document?: { html: string; headers: Record<string, string> };
     }
   | { kind: "redirect"; to: string }
   | { kind: "not_found" };
 
-// The live page for a public path (a path on thelead.io, e.g.
-// /certifications/claude-ai-mastery). A page is live when its active version is
-// published; a retired path in website.redirect answers a redirect.
+// The live page behind a thelead.io path. Reads the CRM's own published pages
+// (the Sites editor), by the path they are published at. Only the paths the
+// website serves from here are answered: /certifications/<slug> and
+// /programmes-events/<slug>; any other path is not_found.
 export async function resolveWebsitePage(
   rawPath: string,
   opts: { render?: boolean } = {},
 ): Promise<WebsitePage> {
   const path = normalizePath(rawPath);
+  if (!isWebsitePagePath(path)) return { kind: "not_found" };
+  const r = await resolve(PUBLIC_HOST, path);
+  if (r.kind === "redirect") return { kind: "redirect", to: r.to };
+  if (r.kind !== "page") return { kind: "not_found" };
+
   const sql = db();
-  const [red] = await sql`SELECT to_path FROM website.redirect WHERE from_path = ${path}`;
-  if (red) return { kind: "redirect", to: red.to_path as string };
-
-  const [p] = await sql`
-    SELECT p.id, p.path, p.kind, v.html, v.css, v.project,
-           f.id AS funnel_id, f.slug, f.name, f.language, f.settings
-    FROM website.page p
-    JOIN website.page_version v ON v.id = p.active_version_id AND v.status = 'published'
-    JOIN website.funnel f ON f.id = p.funnel_id
-    WHERE p.path = ${path}`;
-  if (!p) return { kind: "not_found" };
-
+  const [meta] = await sql`
+    SELECT p.kind, s.name FROM sales.site_page p JOIN sales.site s ON s.id = p.site_id
+    WHERE p.id = ${r.pageId}`;
   const stepRows = await sql`
-    SELECT id, position, kind, name, path FROM website.page
-    WHERE funnel_id = ${p.funnel_id} AND active_version_id IS NOT NULL
-    ORDER BY position`;
-  const values = await loadValues();
+    SELECT p.id, p.position, p.kind, p.name, rt.path
+    FROM sales.site_page p
+    JOIN sales.site_route rt ON rt.page_id = p.id AND rt.domain = ${PUBLIC_HOST}
+    WHERE p.site_id = ${r.site.id} AND p.active_version_id IS NOT NULL
+    ORDER BY p.position`;
   const out: WebsitePage = {
     kind: "page",
-    pageId: p.id,
-    path: p.path,
-    pageKind: p.kind,
-    funnel: { id: p.funnel_id, slug: p.slug, name: p.name, language: p.language },
-    settings: p.settings,
-    html: p.html,
-    css: p.css,
-    code: fullPageCode(p.project),
-    values: Object.fromEntries(values),
+    pageId: r.pageId,
+    path: r.path ?? path,
+    pageKind: meta?.kind ?? "page",
+    funnel: { id: r.site.id, name: meta?.name ?? "", language: r.site.language },
+    settings: r.site.settings,
+    html: r.html,
+    css: r.css,
+    code: r.code ?? null,
+    values: Object.fromEntries(r.values ?? []),
     steps: stepRows.map((s) => ({
       pageId: s.id as string,
       position: s.position as number,
@@ -80,21 +78,7 @@ export async function resolveWebsitePage(
     })),
   };
   if (opts.render) {
-    const res = pageResponse({
-      kind: "page",
-      pageId: p.id,
-      html: p.html,
-      css: p.css,
-      site: toSite({
-        id: p.funnel_id,
-        domain: "thelead.io",
-        language: p.language,
-        settings: p.settings,
-      }),
-      values,
-      code: out.code,
-      path: p.path,
-    });
+    const res = pageResponse(r);
     const headers: Record<string, string> = {};
     for (const k of ["content-security-policy", "x-robots-tag"]) {
       const v = res.headers.get(k);

@@ -5,7 +5,7 @@ import { resolveWebsitePage } from "@/lib/website/pages";
 export const dynamic = "force-dynamic";
 
 // GET /api/website/page?path=/certifications/<slug>[&render=1]
-// The published page behind a thelead.io path, for the Astro site to render.
+// The published page behind a thelead.io path (/certifications/<slug> or /programmes-events/<slug>), read from the CRM Sites editor, for the Astro site to render.
 // Signed (lib/website/signature.ts). 200 with the page, 301-style
 // { redirect } for a retired path, 404 when nothing is live there. Never cached
 // by a shared cache: Astro keeps its own short cache.
