@@ -47,6 +47,13 @@ Rows marked ? are my guess, not confirmed. Rows marked ?? I could not map: Shawn
 | `/codex-online-workshop`, `/ai-vibe-coding-online-workshop`, `/ai-agent-mastery-workshop` | ?? | older pages, not captured; confirm if they still exist |
 | any other ai.thelead.io path | ?? | `https://thelead.io/` or a 404? Thank-you pages and other SalesProcess steps were not captured |
 
+## Query 1 result (Shawn, 11 Dec, production)
+
+Only the Video Editing CN funnel exists in the CRM, all 3 steps live and no redirects set:
+`/certifications/claude-ai-video-editing-cn`, `-payment`, `-thank-you`. So those 3 rows
+are confirmed. Every other new path in the table is not built yet: the target slugs are
+proposals until each funnel is moved. Old thank-you URL for Video Editing is still unmapped.
+
 ## Read-only queries (run in the production database)
 
 1. What the CRM already serves at ai.thelead.io (these are the paths that will exist on
