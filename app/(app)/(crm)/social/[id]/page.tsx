@@ -6,6 +6,8 @@ import {
   CHANNELS,
   isAuto,
   needsHand,
+  isDay,
+  dayStart,
   isEditable,
   MAX_BODY,
   MAX_IMAGES,
@@ -42,11 +44,31 @@ export default async function PostPage({
   if (!user) redirect("/sign-in");
   if (!canUseSocial(user.role)) redirect("/home");
   const { id } = await params;
-  const p = await getPost(id);
-  if (!p) notFound();
   const q = await searchParams;
   const one = (v: string | string[] | undefined) =>
     Array.isArray(v) ? v[0] : v;
+  // "new": the empty form. Nothing exists until it is saved.
+  const day = one(q.day);
+  const startAt =
+    id === "new" && day && isDay(day)
+      ? new Date(dayStart(day).getTime() + 10 * 60 * 60 * 1000)
+      : null;
+  const p: Post | null =
+    id === "new"
+      ? {
+          id: "new",
+          body: "",
+          link: null,
+          mediaIds: [],
+          media: [],
+          scheduledAt: startAt && startAt > new Date() ? startAt : null,
+          status: "draft",
+          createdAt: new Date(),
+          channels: [],
+          state: "draft",
+        }
+      : await getPost(id);
+  if (!p) notFound();
   const editable = isEditable(p.channels);
   const back = p.scheduledAt
     ? `/social?view=month&d=${mytDay(p.scheduledAt)}`
@@ -59,7 +81,11 @@ export default async function PostPage({
       </Link>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">
-          {p.status === "draft" ? "Draft post" : "Scheduled post"}
+          {p.id === "new"
+            ? "New post"
+            : p.status === "draft"
+              ? "Draft post"
+              : "Scheduled post"}
         </h1>
         <StateBadge state={p.state} />
       </div>
@@ -131,32 +157,36 @@ async function Editor({ p }: { p: Post }) {
         </div>
       </form>
 
-      <form action={duplicatePostAction} className="mt-6">
-        <input type="hidden" name="id" value={p.id} />
-        <SubmitButton
-          className="cursor-pointer text-sm underline"
-          pending="Copying…"
-        >
-          Duplicate this post as a new draft
-        </SubmitButton>
-      </form>
+      {p.id !== "new" && (
+        <>
+          <form action={duplicatePostAction} className="mt-6">
+            <input type="hidden" name="id" value={p.id} />
+            <SubmitButton
+              className="cursor-pointer text-sm underline"
+              pending="Copying…"
+            >
+              Duplicate this post as a new draft
+            </SubmitButton>
+          </form>
 
-      <form
-        action={deletePostAction}
-        className="border-line mt-10 space-y-2 border-t pt-4"
-      >
-        <input type="hidden" name="id" value={p.id} />
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="confirm" required className="mt-1" />
-          <span>Delete this post. This can&apos;t be undone.</span>
-        </label>
-        <SubmitButton
-          className="text-danger cursor-pointer text-sm underline"
-          pending="Deleting…"
-        >
-          Delete post
-        </SubmitButton>
-      </form>
+          <form
+            action={deletePostAction}
+            className="border-line mt-10 space-y-2 border-t pt-4"
+          >
+            <input type="hidden" name="id" value={p.id} />
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="confirm" required className="mt-1" />
+              <span>Delete this post. This can&apos;t be undone.</span>
+            </label>
+            <SubmitButton
+              className="text-danger cursor-pointer text-sm underline"
+              pending="Deleting…"
+            >
+              Delete post
+            </SubmitButton>
+          </form>
+        </>
+      )}
     </>
   );
 }
