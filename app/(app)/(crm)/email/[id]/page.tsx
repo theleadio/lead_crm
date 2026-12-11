@@ -1,3 +1,4 @@
+import { TagPicker } from "./tag-picker";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -144,19 +145,7 @@ async function Draft({
             <p className="text-ink-muted">
               Leave all unticked to include everyone who agreed.
             </p>
-            <div className="border-line mt-1 grid max-h-48 grid-cols-2 gap-1 overflow-y-auto rounded-lg border p-2">
-              {tags.map((t) => (
-                <label key={t.id} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="tagIds"
-                    value={t.id}
-                    defaultChecked={c.tagIds.includes(t.id)}
-                  />
-                  {t.name}
-                </label>
-              ))}
-            </div>
+            <TagPicker tags={tags} selected={c.tagIds} />
           </fieldset>
         </div>
         <EmailEditor

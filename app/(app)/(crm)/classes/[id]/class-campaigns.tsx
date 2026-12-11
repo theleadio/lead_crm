@@ -23,6 +23,7 @@ export function ClassCampaigns({
   const router = useRouter();
   const pickerId = useId();
   const [picked, setPicked] = useState("");
+  const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,12 +53,16 @@ export function ClassCampaigns({
     }
   }
 
-  const suggested = choices.filter((c) => c.suggested);
-  const others = choices.filter((c) => !c.suggested);
+  // Campaigns already selling a class are hidden: a campaign sells one class.
+  const needle = find.trim().toLowerCase();
+  const free = choices.filter(
+    (c) => !c.linkedTo && (!needle || c.name.toLowerCase().includes(needle)),
+  );
+  const suggested = free.filter((c) => c.suggested);
+  const others = free.filter((c) => !c.suggested);
   const option = (c: CampaignChoice) => (
-    <option key={c.campaignId} value={c.campaignId} disabled={!!c.linkedTo}>
+    <option key={c.campaignId} value={c.campaignId}>
       {c.name}
-      {c.linkedTo ? ` · sells ${c.linkedTo}` : ""}
     </option>
   );
 
@@ -120,6 +125,14 @@ export function ClassCampaigns({
             <label htmlFor={pickerId} className="text-ink-muted text-xs">
               Link a campaign
             </label>
+            <input
+              type="search"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              placeholder="Search campaigns"
+              aria-label="Search campaigns"
+              className="border-line-strong bg-surface-sunken text-ink h-8 rounded-sm border px-2.5 text-[13px]"
+            />
             <span className="flex flex-wrap items-center gap-2">
               <select
                 id={pickerId}
@@ -127,7 +140,9 @@ export function ClassCampaigns({
                 onChange={(e) => setPicked(e.target.value)}
                 className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring h-8 min-w-0 flex-1 rounded-sm border px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2"
               >
-                <option value="">Choose a campaign…</option>
+                <option value="">
+                  {free.length ? "Choose a campaign…" : "No campaign matches"}
+                </option>
                 {suggested.length > 0 && (
                   <optgroup label="Suggested for this class">
                     {suggested.map(option)}
