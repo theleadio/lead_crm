@@ -561,7 +561,7 @@ function CampaignRank({
           {shown.map((r) => (
             <li
               key={r.name}
-              className="grid grid-cols-[minmax(10rem,22rem)_1fr_7rem] items-center gap-3 text-sm"
+              className="grid grid-cols-[minmax(10rem,22rem)_1fr_11rem] items-center gap-3 text-sm"
             >
               <span className="truncate" title={r.name}>
                 {r.name}
