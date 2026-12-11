@@ -429,12 +429,22 @@ export function SignupSources({ summary }: { summary: WeeklySummary }) {
 
 // Folded shut: the counts above answer the weekly question, the list is for
 // following one up.
+const SIGNUP_ROWS_SHOWN = 200;
+
 export function SignupPeople({ summary }: { summary: WeeklySummary }) {
+  // Every row is sent to the browser even while the card is folded, so a long
+  // date range made this page several MB. Show the newest rows only.
+  const shown = summary.people.slice(0, SIGNUP_ROWS_SHOWN);
+  const hidden = summary.people.length - shown.length;
   return (
     <PanelCard
       eyebrow="SIGNUPS"
       title={`Each signup (${summary.people.length})`}
-      description="Newest first. Each name opens the person's page."
+      description={
+        hidden > 0
+          ? `Newest ${shown.length} of ${summary.people.length}, newest first. Each name opens the person's page.`
+          : "Newest first. Each name opens the person's page."
+      }
       defaultOpen={false}
     >
       <TableCard>
@@ -452,7 +462,7 @@ export function SignupPeople({ summary }: { summary: WeeklySummary }) {
             {summary.people.length === 0 ? (
               <EmptyRow columns={5}>Nobody signed up this week.</EmptyRow>
             ) : (
-              summary.people.map((p, i) => (
+              shown.map((p, i) => (
                 <TableRow key={`${p.personId}-${i}`}>
                   <TableCell>
                     <Link
