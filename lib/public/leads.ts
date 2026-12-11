@@ -1,3 +1,4 @@
+import { resolveSource } from "../attribution/source.ts";
 import { writeAudit } from "../audit.ts";
 import { raiseEvent } from "../events/raise.ts";
 import { normalizeEmail } from "../format/email.ts";
@@ -36,7 +37,9 @@ export function cleanUrl(raw: string | null | undefined): string | null {
     u.password = "";
     u.hash = "";
     for (const k of [...u.searchParams.keys()])
-      if (!/^(utm_[a-z]+|gclid|fbclid|gbraid|wbraid|li_fat_id|ttclid)$/.test(k))
+      if (
+        !/^(utm_[a-z_]+|gclid|fbclid|gbraid|wbraid|li_fat_id|ttclid)$/.test(k)
+      )
         u.searchParams.delete(k);
     return u.toString().slice(0, 500);
   } catch {
@@ -54,6 +57,22 @@ const isUniqueViolation = (err: unknown, constraint?: string) =>
   (err as { code?: string }).code === "23505" &&
   (!constraint ||
     (err as { constraint_name?: string }).constraint_name === constraint);
+
+// Every tag or click id the first-touch cookie can carry. A first visit that
+// has any of them is believed, and it counts as a different visit when any of
+// them differs from this submission's (a fbclid- or gclid-only visit, or a
+// second ad in the same campaign, must not be dropped).
+const FIRST_TOUCH_TAGS = [
+  "utmSource",
+  "utmMedium",
+  "utmCampaign",
+  "utmContent",
+  "utmTerm",
+  "utmId",
+  "utmAdId",
+  "gclid",
+  "fbclid",
+] as const;
 
 // A repeat idempotencyKey (§4, §8.2 step 8) finds the first call's touchpoint
 // (migration 009, O31) and answers with the same ids. The deal is the one the
@@ -197,8 +216,9 @@ async function insertLead(
     const cookieFirst =
       priorTouches === 0 &&
       ftTime !== null &&
-      !!(ft?.utmSource || ft?.utmCampaign) &&
-      (ft?.utmSource !== a?.utmSource || ft?.utmCampaign !== a?.utmCampaign);
+      !!ft &&
+      FIRST_TOUCH_TAGS.some((k) => !!ft[k]) &&
+      FIRST_TOUCH_TAGS.some((k) => (ft[k] ?? null) !== (a?.[k] ?? null));
 
     const [tp] = await sql`
       INSERT INTO touchpoint (person_id, channel, utm_source, utm_medium,
@@ -207,7 +227,7 @@ async function insertLead(
                               utm_campaign_id, utm_ad_id,
                               landing_url, referrer, form_name, is_first_touch,
                               external_ref)
-      VALUES (${personId}, 'web_form', ${a?.utmSource ?? null},
+      VALUES (${personId}, 'web_form', ${resolveSource(a ?? {})},
               ${a?.utmMedium ?? null}, ${a?.utmCampaign ?? null},
               ${a?.utmContent ?? null}, ${a?.utmTerm ?? null},
               ${a?.gclid ?? null}, ${a?.fbclid ?? null},
@@ -225,11 +245,17 @@ async function insertLead(
       // client key cannot start with this text (no spaces allowed in a key).
       const [f] = await sql`
         INSERT INTO touchpoint (person_id, channel, occurred_at, utm_source,
-                                utm_medium, utm_campaign, is_first_touch,
+                                utm_medium, utm_campaign, utm_content, utm_term,
+                                utm_campaign_id, utm_ad_id, gclid, fbclid,
+                                landing_url, referrer, is_first_touch,
                                 external_ref)
         VALUES (${personId}, 'web_form', LEAST(${ftTime}::timestamptz, now()),
-                ${ft?.utmSource ?? null}, ${ft?.utmMedium ?? null},
-                ${ft?.utmCampaign ?? null}, true,
+                ${resolveSource(ft ?? {})}, ${ft?.utmMedium ?? null},
+                ${ft?.utmCampaign ?? null}, ${ft?.utmContent ?? null},
+                ${ft?.utmTerm ?? null}, ${ft?.utmId ?? null},
+                ${ft?.utmAdId ?? null}, ${ft?.gclid ?? null},
+                ${ft?.fbclid ?? null}, ${cleanUrl(ft?.landingUrl)},
+                ${cleanUrl(ft?.referrer)}, true,
                 ${`${COOKIE_TOUCH_REF} ${tp.id}`})
         RETURNING id`;
       firstId = f.id;
@@ -285,7 +311,7 @@ async function insertLead(
           SELECT id, course_id FROM class
           WHERE lower(code) = lower(${input.classCode})
             AND is_public AND status IN ('open', 'few_seats', 'full')`
-      : [];
+        : [];
     const [crs] =
       !cls && input.courseInterest
         ? await sql`

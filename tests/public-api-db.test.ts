@@ -1054,6 +1054,44 @@ it("attribution: a first-touch cookie without a usable time makes no synthetic t
   }
 });
 
+it("attribution: a first visit carrying only a click id, utm_id or utm_ad_id is kept as the first touch", async () => {
+  const at = new Date(Date.now() - 5 * 86_400_000).toISOString();
+  const cases: [string, Record<string, string>, Record<string, string>][] = [
+    ["fbclid only vs an untagged visit", { fbclid: "fb1" }, {}],
+    ["gclid only vs an untagged visit", { gclid: "g1" }, {}],
+    ["utm_id only vs an untagged visit", { utmId: "123" }, {}],
+    ["utm_ad_id only vs an untagged visit", { utmAdId: "456" }, {}],
+    [
+      "a second ad in the same campaign",
+      { utmSource: "facebook", utmCampaign: "paid", utmAdId: "1" },
+      { utmSource: "facebook", utmCampaign: "paid", utmAdId: "2" },
+    ],
+  ];
+  for (const [name, first, now] of cases) {
+    const r = await ok(
+      await lead(
+        form({ attribution: { ...now, firstTouch: { ...first, occurredAt: at } } }),
+      ),
+    );
+    const rows = await db()`
+      SELECT is_first_touch FROM touchpoint
+      WHERE person_id = ${r.personId} ORDER BY occurred_at`;
+    assert.equal(rows.length, 2, name);
+    assert.equal(rows[0].is_first_touch, true, name);
+    assert.equal(rows[1].is_first_touch, false, name);
+  }
+  // The same visit repeated is not a second touch.
+  const same = await ok(
+    await lead(
+      form({
+        attribution: { fbclid: "fb1", firstTouch: { fbclid: "fb1", occurredAt: at } },
+      }),
+    ),
+  );
+  const [n] = await db()`SELECT count(*)::int AS n FROM touchpoint WHERE person_id = ${same.personId}`;
+  assert.equal(n.n, 1);
+});
+
 it("attribution: the cookie's touch is never later than the submission and does not count toward 3 per phone per hour", async () => {
   const phone = uniquePhone();
   const withCookie = (at: Date) =>

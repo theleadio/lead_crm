@@ -446,6 +446,9 @@ export async function syncParticipants(input: SyncInput): Promise<SyncResult> {
     first_seen_at: string | null;
     approx_date: boolean;
   }[] = [];
+  // An existing person's source is recorded after their sheet rows are in
+  // (below): it is dated at the earliest of them, and none exist yet here.
+  const sourcesToRecord: { personId: string; source: string }[] = [];
 
   for (const p of prepared) {
     let personId = personFor(p);
@@ -484,7 +487,7 @@ export async function syncParticipants(input: SyncInput): Promise<SyncResult> {
     }
 
     if (!input.dryRun && !isNew && personId && p.source)
-      await recordSource(personId, p.source);
+      sourcesToRecord.push({ personId, source: p.source });
   }
 
   if (!input.dryRun && newRows.length > 0)
@@ -498,6 +501,8 @@ export async function syncParticipants(input: SyncInput): Promise<SyncResult> {
             })),
           )}
         ON CONFLICT DO NOTHING`;
+
+  for (const r of sourcesToRecord) await recordSource(r.personId, r.source);
   return result;
 }
 
@@ -562,14 +567,34 @@ async function createPerson(p: Prepared): Promise<{ id: string }> {
   });
 }
 
-// A source the sheet gives for a person already in the CRM. One sheet
-// touchpoint per person; touchpoints are append-only, so a later answer does
-// not replace the first.
+// A source the sheet gives for a person already in the CRM, or one filled in
+// after the person's first sync (the sheet row had no Source then, so the
+// touch made by createPerson carries none). One answer per person:
+// touchpoints are append-only, so a later change does not replace the first.
+//
+// The touch is dated at the person's earliest sheet row, not now: the Weekly
+// tab only reads touches from before the signup, and a source Ops typed in a
+// week later would otherwise never count. The external_ref carries the source
+// so it does not collide with createPerson's empty `sheet:<id>` touch.
 async function recordSource(personId: string, source: string): Promise<void> {
-  await db()`
-    INSERT INTO touchpoint (person_id, channel, utm_source, form_name,
-                            is_first_touch, external_ref)
-    VALUES (${personId}, 'import', ${`self:${source}`}, 'participant-sheet',
-            false, ${`sheet:${personId}`})
+  const value = `self:${source}`;
+  // Two overlapping runs (chunks, or a chunk and the hourly run) must not each
+  // add their own self: touch: the guard below reads, so serialise per person.
+  await withTransaction(async () => {
+    const sql = db();
+    await sql`SELECT pg_advisory_xact_lock(hashtext(${`participants-source:${personId}`}))`;
+    await sql`
+    INSERT INTO touchpoint (person_id, channel, occurred_at, utm_source,
+                            form_name, is_first_touch, external_ref)
+    SELECT ${personId}, 'import',
+           LEAST(now(), coalesce((SELECT min(first_seen_at) FROM participant_entry
+                                  WHERE person_id = ${personId}), now())),
+           ${value}, 'participant-sheet', false,
+           ${`sheet:${personId}:${source}`}
+    WHERE NOT EXISTS (SELECT 1 FROM touchpoint
+                      WHERE person_id = ${personId}
+                        AND form_name = 'participant-sheet'
+                        AND utm_source LIKE 'self:%')
     ON CONFLICT DO NOTHING`;
+  });
 }
