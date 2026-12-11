@@ -22,6 +22,9 @@ export type AutoPair = {
   sourceId: string;
   targetId: string;
   reason: "phone" | "email";
+  // "flagged": the soft match already raised a review task. "exact": the same
+  // email or phone sits on two live records that were never flagged.
+  origin: "flagged" | "exact";
   source: { name: string; email: string | null; phone: string | null };
   target: { name: string; email: string | null; phone: string | null };
 };
@@ -29,6 +32,9 @@ export type AutoPair = {
 export async function listAutoMergePairs(limit?: number): Promise<{
   total: number;
   byReason: { phone: number; email: number };
+  // Same phone but no shared word in the names (e.g. a family phone): shown
+  // for a person to judge, never merged here.
+  skippedDifferentName: number;
   pairs: AutoPair[];
 }> {
   const sql = db();
@@ -45,14 +51,67 @@ export async function listAutoMergePairs(limit?: number): Promise<{
       AND o.deleted_at IS NULL AND o.merged_into_id IS NULL AND o.erased_at IS NULL
       AND p.id <> o.id
     ORDER BY t.created_at, t.id`;
-  const pairs: AutoPair[] = rows.map((r) => ({
+  const flagged: AutoPair[] = rows.map((r) => ({
     sourceId: r.source_id,
     targetId: r.target_id,
     reason: r.reason === "possible_duplicate_phone" ? "phone" : "email",
+    origin: "flagged" as const,
     source: { name: r.s_name, email: r.s_email, phone: r.s_phone },
     target: { name: r.t_name, email: r.t_email, phone: r.t_phone },
   }));
+
+  // Exact matches never flagged (imports can skip the create-time check). The
+  // oldest live record of each email / phone is kept; the rest merge into it.
+  // An email is one person. A phone also needs a shared word in the names.
+  const exact = await sql`
+    WITH live AS (
+      SELECT id, full_name, email, phone, email_norm, phone_e164, created_at
+      FROM person
+      WHERE deleted_at IS NULL AND merged_into_id IS NULL AND erased_at IS NULL
+    ), ranked AS (
+      SELECT *,
+        first_value(id) OVER (PARTITION BY email_norm ORDER BY created_at, id) AS e_keep,
+        first_value(id) OVER (PARTITION BY phone_e164 ORDER BY created_at, id) AS p_keep
+      FROM live
+    )
+    SELECT r.id AS source_id, k.id AS target_id,
+           CASE WHEN r.email_norm IS NOT NULL AND r.e_keep <> r.id THEN 'email' ELSE 'phone' END AS reason,
+           r.full_name AS s_name, r.email AS s_email, r.phone AS s_phone,
+           k.full_name AS t_name, k.email AS t_email, k.phone AS t_phone,
+           EXISTS (
+             SELECT 1 FROM unnest(regexp_split_to_array(lower(r.full_name), '[^a-z0-9\u4e00-\u9fff]+')) a
+             JOIN unnest(regexp_split_to_array(lower(k.full_name), '[^a-z0-9\u4e00-\u9fff]+')) b ON a = b
+             WHERE length(a) >= 2
+           ) AS same_word
+    FROM ranked r
+    JOIN live k ON k.id = CASE
+         WHEN r.email_norm IS NOT NULL AND r.e_keep <> r.id THEN r.e_keep
+         ELSE r.p_keep END
+    WHERE (r.email_norm IS NOT NULL AND r.e_keep <> r.id)
+       OR (r.phone_e164 IS NOT NULL AND r.p_keep <> r.id)
+    ORDER BY r.created_at, r.id`;
+  const taken = new Set(flagged.map((p) => p.sourceId));
+  let skippedDifferentName = 0;
+  const exactPairs: AutoPair[] = [];
+  for (const r of exact) {
+    if (taken.has(r.source_id)) continue;
+    if (r.reason === "phone" && !r.same_word) {
+      skippedDifferentName++;
+      continue;
+    }
+    taken.add(r.source_id);
+    exactPairs.push({
+      sourceId: r.source_id,
+      targetId: r.target_id,
+      reason: r.reason,
+      origin: "exact",
+      source: { name: r.s_name, email: r.s_email, phone: r.s_phone },
+      target: { name: r.t_name, email: r.t_email, phone: r.t_phone },
+    });
+  }
+  const pairs = [...flagged, ...exactPairs];
   return {
+    skippedDifferentName,
     total: pairs.length,
     byReason: {
       phone: pairs.filter((p) => p.reason === "phone").length,
