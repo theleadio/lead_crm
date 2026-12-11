@@ -23,14 +23,16 @@ export async function POST(request: NextRequest) {
     return apiError(503, "not_configured", "Stripe webhook is not configured.");
 
   const raw = await request.text();
-  if (
-    !verifyStripeSignature(
-      raw,
-      request.headers.get("stripe-signature"),
-      webhookSecret,
-    )
-  )
+  const header = request.headers.get("stripe-signature");
+  if (!verifyStripeSignature(raw, header, webhookSecret)) {
+    // Why a delivery was refused, so a wrong secret (header present, no match)
+    // can be told from a call that is not Stripe's (no header). No payload and
+    // no secret in the log.
+    console.error(
+      `stripe webhook refused: ${header ? "signature does not match STRIPE_WEBHOOK_SECRET (wrong endpoint secret, or an old/other-mode endpoint)" : "no Stripe-Signature header"}`,
+    );
     return apiError(400, "bad_signature", "Signature check failed.");
+  }
 
   let event: StripeEvent;
   try {

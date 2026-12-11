@@ -68,6 +68,24 @@ function beacon() {
   }).catch(() => {});
 }
 
+// Back from Stripe with ?session_id=cs_…: ask the server to confirm the payment
+// itself (it asks Stripe), so the seat does not wait for the webhook. Once per
+// session per tab; failures are silent, the reconcile job is the safety net.
+function confirmReturn() {
+  const id = new URLSearchParams(location.search).get("session_id") ?? "";
+  if (!/^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(id)) return;
+  try {
+    if (sessionStorage.getItem("lead-confirm:" + id)) return;
+    sessionStorage.setItem("lead-confirm:" + id, "1");
+  } catch {}
+  fetch("/api/site/confirm", {
+    method: "POST",
+    body: JSON.stringify({ sessionId: id }),
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+  }).catch(() => {});
+}
+
 let tsLoad: Promise<void> | null = null;
 const loadTurnstile = () =>
   (tsLoad ??= new Promise<void>((ok) => {
@@ -82,27 +100,55 @@ const loadTurnstile = () =>
 
 const loadScript = (src: string) =>
   new Promise<void>((ok, bad) => {
-    document.head.append(el("script", { src, async: true, onload: () => ok(), onerror: () => bad(new Error("script")) }));
+    document.head.append(
+      el("script", {
+        src,
+        async: true,
+        onload: () => ok(),
+        onerror: () => bad(new Error("script")),
+      }),
+    );
   });
 
 // Stripe's own card form, inside the page. Everything on it is Stripe's; this
 // only loads Stripe.js and hands it the session's client secret.
 type StripeJs = {
-  createEmbeddedCheckoutPage?: (o: { fetchClientSecret: () => Promise<string> }) => Promise<{ mount: (n: HTMLElement) => void }>;
-  initEmbeddedCheckout?: (o: { fetchClientSecret: () => Promise<string> }) => Promise<{ mount: (n: HTMLElement) => void }>;
+  createEmbeddedCheckoutPage?: (o: {
+    fetchClientSecret: () => Promise<string>;
+  }) => Promise<{ mount: (n: HTMLElement) => void }>;
+  initEmbeddedCheckout?: (o: {
+    fetchClientSecret: () => Promise<string>;
+  }) => Promise<{ mount: (n: HTMLElement) => void }>;
 };
-async function mountCard(host: HTMLElement, lang: ReturnType<typeof langOf>, o: Extract<Outcome, { kind: "embed" }>) {
-  const holder = el("div", { className: "lead-card" }, el("div", { role: "status" }, t(lang, "cardLoading")));
+async function mountCard(
+  host: HTMLElement,
+  lang: ReturnType<typeof langOf>,
+  o: Extract<Outcome, { kind: "embed" }>,
+) {
+  const holder = el(
+    "div",
+    { className: "lead-card" },
+    el("div", { role: "status" }, t(lang, "cardLoading")),
+  );
   host.replaceChildren(holder);
   try {
     const embedded = o.uiMode === "embedded_page";
-    await loadScript(embedded ? "https://js.stripe.com/endive/stripe.js" : "https://js.stripe.com/v3");
-    const make = (window as unknown as { Stripe?: (k: string) => StripeJs }).Stripe;
+    await loadScript(
+      embedded
+        ? "https://js.stripe.com/endive/stripe.js"
+        : "https://js.stripe.com/v3",
+    );
+    const make = (window as unknown as { Stripe?: (k: string) => StripeJs })
+      .Stripe;
     if (!make) throw new Error("no stripe");
     const stripe = make(o.publishableKey);
-    const create = embedded ? stripe.createEmbeddedCheckoutPage : stripe.initEmbeddedCheckout;
+    const create = embedded
+      ? stripe.createEmbeddedCheckoutPage
+      : stripe.initEmbeddedCheckout;
     if (!create) throw new Error("no embedded checkout");
-    const checkout = await create.call(stripe, { fetchClientSecret: async () => o.clientSecret });
+    const checkout = await create.call(stripe, {
+      fetchClientSecret: async () => o.clientSecret,
+    });
     holder.replaceChildren();
     checkout.mount(holder);
   } catch {
@@ -121,7 +167,9 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   const inputs: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
   const errs: Record<string, HTMLElement> = {};
   const table = kind === "order" && !!s.table;
-  const form = el("div", { className: table ? "lead-form lead-order" : "lead-form" });
+  const form = el("div", {
+    className: table ? "lead-form lead-order" : "lead-form",
+  });
 
   // Order blocks show the class facts (price, dates, seats). With several
   // intakes the visitor picks one; the server only accepts the block's own.
@@ -176,7 +224,11 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         disabled: !code,
       });
       radio.addEventListener("change", () => (pickedClass = code));
-      const info = el("span", { className: "lead-class" }, code || t(lang, "notOpen"));
+      const info = el(
+        "span",
+        { className: "lead-class" },
+        code || t(lang, "notOpen"),
+      );
       const label = el("label", {}, radio, info);
       group.append(label);
       if (code) classInfo(code, info, label);
@@ -250,7 +302,15 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     errs[name] = err;
     if (table) {
       input.placeholder = t(lang, "ph_" + name);
-      form.append(el("label", {}, el("span", { className: "lead-sr" }, t(lang, name)), input), err);
+      form.append(
+        el(
+          "label",
+          {},
+          el("span", { className: "lead-sr" }, t(lang, name)),
+          input,
+        ),
+        err,
+      );
     } else form.append(el("label", {}, t(lang, name), input), err);
   };
   field("fullName", "text");
@@ -265,7 +325,11 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   // order summary with the SST split. Prices in the CRM include 8% SST.
   if (table) {
     const money = (n: number) =>
-      "RM" + n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      "RM" +
+      n.toLocaleString("en-MY", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
     const rows = s.classCodes.map((code, i) => ({
       code,
       name: s.labels?.[i] ?? code,
@@ -277,7 +341,11 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         checked: !!code && code === pickedClass,
         disabled: !code,
       }),
-      fee: el("span", { className: "lead-fee" }, code ? "" : t(lang, "notOpen")),
+      fee: el(
+        "span",
+        { className: "lead-fee" },
+        code ? "" : t(lang, "notOpen"),
+      ),
     }));
     const sum = el("div", { className: "lead-sum" });
     const head = (...c: string[]) =>
@@ -289,16 +357,29 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         : applied.percentOff !== null
           ? Math.round((p * 100 * applied.percentOff) / 100) / 100
           : Math.min(p, (applied.amountOffSen ?? 0) / 100);
-    let applied: { code: string; percentOff: number | null; amountOffSen: number | null } | null = null;
+    let applied: {
+      code: string;
+      percentOff: number | null;
+      amountOffSen: number | null;
+    } | null = null;
     const renderSum = () => {
       const r = rows.find((x) => x.code === pickedClass) ?? rows[0];
       const p = r?.price;
       const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
       const line = (a: string, b: string, bold = false) =>
-        el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
+        el(
+          "div",
+          { className: bold ? "lead-tot" : "lead-sl" },
+          el("span", {}, a),
+          el("span", {}, b),
+        );
       sum.replaceChildren(
         el("div", { className: "lead-sh" }, t(lang, "orderSummary")),
-        head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), s.feeLabel ?? t(lang, "fee")),
+        head(
+          s.ticketLabel ?? t(lang, "ticket"),
+          t(lang, "qty"),
+          s.feeLabel ?? t(lang, "fee"),
+        ),
         el(
           "div",
           { className: "lead-tr" },
@@ -307,12 +388,32 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           el("span", { className: "lead-fee" }, ex == null ? "" : money(ex)),
         ),
         line(t(lang, "subtotal"), ex == null ? "" : money(ex)),
-        line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)),
-        ...(applied && p != null ? [line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p)))] : []),
+        line(
+          t(lang, "sst"),
+          ex == null || p == null
+            ? ""
+            : money(Math.round((p - ex) * 100) / 100),
+        ),
+        ...(applied && p != null
+          ? [
+              line(
+                t(lang, "discount") + " (" + applied.code + ")",
+                "-" + money(discountOf(p)),
+              ),
+            ]
+          : []),
         line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true),
       );
     };
-    const box = el("div", { className: "lead-tickets" }, head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), s.feeLabel ?? t(lang, "fee")));
+    const box = el(
+      "div",
+      { className: "lead-tickets" },
+      head(
+        s.ticketLabel ?? t(lang, "ticket"),
+        t(lang, "qty"),
+        s.feeLabel ?? t(lang, "fee"),
+      ),
+    );
     rows.forEach((r) => {
       r.radio.addEventListener("change", () => {
         pickedClass = r.code;
@@ -322,7 +423,12 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         el(
           "label",
           { className: "lead-tr" },
-          el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)),
+          el(
+            "span",
+            { className: "lead-tn" },
+            r.radio,
+            el("strong", {}, r.name),
+          ),
           el("span", { className: "lead-tq" }, "1"),
           r.fee,
         ),
@@ -354,9 +460,19 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     });
     const err = el("div", { role: "alert" });
     errs.classCode = err;
-    form.append(el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))), box, err, sum);
+    form.append(
+      el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))),
+      box,
+      err,
+      sum,
+    );
     if (s.coupon) {
-      const code = el("input", { type: "text", placeholder: t(lang, "coupon"), maxLength: 40, autocomplete: "off" });
+      const code = el("input", {
+        type: "text",
+        placeholder: t(lang, "coupon"),
+        maxLength: 40,
+        autocomplete: "off",
+      });
       const apply = el("button", { type: "button" }, t(lang, "apply"));
       const msg = el("div", { role: "status" });
       const run = async () => {
@@ -372,12 +488,21 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           const b = await r.json().catch(() => ({}));
           if (r.ok && b && typeof b === "object") {
             const pct = typeof b.percentOff === "number" ? b.percentOff : null;
-            const amt = typeof b.amountOffSen === "number" ? b.amountOffSen : null;
-            applied = pct !== null || amt !== null ? { code: v, percentOff: pct, amountOffSen: amt } : null;
-            msg.textContent = applied ? t(lang, "coupon_ok") : t(lang, "coupon_invalid");
+            const amt =
+              typeof b.amountOffSen === "number" ? b.amountOffSen : null;
+            applied =
+              pct !== null || amt !== null
+                ? { code: v, percentOff: pct, amountOffSen: amt }
+                : null;
+            msg.textContent = applied
+              ? t(lang, "coupon_ok")
+              : t(lang, "coupon_invalid");
           } else {
             applied = null;
-            msg.textContent = t(lang, r.status === 404 ? "coupon_invalid" : "coupon_unavailable");
+            msg.textContent = t(
+              lang,
+              r.status === 404 ? "coupon_invalid" : "coupon_unavailable",
+            );
           }
         } catch {
           applied = null;
@@ -401,7 +526,11 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
 
   // Two-person tickets: the second participant's details, asked before payment.
   if (kind === "order" && s.seats?.includes(2)) {
-    const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, t(lang, "companionTitle")));
+    const box = el(
+      "fieldset",
+      { className: "lead-companion" },
+      el("legend", {}, t(lang, "companionTitle")),
+    );
     const keys: [string, string, string][] = [
       ["companionFullName", "text", "companionName"],
       ["companionEmail", "email", "companionEmail"],
@@ -511,7 +640,11 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         answers,
         classCode: pickedClass,
         couponCode: couponGet(),
-        companion: { fullName: v.companionFullName ?? "", email: v.companionEmail ?? "", phone: v.companionPhone ?? "" },
+        companion: {
+          fullName: v.companionFullName ?? "",
+          email: v.companionEmail ?? "",
+          phone: v.companionPhone ?? "",
+        },
       },
     );
     let out: Outcome;
@@ -827,6 +960,7 @@ function init() {
   autoFrames();
   attribution();
   beacon();
+  confirmReturn();
   $$('[data-lead="form"]').forEach((e) => mountForm(e, "form"));
   $$('[data-lead="order"]').forEach((e) => mountForm(e, "order"));
   $$("[data-count]").forEach(countUp);

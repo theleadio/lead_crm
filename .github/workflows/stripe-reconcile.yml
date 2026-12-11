@@ -1,0 +1,61 @@
+# Confirms Stripe payments without the webhook: every 10 minutes it lists the
+# last 72 hours of Checkout Sessions at Stripe and records any paid one the CRM
+# has not seen (payment + seat confirmed, same code as the webhook). Safe next
+# to a working webhook: a payment is recorded once per session.
+#
+# Needs the repo secrets DATABASE_URL and STRIPE_SECRET_KEY (the live key);
+# skipped, not failed, until both are set.
+#
+# By hand (Actions > stripe-reconcile > Run workflow): "diagnose" also prints
+# the Stripe webhook endpoints, the latest events' delivery state and what the
+# site answers to an unsigned webhook call. It writes nothing.
+name: stripe-reconcile
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      diagnose:
+        description: "Also print the webhook diagnosis (no writes)"
+        type: boolean
+        default: true
+      hours:
+        description: "How many hours back to reconcile"
+        default: "72"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stripe-reconcile
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      HOURS: ${{ github.event.inputs.hours || '72' }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$STRIPE_SECRET_KEY" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "DATABASE_URL or STRIPE_SECRET_KEY not set on this repo: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true' && github.event.inputs.diagnose == 'true'
+        run: node scripts/stripe-webhook-check.ts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS"

@@ -401,6 +401,24 @@ keepalive: true,
 headers: { "Content-Type": "application/json" },
 }).catch(() => { });
 }
+function confirmReturn() {
+var _a;
+const id = (_a = new URLSearchParams(location.search).get("session_id")) !== null && _a !== void 0 ? _a : "";
+if (!/^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(id))
+return;
+try {
+if (sessionStorage.getItem("lead-confirm:" + id))
+return;
+sessionStorage.setItem("lead-confirm:" + id, "1");
+}
+catch { }
+fetch("/api/site/confirm", {
+method: "POST",
+body: JSON.stringify({ sessionId: id }),
+keepalive: true,
+headers: { "Content-Type": "application/json" },
+}).catch(() => { });
+}
 let tsLoad = null;
 const loadTurnstile = () => (tsLoad !== null && tsLoad !== void 0 ? tsLoad : (tsLoad = new Promise((ok) => {
 const s = el("script", {
@@ -1080,6 +1098,7 @@ function init() {
 autoFrames();
 attribution();
 beacon();
+confirmReturn();
 $$('[data-lead="form"]').forEach((e) => mountForm(e, "form"));
 $$('[data-lead="order"]').forEach((e) => mountForm(e, "order"));
 $$("[data-count]").forEach(countUp);
