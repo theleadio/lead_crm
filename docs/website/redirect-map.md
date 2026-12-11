@@ -1,6 +1,6 @@
 # ai.thelead.io to thelead.io: draft 301 map
 
-Status: DRAFT for Shawn to confirm (11 Dec 2026). Shawn decided to keep 301s for about a year.
+Status: working map, approved by Shawn on 11 Dec 2026 to proceed with these slugs; paths can be edited later. Shawn decided to keep 301s for about a year.
 Old URLs come from `/mnt/project-files/merge/landing-pages-spec/` (README and per-page files,
 captured 3 Dec from the live SalesProcess pages). New slugs are PROPOSED: the final slug list
 is still Shawn's to confirm, and the only move already made is Video Editing CN. The `-cn`,
