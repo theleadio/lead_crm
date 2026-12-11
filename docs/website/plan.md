@@ -12,8 +12,10 @@ forwards the forms, coupon and checkout to the CRM the same way. Certification c
 live at `/certifications/<slug>`; Mastery, workshops and free AI events at
 `/programmes-events/<slug>`. Stripe sends the buyer back to the thelead.io thank-you
 page; Stripe's webhook stays on crm.thelead.io. ai.thelead.io is shut down with
-SalesProcess. Whether to keep 301 redirects from old ai.thelead.io paths for about a
-year is open (Shawn to decide).
+SalesProcess. Shawn decided (11 Dec): keep 301 redirects from old ai.thelead.io paths
+to the thelead.io paths for about a year. That needs Jaman to keep the ai.thelead.io
+DNS and a list of old to new paths (a funnel at ai.thelead.io/certifications/x becomes
+thelead.io/certifications/x/; paths outside the two prefixes need a mapping from Shawn).
 
 ## The five flows
 
