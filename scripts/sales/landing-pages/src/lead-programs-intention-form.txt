@@ -1,0 +1,24 @@
+@/program
+~LEAD programs intention form
+~
+~
+#
+h1 LEAD programmes: intention form
+p At LEAD, our programmes are designed to move beyond theory and into real-world application.
+p Whether you’re looking to automate operations, build digital products, unlock insights from data, or engineer AI solutions, our hands-on certifications focus on practical skills that drive productivity, innovation, and business results.
+p Each programme is:
+ul Instructor-led and hands-on‖Built around real use cases and projects‖Suitable for beginners through advanced professionals‖Designed to be applied immediately at work or in business
+p Participants can choose a single track or combine multiple programmes to build a complete AI and digital skillset.
+p <b>All programmes are HRDC-claimable.</b>
+#
+h3 Sessions available
+ul <b>December 2026:</b> AI Agentic Automation Certification (EN) | 7–8 Dec | KL‖<b>December 2026:</b> Professional AI Engineering Certification (EN) | 9–10 Dec | KL‖<b>December 2026:</b> AI Full-Stack Building Certification (EN) | 14–15 Dec | Vouk Hotel Suites, Penang‖<b>December 2026:</b> AI Vibe Coding Youth Bootcamp (EN) | 18 Dec | KL | Non-HRDC‖<b>December 2026:</b> Claude AI Mastery (EN) | 29 Dec | KL‖<b>January 2027:</b> AI 全栈开发认证课(中文) | 16–17 Jan | JB (venue TBC)‖<b>January 2027:</b> AI Agents基础认证课(中文) | 20–21 Jan | KL‖<b>January 2027:</b> AI Agents Foundation (EN) | 25–26 Jan | KL‖<b>January 2027:</b> Professional AI Engineering Certification (EN) | 27–28 Jan | KL‖<b>February 2027:</b> AI 全栈开发认证课(中文) | 17–18 Feb | KL‖<b>February 2027:</b> AI Agentic Automation Certification (EN) | 25–26 Feb | KL
+p All sessions 9am–5pm · KL = AI365 Hub, Oval Damansara TTDI
+p The original form lets you tick the sessions you want and offers in-house training for your company (min. 20 pax).
+form LEAD programs intention form
+h3 Our Programmes
+p <b>1) AI Agentic Automation Certification</b><br>Learn to design and ship AI agents that actually run your work: map repetitive processes, wire tools with n8n, add LLM decision steps, and hand off production-ready workflows your team can own. Leave with working automations — not just slides. <a href="/en/courses/ai-agentic-automation-certification">More details</a>
+p <b>2) AI Full-Stack Building Certification</b><br>Build end-to-end AI products in two days: from prompt and agent design to a deployable full-stack app you can demo to stakeholders. Ideal if you want to go beyond chatbots and ship something real — no traditional coding background required. <a href="/en/courses/ai-full-stack-building-certification">More details</a>
+p <b>3) AI for Data Science Certification</b><br>Use AI to accelerate the full data workflow: cleaning and exploring data, building analyses and visuals, and turning findings into forecasts and decisions your business can act on. Built for practitioners who need insight under time pressure, not textbook exercises. <a href="/en/courses/ai-for-data-science">More details</a>
+p <b>4) Professional AI Engineering Certification</b><br>Go deeper on how reliable AI systems are designed: architecture choices, evaluation, guardrails, and engineering habits that keep AI features stable in real business environments. For teams moving from experiments to production-grade AI work. <a href="/en/courses/professional-ai-engineering-certification">More details</a>
+p <b>5) AI Agents Foundation</b><br>Learn to put AI agents to work in two days with Grok Bot: set up your own bots, give them clear instructions and skills, connect them to your email, calendar and files, and schedule routines that handle recurring tasks for you. Built for professionals, solopreneurs and lean teams with no technical background. Leave with working Grok Bot agents you can apply to your role or team, plus 3 months of implementation support. <a href="/ai-agents-foundation">More details</a>

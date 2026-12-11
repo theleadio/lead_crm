@@ -1,0 +1,195 @@
+# The sales background jobs (from lead_sales): lms, meta, automations, capi,
+# email, social. They are the same jobs lead_sales runs today.
+#
+# SWITCHED ON at the cutover (9 Dec 2026). lead_sales' own `schedule` workflow
+# must be OFF first: running both would send every email and notice twice.
+# Only one of the two repos may have its schedule on at any time. To roll
+# back, comment the `schedule:` lines out here and turn lead_sales' back on.
+#
+# Can also be started by hand (Actions > sales-jobs > Run workflow). Each job
+# is skipped, not failed, when its secrets are not set on THIS repo.
+#
+name: sales-jobs
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time: a slow run is never overlapped by the next.
+concurrency:
+  group: sales-jobs
+  cancel-in-progress: false
+
+jobs:
+  lms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      LMS_HANDOFF_ENABLED: ${{ secrets.LMS_HANDOFF_ENABLED }}
+      LMS_WEBHOOK_URL: ${{ secrets.LMS_WEBHOOK_URL }}
+      LMS_WEBHOOK_SECRET: ${{ secrets.LMS_WEBHOOK_SECRET }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ "$LMS_HANDOFF_ENABLED" = "true" ] \
+             && [ -n "$LMS_WEBHOOK_URL" ] && [ -n "$LMS_WEBHOOK_SECRET" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "LMS hand-off secrets not set (or LMS_HANDOFF_ENABLED isn't true): skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/sales/lms-run.ts
+
+  meta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+      META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$META_PAGE_ACCESS_TOKEN" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Meta secrets not set: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/sales/meta-run.ts
+
+  automations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      # Optional: without them a WhatsApp step fails "not connected".
+      WATI_API_HOST: ${{ secrets.WATI_API_HOST }}
+      WATI_API_TOKEN: ${{ secrets.WATI_API_TOKEN }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "DATABASE_URL not set: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/sales/automations-run.ts
+
+  capi:
+    concurrency: { group: capi, cancel-in-progress: false }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
+      META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
+      META_TEST_EVENT_CODE: ${{ secrets.META_TEST_EVENT_CODE }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$META_CAPI_TOKEN" ] && [ -n "$META_PIXEL_ID" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Meta CAPI secrets not set: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/sales/capi-run.ts
+
+  email:
+    concurrency: { group: email, cancel-in-progress: false }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+      EMAIL_UNSUBSCRIBE_SECRET: ${{ secrets.EMAIL_UNSUBSCRIBE_SECRET }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$RESEND_API_KEY" ] && [ -n "$EMAIL_FROM" ] \
+             && [ -n "$APP_BASE_URL" ] && [ -n "$EMAIL_UNSUBSCRIBE_SECRET" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Email marketing secrets not set: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/sales/email-run.ts
+
+  social:
+    concurrency: { group: social, cancel-in-progress: false }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+      FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+      META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$FACEBOOK_PAGE_ID" ] && [ -n "$FACEBOOK_PAGE_TOKEN" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Facebook Page secrets not set: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/sales/social-run.ts

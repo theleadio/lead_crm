@@ -2,6 +2,7 @@ import type { Viewer } from "../auth/permissions.ts";
 import { conversationDetail, replyWindow } from "../inbox/service.ts";
 import { db } from "../sql.ts";
 import {
+  failureDetail,
   sendTemplate,
   sendText,
   WatiBusy,
@@ -29,7 +30,7 @@ export type ReplyResult =
   | { kind: "sent" }
   | { kind: "not_found" }
   | { kind: "invalid"; message: string }
-  | { kind: "send_failed" }
+  | { kind: "send_failed"; detail?: string }
   // WATI is rate-limiting: not sent, send again in a minute.
   | { kind: "busy" }
   // Template only: WATI gave no clear answer, so it may have gone out.
@@ -73,7 +74,10 @@ export async function sendInboxReply(
     await db()`
       UPDATE conversation_message SET status = 'failed'
       WHERE channel = 'whatsapp' AND external_message_id = ${ext}`;
-    return { kind: e instanceof WatiBusy ? "busy" : "send_failed" };
+    if (e instanceof WatiBusy) return { kind: "busy" };
+    const detail = failureDetail(e);
+    console.error(`wati send failed: ${detail}`);
+    return { kind: "send_failed", detail };
   }
   // Only if still queued: an echo that arrived first may have taken WATI's
   // id and status already.

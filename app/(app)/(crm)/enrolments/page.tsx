@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { permissionFor } from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
+import { classLabel } from "@/lib/classes/types";
+import { formatDateRange } from "@/lib/format/date";
 import { listEnrolments } from "@/lib/enrolments/list";
 import { classListQuerySchema } from "@/lib/validation/class-query";
 import { courseListQuerySchema } from "@/lib/validation/course";
@@ -50,7 +52,10 @@ export default async function EnrolmentsPage(props: PageProps<"/enrolments">) {
       initial={initial}
       initialQuery={query}
       courses={courses.data.map((c) => ({ id: c.id, nameEn: c.nameEn }))}
-      classes={classes.data.map((c) => ({ id: c.id, code: c.code }))}
+      classes={classes.data.map((c) => ({
+        id: c.id,
+        label: `${classLabel(c.code, c.courseName, c.language)}, ${formatDateRange(c.startDate, c.endDate)}`,
+      }))}
     />
   );
 }

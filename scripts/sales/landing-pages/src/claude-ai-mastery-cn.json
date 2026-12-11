@@ -1,0 +1,1736 @@
+{
+  "url": "https://ai.thelead.io/cn/workshop/claude-ai-mastery",
+  "capturedAt": "2026-12-03T07:31:35.336Z",
+  "title": "Claude AI 实战课 | 2026年 11月 28日 (六) | 9am - 5pm / 2026年 12月 29日 (二) | 9am - 5pm (英文班 English Class) | LEAD 科技学院",
+  "description": "深入掌握Claude核心能力，学习AI Agent实战、自动化工具应用，全面开启Claude生态系统，提升AI开发与自动化效率。",
+  "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a75f8acf15730d0a16b071f.jpg",
+  "font": "\"Times New Roman\"",
+  "sections": [
+    {
+      "id": "FaMD5HcAJ",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "nav-menu",
+                  "id": "nav-menu-dfE2akgjnmu",
+                  "box": {},
+                  "items": [
+                    ["主题", "#section-mll6_Mn4Gz"],
+                    ["课程详情", "#section-_l8meMQsns"],
+                    ["关于 LEAD 科技学院", "#section-GvKGSmZZPJ"],
+                    ["导师", "#section-tQ9oXfgbm5"]
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-yaKslWo5HjJ",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6ae5dea7736386d0dc96c0d8.png",
+                  "alt": "",
+                  "width": 1130,
+                  "height": 636,
+                  "link": ""
+                },
+                {
+                  "kind": "image",
+                  "id": "image-A1tDNIuOpe",
+                  "device": "mobile",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6ae5dea736aa4a07e8960522.png",
+                  "alt": "",
+                  "width": 0,
+                  "height": 0,
+                  "link": ""
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1140,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "heading",
+                          "id": "heading-NX1wNLh4q7",
+                          "box": {},
+                          "html": "<b>深入理解 Claude 核心能力, 玩转 Claude 旗下各种应用</b>",
+                          "style": {
+                            "size": 62,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        },
+                        {
+                          "kind": "heading",
+                          "id": "heading-LTdLA9Icyl",
+                          "box": {},
+                          "html": "<b><b>从入门到精通，全面掌握 Claude 生态系统。</b></b>",
+                          "style": {
+                            "size": 28,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "id": "paragraph-AbLg_6ixge",
+                          "box": {},
+                          "html": "<b>2026年 11月 28日 (六) | 9am - 5pm / 2026年 12月 29日 (二) | 9am - 5pm (英文班 English Class) | AI365 Hub @ Oval Damansara</b>",
+                          "style": {
+                            "size": 22,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        },
+                        {
+                          "kind": "button",
+                          "id": "button-p5FWbrC4wp",
+                          "box": {
+                            "color": "rgb(251, 227, 59)"
+                          },
+                          "text": "马上报名！",
+                          "sub": "",
+                          "href": "",
+                          "bg": "rgb(251, 227, 59)",
+                          "fg": "rgb(0, 0, 0)",
+                          "size": 20,
+                          "align": "center"
+                        },
+                        {
+                          "kind": "paragraph",
+                          "id": "paragraph-YsRzsO8vy4",
+                          "box": {},
+                          "html": "锁定你的名额 - 名额有限",
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "7hswctVFfI",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "radius": 20
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1136,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "heading",
+                          "id": "heading-Cfp_e8e0Ya0",
+                          "box": {},
+                          "html": "<b>谁应该参加？</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 600,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 537,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-10z_vWHDyON",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69f3707ca6108a485829c5e6.png",
+                          "alt": "",
+                          "width": 507,
+                          "height": 676,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 599,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 554,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-ihRQkzr_4CY",
+                                  "box": {},
+                                  "html": "<b>职场白领与行政人员</b>",
+                                  "style": {
+                                    "size": 25,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-I1DU4BCi-T2",
+                                  "box": {},
+                                  "html": "<b>如果您每天被重复性工作和繁琐的数据处理所困扰，渴望通过自动化工具解放双手，让AI成为您的得力助手。</b>",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 554,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-eDtEErAUljt",
+                                  "box": {},
+                                  "html": "<b>零技术背景的AI初学者</b>",
+                                  "style": {
+                                    "size": 25,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-n8A2MQr697N",
+                                  "box": {},
+                                  "html": "<b>对人工智能充满好奇，但担心技术门槛过高。本课程将带您从零开始，以最简单易懂的方式轻松掌握Claude生态系统。</b>",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 554,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-Gc995fXGpsL",
+                                  "box": {},
+                                  "html": "<b>自由职业者与创业者</b>",
+                                  "style": {
+                                    "size": 25,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-fWiQQk_XrlW",
+                                  "box": {},
+                                  "html": "<b>希望通过AI工具大幅提升工作效率，优化工作流程，从而能够承接更多项目，实现收入与个人价值的双重增长。</b>",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 554,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-E-MVR1SgKSy",
+                                  "box": {},
+                                  "html": "<b>AI技术爱好者与探索者</b>",
+                                  "style": {
+                                    "size": 25,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-6kFkuEB5Ih-",
+                                  "box": {},
+                                  "html": "<b>渴望紧跟技术前沿，深入了解Claude最新功能（如Claude Code、Cowork、MCP等），并将其应用于实际场景中，全面提升自身竞争力。</b>",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-PTSjHMVCwxu",
+                  "box": {},
+                  "html": "<b>您将学到什么？</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-o1Qd3QQa-mE",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69f378098a4be81f3aee26d3.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-z-YWuULOtrW",
+                  "box": {},
+                  "html": "<b><b>1. 全面掌控Claude核心能力</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-YdT4Y91q-mh",
+                  "box": {},
+                  "html": "深入理解Claude的底层逻辑与核心功能，学会如何精准下达指令，让AI生成高质量的内容与解决方案。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-iFUQlJH-tpE",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69f3716ab7fe31537aa1c2e3.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-zH61ufM4ZSR",
+                  "box": {},
+                  "html": "<b><b>2. 玩转Claude旗下各类应用</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-DAIqQSUUCVF",
+                  "box": {},
+                  "html": "系统学习并实操Claude生态中的各项工具，包括Artifact、Skills等，告别满天飞的新概念，真正明白在什么场景下该用哪个工具。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-xTY1ryC5jlF",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69f374a1558f9094882dd32e.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-AYVBVrWPwxw",
+                  "box": {},
+                  "html": "<b><b>3. Claude Code：提升开发与工作效率</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-budxIjrldun",
+                  "box": {},
+                  "html": "掌握如何使用Claude Code进行辅助编程和自动化任务处理。即使是非技术人员，也能通过自然语言让AI帮您写代码、跑数据。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-Sio45-aM0ii",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69f374a10549a7387e1cb2a2.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-NIV5UbLG9PC",
+                  "box": {},
+                  "html": "<b><b>4. Claude Cowork：打造自动化AI Agent</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-7ckD89OcZiP",
+                  "box": {},
+                  "html": "学习如何让AI自主执行复杂任务。通过设置和优化，让您的电脑多一个“多面手”，即使在您休息时，AI也能在后台默默为您完成工作。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-39ftrHsUu06",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69f378910549a7387e1dca49.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-XX46ERr0cqL",
+                  "box": {},
+                  "html": "<b><b>5. 整合工具与扩展能力 (Dispatch, MCP, Skills)</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-y7v1yIivB7v",
+                  "box": {},
+                  "html": "探索如何将Claude与其他工具进行深度整合。给AI装上“新技能”，打造您的专属自动化系统和私人助理。",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-pPX-xYzpYoo",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69f374a1558f9094882dd32f.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-O47H_adXrJ7",
+                  "box": {},
+                  "html": "<b><b>6. </b>从理论到实战的跨越</b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-l9rH-4vMIRv",
+                  "box": {},
+                  "html": "不再纸上谈兵。在实战派导师的带领下，您将在课程中亲手做出一个属于自己的AI Agent，真正实现效率翻倍，领先一步！",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "23Ej1jVTQB",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-gwZ5k8N81R",
+                  "box": {},
+                  "html": "<b>学生作品</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1140,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "custom-code",
+                          "id": "custom-code-90dEvAeasF",
+                          "box": {}
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "M75XEVFQmY",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-53NK3bx20Z6",
+                  "box": {},
+                  "html": "<b>关键技术</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 267,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-rfZaRiYfsa5",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce5d866c8fc9a01d9b766.png",
+                          "alt": "",
+                          "width": 237,
+                          "height": 70,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 317,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-fAKDSaZ1Nih",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce8199fdeb3411155e7d4.png",
+                          "alt": "",
+                          "width": 287,
+                          "height": 84,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 278,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-xyoUfn0Nr20",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce611c85939e4ac2afc74.png",
+                          "alt": "",
+                          "width": 248,
+                          "height": 73,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 278,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-7xomBgN6tex",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a45d10292bc8a2b6a50535d.png",
+                          "alt": "",
+                          "width": 248,
+                          "height": 133,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-lhWMRnL9wxu",
+                  "box": {},
+                  "html": "<b>课程费用</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 575,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-HzeUM6QoESJ",
+                          "box": {},
+                          "height": 89
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-aP0W3U-CMJy",
+                          "box": {},
+                          "html": "<b><b>课程价格</b></b>",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(84, 66, 165)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "id": "paragraph-eYwu3G4jHGf",
+                          "box": {},
+                          "html": "Claude AI 实战课",
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-t7_OjG8AIaL",
+                          "box": {
+                            "color": "rgb(203, 213, 224)"
+                          },
+                          "html": "<b><b>RM 680.00</b></b>",
+                          "style": {
+                            "size": 24,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-ZbU4Wq58KnX",
+                          "box": {},
+                          "html": "<b>+8% SST</b>",
+                          "style": {
+                            "size": 13,
+                            "weight": 500,
+                            "color": "rgb(32, 23, 72)",
+                            "align": "right"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-a9dYfp5KhoA",
+                          "box": {},
+                          "items": ["1 天线下实战课"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-G98HwqNkYix",
+                          "box": {},
+                          "items": [
+                            "2026年 11月 28日 (六) | 9am - 5pm / 2026年 12月 29日 (二) | 9am - 5pm (英文班 English Class)"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-os4LcHh_tWs",
+                          "box": {},
+                          "items": ["AI365 Hub, Oval Damansara"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-3cos-LoDnZt",
+                          "box": {},
+                          "items": ["已包括午餐"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-THcSBFdmB07",
+                          "box": {},
+                          "items": ["先到先得，数量有限"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-YkvrN6JaP_Z",
+                          "box": {},
+                          "items": [
+                            "建议订阅 <b>Claude Pro</b>，以获得更完整的学习体验。"
+                          ],
+                          "style": {
+                            "size": 16,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "button",
+                          "id": "button-o52X_wdo4Kp",
+                          "box": {
+                            "color": "rgb(246, 173, 85)"
+                          },
+                          "text": "立刻报名",
+                          "sub": "",
+                          "href": "",
+                          "bg": "rgb(246, 173, 85)",
+                          "fg": "rgb(255, 255, 255)",
+                          "size": 15,
+                          "align": "center"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 575,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-nBlaNWLDRU8",
+                          "box": {},
+                          "height": 89
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-ka5Y-7bPt8U",
+                          "box": {},
+                          "html": "<b><b>可申请HRDC</b></b>",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(84, 66, 165)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "id": "paragraph-CgiLsK98Knl",
+                          "box": {},
+                          "html": "Claude AI 实战课",
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-JvcgC8Yw1vG",
+                          "box": {
+                            "color": "rgb(255, 201, 81)"
+                          },
+                          "html": "<b><b>RM 880.00</b></b>",
+                          "style": {
+                            "size": 24,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-Pu0l_d0QpC3",
+                          "box": {},
+                          "html": "<b>+8% SST</b>",
+                          "style": {
+                            "size": 13,
+                            "weight": 500,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "right"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-Y-jlX4qCgAd",
+                          "box": {},
+                          "items": ["1 天线下实战课"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-ADR5WstKZt5",
+                          "box": {},
+                          "items": [
+                            "2026年 11月 28日 (六) | 9am - 5pm / 2026年 12月 29日 (二) | 9am - 5pm (英文班 English Class)"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-Gf1ebtqymBM",
+                          "box": {},
+                          "items": ["AI365 Hub, Oval Damansara"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-flneDrIxCkq",
+                          "box": {},
+                          "items": ["已包括午餐"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-EdaKrBLxzBK",
+                          "box": {},
+                          "items": ["先到先得，数量有限"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-T21Mt316rFL",
+                          "box": {},
+                          "items": [
+                            "建议订阅 <b>Claude Pro</b>，以获得更完整的学习体验。"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "button",
+                          "id": "button-nc0EeQZX2IF",
+                          "box": {
+                            "color": "rgb(129, 69, 252)"
+                          },
+                          "text": "更多资讯",
+                          "sub": "",
+                          "href": "https://link.salesprocess.com/widget/form/YtjknDr0Dk6O7J2lYtuC",
+                          "bg": "rgb(129, 69, 252)",
+                          "fg": "rgb(255, 255, 255)",
+                          "size": 15,
+                          "align": "center"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "XRySRgYknV",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-a9zsN_lmG20",
+                  "box": {},
+                  "html": "<b>LEAD 科技学院导师</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(214, 188, 250)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-zHd4VN3J6ub",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b3d8277ba0de57c105d3.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-Cy7Z3zelL6S",
+                  "box": {},
+                  "html": "<b><b>刘哲涵博士 Dr. Lau Cher Han</b></b><br>刘哲涵博士毕业于澳洲昆士兰科技大学，拥有机器学习博士学位。他是一名 AI 工程师及数据科学家，专注于将 AI 技术转化为能够解决实际商业问题、创造商业价值的应用。<br><br>作为 LEAD 科技学院创办人，他致力于连接学术与产业，通过实战型 AI 培训，从公开课程到企业定制化内训，帮助企业及专业人士掌握并应用 AI 技能。自 2015 年创办至今，LEAD 已培训超过 15,000 名专业人士，并服务超过 300 家企业及机构，协助企业在真实商业场景中构建及部署 AI 系统。<br><br>2026 年，他创办 AI365，通过多媒体内容及位于吉隆坡 TTDI 的 AI365 Hub，让更多职场人士接触、学习并将实用的 AI 知识应用于实际工作中。<br><br>了解更多关于刘哲涵博士的信息：",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-gTbVxI7UzFq",
+                  "box": {},
+                  "text": "LinkedIn\nFacebook",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg",
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/facebook-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/drhanlau/"],
+                    ["Facebook", "https://www.facebook.com/drhanlau"]
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 201, 81)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-HSSzwDckX2p",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b562bfc81f5e38dffbf9.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-toNAXTuZapH",
+                  "box": {},
+                  "html": "<b>许哲东 <b>Edmund Hee</b></b><br>Edmund 是一位兼具首席技术官（CTO）与数据科学家身份的专业人士，在 AirAsia 及多家科技创业公司拥有丰富经验。<br><br>在 LEAD，他设计并提供实践导向的课程，包括 Data Science 360、AI Engineering、AI Automation 以及 AI Analytics Certification，与 Dr. Lau 共同授课。<br><br>凭借企业与创业公司的丰富经验，Edmund 为每堂课带来实用的真实案例与见解。他曾为 JPAN Sabah、MaGIC、Hitachi 和 UTHM 等组织培训团队。<br><br>了解更多关于 Edmund 的信息：",
+                  "style": {
+                    "size": 20,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-VQniGBU3ZWP",
+                  "box": {},
+                  "text": "LinkedIn",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/edmundhee/"]
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "KwBgdYX5uP",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image-slider",
+                  "id": "image-slider-YvysouCdlw",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900a6a03cda06cfa728.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900cf50f900f2bde6ef.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900255b571c8e5443a6.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900cf50f900f2bde6e5.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a902cf50f900f2bde721.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900fe4291bd1083ee66.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900255b571c8e5443ab.jpg"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-aEI7l2ATzN",
+                  "box": {},
+                  "html": "<b>关于 LEAD 科技学院</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-rrWloW9uaw",
+                  "box": {},
+                  "html": "<b>LEAD 科技学院</b>由<b>刘哲涵博士</b>于2015年创立，使命是弥合教育与产业之间的差距，确保学习不仅停留在理论与概念上，而且能在现实场景中得到有意义的应用。<br><br>11年后，LEAD 科技学院已成长为马来西亚最注重实践的技术学院之一，专注于 <b>人工智能、数据科学、自动化 及 氛围编程</b> 等领域的职业培训。<br><br>秉持“实践应用胜于空洞理论”的理念，刘哲涵博士与团队开发了以实操为核心的学习方法，将真实的实施置于学习体验的中心。目标是帮助个人与组织在人工智能驱动的世界中保持领先并自信地发展。<br><br>迄今为止，LEAD 科技学院已培训超过15,000名学员，并服务超过300家企业客户。无论线上或线下课程，LEAD 科技学院都与专业人士、IT 专家、企业领导者及政府机构合作，持续推动马来西亚各行业的数字化转型。",
+                  "style": {
+                    "size": 16,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "justify"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(255, 255, 255)",
+            "border": true,
+            "borderColor": "rgb(0, 0, 0)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 323,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-PfN9DCI_0j",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "11年\n成立于2015年",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 97,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-HtzMor1Lo7",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 341,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-Dwpn8uFYbZ",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "14,615+\n累计学员总数",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 96,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-TLqV-5o6aT",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 313,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-IC8bQdn0OY",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "292+\n服务客户遍及区域",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GakeLh8pal",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 305,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-wQ4NcVgacJ",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/3bebc411-90cf-4b17-bd2b-74a3ba864993.png",
+                  "alt": "",
+                  "width": 180,
+                  "height": 101,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 255,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-sbikgQ0iNx",
+                  "box": {},
+                  "html": "<b>课程导航</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-GbRQlUSJ7G",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-M7mn5SptkY",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-agentic-automation-certification\">AI 自动化</a><br><a href=\"https://ai.thelead.io/en/courses/ai-vibe-coding-certification\">AI 氛围编程</a><br><a href=\"https://ai.thelead.io/en/courses/professional-ai-engineering-certification\">AI 工程技术</a><br><a href=\"https://ai.thelead.io/en/courses/ai-for-data-science\">AI 数据分析</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 305,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-8r6KaB5Vay",
+                  "box": {},
+                  "html": "<b>社交媒体频道</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-349Jbt7Jh5",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 220,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-MI7yt-muhJ",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-J2O_2rKwAa",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-jzFF3UQdz1",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-A5vAoujWr2",
+                          "box": {},
+                          "height": 25
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 295,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-QQ0YjUZcVj",
+                  "box": {},
+                  "html": "<b>联系我们</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-TMmxlnP6Vr",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-2fgyP5eAgb",
+                  "box": {},
+                  "html": "<a href=\"mailto:hi@thelead.io\">hi@thelead.io</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-R1lVgeafwg",
+                  "box": {},
+                  "html": "<a href=\"https://wa.me/60173767946\">+6017 376 7946</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-WlYUW6meUn",
+                  "box": {},
+                  "html": "Copyright © 2015 - 2026.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-sB_ny6vJbg",
+                  "box": {},
+                  "html": "<i>UCAN Technologies Sdn Bhd (1207802-V).</i>",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-JRRZMgnnyH",
+                  "box": {},
+                  "html": "<i>All Rights Reserved.</i>",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "right"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -303,14 +303,20 @@ test("nav: sidebar shows only areas the role can read (§9 Shell)", () => {
     "Courses",
     "Tasks",
     "Reports",
+    "Website",
+    // Merged from lead_sales: sales and marketing screens.
+    "Sales overview",
+    "Email marketing",
+    "Social planner",
+    "Sites & funnels",
   ]);
   const partTime = nav("part_time");
   for (const hidden of ["Deals", "Enrolments", "Reports", "Settings"])
     assert.ok(!partTime.includes(hidden), hidden);
   // §9.7: every role reads courses, so the link is never hidden.
   for (const role of ROLES) assert.ok(nav(role).includes("Courses"), role);
-  // Inbox joined with migration 019.
-  assert.equal(nav("super_admin").length, 12);
+  // Inbox joined with migration 019, Website with the CRM sign-in hand-off.
+  assert.equal(nav("super_admin").length, 19);
   assert.ok(!nav("management").includes("Settings"));
 });
 
@@ -332,10 +338,23 @@ test("nav: Reports opens for person read that is not assigned-only", () => {
       withReports.includes(role),
       role,
     );
-  // It sits after Tasks and before Settings.
+  // It sits after Tasks and before Website.
   const admin = nav("super_admin");
   assert.equal(admin[admin.indexOf("Reports") - 1], "Tasks");
-  assert.equal(admin[admin.indexOf("Reports") + 1], "Settings");
+  assert.equal(admin[admin.indexOf("Reports") + 1], "Website");
+});
+
+// The page editors (lib/auth/handoff.ts): no §6 row, so a role list decides.
+test("nav: Website shows to page-editing roles only, before Settings", () => {
+  const withWebsite: Role[] = ["super_admin", "management", "marketing"];
+  for (const role of ROLES)
+    assert.equal(
+      nav(role).includes("Website"),
+      withWebsite.includes(role),
+      role,
+    );
+  const admin = nav("super_admin");
+  assert.ok(admin.indexOf("Website") < admin.indexOf("Settings"));
 });
 
 // §6 export CSV row: super_admin full, operations "class lists", nobody else.

@@ -25,10 +25,31 @@ export type CheckoutInput = {
   expiresAt: Date;
   successUrl: string;
   cancelUrl: string;
+  // A Stripe promotion code id (promo_...), already checked by findPromotion.
+  promotionCodeId?: string;
+  // Card form inside our page (embedded Checkout) instead of Stripe's own
+  // page. The value is Stripe's `ui_mode`. If Stripe refuses it the session is
+  // made again as a normal hosted one, so a payment is never lost to this.
+  embedded?: EmbeddedMode;
+  // The second seat of a two-person ticket. The webhook confirms it together
+  // with the buyer's seat when the one payment arrives.
+  companionEnrolmentId?: string;
 };
 
+export type EmbeddedMode = "embedded_page" | "embedded";
+export const embeddedMode = (env: Env): EmbeddedMode =>
+  (env.STRIPE_EMBEDDED_UI_MODE ?? "").trim() === "embedded" ? "embedded" : "embedded_page";
+// The publishable key (pk_test_ / pk_live_) is public by design; it is what
+// lets the browser show Stripe's card form. Without it the page redirects.
+export function publishableKey(env: Env): string | null {
+  const k = (env.STRIPE_PUBLISHABLE_KEY ?? "").trim();
+  return /^pk_(test|live)_[A-Za-z0-9]+$/.test(k) ? k : null;
+}
+
 export type CheckoutResult =
-  | { kind: "ok"; id: string; url: string }
+  // `url` is Stripe's page; null for an embedded session, which has a client
+  // secret for the card form in our page instead.
+  | { kind: "ok"; id: string; url: string | null; clientSecret?: string }
   // No secret: the route answers 503 rather than reserving a seat nobody can
   // pay for. Never a silent non-payment.
   | { kind: "not_configured" }
@@ -106,8 +127,10 @@ export function sessionBody(
   const body = new URLSearchParams({
     mode: "payment",
     expires_at: String(clampExpiry(input.expiresAt)),
-    success_url: input.successUrl,
-    cancel_url: input.cancelUrl,
+    // Embedded: the visitor comes back to `return_url`; there is no cancel page.
+    ...(input.embedded
+      ? { ui_mode: input.embedded, return_url: input.successUrl }
+      : { success_url: input.successUrl, cancel_url: input.cancelUrl }),
     // The webhook looks a payment up by what it carries (§11.2). These three
     // names are the contract with Shawn's webhook — renaming one here makes
     // every payment unmatchable, so they are asserted in the tests.
@@ -121,14 +144,20 @@ export function sessionBody(
     "line_items[0][price_data][unit_amount]": String(sen),
     "line_items[0][price_data][product_data][name]": input.productName,
   });
+  if (input.promotionCodeId)
+    body.set("discounts[0][promotion_code]", input.promotionCodeId);
+  if (input.companionEnrolmentId)
+    body.set("metadata[companion_enrolment_id]", input.companionEnrolmentId);
   return body;
 }
 
 // One key per reservation, not per submission: a retry for the same seat must
 // return the same payment page, and a client-chosen key must not be able to
 // collide across two enrolments.
-export const idempotencyKey = (enrolmentId: string) =>
-  `enrolment:${enrolmentId}`;
+// A different coupon is a different request, so it gets its own key (Stripe
+// refuses one key reused with other parameters).
+export const idempotencyKey = (enrolmentId: string, promotionCodeId?: string) =>
+  promotionCodeId ? `enrolment:${enrolmentId}:${promotionCodeId}` : `enrolment:${enrolmentId}`;
 
 // §8.3's session call, named as the spec names it (v1.24, #13), because it is
 // shared: `POST /api/public/register` injects it and `POST /api/deals/:id/
@@ -147,28 +176,43 @@ export function createCheckoutSession(
     if (!secret) return { kind: "not_configured" };
     const sen = senFromMyr(input.amountMyr);
     if (sen === null) return { kind: "failed", detail: "bad_amount" };
-    try {
+    const post = async (body: URLSearchParams, key: string) => {
       const res = await fetchImpl(SESSIONS_URL, {
         method: "POST",
         headers: {
           authorization: `Bearer ${secret}`,
           "content-type": "application/x-www-form-urlencoded",
-          "idempotency-key": idempotencyKey(input.enrolmentId),
+          "idempotency-key": key,
         },
-        body: sessionBody(input, sen),
+        body,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       const json = (await res.json().catch(() => null)) as {
         id?: string;
-        url?: string;
+        url?: string | null;
+        client_secret?: string | null;
         error?: { type?: string; code?: string };
       } | null;
-      if (!res.ok || !json?.id || !json.url)
-        return {
-          kind: "failed",
-          detail: `${json?.error?.type ?? res.status}/${json?.error?.code ?? "no_session"}`,
-        };
-      return { kind: "ok", id: json.id, url: json.url };
+      return { res, json };
+    };
+    const failed = (r: Awaited<ReturnType<typeof post>>): CheckoutResult => ({
+      kind: "failed",
+      detail: `${r.json?.error?.type ?? r.res.status}/${r.json?.error?.code ?? "no_session"}`,
+    });
+    const baseKey = idempotencyKey(input.enrolmentId, input.promotionCodeId);
+    try {
+      if (input.embedded) {
+        const r = await post(sessionBody(input, sen), `${baseKey}:${input.embedded}`);
+        if (r.res.ok && r.json?.id && r.json.client_secret)
+          return { kind: "ok", id: r.json.id, url: null, clientSecret: r.json.client_secret };
+        // Stripe refused the embedded form (an API version that wants the other
+        // ui_mode, say): log why and make the ordinary payment page instead.
+        console.error("embedded checkout refused; using the hosted page", failed(r));
+      }
+      const hosted = { ...input, embedded: undefined };
+      const r = await post(sessionBody(hosted, sen), baseKey);
+      if (!r.res.ok || !r.json?.id || !r.json.url) return failed(r);
+      return { kind: "ok", id: r.json.id, url: r.json.url };
     } catch (err) {
       // A timeout arrives here as TimeoutError. The reservation stands and
       // expires on its own; a retry reuses the idempotency key above.

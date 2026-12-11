@@ -1,0 +1,1739 @@
+{
+  "url": "https://ai.thelead.io/en/workshop/claude-ai-mastery",
+  "capturedAt": "2026-12-03T03:37:26.490Z",
+  "title": "Claude AI Mastery | 29 December 2026 (Tue) | 9:00 AM - 5:00 PM | LEAD",
+  "description": "Discover how to leverage Claude AI to automate repetitive tasks, build custom workflows, and significantly boost your daily productivity. This hands-on masterclass provides practical, step-by-step guidance to integrate AI seamlessly into your professional life. 29 December 2026 (Tue) | 9:00 AM - 5:00 PM | AI365 Hub, Oval Damansara (In-person)",
+  "image": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a66f9e20c11dfa8032f176f.jpg",
+  "font": "\"Times New Roman\"",
+  "sections": [
+    {
+      "id": "Sbcg4E-_Kf",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1150,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "nav-menu",
+                          "id": "nav-menu--m7B0fuiGw",
+                          "box": {},
+                          "items": [
+                            ["What You'll Learn", "#heading-vru6J_JLeE"],
+                            ["Course Details", "#section-_l8meMQsns"],
+                            ["Trainer", "#section-SMHvjU7tUl"],
+                            ["About LEAD", "#section-rXs8UCmn6B"]
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "image",
+                  "id": "image-giTd2TFPXe",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://files.leadconnectorhq.com/file/6b00123a2c68ebcf46284447/claude-ai-mastery-5.png",
+                  "alt": "",
+                  "width": 1150,
+                  "height": 648,
+                  "link": ""
+                },
+                {
+                  "kind": "image",
+                  "id": "image-2Inq3WsNFX",
+                  "device": "mobile",
+                  "box": {},
+                  "src": "https://files.leadconnectorhq.com/file/6b00123d306ac237512398b1/claude-ai-mastery-6.png",
+                  "alt": "",
+                  "width": 0,
+                  "height": 0,
+                  "link": ""
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-ctW1YYVfzg",
+                  "box": {},
+                  "html": "<b>Turn Claude Into Your Practical AI Co-Worker in One Hands-On Day</b>",
+                  "style": {
+                    "size": 48,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-5iGGQWwe7-",
+                  "box": {},
+                  "html": "<b>From Beginner to Expert | Fully Master the Claude Ecosystem</b>",
+                  "style": {
+                    "size": 30,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-_wp8zkB8q4",
+                  "box": {},
+                  "html": "Claude can do more than draft emails and answer questions. In this hands-on workshop, you will learn how to use it to complete real work.<br><br>Create reusable Claude Skills, give multi-step tasks to Cowork, and build useful outputs such as dashboards, presentations and landing pages. You will also connect Claude to the tools you already use, turning one-off prompts into workflows you can repeat at work.<br><br>No technical background or coding experience is required. You will start with the basics and learn by building practical examples that you can adapt for your job or business.",
+                  "style": {
+                    "size": 20,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "heading",
+                  "id": "heading-qa1kxd2dXc",
+                  "box": {},
+                  "html": "<b>29 December 2026 (Tue) | 9:00 AM - 5:00 PM | AI365 Hub, Oval Damansara (In-person)</b>",
+                  "style": {
+                    "size": 22,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "button",
+                  "id": "button-u9ICTmpApq",
+                  "box": {
+                    "color": "rgb(251, 227, 59)"
+                  },
+                  "text": "Sign Up Now!",
+                  "sub": "Limited Seats Only",
+                  "href": "https://ai.thelead.io/claude-ai-mastery-payment-form",
+                  "bg": "rgb(251, 227, 59)",
+                  "fg": "rgb(0, 0, 0)",
+                  "size": 20,
+                  "align": "center"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mll6_Mn4Gz",
+      "box": {
+        "color": "rgba(210, 224, 229, 0.25)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {
+            "radius": 20
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {
+                "color": "rgb(255, 255, 255)",
+                "border": true,
+                "borderColor": "rgb(161, 186, 206)",
+                "radius": 20
+              },
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1136,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "heading",
+                          "id": "heading-6Wg3Ti4efs",
+                          "box": {},
+                          "html": "<b>Who Should Attend?</b>",
+                          "style": {
+                            "size": 32,
+                            "weight": 600,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "center"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 537,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-hcVKrnyP26",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a0218410f3ad81fbd40799f.png",
+                          "alt": "",
+                          "width": 507,
+                          "height": 676,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 599,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 554,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-kjIAYFSfrI",
+                                  "box": {},
+                                  "html": "<b>Office Workers &amp; Administrators</b>",
+                                  "style": {
+                                    "size": 25,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-u6wEf4nCQp",
+                                  "box": {},
+                                  "html": "<b>You spend too much time on reports, emails, meeting notes, spreadsheets or repetitive file work. Learn how Claude can help you organise information and complete routine tasks more efficiently.</b>",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 554,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-r_GPaCVXqc",
+                                  "box": {},
+                                  "html": "<b>Beginners With No Technical Background</b>",
+                                  "style": {
+                                    "size": 25,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-cqDB1UMrFb",
+                                  "box": {},
+                                  "html": "<b>You want to use AI beyond simple questions, but tools such as Skills and Cowork feel too technical. The workshop starts with the basics and guides you through each workflow step by step.</b>",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 554,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-i6xvSHq2LV",
+                                  "box": {},
+                                  "html": "<b>Freelancers, Founders &amp; Business Owners</b>",
+                                  "style": {
+                                    "size": 25,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-197ibBVzvM",
+                                  "box": {},
+                                  "html": "<b>You regularly create proposals, presentations, research, content or landing pages. Learn how to use Claude to handle more of this work without hiring a developer or adding a complicated process.</b>",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "row",
+                          "box": {},
+                          "cols": [
+                            {
+                              "kind": "col",
+                              "width": 554,
+                              "box": {},
+                              "children": [
+                                {
+                                  "kind": "paragraph",
+                                  "id": "paragraph-0n0z3_G7Qa",
+                                  "box": {},
+                                  "html": "<b>Claude &amp; ChatGPT Users Ready For More</b>",
+                                  "style": {
+                                    "size": 25,
+                                    "weight": 700,
+                                    "color": "rgb(61, 61, 61)",
+                                    "align": "left"
+                                  }
+                                },
+                                {
+                                  "kind": "sub-heading",
+                                  "id": "sub-heading-BnZJ0vKcKg",
+                                  "box": {},
+                                  "html": "<b>You already use AI for writing and quick answers. Now you want to create reusable Skills, connect your tools, delegate multi-step tasks and produce practical work you can use.</b>",
+                                  "style": {
+                                    "size": 18,
+                                    "weight": 400,
+                                    "color": "rgb(0, 0, 0)",
+                                    "align": "left"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-vru6J_JLeE",
+                  "box": {},
+                  "html": "<b>What You Will Learn</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-bQngEWftYY",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a021748b543ed771ed240d3.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading--2mN_T6KM5",
+                  "box": {},
+                  "html": "<b><b>1. Get better results from Claude</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-depeJnZDtu",
+                  "box": {},
+                  "html": "Learn how Claude responds to instructions, context and examples. Write clearer prompts and choose the right model for the task, so you spend less time correcting vague or unusable answers.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-7JUL7i4XaH",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a021751a3dd25aa2a412c96.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-8XnjTuHKdx",
+                  "box": {},
+                  "html": "<b><b>2. Choose the right Claude tool</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-dY3wuhKnyw",
+                  "box": {},
+                  "html": "Understand how Claude Chat, Artifacts, Skills and Cowork fit together. You will know which tool to use when you need a document, dashboard, presentation, website or repeatable workflow.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-sTvk9yXTAr",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a021759a2398e6af2d909a4.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-O9UuD6SXYI",
+                  "box": {},
+                  "html": "<b><b>3. Claude Code: Boost Development &amp; Work Efficiency</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-a8wgqQJKB4",
+                  "box": {},
+                  "html": "Use plain English to create landing pages, dashboards and productivity tools, even if you have no coding background. Learn how to improve the result and publish a working website through GitHub Pages or Netlify.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-n7va2vCwJZ",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a02175e60a7a52fdc007c4e.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-wZQ3EabRfq",
+                  "box": {},
+                  "html": "<b><b>4. Hand multi-step work to Claude Cowork</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-WLaqy9q-GY",
+                  "box": {},
+                  "html": "Give Cowork the relevant files and describe the finished result you need. Use it to turn receipts into expense sheets, organise research into a clear brief and handle recurring work through routines.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-9yBeq27aMF",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a021787b543ed771ed24fc8.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-SWJZiVkG3d",
+                  "box": {},
+                  "html": "<b><b>5. Connect Claude to the tools you use</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-aBPCTduKrb",
+                  "box": {},
+                  "html": "Extend Claude with Skills and connectors. Practise a Notion workflow that researches a topic, organises the findings and saves them directly into your database, reducing the need to copy and paste between apps.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 585,
+              "box": {
+                "color": "rgb(255, 255, 255)"
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-q7fmWpLssd",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a02176fb7ca635d75d4dfdf.png",
+                  "alt": "",
+                  "width": 523,
+                  "height": 294,
+                  "link": ""
+                },
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-QsrvJ93ljs",
+                  "box": {},
+                  "html": "<b><b>6. Use Claude for real business work</b></b>",
+                  "style": {
+                    "size": 17,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-gQQEz1CQWV",
+                  "box": {},
+                  "html": "Combine prompts, Skills, Cowork and connectors to complete practical work. Apply the same approach to reports, presentations, content, research and everyday office tasks after the workshop.",
+                  "style": {
+                    "size": 16,
+                    "weight": 400,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zwhzyWEflh",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-gCY9hGOLGs",
+                  "box": {},
+                  "html": "<b>STUDENT PROJECTS</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 1140,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "custom-code",
+                          "id": "custom-code-KfrRuv5g2s",
+                          "box": {},
+                          "text": "The Journey of Claude Code\nHELPFUL-BELEKOY-6747E2.NETLIFY.APP\nView project\nLANDING PAGE\nThe Journey of Claude Code\nStudent Project\nKenyang Kaki\nMARVELOUS-KASHATA-603E29.NETLIFY.APP\nView project\nLANDING PAGE\nKenyang Kaki\nStudent Project\nView project\nDATA REPORT\nWhatsApp Group Analysis\nStudent Project\nOpen project\nWEB APP\nKids Piano\nStudent Project\nView project\nLANDING PAGE\nWarisan Travel\nStudent Project\nVERDE Interiors\nGREGARIOUS-UNICORN-4D8085.NETLIFY.APP\nView project\nLANDING PAGE\nVERDE Interiors\nStudent Project",
+                          "imgs": [
+                            "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a7d3788b1a56ba929c46122.jpeg",
+                            "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a7d486b62e9a426c0d620dd.jpg",
+                            "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a7d3788a2070e9ba6906d0e.jpeg"
+                          ],
+                          "iframes": [
+                            "https://helpful-belekoy-6747e2.netlify.app/",
+                            "https://marvelous-kashata-603e29.netlify.app/",
+                            "https://gregarious-unicorn-4d8085.netlify.app/"
+                          ],
+                          "links": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "_l8meMQsns",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-mI8STedK8Q",
+                  "box": {},
+                  "html": "<b>KEY TECHNOLOGIES</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 267,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-LPuS8B55GC",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce5d866c8fc9a01d9b766.png",
+                          "alt": "",
+                          "width": 237,
+                          "height": 70,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 317,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-ReMVTTXuyM",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce8199fdeb3411155e7d4.png",
+                          "alt": "",
+                          "width": 287,
+                          "height": 84,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 278,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-wBFTQmWOOC",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69cce611c85939e4ac2afc74.png",
+                          "alt": "",
+                          "width": 248,
+                          "height": 73,
+                          "link": ""
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 278,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "image",
+                          "id": "image-0Q02KU-PnS",
+                          "box": {},
+                          "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a45d10292bc8a2b6a50535d.png",
+                          "alt": "",
+                          "width": 248,
+                          "height": 133,
+                          "link": ""
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-h_xKVHc6BU",
+                  "box": {},
+                  "html": "<b>COURSE FEE</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 575,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-ixqTM69k6e",
+                          "box": {},
+                          "height": 89
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-bBqUAePt2M",
+                          "box": {},
+                          "html": "<b><b>Mastery Price</b></b>",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(84, 66, 165)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "id": "paragraph-gZuUHOttxQ",
+                          "box": {},
+                          "html": "Claude AI Mastery",
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-qJ5d6epddD",
+                          "box": {
+                            "color": "rgb(203, 213, 224)"
+                          },
+                          "html": "<b><b>RM 680.00</b></b>",
+                          "style": {
+                            "size": 24,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-8AIQ_AFKqh",
+                          "box": {},
+                          "html": "<b>+8% SST</b>",
+                          "style": {
+                            "size": 13,
+                            "weight": 500,
+                            "color": "rgb(32, 23, 72)",
+                            "align": "right"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-TOVpS2eOiD",
+                          "box": {},
+                          "items": [
+                            "1 full days of in-person intensive training"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-XPVCZV6XgZ",
+                          "box": {},
+                          "items": [
+                            "29 December 2026 (Tue) | 9:00 AM - 5:00 PM"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-UGP4B0pxrn",
+                          "box": {},
+                          "items": ["AI365 Hub, Oval Damansara"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-RTEEIv1SHY",
+                          "box": {},
+                          "items": ["Lunch Included"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-akLl2SOYen",
+                          "box": {},
+                          "items": ["Limited seats"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-m9vV6RnyM2",
+                          "box": {},
+                          "items": [
+                            "<b><i>Encouraged to subscribe to Claude Pro to maximise the learning experience</i></b>"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "button",
+                          "id": "button-totUToejKi",
+                          "box": {
+                            "color": "rgb(246, 173, 85)"
+                          },
+                          "text": "Sign Up Now!",
+                          "sub": "",
+                          "href": "https://ai.thelead.io/claude-ai-mastery-payment-form",
+                          "bg": "rgb(246, 173, 85)",
+                          "fg": "rgb(255, 255, 255)",
+                          "size": 15,
+                          "align": "center"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "col",
+                      "width": 575,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-v2EZtekrDq",
+                          "box": {},
+                          "height": 89
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-KJZ2R4RcAU",
+                          "box": {},
+                          "html": "<b><b>HRDC-Claimable</b></b>",
+                          "style": {
+                            "size": 20,
+                            "weight": 700,
+                            "color": "rgb(84, 66, 165)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "paragraph",
+                          "id": "paragraph-X54gHVGM9B",
+                          "box": {},
+                          "html": "Claude AI Mastery",
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-CcN1DVUVs1",
+                          "box": {
+                            "color": "rgb(255, 201, 81)"
+                          },
+                          "html": "<b><b>RM 880.00</b></b>",
+                          "style": {
+                            "size": 24,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "sub-heading",
+                          "id": "sub-heading-X0SC-u3nj4",
+                          "box": {},
+                          "html": "<b>+8% SST</b>",
+                          "style": {
+                            "size": 13,
+                            "weight": 500,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "right"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-h-owvB99bm",
+                          "box": {},
+                          "items": [
+                            "1 full days of in-person intensive training"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-LmqTwptLdT",
+                          "box": {},
+                          "items": [
+                            "29 December 2026 (Tue) | 9:00 AM - 5:00 PM"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-SGHLxQSZSc",
+                          "box": {},
+                          "items": ["AI365 Hub, Oval Damansara"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-FkT8RnaDFX",
+                          "box": {},
+                          "items": ["Lunch Included"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-NK2MD7y6CE",
+                          "box": {},
+                          "items": ["Limited seats"],
+                          "style": {
+                            "size": 15,
+                            "weight": 400,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "bullet-list",
+                          "id": "bulletList-Ji7RS6VjTX",
+                          "box": {},
+                          "items": [
+                            "<b><i>Encouraged to subscribe to Claude Pro to maximise the learning experience</i></b>"
+                          ],
+                          "style": {
+                            "size": 15,
+                            "weight": 700,
+                            "color": "rgb(0, 0, 0)",
+                            "align": "left"
+                          }
+                        },
+                        {
+                          "kind": "button",
+                          "id": "button-Rw0dxqz_4w",
+                          "box": {
+                            "color": "rgb(129, 69, 252)"
+                          },
+                          "text": "More Info",
+                          "sub": "",
+                          "href": "https://link.salesprocess.com/widget/form/YtjknDr0Dk6O7J2lYtuC",
+                          "bg": "rgb(129, 69, 252)",
+                          "fg": "rgb(255, 255, 255)",
+                          "size": 15,
+                          "align": "center"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "JxYm4MNs1M",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-eyN_N7mUgi",
+                  "box": {},
+                  "html": "<b>YOUR EXPERT TRAINERS</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "center"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(214, 188, 250)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-QsGl2-7Lt-",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b3d8277ba0de57c105d3.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-GN9Gu6Aa6V",
+                  "box": {},
+                  "html": "<b><b>Dr. Lau Cher Han</b></b><br>This Claude AI Mastery is designed and led by Dr. Lau, AI Engineer, Chief Data Scientist, and Founder of LEAD.<br><br>Dr. Lau is a highly sought-after trainer in AI, data science and emerging technology, with a strong track record of training leaders and individuals from OCBC Bank, TNB, Intel, IBM, Dell, PLUS, Shell and F&amp;N.<br><br>In 2025 alone, he trained over 1,200+ professionals across more than 200 organisations, helping them adopt AI technologies and implement real-world automation solutions.<br><br>Find out more about Dr. Lau Cher Han on:",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-zgS3VARZzY",
+                  "box": {},
+                  "text": "LinkedIn\nFacebook",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg",
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/facebook-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/drhanlau/"],
+                    ["Facebook", "https://www.facebook.com/drhanlau"]
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 565,
+              "box": {
+                "border": true,
+                "borderColor": "rgb(255, 201, 81)",
+                "radius": 50
+              },
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-3vgL6hTd1Z",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69b3b562bfc81f5e38dffbf9.png",
+                  "alt": "",
+                  "width": 525,
+                  "height": 525,
+                  "link": ""
+                },
+                {
+                  "kind": "rich-text",
+                  "id": "rich-text-s0MvENtn_a",
+                  "box": {},
+                  "html": "<b><b>Edmund Hee</b></b><br>Edmund is a CTO and data scientist with extensive experience at AirAsia and multiple tech startups.<br><br>At LEAD, he designs and delivers hands-on programmes in Data Science 360, AI Engineering, AI Automation, and AI Analytics Certification, co-trained with Dr. Lau.<br><br>With a strong blend of corporate and startup exposure, Edmund brings practical, real-world insights into every session. He has trained teams from organizations such as JPAN Sabah, MaGIC, Hitachi, and UTHM.<br><br>Find out more about Edmund on:",
+                  "style": {
+                    "size": 20,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "social-icons",
+                  "id": "social-icons-B53dSDHSxG",
+                  "box": {},
+                  "text": "LinkedIn",
+                  "imgs": [
+                    "https://stcdn.leadconnectorhq.com/funnel/icons/square/linkedin-square.svg"
+                  ],
+                  "iframes": [],
+                  "links": [
+                    ["LinkedIn", "https://www.linkedin.com/in/edmundhee/"]
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pdcPITcgmN",
+      "box": {},
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image-slider",
+                  "id": "image-slider-XIcLS29zqK",
+                  "box": {},
+                  "text": "",
+                  "imgs": [
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900a6a03cda06cfa728.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900cf50f900f2bde6ef.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900255b571c8e5443a6.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900cf50f900f2bde6e5.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a902cf50f900f2bde721.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900fe4291bd1083ee66.jpg",
+                    "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/6a80a900255b571c8e5443ab.jpg"
+                  ],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1170,
+              "box": {},
+              "children": [
+                {
+                  "kind": "heading",
+                  "id": "heading-HWIguN76nR",
+                  "box": {},
+                  "html": "<b>About LEAD</b>",
+                  "style": {
+                    "size": 28,
+                    "weight": 600,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-R63HTUyj3Y",
+                  "box": {},
+                  "html": "<b>LEAD</b> was founded in 2015 by <b>Dr. Lau Cher Han</b> with a simple mission: to bridge the gap between education and industry, ensuring that learning goes beyond theory and can be meaningfully applied in real-world situations.<br><br>Eleven years on, LEAD has grown into one of Malaysia's most practice-oriented technology academies, specialising in professional training across areas such as <b>Artificial Intelligence</b>, <b>Data Science</b>, <b>Automation</b>, and <b>Vibe Coding</b>.<br><br>Guided by the philosophy of \"practical application over empty theory,\" Dr. Lau and his team have developed a hands-on learning approach that places real implementation at the centre of the learning experience. The goal is to help individuals and organisations stay ahead and evolve confidently in an AI-driven world.<br><br>To date, more than 15,000 individuals have been trained, and over 300 corporate clients have been served. Across its online and in-person programmes, LEAD works with professionals, IT specialists, business leaders, and government agencies — continuously empowering digital transformation across industries in Malaysia.",
+                  "style": {
+                    "size": 16,
+                    "weight": 700,
+                    "color": "rgb(0, 0, 0)",
+                    "align": "justify"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {
+            "color": "rgb(255, 255, 255)",
+            "border": true,
+            "borderColor": "rgb(0, 0, 0)"
+          },
+          "cols": [
+            {
+              "kind": "col",
+              "width": 323,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-9Csy6W3Yp9",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "11 yrs\nFounded 2015",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 97,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-sIJDei4J6M",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 341,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-CTFd6GFpWG",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "14,616+\nStudents Collectively",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 96,
+              "box": {},
+              "device": "desktop",
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-JME7lAmF1f",
+                  "device": "desktop",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/ItrIjh8PDeaAgBPxpH3y/media/639856aeec0658c15f75cf25.png",
+                  "alt": "",
+                  "width": 1,
+                  "height": 119,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 313,
+              "box": {},
+              "children": [
+                {
+                  "kind": "number-counter",
+                  "id": "number-counter-M98_PmCjjb",
+                  "box": {
+                    "color": "rgb(255, 255, 255)"
+                  },
+                  "text": "292+\nClients Across the Region",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hO_iOUhB0G",
+      "box": {
+        "color": "rgb(27, 36, 33)"
+      },
+      "width": 1170,
+      "rows": [
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 305,
+              "box": {},
+              "children": [
+                {
+                  "kind": "image",
+                  "id": "image-gOF9Gtmn-_",
+                  "box": {},
+                  "src": "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/3bebc411-90cf-4b17-bd2b-74a3ba864993.png",
+                  "alt": "",
+                  "width": 180,
+                  "height": 101,
+                  "link": ""
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 300,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-Hw8bv4dZDC",
+                  "box": {},
+                  "html": "<b>Course Navigation</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-xDIKLp-QcE",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-BlhUNHws7r",
+                  "box": {},
+                  "html": "<a href=\"https://ai.thelead.io/en/courses/ai-agentic-automation-certification\">AI Agentic Automation</a><br><a href=\"https://ai.thelead.io/en/courses/ai-full-stack-building-certification\">AI Full-Stack Building</a><br><a href=\"https://ai.thelead.io/en/courses/ai-for-data-science\">AI For Data Science</a><br><a href=\"https://ai.thelead.io/en/courses/professional-ai-engineering-certification\">Professional AI Engineering</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 280,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-_fePJaPiUi",
+                  "box": {},
+                  "html": "<b>Social Media Channels</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-NKsBVONp0r",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "row",
+                  "box": {},
+                  "cols": [
+                    {
+                      "kind": "col",
+                      "width": 195,
+                      "box": {},
+                      "children": [
+                        {
+                          "kind": "svg",
+                          "id": "svg-W9Wyf4sQ1a",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-1htXbqV_ym",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-YTGMO81Vxe",
+                          "box": {},
+                          "height": 25
+                        },
+                        {
+                          "kind": "svg",
+                          "id": "svg-Yci90fSlyh",
+                          "box": {},
+                          "height": 25
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "col",
+              "width": 275,
+              "box": {},
+              "children": [
+                {
+                  "kind": "sub-heading",
+                  "id": "sub-heading-Lvioz7W9vB",
+                  "box": {},
+                  "html": "<b>Contact Us</b>",
+                  "style": {
+                    "size": 18,
+                    "weight": 600,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "divider",
+                  "id": "divider-ETTAjt_NGj",
+                  "box": {},
+                  "text": "",
+                  "imgs": [],
+                  "iframes": [],
+                  "links": []
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-UoMuCJurI8",
+                  "box": {},
+                  "html": "<a href=\"mailto:hi@thelead.io\">hi@thelead.io</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-DQXqWYV-dI",
+                  "box": {},
+                  "html": "<a href=\"https://wa.me/60173767946\">+6017 376 7946</a>",
+                  "style": {
+                    "size": 19,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "row",
+          "box": {},
+          "cols": [
+            {
+              "kind": "col",
+              "width": 1160,
+              "box": {},
+              "children": [
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-Mz9P4EpdZQ",
+                  "box": {},
+                  "html": "Copyright © 2015 - 2026.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "left"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-gcj7nQ5dnG",
+                  "box": {},
+                  "html": "UCAN Technologies Sdn Bhd (1207802-V).",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "center"
+                  }
+                },
+                {
+                  "kind": "paragraph",
+                  "id": "paragraph-THacIV63RQ",
+                  "box": {},
+                  "html": "All Rights Reserved.",
+                  "style": {
+                    "size": 13,
+                    "weight": 400,
+                    "color": "rgb(255, 255, 255)",
+                    "align": "right"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

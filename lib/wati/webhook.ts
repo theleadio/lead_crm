@@ -21,7 +21,8 @@ import { db, withTransaction } from "../sql.ts";
 //   sentMessageREAD(_v2),
 //   sessionMessageFailed,
 //   templateMessageFailed       moves our message's status on, never back
-// Everything else is recorded and ignored. Sending is lib/wati/send.ts. There
+// Everything else is recorded and ignored, and so is any event whose type is
+// `reaction` (isReaction). Sending is lib/wati/send.ts. There
 // is no after-hours auto-reply (removed 13 Nov at Shawn's request); the
 // `automated` flag on old auto-replies still keeps their echoes from counting
 // as staff's first response.
@@ -476,8 +477,18 @@ async function isAutomated(ids: string[]): Promise<boolean> {
   return Boolean(m);
 }
 
+// A reaction (a 👍 on a message, from the customer or from staff in the WATI
+// app) is neither a message nor a reply. Saved, a staff reaction stopped the
+// reply deadline of the thread's open enquiries and a customer's opened one.
+export const isReaction = (e: WatiEvent) => str(e.type) === "reaction";
+
 async function dispatch(e: WatiEvent): Promise<Done> {
   const type = str(e.eventType) ?? "";
+  if (isReaction(e))
+    return {
+      kind: "ignored",
+      reason: "a reaction is not a message or a reply",
+    };
   if (INBOUND.has(type)) {
     await saveMessage(e, "in");
     return { kind: "saved" };

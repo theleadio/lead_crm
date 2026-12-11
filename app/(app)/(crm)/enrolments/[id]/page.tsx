@@ -6,7 +6,7 @@ import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canWriteEnrolment, permissionFor } from "@/lib/auth/permissions";
-import { enumLabel } from "@/lib/classes/types";
+import { classLabel, enumLabel } from "@/lib/classes/types";
 import { getEnrolment } from "@/lib/enrolments/service";
 import {
   ENROLMENT_STATUS_BADGE,
@@ -108,15 +108,16 @@ export default async function EnrolmentDetailPage(
             <span>
               <Link
                 href={`/classes/${enrolment.classId}`}
+                title={enrolment.classCode}
                 className="text-blue-ink hover:underline"
               >
-                {enrolment.classCode}
+                {classLabel(
+                  enrolment.classCode,
+                  enrolment.courseName,
+                  enrolment.classLanguage,
+                )}
               </Link>
             </span>
-          </Row>
-          <Row>
-            <span className="text-ink-muted">Course</span>
-            <span>{enrolment.courseName}</span>
           </Row>
           <Row>
             <span className="text-ink-muted">Dates</span>
@@ -193,9 +194,10 @@ export default async function EnrolmentDetailPage(
               <span>
                 <Link
                   href={`/enrolments/${enrolment.transferredToEnrolmentId}`}
+                  title={enrolment.transferredToClassCode ?? undefined}
                   className="text-blue-ink hover:underline"
                 >
-                  {enrolment.transferredToClassCode}
+                  {enrolment.transferredToClassName}
                 </Link>
               </span>
             </Row>
@@ -295,7 +297,11 @@ export default async function EnrolmentDetailPage(
                   id={enrolment.id}
                   version={enrolment.version}
                   personName={enrolment.personName}
-                  classCode={enrolment.classCode}
+                  classDisplayName={classLabel(
+                    enrolment.classCode,
+                    enrolment.courseName,
+                    enrolment.classLanguage,
+                  )}
                   hasPayments={Boolean(enrolment.payments?.length)}
                 />
               )}
@@ -334,8 +340,13 @@ function EnrolmentHeader({
       }
       meta={
         <>
-          <span>{enrolment.classCode}</span>
-          <span>{enrolment.courseName}</span>
+          <span>
+            {classLabel(
+              enrolment.classCode,
+              enrolment.courseName,
+              enrolment.classLanguage,
+            )}
+          </span>
           <span>
             {formatDateRange(enrolment.classStartDate, enrolment.classEndDate)}
           </span>

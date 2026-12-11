@@ -16,13 +16,13 @@ export function CancelEnrolment({
   id,
   version,
   personName,
-  classCode,
+  classDisplayName,
   hasPayments,
 }: {
   id: string;
   version: number;
   personName: string;
-  classCode: string;
+  classDisplayName: string;
   hasPayments: boolean;
 }) {
   const router = useRouter();
@@ -48,7 +48,7 @@ export function CancelEnrolment({
         (await res.json().catch(() => null))?.error?.message ??
         "Couldn't cancel this enrolment."
       );
-    setDone(`Cancelled ${personName}'s place in ${classCode}.`);
+    setDone(`Cancelled ${personName}'s place in ${classDisplayName}.`);
     setOpen(false);
     router.refresh();
   }
@@ -65,7 +65,7 @@ export function CancelEnrolment({
         body={
           <>
             <p>
-              The seat in {classCode} is freed and this enrolment reads
+              The seat in {classDisplayName} is freed and this enrolment reads
               cancelled.
             </p>
             <p>
