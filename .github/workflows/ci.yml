@@ -1,0 +1,52 @@
+# Checks every pull request and every push to main: types, lint, and the whole
+# test suite, including the ~950 database tests that were skipped everywhere
+# because no database was set. They run against a throwaway Postgres 16 inside
+# the job (fake seed data only), never against Supabase, and need no secrets.
+# The repo is public, so this costs no Actions minutes, and Netlify skips
+# builds for changes under .github/ and scripts/ (scripts/netlify-ignore-build.sh).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: crm_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/crm_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Next writes the route types (RouteContext, PageProps) that tsc needs.
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - run: npx eslint .
+      - name: The committed public runtime matches its source
+        run: npm run sales:build-runtime && git diff --exit-code public/site/runtime.js
+      - run: bash scripts/ci/setup-test-db.sh
+      # Sales tests first, on the empty schema; the CRM tests need the seed.
+      - run: npm run test:sales
+      - run: node scripts/seed-dev.ts
+      - run: npm test

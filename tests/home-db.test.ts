@@ -219,6 +219,8 @@ it("the window is today to 14 days, cancelled and started excluded", async () =>
   );
 });
 
+// Since the seat bar (11 Dec, #179) "sold" is paid seats only; a live hold is
+// shown apart as pending, and an expired one frees its seat.
 it("seats sold follows §12.1", async () => {
   const user = await newUser("operations");
   const course = await newCourse();
@@ -232,7 +234,9 @@ it("seats sold follows §12.1", async () => {
   await enrol(classId, "refunded");
 
   const found = (await upcomingClasses(user)).find((c) => c.id === classId);
-  assert.equal(found?.sold, 5);
+  assert.equal(found?.sold, 4);
+  assert.equal(found?.pending, 1);
+  assert.equal(found?.hrdc, 0);
   assert.equal(found?.capacity, 20);
 });
 
