@@ -320,6 +320,10 @@ export async function addStep(
   const name = cleanName(input.name);
   const path = cleanPath(input.path);
   return stepOp(viewer, siteId, version, "add step", async (sql) => {
+    // Same rule as setStepPath: two steps in one funnel can't share an address.
+    const [dup] =
+      await sql`SELECT 1 FROM sales.site_page WHERE site_id = ${siteId} AND path = ${path}`;
+    if (dup) throw new Error("Another step already uses that path.");
     const [{ n }] =
       await sql`SELECT coalesce(max(position), 0)::int AS n FROM sales.site_page WHERE site_id = ${siteId}`;
     const [p] = await sql`
