@@ -2,6 +2,9 @@
 
 import { DateField } from "@/components/date-field";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { flash } from "@/components/flash-toast";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BackLink,
@@ -41,10 +44,15 @@ const todayKl = () =>
 export function CompanyDetailView({
   id,
   canWrite,
+  canDelete = false,
 }: {
   id: string;
   canWrite: boolean;
+  canDelete?: boolean;
 }) {
+  const router = useRouter();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [reason, setReason] = useState("");
   const [state, setState] = useState<State>({ status: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
@@ -138,9 +146,19 @@ export function CompanyDetailView({
         }
         actions={
           canWrite && (
-            <Button variant="outline" onClick={() => setEditOpen(true)}>
-              Edit
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setEditOpen(true)}>
+                Edit
+              </Button>
+              {canDelete && (
+                <Button
+                  variant="destructive"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  Delete
+                </Button>
+              )}
+            </>
           )
         }
       />
@@ -271,6 +289,43 @@ export function CompanyDetailView({
             reload();
           }}
         />
+      )}
+      {canDelete && (
+        <ConfirmDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title={`Delete ${c?.legalName ?? "this company"}?`}
+          body={
+            <p>
+              It disappears from all lists. Use this for test data or mistakes
+              only. It cannot be deleted while people are linked or deals exist.
+            </p>
+          }
+          confirmLabel="Delete"
+          cancelLabel="Keep company"
+          canConfirm={Boolean(reason.trim())}
+          onConfirm={async () => {
+            const res = await fetch(
+              `/api/companies/${encodeURIComponent(id)}`,
+              {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reason }),
+              },
+            );
+            if (!res.ok)
+              return (await res.json()).error?.message ?? "Couldn't delete.";
+            flash(`Deleted ${c?.legalName ?? "company"}.`);
+            router.push("/companies");
+          }}
+        >
+          <Input
+            aria-label="Reason for deleting"
+            placeholder="Reason (required)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </ConfirmDialog>
       )}
       <Toast message={toast} onDismiss={dismissToast} />
     </div>

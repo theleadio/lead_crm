@@ -7,7 +7,12 @@ import {
   readIfMatch,
   validationError,
 } from "@/lib/api/errors";
-import { getCompanyDetail, updateCompany } from "@/lib/companies/service";
+import {
+  deleteCompany,
+  getCompanyDetail,
+  updateCompany,
+} from "@/lib/companies/service";
+import { reasonSchema } from "@/lib/people/delete-service";
 import { companyUpdateSchema } from "@/lib/validation/company";
 
 const notFound = () =>
@@ -91,5 +96,36 @@ export async function PATCH(
         what: "edit companies",
         resource: "company",
       });
+  }
+}
+
+// DELETE /api/companies/:id: soft delete, super_admin only, reason required.
+export async function DELETE(
+  request: NextRequest,
+  ctx: RouteContext<"/api/companies/[id]">,
+) {
+  const viewer = await getCurrentUser();
+  if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
+  if (viewer.role !== "super_admin")
+    return forbidden(viewer, request, {
+      what: "delete companies",
+      resource: "company",
+    });
+  const parsed = reasonSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return validationError(parsed.error);
+  const { id } = await ctx.params;
+  const result = await deleteCompany(id, parsed.data.reason, viewer);
+  switch (result.kind) {
+    case "ok":
+      return new Response(null, { status: 204 });
+    case "forbidden":
+      return forbidden(viewer, request, {
+        what: "delete companies",
+        resource: "company",
+      });
+    case "not_found":
+      return notFound();
+    case "blocked":
+      return apiError(409, "delete_blocked", result.message);
   }
 }

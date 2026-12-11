@@ -4,23 +4,59 @@
 // TopBar / Rail / Flyout / Canvas / RightPanel / Breadcrumb together.
 import "./editor.css";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
-  findPath, initState, reduce,
-  type Action, type Kind,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import {
+  findPath,
+  initState,
+  reduce,
+  type Action,
+  type Kind,
 } from "@/lib/sales/sites/editor-state";
 import { flushAll as flushPanelEdits } from "@/lib/sales/sites/editor-settings";
 import { FONTS_URL } from "@/lib/sales/sites/fonts";
-import { elementPropsSchema, type ElementType, type Page, Popup, Preset, Section } from "@/lib/sales/sites/tree";
 import {
-  addStepAction, heartbeatAction, publishAction, saveDraftAction, saveSiteSettingsAction, saveValueAction,
+  elementPropsSchema,
+  type ElementType,
+  type Page,
+  Popup,
+  Preset,
+  Section,
+} from "@/lib/sales/sites/tree";
+import {
+  addStepAction,
+  heartbeatAction,
+  publishAction,
+  saveDraftAction,
+  saveSiteSettingsAction,
+  saveValueAction,
+  deleteValueAction,
 } from "../actions";
 import { type AddCat } from "./AddFlyout";
 import Breadcrumb from "./Breadcrumb";
 import Canvas from "./Canvas";
 import Flyout, { type FlyActions } from "./Flyout";
 import {
-  chain, elementTarget, freshCopy, newElement, newRow, newSection, nodeLabel, plusTarget, presetLabel, rowTarget, rowWith, sectionTarget, sectionWith,
+  chain,
+  elementTarget,
+  freshCopy,
+  newElement,
+  newRow,
+  newSection,
+  nodeLabel,
+  plusTarget,
+  presetLabel,
+  rowTarget,
+  rowWith,
+  sectionTarget,
+  sectionWith,
   ELEMENT_INFO,
 } from "./insert";
 import { beginDrag, type DragSource } from "./DragDrop";
@@ -30,20 +66,37 @@ import Rail from "./Rail";
 import RightPanel from "./RightPanel";
 import TopBar from "./TopBar";
 import type { ChromeActions } from "./SelectionChrome";
-import type { Dev, EditorProps, FlyName, SiteSettingsView, StepInfo, ValueRow } from "./types";
+import type {
+  Dev,
+  EditorProps,
+  FlyName,
+  SiteSettingsView,
+  StepInfo,
+  ValueRow,
+} from "./types";
 
 const AUTOSAVE_MS = 3000;
 const SETTINGS_MS = 800;
 const LOCK_EVERY_MS = 60_000;
 
-type Banner = { kind: "err" | "warn" | "ok"; text: string; list?: string[]; reload?: boolean };
+type Banner = {
+  kind: "err" | "warn" | "ok";
+  text: string;
+  list?: string[];
+  reload?: boolean;
+};
 type Phase = "idle" | "saving" | "saved" | "conflict" | "error";
 
 const clean = <T extends Record<string, unknown>>(o: T): T =>
-  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v !== undefined)) as T;
+  Object.fromEntries(
+    Object.entries(o).filter(([, v]) => v !== "" && v !== undefined),
+  ) as T;
 
 // Are we typing into something (so Delete / Ctrl+Z belong to it)? Duck-typed: the iframe has its own realm.
-const typing = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('input,textarea,select,[contenteditable=""],[contenteditable="true"]');
+const typing = (t: EventTarget | null) =>
+  !!(t as Element | null)?.closest?.(
+    'input,textarea,select,[contenteditable=""],[contenteditable="true"]',
+  );
 
 export default function EditorRoot(props: EditorProps) {
   const { pageId, siteId, readOnly } = props;
@@ -64,7 +117,10 @@ export default function EditorRoot(props: EditorProps) {
   const [libCat, setLibCat] = useState<string | null>(null);
   const [popupRaw, setPopupId] = useState<string | null>(null);
   // Editing a popup that no longer exists (its creation was undone) falls back to the page.
-  const popupId = popupRaw && state.page.popups.some((p) => p.id === popupRaw) ? popupRaw : null;
+  const popupId =
+    popupRaw && state.page.popups.some((p) => p.id === popupRaw)
+      ? popupRaw
+      : null;
   const [panelOpen, setPanelOpen] = useState(true);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [toastMsg, setToastMsg] = useState("");
@@ -75,7 +131,9 @@ export default function EditorRoot(props: EditorProps) {
   const [steps, setSteps] = useState<StepInfo[]>(props.steps);
   const [settings, setSettings] = useState<SiteSettingsView>(props.settings);
   const [values, setValues] = useState<ValueRow[]>(props.values);
-  const [scrollTo, setScrollTo] = useState<{ id: string; n: number } | null>(null);
+  const [scrollTo, setScrollTo] = useState<{ id: string; n: number } | null>(
+    null,
+  );
 
   // ---- refs that async code reads ----
   const pageRef = useRef(state.page);
@@ -139,7 +197,11 @@ export default function EditorRoot(props: EditorProps) {
       const run = (async () => {
         setPhase("saving");
         try {
-          const r = await saveDraftAction(pageId, { project: p }, versionRef.current);
+          const r = await saveDraftAction(
+            pageId,
+            { project: p },
+            versionRef.current,
+          );
           if (r.kind === "ok") {
             versionRef.current = r.version;
             savedRef.current = p;
@@ -149,11 +211,17 @@ export default function EditorRoot(props: EditorProps) {
             return true;
           }
           if (r.kind === "conflict") stop("Changed by someone else — reload");
-          else if (r.kind === "locked") stop(`Someone else took over editing (${r.holder}). Reload to see their version.`);
+          else if (r.kind === "locked")
+            stop(
+              `Someone else took over editing (${r.holder}). Reload to see their version.`,
+            );
           else if (r.kind === "invalid") {
             failedRef.current = p;
             setPhase("error");
-            setBanner({ kind: "err", text: `This page can't be saved: ${r.message}` });
+            setBanner({
+              kind: "err",
+              text: `This page can't be saved: ${r.message}`,
+            });
           } else {
             failedRef.current = p;
             setPhase("error");
@@ -162,8 +230,14 @@ export default function EditorRoot(props: EditorProps) {
           return false;
         } catch {
           setPhase("error");
-          setBanner({ kind: "err", text: "Could not reach the server. Your changes are still here; they will be saved when it is back." });
-          timer.current = window.setTimeout(() => void flushRef.current?.(), 10_000);
+          setBanner({
+            kind: "err",
+            text: "Could not reach the server. Your changes are still here; they will be saved when it is back.",
+          });
+          timer.current = window.setTimeout(
+            () => void flushRef.current?.(),
+            10_000,
+          );
           return false;
         } finally {
           inflight.current = null;
@@ -188,7 +262,13 @@ export default function EditorRoot(props: EditorProps) {
   );
 
   useEffect(() => {
-    if (readOnly || stoppedRef.current || state.page === savedRef.current || state.page === failedRef.current) return;
+    if (
+      readOnly ||
+      stoppedRef.current ||
+      state.page === savedRef.current ||
+      state.page === failedRef.current
+    )
+      return;
     timer.current = window.setTimeout(() => void flush(), AUTOSAVE_MS);
     return () => window.clearTimeout(timer.current);
   }, [state.page, readOnly, flush]);
@@ -201,16 +281,30 @@ export default function EditorRoot(props: EditorProps) {
       if (!keys.length || stoppedRef.current) return;
       const cur = settingsRef.current; // keys stay queued until the save succeeds
       const patch: Record<string, unknown> = {};
-      for (const k of keys) patch[k] = k === "seo" || k === "pixels" ? clean(cur[k] as Record<string, unknown>) : cur[k];
+      for (const k of keys)
+        patch[k] =
+          k === "seo" || k === "pixels"
+            ? clean(cur[k] as Record<string, unknown>)
+            : cur[k];
       try {
-        const r = await saveSiteSettingsAction(siteId, siteVersionRef.current, patch);
+        const r = await saveSiteSettingsAction(
+          siteId,
+          siteVersionRef.current,
+          patch,
+        );
         if (r.kind === "ok") {
           siteVersionRef.current = r.version;
-          for (const k of keys) if (settingsRef.current[k] === cur[k]) settingsKeys.current.delete(k); // edited meanwhile: keep
-        } else if (r.kind === "conflict") stop("Changed by someone else — reload");
+          for (const k of keys)
+            if (settingsRef.current[k] === cur[k])
+              settingsKeys.current.delete(k); // edited meanwhile: keep
+        } else if (r.kind === "conflict")
+          stop("Changed by someone else — reload");
         else setBanner({ kind: "err", text: r.message });
       } catch {
-        setBanner({ kind: "err", text: "Could not save the site settings. Try again." });
+        setBanner({
+          kind: "err",
+          text: "Could not save the site settings. Try again.",
+        });
       }
     });
     return settingsQ.current;
@@ -220,10 +314,14 @@ export default function EditorRoot(props: EditorProps) {
     (patch: Partial<SiteSettingsView>) => {
       if (readOnly) return;
       settingsRef.current = { ...settingsRef.current, ...patch };
-      for (const k of Object.keys(patch)) settingsKeys.current.add(k as keyof SiteSettingsView);
+      for (const k of Object.keys(patch))
+        settingsKeys.current.add(k as keyof SiteSettingsView);
       setSettings(settingsRef.current);
       window.clearTimeout(settingsTimer.current);
-      settingsTimer.current = window.setTimeout(() => void flushSettings(), SETTINGS_MS);
+      settingsTimer.current = window.setTimeout(
+        () => void flushSettings(),
+        SETTINGS_MS,
+      );
     },
     [readOnly, flushSettings],
   );
@@ -235,14 +333,23 @@ export default function EditorRoot(props: EditorProps) {
         const row = valuesRef.current.find((v) => v.key === key);
         if (!row || stoppedRef.current) return;
         try {
-          const r = await saveValueAction({ key, label: row.label, value: row.value }, row.version);
+          const r = await saveValueAction(
+            { key, label: row.label, value: row.value },
+            row.version,
+          );
           if (r.kind === "ok") {
-            valuesRef.current = valuesRef.current.map((v) => (v.key === key ? { ...v, version: r.version } : v));
+            valuesRef.current = valuesRef.current.map((v) =>
+              v.key === key ? { ...v, version: r.version } : v,
+            );
             setValues(valuesRef.current);
-          } else if (r.kind === "conflict") stop("Changed by someone else — reload");
+          } else if (r.kind === "conflict")
+            stop("Changed by someone else — reload");
           else setBanner({ kind: "err", text: r.message });
         } catch {
-          setBanner({ kind: "err", text: "Could not save the custom value. Try again." });
+          setBanner({
+            kind: "err",
+            text: "Could not save the custom value. Try again.",
+          });
         }
       });
     },
@@ -251,22 +358,53 @@ export default function EditorRoot(props: EditorProps) {
   const editValue = useCallback(
     (key: string, value: string) => {
       if (readOnly) return;
-      valuesRef.current = valuesRef.current.map((v) => (v.key === key ? { ...v, value } : v));
+      valuesRef.current = valuesRef.current.map((v) =>
+        v.key === key ? { ...v, value } : v,
+      );
       setValues(valuesRef.current);
       window.clearTimeout(valueTimers.current.get(key));
-      valueTimers.current.set(key, window.setTimeout(() => saveValue(key), SETTINGS_MS));
+      valueTimers.current.set(
+        key,
+        window.setTimeout(() => saveValue(key), SETTINGS_MS),
+      );
     },
     [readOnly, saveValue],
   );
-  const createValue = useCallback(async (v: { key: string; label: string; value: string }): Promise<string | null> => {
-    const r = await saveValueAction(v, null);
-    if (r.kind === "ok") {
-      valuesRef.current = [...valuesRef.current, { ...v, version: r.version }].sort((a, b) => a.label.localeCompare(b.label));
-      setValues(valuesRef.current);
-      return null;
-    }
-    return r.kind === "conflict" ? "That key already exists." : r.message;
-  }, []);
+  const createValue = useCallback(
+    async (v: {
+      key: string;
+      label: string;
+      value: string;
+    }): Promise<string | null> => {
+      const r = await saveValueAction(v, null);
+      if (r.kind === "ok") {
+        valuesRef.current = [
+          ...valuesRef.current,
+          { ...v, version: r.version },
+        ].sort((a, b) => a.label.localeCompare(b.label));
+        setValues(valuesRef.current);
+        return null;
+      }
+      return r.kind === "conflict" ? "That key already exists." : r.message;
+    },
+    [],
+  );
+
+  const removeValue = useCallback(
+    async (key: string): Promise<string | null> => {
+      if (readOnly) return "This page is read-only.";
+      window.clearTimeout(valueTimers.current.get(key));
+      valueTimers.current.delete(key);
+      const r = await deleteValueAction(key);
+      if (r.kind === "ok" || r.kind === "not_found") {
+        valuesRef.current = valuesRef.current.filter((v) => v.key !== key);
+        setValues(valuesRef.current);
+        return null;
+      }
+      return r.message;
+    },
+    [readOnly],
+  );
 
   const flushAll = useCallback(async () => {
     for (const [k, t] of valueTimers.current) {
@@ -283,7 +421,10 @@ export default function EditorRoot(props: EditorProps) {
     if (readOnly) return;
     const beat = window.setInterval(async () => {
       const r = await heartbeatAction(pageId).catch(() => ({ holder: null }));
-      if (r.holder && !stoppedRef.current) stop(`Someone else took over editing (${r.holder}). Reload to see their version.`);
+      if (r.holder && !stoppedRef.current)
+        stop(
+          `Someone else took over editing (${r.holder}). Reload to see their version.`,
+        );
     }, LOCK_EVERY_MS);
     const unload = (e: BeforeUnloadEvent) => {
       if (stoppedRef.current || pageRef.current === savedRef.current) return;
@@ -338,7 +479,13 @@ export default function EditorRoot(props: EditorProps) {
       drop: (src: DragSource, at: { parentId: string; index: number }) => {
         // One insert or move = one undo step. The target was already validated; apply() still guards caps.
         if (src.mode === "move") apply({ type: "move", id: src.id, at });
-        else apply({ type: "insert", kind: src.kind as Kind, node: src.make(), at });
+        else
+          apply({
+            type: "insert",
+            kind: src.kind as Kind,
+            node: src.make(),
+            at,
+          });
       },
       onStart: () => setMenu(null),
     }),
@@ -346,7 +493,17 @@ export default function EditorRoot(props: EditorProps) {
   );
   const insertSection = useCallback(
     (node: Section, afterId?: string | null) => {
-      const ok = apply({ type: "insert", kind: "sec", node, at: sectionTarget(pageRef.current, popupId, stateRef.current.sel, afterId ?? insertAfter.current) });
+      const ok = apply({
+        type: "insert",
+        kind: "sec",
+        node,
+        at: sectionTarget(
+          pageRef.current,
+          popupId,
+          stateRef.current.sel,
+          afterId ?? insertAfter.current,
+        ),
+      });
       if (ok) insertAfter.current = null;
       return ok;
     },
@@ -354,7 +511,8 @@ export default function EditorRoot(props: EditorProps) {
   );
   const insertRow = useCallback(
     (preset: Preset, at?: ReturnType<typeof rowTarget>) => {
-      const target = at ?? rowTarget(pageRef.current, popupId, stateRef.current.sel);
+      const target =
+        at ?? rowTarget(pageRef.current, popupId, stateRef.current.sel);
       // No section yet: add one holding the row (one undo step).
       if (!target) return void insertSection(sectionWith(newRow(preset)));
       apply({ type: "insert", kind: "row", node: newRow(preset), at: target });
@@ -363,12 +521,26 @@ export default function EditorRoot(props: EditorProps) {
   );
   const insertElement = useCallback(
     (type: ElementType, at?: ReturnType<typeof elementTarget>) => {
-      const target = at ?? elementTarget(pageRef.current, popupId, stateRef.current.sel);
-      if (target) return void apply({ type: "insert", kind: "el", node: newElement(type), at: target });
+      const target =
+        at ?? elementTarget(pageRef.current, popupId, stateRef.current.sel);
+      if (target)
+        return void apply({
+          type: "insert",
+          kind: "el",
+          node: newElement(type),
+          at: target,
+        });
       // Nowhere to put it: add the missing row (in the selected section) or a whole section, as ONE insert = one undo step.
       const row = rowWith(newElement(type));
-      const sec = chain(pageRef.current, stateRef.current.sel)[0] as Section | undefined;
-      if (sec) apply({ type: "insert", kind: "row", node: row, at: { parentId: sec.id, index: sec.rows.length } });
+      const sec = chain(pageRef.current, stateRef.current.sel)[0] as
+        Section | undefined;
+      if (sec)
+        apply({
+          type: "insert",
+          kind: "row",
+          node: row,
+          at: { parentId: sec.id, index: sec.rows.length },
+        });
       else insertSection(sectionWith(row));
     },
     [apply, popupId, insertSection],
@@ -378,7 +550,12 @@ export default function EditorRoot(props: EditorProps) {
   const go = useCallback(
     async (url: string) => {
       const ok = await flushAll();
-      if (!ok && pageRef.current !== savedRef.current && !window.confirm("Your last changes could not be saved. Leave anyway?")) return;
+      if (
+        !ok &&
+        pageRef.current !== savedRef.current &&
+        !window.confirm("Your last changes could not be saved. Leave anyway?")
+      )
+        return;
       router.push(url);
     },
     [flushAll, router],
@@ -394,25 +571,46 @@ export default function EditorRoot(props: EditorProps) {
     setBanner(null);
     try {
       if (!(await flushAll())) {
-        setBanner((b) => b ?? { kind: "err", text: "Wait for the save to finish, then publish again." });
+        setBanner(
+          (b) =>
+            b ?? {
+              kind: "err",
+              text: "Wait for the save to finish, then publish again.",
+            },
+        );
         return;
       }
       const run = publishAction(pageId, versionRef.current);
       // Saves wait on this; the new version is stored before they resume.
-      publishRef.current = run.then((x) => {
-        if (x.kind === "ok") versionRef.current = x.version;
-      }, () => undefined);
+      publishRef.current = run.then(
+        (x) => {
+          if (x.kind === "ok") versionRef.current = x.version;
+        },
+        () => undefined,
+      );
       let r: Awaited<typeof run>;
       try {
         r = await run;
       } catch {
-        setBanner({ kind: "err", text: "Could not reach the server, so the page may not be published. Your edits are kept; try Publish again." });
+        setBanner({
+          kind: "err",
+          text: "Could not reach the server, so the page may not be published. Your edits are kept; try Publish again.",
+        });
         return;
       }
       if (r.kind === "ok") {
-        setSteps((s) => s.map((x) => (x.id === pageId ? { ...x, livePath: props.path } : x)));
-        setBanner({ kind: r.removed.length ? "warn" : "ok", text: r.removed.length ? "Published. These were removed from the live page:" : "Published.", list: r.removed });
-      } else if (r.kind === "refused") setBanner({ kind: "err", text: "Not published:", list: r.reasons });
+        setSteps((s) =>
+          s.map((x) => (x.id === pageId ? { ...x, livePath: props.path } : x)),
+        );
+        setBanner({
+          kind: r.removed.length ? "warn" : "ok",
+          text: r.removed.length
+            ? "Published. These were removed from the live page:"
+            : "Published.",
+          list: r.removed,
+        });
+      } else if (r.kind === "refused")
+        setBanner({ kind: "err", text: "Not published:", list: r.reasons });
       else if (r.kind === "conflict") stop("Changed by someone else — reload");
       else setBanner({ kind: "err", text: r.message });
     } finally {
@@ -468,14 +666,28 @@ export default function EditorRoot(props: EditorProps) {
         const kind = findPath(pageRef.current, id)?.kind;
         if (!kind) return;
         const r = anchor.getBoundingClientRect();
-        setMenu((m) => (m?.id === id ? null : { id, kind, x: r.left + r.width / 2, y: r.bottom }));
+        setMenu((m) =>
+          m?.id === id
+            ? null
+            : { id, kind, x: r.left + r.width / 2, y: r.bottom },
+        );
       },
       dragStart: (id, e) => {
         if (readOnly || e.button !== 0) return;
         const f = findPath(pageRef.current, id);
         if (!f || f.kind === "col") return;
         e.preventDefault(); // no text selection, no focus shuffle
-        cancelDrag.current = beginDrag({ mode: "move", kind: f.kind, id, label: "Move: " + nodeLabel(f.node) }, e.nativeEvent, dragEnv, e.currentTarget);
+        cancelDrag.current = beginDrag(
+          {
+            mode: "move",
+            kind: f.kind,
+            id,
+            label: "Move: " + nodeLabel(f.node),
+          },
+          e.nativeEvent,
+          dragEnv,
+          e.currentTarget,
+        );
       },
     }),
     [dispatch, readOnly, dragEnv],
@@ -487,28 +699,60 @@ export default function EditorRoot(props: EditorProps) {
     const el = q("data-addel");
     if (el) {
       const type = el.dataset.addel as ElementType;
-      return { mode: "new", kind: "el", make: () => newElement(type), label: ELEMENT_INFO[type]?.label ?? type };
+      return {
+        mode: "new",
+        kind: "el",
+        make: () => newElement(type),
+        label: ELEMENT_INFO[type]?.label ?? type,
+      };
     }
     const row = q("data-addrow");
     if (row) {
       const p = row.dataset.addrow as Preset;
-      return { mode: "new", kind: "row", make: () => newRow(p), label: presetLabel(p) + " row" };
+      return {
+        mode: "new",
+        kind: "row",
+        make: () => newRow(p),
+        label: presetLabel(p) + " row",
+      };
     }
     const sec = q("data-addsec");
     if (sec) {
       const w = sec.dataset.addsec as Section["width"];
-      return { mode: "new", kind: "sec", make: () => newSection(w), label: w + " section" };
+      return {
+        mode: "new",
+        kind: "sec",
+        make: () => newSection(w),
+        label: w + " section",
+      };
     }
     const lib = q("data-lib");
-    const pb = lib && PREBUILT.find((x) => x.category === lib.dataset.lib && x.name === lib.dataset.name);
-    if (pb) return { mode: "new", kind: "sec", make: () => freshCopy(pb.build()), label: pb.name };
+    const pb =
+      lib &&
+      PREBUILT.find(
+        (x) => x.category === lib.dataset.lib && x.name === lib.dataset.name,
+      );
+    if (pb)
+      return {
+        mode: "new",
+        kind: "sec",
+        make: () => freshCopy(pb.build()),
+        label: pb.name,
+      };
     return null;
   }, []);
   const onTileDown = (e: React.PointerEvent) => {
     if (readOnly || e.button !== 0) return;
     // a native image/link drag must not hijack the pointer drag
-    if ((e.target as Element).closest("[data-addel],[data-addrow],[data-addsec],[data-lib]")) e.preventDefault();
-    const tile = (e.target as Element).closest("[data-addel],[data-addrow],[data-addsec],[data-lib]");
+    if (
+      (e.target as Element).closest(
+        "[data-addel],[data-addrow],[data-addsec],[data-lib]",
+      )
+    )
+      e.preventDefault();
+    const tile = (e.target as Element).closest(
+      "[data-addel],[data-addrow],[data-addsec],[data-lib]",
+    );
     const src = tile && tileSource(tile);
     if (src) cancelDrag.current = beginDrag(src, e.nativeEvent, dragEnv, tile);
   };
@@ -522,8 +766,13 @@ export default function EditorRoot(props: EditorProps) {
     switchStep: (id) => void go(`/sites/editor/${id}`),
     addStep: async (input) => {
       // Same queue as the settings saves: both use (and bump) the site version.
-      const run = settingsQ.current.then(() => addStepAction(siteId, siteVersionRef.current, input));
-      settingsQ.current = run.then(() => undefined, () => undefined);
+      const run = settingsQ.current.then(() =>
+        addStepAction(siteId, siteVersionRef.current, input),
+      );
+      settingsQ.current = run.then(
+        () => undefined,
+        () => undefined,
+      );
       const r = await run;
       if (r.kind === "ok") {
         siteVersionRef.current = r.version;
@@ -546,18 +795,31 @@ export default function EditorRoot(props: EditorProps) {
     changeSettings,
     editValue,
     createValue,
+    removeValue,
   };
 
-  const valueMap = useMemo(() => Object.fromEntries(values.map((v) => [v.key, v.value])), [values]);
+  const valueMap = useMemo(
+    () => Object.fromEntries(values.map((v) => [v.key, v.value])),
+    [values],
+  );
   const current = steps.find((s) => s.id === pageId);
   const dirty = state.page !== saved;
   const status =
-    phase === "conflict" ? { text: "Changed by someone else", bad: true }
-    : readOnly ? { text: "Read-only", bad: false }
-    : phase === "error" ? { text: "Not saved", bad: true }
-    : dirty || phase === "saving" ? { text: "Saving…", bad: false }
-    : { text: phase === "saved" ? "Saved just now" : "Saved", bad: false };
-  const popup: Popup | undefined = popupId ? state.page.popups.find((p) => p.id === popupId) : undefined;
+    phase === "conflict"
+      ? { text: "Changed by someone else", bad: true }
+      : readOnly
+        ? { text: "Read-only", bad: false }
+        : phase === "error"
+          ? { text: "Not saved", bad: true }
+          : dirty || phase === "saving"
+            ? { text: "Saving…", bad: false }
+            : {
+                text: phase === "saved" ? "Saved just now" : "Saved",
+                bad: false,
+              };
+  const popup: Popup | undefined = popupId
+    ? state.page.popups.find((p) => p.id === popupId)
+    : undefined;
 
   return (
     <div className="ev2">
@@ -585,10 +847,16 @@ export default function EditorRoot(props: EditorProps) {
           {props.domain}
           {props.path === "/" ? "" : props.path}
         </span>
-        <span className={`live${current?.livePath ? "" : " draft"}`}>{current?.livePath ? "Live" : "Draft"}</span>
+        <span className={`live${current?.livePath ? "" : "draft"}`}>
+          {current?.livePath ? "Live" : "Draft"}
+        </span>
       </div>
       <div>
-        {readOnly && <p className="banner warn">Read-only: you can look around, but nothing is saved.</p>}
+        {readOnly && (
+          <p className="banner warn">
+            Read-only: you can look around, but nothing is saved.
+          </p>
+        )}
         {banner && (
           <div role="status" className={`banner ${banner.kind}`}>
             {banner.text}{" "}
@@ -597,7 +865,11 @@ export default function EditorRoot(props: EditorProps) {
                 Reload
               </button>
             ) : (
-              <button type="button" aria-label="Dismiss" onClick={() => setBanner(null)}>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => setBanner(null)}
+              >
                 Dismiss
               </button>
             )}
@@ -649,7 +921,11 @@ export default function EditorRoot(props: EditorProps) {
           onLibCat={setLibCat}
           a={flyActions}
         />
-        <main className="stage" id="stage" onClick={(e) => e.target === e.currentTarget && select(null)}>
+        <main
+          className="stage"
+          id="stage"
+          onClick={(e) => e.target === e.currentTarget && select(null)}
+        >
           <Canvas
             page={state.page}
             popupId={popupId}
@@ -664,9 +940,17 @@ export default function EditorRoot(props: EditorProps) {
               const f = findPath(pageRef.current, id);
               if (f?.node.kind !== "el") return;
               // Same schema as the server: an empty or over-long text is refused here, the old text stays.
-              const props = { ...(f.node.props as Record<string, unknown>), text };
+              const props = {
+                ...(f.node.props as Record<string, unknown>),
+                text,
+              };
               const r = elementPropsSchema(f.node.type)?.safeParse(props);
-              if (!r?.success) return toast(text.trim() === "" ? "This text can't be empty, so it was kept as it was." : `Text not saved: ${r?.error.issues[0]?.message ?? "invalid"}`);
+              if (!r?.success)
+                return toast(
+                  text.trim() === ""
+                    ? "This text can't be empty, so it was kept as it was."
+                    : `Text not saved: ${r?.error.issues[0]?.message ?? "invalid"}`,
+                );
               dispatch({ type: "update", id, patch: { props } });
             }}
             note={toast}
@@ -674,7 +958,12 @@ export default function EditorRoot(props: EditorProps) {
             empty={(popup ? popup.sections : state.page.sections).length === 0}
             onEmptyAdd={(a) => {
               const r = a.getBoundingClientRect();
-              setMenu({ id: "", kind: "sec", x: r.left + r.width / 2, y: r.bottom });
+              setMenu({
+                id: "",
+                kind: "sec",
+                x: r.left + r.width / 2,
+                y: r.bottom,
+              });
             }}
             scrollTo={scrollTo}
             onSelect={(id) => select(id)}
@@ -682,9 +971,23 @@ export default function EditorRoot(props: EditorProps) {
             chrome={chrome}
           />
         </main>
-        <RightPanel state={state} dispatch={dispatch} dev={dev} steps={steps} classes={props.classes} readOnly={readOnly} open={panelOpen} onClose={() => setPanelOpen(false)} />
+        <RightPanel
+          state={state}
+          dispatch={dispatch}
+          dev={dev}
+          steps={steps}
+          classes={props.classes}
+          readOnly={readOnly}
+          open={panelOpen}
+          onClose={() => setPanelOpen(false)}
+        />
       </div>
-      <Breadcrumb page={state.page} sel={state.sel} popupName={popup?.name ?? null} onSelect={(id) => select(id, true)} />
+      <Breadcrumb
+        page={state.page}
+        sel={state.sel}
+        popupName={popup?.name ?? null}
+        onSelect={(id) => select(id, true)}
+      />
       {menu && (
         <InsertMenu
           menu={menu}
@@ -697,7 +1000,9 @@ export default function EditorRoot(props: EditorProps) {
             setMenu(null);
           }}
           onRow={(p) => insertRow(p, plusTarget(state.page, menu.id, "row"))}
-          onElement={(t) => insertElement(t, plusTarget(state.page, menu.id, menu.kind))}
+          onElement={(t) =>
+            insertElement(t, plusTarget(state.page, menu.id, menu.kind))
+          }
         />
       )}
       {toastMsg && (

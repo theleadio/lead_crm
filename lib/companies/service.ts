@@ -510,3 +510,56 @@ export async function updateMembership(
     return { kind: "ok" };
   });
 }
+
+export type DeleteResult =
+  | { kind: "ok" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "blocked"; message: string };
+
+// DELETE /api/companies/:id: soft delete (deleted_at), super_admin only, for
+// test data and mistakes. Refused while people are still linked or deals exist,
+// so nothing is left pointing at a hidden company. The reason goes to audit.
+export async function deleteCompany(
+  id: string,
+  reason: string,
+  viewer: Viewer,
+): Promise<DeleteResult> {
+  if (viewer.role !== "super_admin") return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  return withTransaction(async (): Promise<DeleteResult> => {
+    const sql = db();
+    const [c] = await sql`
+      SELECT legal_name FROM company
+      WHERE id = ${id} AND deleted_at IS NULL FOR UPDATE`;
+    if (!c) return { kind: "not_found" };
+    const [n] = await sql`
+      SELECT
+        (SELECT count(*) FROM company_membership m
+          WHERE m.company_id = ${id} AND m.end_date IS NULL)::int AS members,
+        (SELECT count(*) FROM deal d
+          WHERE d.company_id = ${id} AND d.deleted_at IS NULL)::int AS deals`;
+    if (n.members > 0 || n.deals > 0) {
+      const parts = [
+        n.members > 0
+          ? `${n.members} linked ${n.members === 1 ? "person" : "people"}`
+          : "",
+        n.deals > 0 ? `${n.deals} ${n.deals === 1 ? "deal" : "deals"}` : "",
+      ].filter(Boolean);
+      return {
+        kind: "blocked",
+        message: `This company still has ${parts.join(" and ")}. End the memberships and remove the deals first.`,
+      };
+    }
+    await sql`UPDATE company SET deleted_at = now() WHERE id = ${id}`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "delete",
+      entity: "company",
+      entityId: id,
+      before: { legal_name: c.legal_name },
+      after: { deleted: true, reason },
+    });
+    return { kind: "ok" };
+  });
+}

@@ -120,3 +120,33 @@ export async function saveCustomValue(
   await purge(live.map((p) => p.id as string));
   return { kind: "ok", version: r };
 }
+
+// Removes one value. Pages that still use {{key}} show empty text there, so the
+// editor asks first. Audited with the old label and value; live pages purged.
+export async function deleteCustomValue(
+  viewer: Viewer,
+  key: string,
+): Promise<{ kind: "ok" } | { kind: "not_found" }> {
+  await guard(viewer, "edit custom values", true);
+  if (!/^[a-z][a-z0-9_]{1,40}$/.test(key)) return { kind: "not_found" };
+  const done = await withTransaction(async () => {
+    const [old] = await db()`
+      DELETE FROM sales.custom_value WHERE key = ${key}
+      RETURNING label, value`;
+    if (!old) return false;
+    await writeAudit({
+      userId: viewer.id,
+      action: "delete",
+      entity: "custom_value",
+      entityId: null,
+      before: { key, label: old.label, value: old.value },
+      after: null,
+    });
+    return true;
+  });
+  if (!done) return { kind: "not_found" };
+  const live =
+    await db()`SELECT id FROM sales.site_page WHERE active_version_id IS NOT NULL`;
+  await purge(live.map((p) => p.id as string));
+  return { kind: "ok" };
+}
