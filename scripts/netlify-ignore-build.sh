@@ -5,7 +5,8 @@
 # Each successful production deploy costs 15 Netlify credits, so a production
 # deploy is skipped only when every file changed since the last built commit
 # is one the live app never reads. Anything else, and any doubt, builds.
-# Deploy Previews and branch deploys cost no credits and always build.
+# Deploy Previews and branch deploys cost no credits and always build (except
+# on the retired old site, see below).
 #
 # Not deployed: Markdown (specs, notes), docs/, tests/, scripts/ (jobs, imports
 # and the landing-page generator run elsewhere; checked: no app/lib/component
@@ -15,19 +16,21 @@
 # To force a production build anyway: trigger "Clear cache and deploy site" in
 # Netlify, or push a change to any deployed file. Build hooks are never skipped.
 
+# The old site (theleadiocrm-old) is still linked to this repo. Production
+# builds there were skipped since #153 (shown as "Canceled" in Netlify), but its
+# Deploy Previews still built on every PR. The live app is crm.thelead.io, on
+# the site named theleadiocrm. Skip EVERY build (production, preview, branch)
+# on the old site by its NAME only; never match theleadiocrm (the keeper).
+# Delete this block when the old site is unlinked or deleted (needs the Netlify
+# team owner).
+if [ "$SITE_NAME" = "theleadiocrm-old" ]; then
+  echo "ignore: site theleadiocrm-old is retired, skipping $CONTEXT build"
+  exit 0
+fi
+
 if [ "$CONTEXT" != "production" ]; then
   echo "ignore: $CONTEXT build, building"
   exit 1
-fi
-
-# The old site (theleadiocrm-old) is still linked to this repo and deployed
-# every merge a second time, ~15 credits each (8 Dec). The live app is
-# crm.thelead.io, on the site named theleadiocrm. Skip production builds on the
-# old site by its NAME only; never match theleadiocrm (the keeper). Previews
-# above still build (no credits). Delete this block when the old site is deleted.
-if [ "$SITE_NAME" = "theleadiocrm-old" ]; then
-  echo "ignore: site theleadiocrm-old is retired, skipping production deploy"
-  exit 0
 fi
 
 if [ -z "$CACHED_COMMIT_REF" ] || [ -z "$COMMIT_REF" ] || [ "$CACHED_COMMIT_REF" = "$COMMIT_REF" ]; then
