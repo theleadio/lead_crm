@@ -47,6 +47,13 @@ Rows marked ? are my guess, not confirmed. Rows marked ?? I could not map: Shawn
 | `/codex-online-workshop`, `/ai-vibe-coding-online-workshop`, `/ai-agent-mastery-workshop` | ?? | older pages, not captured; confirm if they still exist |
 | any other ai.thelead.io path | ?? | `https://thelead.io/` or a 404? Thank-you pages and other SalesProcess steps were not captured |
 
+## Update, 11 Dec (Shawn ran the apply)
+
+The 14 draft funnels (37 steps) now have the new paths above (page, `-payment`, `-thank-you`) in the CRM,
+all still drafts. Rows marked ? are still proposals. Old thank-you URLs follow the old funnel layout
+(`<old page>/thank-you`). Not moved: the legacy AI Vibe Coding certification, the intention form (`/program`),
+and the "(old, replaced 3 Dec)" copies.
+
 ## Query 1 result (Shawn, 11 Dec, production)
 
 Only the Video Editing CN funnel exists in the CRM, all 3 steps live and no redirects set:
