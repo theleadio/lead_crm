@@ -26,10 +26,12 @@
 # PAYMENT_PROOF_BUCKET (the private storage bucket name, "payment-proofs": a
 # name, not a credential; it is the code default in lib/uploads/signer.ts, so
 # it is in the server bundle by design and access is guarded by the service key).
+# PAGE_IMAGE_BUCKET (the public storage bucket name for landing page images,
+# "page-images": a name, not a credential).
 # From lead_sales, which hit the same scan: docs/** (design notes, never
 # deployed, they quote env values) and scripts/sales/landing-pages/** (the
 # landing page generator, never deployed; its copy holds the public CDN
 # location id and website URL).
 [build.environment]
-  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,DEV_ROLE,PUBLIC_WEBSITE_URL,PUBLIC_ALLOWED_ORIGINS,APP_BASE_URL,CRM_BASE_URL,EMAIL_FROM,PAYMENT_PROOF_BUCKET"
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,DEV_ROLE,PUBLIC_WEBSITE_URL,PUBLIC_ALLOWED_ORIGINS,APP_BASE_URL,CRM_BASE_URL,EMAIL_FROM,PAYMENT_PROOF_BUCKET,PAGE_IMAGE_BUCKET"
   SECRETS_SCAN_OMIT_PATHS = ".netlify/.next/cache/**,docs/**,scripts/sales/landing-pages/**"
