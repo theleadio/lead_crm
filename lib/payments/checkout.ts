@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Env } from "../public/guard.ts";
 
 // The Stripe Checkout session (§8.3 step 4, §7.1's checkout-link route).
@@ -182,7 +183,11 @@ export function createCheckoutSession(
         headers: {
           authorization: `Bearer ${secret}`,
           "content-type": "application/x-www-form-urlencoded",
-          "idempotency-key": key,
+          // Stripe refuses one key reused with other parameters (a retry for
+          // the same seat after the return address or price changed). A hash
+          // of the body in the key keeps true retries idempotent and lets a
+          // changed request through as its own.
+          "idempotency-key": `${key}:${createHash("sha256").update(body.toString()).digest("hex").slice(0, 10)}`,
         },
         body,
         signal: AbortSignal.timeout(TIMEOUT_MS),

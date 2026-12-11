@@ -2,6 +2,7 @@ import { db } from "../sales/sql.ts";
 import { isWebsitePagePath, PUBLIC_HOST, websitePath } from "../sales/sites/host.ts";
 import { normalizePath } from "../sales/sites/model.ts";
 import { pageResponse, resolve } from "../sales/sites/serve.ts";
+import { addChromeMounts, variantFor } from "./chrome.ts";
 
 export type WebsiteStep = {
   pageId: string;
@@ -84,7 +85,10 @@ export async function resolveWebsitePage(
       const v = res.headers.get(k);
       if (v) headers[k] = v;
     }
-    out.document = { html: await res.text(), headers };
+    out.document = {
+      html: addChromeMounts(await res.text(), variantFor(out.pageKind)),
+      headers,
+    };
   }
   return out;
 }

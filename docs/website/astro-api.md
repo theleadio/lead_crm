@@ -88,6 +88,18 @@ page's origin. Without `firstTouch` / `lastTouch`, UTM attribution is lost.
 `400 { error: "client_ip_required" }`, so a missing header on your side shows at once
 instead of putting every visitor in one rate-limit bucket (429 for all).
 
+## Shared header and footer
+
+The `document.html` from `render=1` has two empty mount points that your site replaces
+with its own header and footer (server-side string replace is enough):
+
+- `<div id="lead-site-header" data-variant="full"></div>` first in `<body>`. `data-variant`
+  is `logo` on the payment (checkout) step: logo only, no menu and no Register button.
+  Every other step is `full`.
+- `<div id="lead-site-footer"></div>` last in `<body>`.
+
+Left alone they are empty and invisible. A "whole page" HTML page gets them too.
+
 ## What the browser calls on thelead.io
 
 The page script (`/site/runtime.js` and `/site/runtime.css`, in `public/site/`) calls

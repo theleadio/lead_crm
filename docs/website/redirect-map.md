@@ -21,13 +21,13 @@ Rows marked ? are my guess, not confirmed. Rows marked ?? I could not map: Shawn
 | `/cn/ai-full-stack-building-certification-payment-form` | `/certifications/ai-full-stack-building-certification-cn-payment/` | |
 | `/en/courses/ai-agentic-automation-certification` | `/certifications/ai-agentic-automation-certification/` | |
 | `/ai-agentic-automation-certification-payment-form` | `/certifications/ai-agentic-automation-certification-payment/` | |
-| `/cn/courses/ai-agentic-automation-certification` and `...-1` | `/certifications/ai-agentic-automation-certification-cn/` | ? CN twins were not captured; confirm they exist and which to keep |
+| `/cn/courses/ai-agentic-automation-certification` and `...-1` | `/certifications/ai-agentic-automation-certification-cn/` | Both exist (captured 11 Dec, see `landing-pages-spec/04b`). The first is current (Penang 14-15 Dec, own payment form); `-1` is an older copy with a SalesProcess payment link. Both redirect here; funnel not built yet |
 | `/en/courses/professional-ai-engineering-certification` | `/certifications/professional-ai-engineering-certification/` | |
 | `/professional-ai-engineering-certification-payment-form` | `/certifications/professional-ai-engineering-certification-payment/` | |
 | `/en/courses/ai-for-data-science` | `/certifications/ai-for-data-science/` | |
 | `/ai-for-data-science-payment-form` | `/certifications/ai-for-data-science-payment/` | ? target of the Express Checkout button not confirmed in the capture |
-| `/cn/courses/ai-vibe-coding-certification` | ?? | legacy page; keep, retire, or send to the Mastery page? |
-| `/cn/ai-vibe-coding-certification-payment-form` | ?? | same |
+| `/cn/courses/ai-vibe-coding-certification` | none (retired) | Shawn, 11 Dec: retire it. No funnel, no redirect (404 or site-wide fallback) |
+| `/cn/ai-vibe-coding-certification-payment-form` | none (retired) | same |
 | `/claude-video-editing-workshop` and `/claude-ai-video-editing` | `/certifications/claude-ai-video-editing-cn/` | already moved (Shawn's notes) |
 | `/claude-ai-video-editing-payment-form` | `/certifications/claude-ai-video-editing-cn-payment/` | already moved |
 | `/en/workshop/claude-ai-mastery` | `/programmes-events/claude-ai-mastery/` | Zhixuan: Mastery under programmes-events |
@@ -46,6 +46,13 @@ Rows marked ? are my guess, not confirmed. Rows marked ?? I could not map: Shawn
 | `/program` | none | returned 404 in the capture |
 | `/codex-online-workshop`, `/ai-vibe-coding-online-workshop`, `/ai-agent-mastery-workshop` | ?? | older pages, not captured; confirm if they still exist |
 | any other ai.thelead.io path | ?? | `https://thelead.io/` or a 404? Thank-you pages and other SalesProcess steps were not captured |
+
+## Update, 11 Dec (Shawn ran the apply)
+
+The 14 draft funnels (37 steps) now have the new paths above (page, `-payment`, `-thank-you`) in the CRM,
+all still drafts. Rows marked ? are still proposals. Old thank-you URLs follow the old funnel layout
+(`<old page>/thank-you`). Not moved: the legacy AI Vibe Coding certification, the intention form (`/program`),
+and the "(old, replaced 3 Dec)" copies.
 
 ## Query 1 result (Shawn, 11 Dec, production)
 

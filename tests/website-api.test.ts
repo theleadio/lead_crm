@@ -8,6 +8,7 @@ import {
   signWebsiteRequest,
   verifyWebsiteRequest,
 } from "../lib/website/signature.ts";
+import { addChromeMounts, variantFor } from "../lib/website/chrome.ts";
 import { websitePath } from "../lib/sales/sites/host.ts";
 import { readSigned } from "../lib/website/auth.ts";
 import { missingIp, parseVisitor, returnOriginFor } from "../lib/website/client.ts";
@@ -143,4 +144,13 @@ test("readSigned accepts a normalized or a raw query signature, and rejects a wr
   } finally {
     console.warn = warn;
   }
+});
+
+test("chrome mounts go first and last in <body>; the checkout step asks for the logo only", () => {
+  const html = '<!doctype html><html><head></head><body class="x"><p>hi</p></body></html>';
+  const full = addChromeMounts(html, variantFor("page"));
+  assert.match(full, /<body class="x"><div id="lead-site-header" data-variant="full"><\/div><p>hi<\/p><div id="lead-site-footer"><\/div><\/body>/);
+  assert.match(addChromeMounts(html, variantFor("checkout")), /data-variant="logo"/);
+  assert.match(addChromeMounts(html, variantFor("thank_you")), /data-variant="full"/);
+  assert.match(addChromeMounts("<p>bare</p>", "full"), /^<div id="lead-site-header"[^>]*><\/div><p>bare<\/p><div id="lead-site-footer"><\/div>$/);
 });
