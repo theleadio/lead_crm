@@ -22,6 +22,7 @@ import {
   STARTER_BLOCKS,
   type Block,
 } from "./blocks.ts";
+import { templateById } from "./templates.ts";
 
 // Email marketing: newsletter campaigns to people who agreed to hear from
 // LEAD. The rule that matters (spec §7.12, PDPA): a campaign only ever goes to
@@ -237,12 +238,16 @@ export async function getCampaign(id: string): Promise<CampaignRow | null> {
   return r ? toCampaign(r) : null;
 }
 
-export async function createDraft(actor: Actor): Promise<string> {
+export async function createDraft(
+  actor: Actor,
+  templateId?: string | null,
+): Promise<string> {
   await guard(actor, "create campaign");
-  const starter = STARTER_BLOCKS();
+  const tpl = templateById(templateId);
+  const starter = tpl ? tpl.blocks() : STARTER_BLOCKS();
   const [r] = await db()`
     INSERT INTO sales.email_campaign (created_by, name, subject, blocks, body_html)
-    VALUES (${actor.id}, 'Untitled campaign', 'Subject',
+    VALUES (${actor.id}, ${tpl?.name ?? "Untitled campaign"}, ${tpl?.subject ?? "Subject"},
             ${db().json(starter as never)}::jsonb, ${cleanBody(renderBlocks(starter))})
     RETURNING id`;
   await writeAudit({

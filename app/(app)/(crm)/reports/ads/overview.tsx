@@ -15,7 +15,7 @@ import {
   sumBetween,
 } from "@/lib/reports/ads-overview";
 import { dailyRevenue } from "@/lib/reports/ads";
-import { fundingSplit } from "@/lib/reports/funding";
+import { fundingFromLms } from "@/lib/reports/lms-funding";
 import { byCampaign, byDay, costPer } from "@/lib/reports/spend";
 import { SOURCE_BUCKETS, weeklySummary } from "@/lib/reports/weekly";
 import { adsReportQuerySchema, kualaLumpurDay } from "@/lib/validation/report";
@@ -131,7 +131,7 @@ export async function AdsOverview({
     safe("spend", () => adSpendRows(user, wide)),
     safe("revenue", () => dailyRevenue(user, wide)),
     safe("summary", () => weeklySummary(user, range)),
-    safe("funding", () => fundingSplit(user, range)),
+    safe("funding", () => fundingFromLms(user, range)),
   ]);
 
   const spendDays = spendR.ok
@@ -594,12 +594,16 @@ function CampaignRank({
   );
 }
 
-function WhoPays({ rows }: { rows: Awaited<ReturnType<typeof fundingSplit>> }) {
+function WhoPays({
+  rows,
+}: {
+  rows: Awaited<ReturnType<typeof fundingFromLms>>;
+}) {
   return (
     <PanelCard
       eyebrow="WHO PAYS"
       title="HRDC against self-paid, by course"
-      description="Seats taken in this period. A seat with no deal recorded counts as self-paid."
+      description="Paid seats in this period, by course. Funding is read from the LMS. Free classes are left out."
     >
       {rows.length === 0 ? (
         <p className="text-ink-muted text-sm">No seats in this period.</p>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shownHost } from "@/lib/sales/sites/host";
 import { notFound, redirect } from "next/navigation";
 import {
   ArrowDown,
@@ -37,7 +38,13 @@ import {
   table as t,
   tiles,
 } from "../../../ui";
-import { CloseDialog, Dialog, Menu, MenuSeparator, OpenDialog } from "../../../menus";
+import {
+  CloseDialog,
+  Dialog,
+  Menu,
+  MenuSeparator,
+  OpenDialog,
+} from "../../../menus";
 import { ActionForm, Field } from "../../action-form";
 import { SeoForm } from "./seo-form";
 import {
@@ -113,10 +120,10 @@ export default async function FunnelPage({
             </Badge>
           </h1>
           <p className="text-ink-muted mt-1 text-sm">
-            {site.domain}
+            {shownHost(site.domain)}
             {site.basePath === "/" ? "" : site.basePath} ·{" "}
-            {site.language === "zh" ? "中文" : "English"} ·{" "}
-            {site.steps.length} {site.steps.length === 1 ? "step" : "steps"}
+            {site.language === "zh" ? "中文" : "English"} · {site.steps.length}{" "}
+            {site.steps.length === 1 ? "step" : "steps"}
             {liveSteps === 0
               ? ", none live yet"
               : liveSteps < site.steps.length
@@ -185,7 +192,7 @@ export default async function FunnelPage({
             action={saveSettingsAction}
             siteId={site.id}
             version={site.version}
-            url={`https://${site.domain}${first && first.path !== "/" ? first.path : ""}`}
+            url={`https://${shownHost(site.domain)}${first && first.path !== "/" ? first.path : ""}`}
             fallbackTitle={site.name}
             initial={(() => {
               const s = withDefaults(site.settings).seo;
@@ -215,7 +222,8 @@ const hidden = (o: Record<string, string | number>) =>
 
 function StepBadge({ s }: { s: Step }) {
   if (!s.live) return <Badge tone="grey">Draft</Badge>;
-  if (s.changed || s.livePath !== s.path) return <Badge tone="amber">Edited</Badge>;
+  if (s.changed || s.livePath !== s.path)
+    return <Badge tone="amber">Edited</Badge>;
   return <Badge tone="green">Live</Badge>;
 }
 
@@ -236,7 +244,8 @@ async function Steps({
   const stepForm = cur ? { ...ids, pageId: cur.id } : ids;
   const f = (name: string) => `${name}-${cur?.id}`;
   const pending = cur && cur.live && (cur.changed || cur.livePath !== cur.path);
-  const addr = (path: string) => `${site.domain}${path === "/" ? "/" : path}`;
+  const addr = (path: string) =>
+    `${shownHost(site.domain)}${path === "/" ? "/" : path}`;
 
   return (
     <div className="grid items-start gap-5 md:grid-cols-[290px_minmax(0,1fr)]">
@@ -246,7 +255,10 @@ async function Steps({
             {site.steps.map((s) => {
               const on = s.id === cur?.id;
               return (
-                <li key={s.id} className="border-line border-t first:border-t-0">
+                <li
+                  key={s.id}
+                  className="border-line border-t first:border-t-0"
+                >
                   <Link
                     href={`/sites/funnel/${site.id}?tab=steps&step=${s.id}`}
                     aria-current={on ? "true" : undefined}
@@ -258,7 +270,9 @@ async function Steps({
                       {s.position}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate ${on ? "font-medium" : ""}`}>
+                      <span
+                        className={`block truncate ${on ? "font-medium" : ""}`}
+                      >
                         {s.name}
                       </span>
                       <span className="text-ink-muted block truncate text-xs">
@@ -286,7 +300,11 @@ async function Steps({
           {edit && " Use ⋯ on a step to move it up or down."}
         </p>
         {edit && (
-          <Dialog id="add-step" title="Add a step" lede="It's added at the end. You can move it after.">
+          <Dialog
+            id="add-step"
+            title="Add a step"
+            lede="It's added at the end. You can move it after."
+          >
             <ActionForm action={addStepAction} className="flex flex-col gap-3">
               {hidden(ids)}
               <Field label="Name" name="name" required />
@@ -294,7 +312,7 @@ async function Steps({
                 label="Path"
                 name="path"
                 defaultValue={site.basePath === "/" ? "/" : `${site.basePath}/`}
-                hint={`The web address after ${site.domain}, e.g. ${site.basePath === "/" ? "" : site.basePath}/offer`}
+                hint={`The web address after ${shownHost(site.domain)}, e.g. ${site.basePath === "/" ? "" : site.basePath}/offer`}
                 required
               />
               <fieldset className="flex flex-col gap-1.5 text-sm">
@@ -326,15 +344,21 @@ async function Steps({
       </div>
 
       {cur ? (
-        <div className="border-line rounded-[14px] border p-5 sm:p-[22px]" key={cur.id}>
+        <div
+          className="border-line rounded-[14px] border p-5 sm:p-[22px]"
+          key={cur.id}
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-ink-muted text-xs">
-                Step {cur.position} of {site.steps.length} · {STEP_KIND[cur.kind] ?? cur.kind}
+                Step {cur.position} of {site.steps.length} ·{" "}
+                {STEP_KIND[cur.kind] ?? cur.kind}
               </p>
-              <h2 className="mt-0.5 text-xl font-semibold tracking-[-0.01em]">{cur.name}</h2>
+              <h2 className="mt-0.5 text-xl font-semibold tracking-[-0.01em]">
+                {cur.name}
+              </h2>
               <p className="text-ink-muted mt-0.5 text-sm break-all">
-                {site.domain}
+                {shownHost(site.domain)}
                 <span className="text-ink font-medium">{cur.path}</span>
               </p>
             </div>
@@ -345,18 +369,35 @@ async function Steps({
                   Edit page
                 </Link>
               )}
-              <Link href={`/sites/preview/${cur.id}`} target="_blank" className={ghostButton}>
+              <Link
+                href={`/sites/preview/${cur.id}`}
+                target="_blank"
+                className={ghostButton}
+              >
                 Preview
               </Link>
               {edit && (
                 <Menu label="More actions for this step">
-                  <OpenDialog target={f("rename")} role="menuitem" className={menuItem}>
+                  <OpenDialog
+                    target={f("rename")}
+                    role="menuitem"
+                    className={menuItem}
+                  >
                     <Type aria-hidden="true" /> Rename
                   </OpenDialog>
-                  <OpenDialog target={f("path")} role="menuitem" className={menuItem}>
+                  <OpenDialog
+                    target={f("path")}
+                    role="menuitem"
+                    className={menuItem}
+                  >
                     <Link2 aria-hidden="true" /> Change web address
                   </OpenDialog>
-                  <button type="submit" form={f("clone")} role="menuitem" className={menuItem}>
+                  <button
+                    type="submit"
+                    form={f("clone")}
+                    role="menuitem"
+                    className={menuItem}
+                  >
                     <Copy aria-hidden="true" /> Duplicate step
                   </button>
                   <MenuSeparator />
@@ -381,10 +422,20 @@ async function Steps({
                   <MenuSeparator />
                   {cur.live && (
                     <>
-                      <button type="submit" form={f("publish")} role="menuitem" className={menuItem}>
+                      <button
+                        type="submit"
+                        form={f("publish")}
+                        role="menuitem"
+                        className={menuItem}
+                      >
                         <RotateCcw aria-hidden="true" /> Publish again
                       </button>
-                      <button type="submit" form={f("unpublish")} role="menuitem" className={menuItem}>
+                      <button
+                        type="submit"
+                        form={f("unpublish")}
+                        role="menuitem"
+                        className={menuItem}
+                      >
                         <EyeOff aria-hidden="true" /> Unpublish
                       </button>
                       <MenuSeparator />
@@ -405,9 +456,16 @@ async function Steps({
 
           {/* What visitors see now, and the one thing to do about it. */}
           {!cur.live ? (
-            <StatusBox tone="warn" title="Not live yet." text="Visitors can't see this step until you publish it.">
+            <StatusBox
+              tone="warn"
+              title="Not live yet."
+              text="Visitors can't see this step until you publish it."
+            >
               {edit && (
-                <ActionForm action={publishStepAction} className="flex flex-col items-end text-right">
+                <ActionForm
+                  action={publishStepAction}
+                  className="flex flex-col items-end text-right"
+                >
                   {hidden({ pageId: cur.id, pageVersion: cur.version })}
                   <button type="submit" className={buttonSm}>
                     Publish this step
@@ -426,7 +484,7 @@ async function Steps({
               }
             >
               <a
-                href={`https://${site.domain}${cur.livePath ?? cur.path}`}
+                href={`https://${shownHost(site.domain)}${cur.livePath ?? cur.path}`}
                 target="_blank"
                 rel="noopener"
                 className={ghostSm}
@@ -435,7 +493,10 @@ async function Steps({
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </a>
               {edit && (
-                <ActionForm action={publishStepAction} className="flex flex-col items-end text-right">
+                <ActionForm
+                  action={publishStepAction}
+                  className="flex flex-col items-end text-right"
+                >
                   {hidden({ pageId: cur.id, pageVersion: cur.version })}
                   <button type="submit" className={buttonSm}>
                     Publish changes
@@ -450,7 +511,7 @@ async function Steps({
               text={`at ${addr(cur.livePath ?? cur.path)}${cur.publishedAt ? ` · published ${myt(cur.publishedAt)}` : ""}`}
             >
               <a
-                href={`https://${site.domain}${cur.livePath ?? cur.path}`}
+                href={`https://${shownHost(site.domain)}${cur.livePath ?? cur.path}`}
                 target="_blank"
                 rel="noopener"
                 className={ghostSm}
@@ -493,9 +554,17 @@ async function Steps({
                 </ActionForm>
               </div>
               <Dialog id={f("rename")} title="Rename step">
-                <ActionForm action={renameStepAction} className="flex flex-col gap-3">
+                <ActionForm
+                  action={renameStepAction}
+                  className="flex flex-col gap-3"
+                >
                   {hidden(stepForm)}
-                  <Field label="Name" name="name" defaultValue={cur.name} required />
+                  <Field
+                    label="Name"
+                    name="name"
+                    defaultValue={cur.name}
+                    required
+                  />
                   <div className="mt-2 flex justify-end gap-2">
                     <CloseDialog className={ghostButton}>Cancel</CloseDialog>
                     <button type="submit" className={button}>
@@ -507,15 +576,22 @@ async function Steps({
               <Dialog
                 id={f("path")}
                 title="Change web address"
-                lede={cur.live ? "The live page moves to the new address when you publish again." : undefined}
+                lede={
+                  cur.live
+                    ? "The live page moves to the new address when you publish again."
+                    : undefined
+                }
               >
-                <ActionForm action={setStepPathAction} className="flex flex-col gap-3">
+                <ActionForm
+                  action={setStepPathAction}
+                  className="flex flex-col gap-3"
+                >
                   {hidden(stepForm)}
                   <Field
                     label="Path"
                     name="path"
                     defaultValue={cur.path}
-                    hint={`Comes after ${site.domain}. Starts with /`}
+                    hint={`Comes after ${shownHost(site.domain)}. Starts with /`}
                     required
                   />
                   <div className="mt-2 flex justify-end gap-2">
@@ -548,7 +624,9 @@ async function Steps({
                       {v.status === "published" ? (
                         <Badge tone="green">Live</Badge>
                       ) : (
-                        <span className="text-ink-muted">· earlier version</span>
+                        <span className="text-ink-muted">
+                          · earlier version
+                        </span>
                       )}
                     </span>
                     {edit && v.status !== "published" && (
@@ -575,7 +653,11 @@ async function Steps({
       ) : (
         <div className="border-line bg-surface-muted rounded-[14px] border p-10 text-center text-sm">
           <p className="font-medium">This funnel has no steps yet.</p>
-          {edit && <p className="text-ink-muted mt-1">Use Add step to make the first one.</p>}
+          {edit && (
+            <p className="text-ink-muted mt-1">
+              Use Add step to make the first one.
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -607,7 +689,9 @@ function StatusBox({
       <p className="min-w-[min(100%,240px)] flex-1">
         <b className={`font-semibold ${STATUS[tone][1]}`}>{title}</b> {text}
       </p>
-      {children && <div className="flex flex-wrap items-start gap-2">{children}</div>}
+      {children && (
+        <div className="flex flex-wrap items-start gap-2">{children}</div>
+      )}
     </div>
   );
 }
@@ -624,7 +708,8 @@ const dayShift = (day: string, n: number) =>
   klDay(new Date(new Date(`${day}T00:00:00+08:00`).getTime() + n * 86_400_000));
 const dayCount = (a: string, b: string) =>
   Math.round(
-    (new Date(`${b}T00:00:00+08:00`).getTime() - new Date(`${a}T00:00:00+08:00`).getTime()) /
+    (new Date(`${b}T00:00:00+08:00`).getTime() -
+      new Date(`${a}T00:00:00+08:00`).getTime()) /
       86_400_000,
   ) + 1;
 const shortDay = (day: string) =>
@@ -635,10 +720,22 @@ const shortDay = (day: string) =>
   });
 
 // "▲ 12% on the 7 days before", or nothing when there is nothing to compare.
-function Change({ now, before, span }: { now: number; before: number; span: string }) {
-  if (before === 0) return now === 0 ? null : <span className="text-ink-muted">None the {span} before</span>;
+function Change({
+  now,
+  before,
+  span,
+}: {
+  now: number;
+  before: number;
+  span: string;
+}) {
+  if (before === 0)
+    return now === 0 ? null : (
+      <span className="text-ink-muted">None the {span} before</span>
+    );
   const pct = Math.round(((now - before) / before) * 100);
-  if (pct === 0) return <span className="text-ink-muted">Same as the {span} before</span>;
+  if (pct === 0)
+    return <span className="text-ink-muted">Same as the {span} before</span>;
   return (
     <span className={pct > 0 ? "text-ok" : "text-danger"}>
       {pct > 0 ? "▲" : "▼"} {Math.abs(pct)}% on the {span} before
@@ -663,15 +760,19 @@ async function Stats({
 }) {
   const today = klDay(new Date());
   const custom = DAY.test(from) && DAY.test(to) && from <= to && !range;
-  const days = custom ? dayCount(from, to) : Number(RANGES.find(([r]) => r === range)?.[0] ?? 7);
+  const days = custom
+    ? dayCount(from, to)
+    : Number(RANGES.find(([r]) => r === range)?.[0] ?? 7);
   const to2 = custom ? to : today;
   const from2 = custom ? from : dayShift(to2, -(days - 1));
   const [rows, before] = await Promise.all([
     siteStats(user, siteId, from2, to2),
     siteStats(user, siteId, dayShift(from2, -days), dayShift(from2, -1)),
   ]);
-  const sum = (xs: typeof rows, k: "views" | "optins" | "orders" | "revenueMyr") =>
-    xs.reduce((n, r) => n + r[k], 0);
+  const sum = (
+    xs: typeof rows,
+    k: "views" | "optins" | "orders" | "revenueMyr",
+  ) => xs.reduce((n, r) => n + r[k], 0);
   const span = days === 1 ? "day" : `${days} days`;
   const views = sum(rows, "views");
   const optins = sum(rows, "optins");
@@ -707,11 +808,23 @@ async function Stats({
             <input type="hidden" name="tab" value="stats" />
             <label className="flex flex-col gap-1">
               <span className="font-medium">From</span>
-              <input type="date" name="from" defaultValue={from2} max={today} className={field} />
+              <input
+                type="date"
+                name="from"
+                defaultValue={from2}
+                max={today}
+                className={field}
+              />
             </label>
             <label className="flex flex-col gap-1">
               <span className="font-medium">To</span>
-              <input type="date" name="to" defaultValue={to2} max={today} className={field} />
+              <input
+                type="date"
+                name="to"
+                defaultValue={to2}
+                max={today}
+                className={field}
+              />
             </label>
             <button type="submit" className={buttonSm}>
               Show
@@ -719,8 +832,10 @@ async function Stats({
           </form>
         </details>
         <span className="text-ink-muted ml-auto text-sm">
-          {from2 === to2 ? shortDay(to2) : `${shortDay(from2)} – ${shortDay(to2)}`} · compared with
-          the {span} before
+          {from2 === to2
+            ? shortDay(to2)
+            : `${shortDay(from2)} – ${shortDay(to2)}`}{" "}
+          · compared with the {span} before
         </span>
       </div>
 
@@ -728,12 +843,16 @@ async function Stats({
         <StatTile
           label="Views"
           value={views.toLocaleString("en-MY")}
-          note={<Change now={views} before={sum(before, "views")} span={span} />}
+          note={
+            <Change now={views} before={sum(before, "views")} span={span} />
+          }
         />
         <StatTile
           label="Opt-ins"
           value={optins.toLocaleString("en-MY")}
-          note={<Change now={optins} before={sum(before, "optins")} span={span} />}
+          note={
+            <Change now={optins} before={sum(before, "optins")} span={span} />
+          }
         />
         <StatTile
           label="Opt-in rate"
@@ -797,19 +916,32 @@ async function Stats({
                         <span className="bg-info-soft block h-2 w-[140px] shrink-0 overflow-hidden rounded">
                           <span
                             className="bg-info block h-2 rounded"
-                            style={{ width: `${Math.min(100, Math.max(share > 0 ? 1 : 0, share * 100))}%` }}
+                            style={{
+                              width: `${Math.min(100, Math.max(share > 0 ? 1 : 0, share * 100))}%`,
+                            }}
                           />
                         </span>
                         <span className="text-ink-muted text-xs whitespace-nowrap tabular-nums">
-                          {r.uniques.toLocaleString("en-MY")} · {(share * 100).toFixed(1)}%
+                          {r.uniques.toLocaleString("en-MY")} ·{" "}
+                          {(share * 100).toFixed(1)}%
                         </span>
                       </span>
                     </td>
-                    <td className={`${t.td} ${t.num}`}>{r.views.toLocaleString("en-MY")}</td>
-                    <td className={`${t.td} ${t.num}`}>{dash(r.optins, r.optins.toLocaleString("en-MY"))}</td>
-                    <td className={`${t.td} ${t.num}`}>{dash(r.orders, String(r.orders))}</td>
-                    <td className={`${t.td} ${t.num}`}>{dash(r.revenueMyr, myr(r.revenueMyr))}</td>
-                    <td className={`${t.td} ${t.num}`}>{dash(r.revenueMyr, myr(r.earningsPerView))}</td>
+                    <td className={`${t.td} ${t.num}`}>
+                      {r.views.toLocaleString("en-MY")}
+                    </td>
+                    <td className={`${t.td} ${t.num}`}>
+                      {dash(r.optins, r.optins.toLocaleString("en-MY"))}
+                    </td>
+                    <td className={`${t.td} ${t.num}`}>
+                      {dash(r.orders, String(r.orders))}
+                    </td>
+                    <td className={`${t.td} ${t.num}`}>
+                      {dash(r.revenueMyr, myr(r.revenueMyr))}
+                    </td>
+                    <td className={`${t.td} ${t.num}`}>
+                      {dash(r.revenueMyr, myr(r.earningsPerView))}
+                    </td>
                   </tr>
                 );
               })}
@@ -818,8 +950,8 @@ async function Stats({
         </div>
       )}
       <p className="text-ink-muted mt-2 text-xs">
-        Each visitor is counted once per step over the dates shown, from 25 Nov 2026. Days are
-        Malaysia time.
+        Each visitor is counted once per step over the dates shown, from 25 Nov
+        2026. Days are Malaysia time.
       </p>
     </div>
   );
@@ -865,7 +997,13 @@ function Toggle({
         <span className="block font-medium">{label}</span>
         {hint && <span className="text-ink-muted block text-xs">{hint}</span>}
       </span>
-      <input type="checkbox" role="switch" name={name} defaultChecked={on} className={switchInput} />
+      <input
+        type="checkbox"
+        role="switch"
+        name={name}
+        defaultChecked={on}
+        className={switchInput}
+      />
     </label>
   );
 }
@@ -882,12 +1020,21 @@ function General({ site, edit }: { site: Site; edit: boolean }) {
   const s = withDefaults(site.settings);
   return (
     <div className="grid items-start gap-7 md:grid-cols-[170px_minmax(0,1fr)]">
-      <nav aria-label="Settings sections" className="hidden flex-col gap-0.5 text-sm md:sticky md:top-6 md:flex">
-        {SECTIONS.filter(([k]) => edit || k !== "template").map(([k, label]) => (
-          <a key={k} href={`#${k}`} className="text-ink-muted hover:bg-surface-muted hover:text-ink rounded-lg px-2.5 py-1.5">
-            {label}
-          </a>
-        ))}
+      <nav
+        aria-label="Settings sections"
+        className="hidden flex-col gap-0.5 text-sm md:sticky md:top-6 md:flex"
+      >
+        {SECTIONS.filter(([k]) => edit || k !== "template").map(
+          ([k, label]) => (
+            <a
+              key={k}
+              href={`#${k}`}
+              className="text-ink-muted hover:bg-surface-muted hover:text-ink rounded-lg px-2.5 py-1.5"
+            >
+              {label}
+            </a>
+          ),
+        )}
       </nav>
       <div className="flex min-w-0 flex-col gap-4">
         <ActionForm action={saveSettingsAction} className="flex flex-col gap-4">
@@ -895,12 +1042,33 @@ function General({ site, edit }: { site: Site; edit: boolean }) {
           <input type="hidden" name="version" value={site.version} />
           <input type="hidden" name="section" value="general" />
           <fieldset disabled={!edit} className="contents">
-            <Card id="tracking" title="Tracking" lede="Ad pixels on every step of this funnel. Leave one blank to skip it.">
+            <Card
+              id="tracking"
+              title="Tracking"
+              lede="Ad pixels on every step of this funnel. Leave one blank to skip it."
+            >
               <div className="grid gap-3.5 sm:grid-cols-2">
-                <Field label="Meta pixel ID" name="pixels.meta" defaultValue={s.pixels.meta} />
-                <Field label="Google tag ID" name="pixels.google" defaultValue={s.pixels.google} hint="G-… or AW-…" />
-                <Field label="TikTok pixel ID" name="pixels.tiktok" defaultValue={s.pixels.tiktok} />
-                <Field label="LinkedIn partner ID" name="pixels.linkedin" defaultValue={s.pixels.linkedin} />
+                <Field
+                  label="Meta pixel ID"
+                  name="pixels.meta"
+                  defaultValue={s.pixels.meta}
+                />
+                <Field
+                  label="Google tag ID"
+                  name="pixels.google"
+                  defaultValue={s.pixels.google}
+                  hint="G-… or AW-…"
+                />
+                <Field
+                  label="TikTok pixel ID"
+                  name="pixels.tiktok"
+                  defaultValue={s.pixels.tiktok}
+                />
+                <Field
+                  label="LinkedIn partner ID"
+                  name="pixels.linkedin"
+                  defaultValue={s.pixels.linkedin}
+                />
               </div>
               <div className="border-line mt-4 border-t pt-4">
                 <Toggle
@@ -911,28 +1079,62 @@ function General({ site, edit }: { site: Site; edit: boolean }) {
                 />
               </div>
             </Card>
-            <Card id="payments" title="Payments" lede="Whether the payment step takes real money.">
+            <Card
+              id="payments"
+              title="Payments"
+              lede="Whether the payment step takes real money."
+            >
               <fieldset className="grid gap-2 sm:grid-cols-2">
                 <legend className="sr-only">Payment mode</legend>
                 <label className={choiceCard}>
-                  <input type="radio" name="paymentMode" value="test" defaultChecked={s.paymentMode !== "live"} className="sr-only" />
+                  <input
+                    type="radio"
+                    name="paymentMode"
+                    value="test"
+                    defaultChecked={s.paymentMode !== "live"}
+                    className="sr-only"
+                  />
                   <span className="font-medium">Test mode</span>
-                  <span className="text-ink-muted text-xs">No real money. Use it to try the funnel.</span>
+                  <span className="text-ink-muted text-xs">
+                    No real money. Use it to try the funnel.
+                  </span>
                 </label>
                 <label className={choiceCard}>
-                  <input type="radio" name="paymentMode" value="live" defaultChecked={s.paymentMode === "live"} className="sr-only" />
+                  <input
+                    type="radio"
+                    name="paymentMode"
+                    value="live"
+                    defaultChecked={s.paymentMode === "live"}
+                    className="sr-only"
+                  />
                   <span className="font-medium">Live</span>
-                  <span className="text-ink-muted text-xs">Real payments are taken.</span>
+                  <span className="text-ink-muted text-xs">
+                    Real payments are taken.
+                  </span>
                 </label>
               </fieldset>
             </Card>
             <Card id="details" title="Site details">
               <div className="grid gap-3.5 sm:grid-cols-2">
-                <Field label="Favicon" name="favicon" defaultValue={s.favicon} hint="The small icon in the browser tab. A link starting https://" />
-                <Field label="Privacy policy link" name="privacyUrl" defaultValue={s.privacyUrl} hint="A link starting https://" />
+                <Field
+                  label="Favicon"
+                  name="favicon"
+                  defaultValue={s.favicon}
+                  hint="The small icon in the browser tab. A link starting https://"
+                />
+                <Field
+                  label="Privacy policy link"
+                  name="privacyUrl"
+                  defaultValue={s.privacyUrl}
+                  hint="A link starting https://"
+                />
               </div>
             </Card>
-            <Card id="chat" title="Chat widget" lede="A WhatsApp button in the corner of every step. Leave blank for none.">
+            <Card
+              id="chat"
+              title="Chat widget"
+              lede="A WhatsApp button in the corner of every step. Leave blank for none."
+            >
               <div className="sm:max-w-[50%]">
                 <Field
                   label="WhatsApp number"
@@ -952,8 +1154,15 @@ function General({ site, edit }: { site: Site; edit: boolean }) {
           )}
         </ActionForm>
         {edit && (
-          <Card id="template" title="Reuse as template" lede="Save this funnel's steps as a template to start new funnels from.">
-            <ActionForm action={saveTemplateAction} className="flex flex-wrap items-end gap-2">
+          <Card
+            id="template"
+            title="Reuse as template"
+            lede="Save this funnel's steps as a template to start new funnels from."
+          >
+            <ActionForm
+              action={saveTemplateAction}
+              className="flex flex-wrap items-end gap-2"
+            >
               <input type="hidden" name="siteId" value={site.id} />
               <div className="min-w-[220px] flex-1">
                 <Field label="Template name" name="name" required />

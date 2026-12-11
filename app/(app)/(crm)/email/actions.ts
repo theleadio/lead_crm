@@ -38,11 +38,12 @@ const code = (e: EmailError) =>
         ? "gone"
         : "invalid";
 
-export async function newCampaignAction() {
+export async function newCampaignAction(formData: FormData) {
   const a = await actor();
+  const template = String(formData.get("template") ?? "") || null;
   let id: string;
   try {
-    id = await createDraft(a);
+    id = await createDraft(a, template);
   } catch (e) {
     if (!(e instanceof EmailError)) throw e;
     redirect(`/email?result=${code(e)}`);

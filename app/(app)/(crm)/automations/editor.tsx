@@ -40,6 +40,7 @@ type StepRow = {
   template: string;
   templateZh: string;
   purpose: string;
+  onlyIfUnpaid: boolean;
 };
 
 // What the server sent for an existing automation (the shapes of
@@ -78,6 +79,7 @@ const blankStep = (kind: StepKind): StepRow => ({
   template: "",
   templateZh: "",
   purpose: "service",
+  onlyIfUnpaid: false,
 });
 
 function stepFromInitial(s: InitialStep): StepRow {
@@ -100,6 +102,7 @@ function stepFromInitial(s: InitialStep): StepRow {
   row.template = str(x.template);
   row.templateZh = str(x.templateZh);
   row.purpose = str(x.purpose, "service");
+  row.onlyIfUnpaid = x.onlyIfUnpaid === true;
   return row;
 }
 
@@ -171,6 +174,7 @@ function stepToJson(s: StepRow): Record<string, unknown> {
           template: s.template,
           ...(s.templateZh.trim() ? { templateZh: s.templateZh } : {}),
           purpose: s.purpose,
+          ...(s.onlyIfUnpaid ? { onlyIfUnpaid: true } : {}),
         },
       };
   }
@@ -654,6 +658,15 @@ function StepFields({
                 Marketing (needs the person&apos;s consent)
               </option>
             </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={s.onlyIfUnpaid}
+              onChange={(e) => patch({ onlyIfUnpaid: e.target.checked })}
+            />
+            Only send if the seat is still waiting for payment (for payment
+            reminders)
           </label>
           <p className="text-ink-muted text-xs sm:col-span-2">
             {s.kind === "send_email"

@@ -105,7 +105,7 @@ export function newBlock(type: BlockType): Block {
         id: newId(),
         type,
         label: "Register now",
-        href: "https://ai.thelead.io",
+        href: "https://thelead.io",
         align: "left",
         color: "charcoal",
       };

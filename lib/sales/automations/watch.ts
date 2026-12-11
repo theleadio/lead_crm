@@ -218,6 +218,34 @@ async function lmsCauses(): Promise<Cause[]> {
   }));
 }
 
+// Class reminders: a confirmed student whose class starts in 7, 3 or 1 days.
+// Date-based, so there is no cursor: the same day is read on every pass and the
+// run's source key (student, class, day count) keeps it to one run. An
+// automation picks its day with a condition on event.daysBefore.
+export const REMINDER_DAYS = [7, 3, 1] as const;
+
+async function classReminderCauses(): Promise<Cause[]> {
+  const sql = db();
+  const rows = await sql`
+    SELECT e.id AS enrolment_id, e.person_id, e.class_id,
+           (c.start_date - (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)::int AS days_before
+    FROM enrolment e
+    JOIN class c ON c.id = e.class_id
+    WHERE e.status IN ('confirmed', 'onboarded')
+      AND c.status NOT IN ('cancelled', 'completed', 'draft')
+      AND (c.start_date - (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)
+          = ANY(${[...REMINDER_DAYS]}::int[])`;
+  const at = new Date();
+  return rows.map((r) => ({
+    trigger: "ClassReminder",
+    at,
+    sourceKey: `reminder:${r.enrolment_id}:${r.days_before}`,
+    personId: r.person_id as string,
+    context: { enrolmentId: r.enrolment_id, classId: r.class_id },
+    event: { daysBefore: r.days_before },
+  }));
+}
+
 // ---- Matching -------------------------------------------------------------------
 
 async function factsFor(
@@ -256,6 +284,7 @@ export async function watchTriggers(): Promise<number> {
       ...(await enquiryCauses()),
       ...(await messageCauses()),
       ...(await lmsCauses()),
+      ...(triggers.has("ClassReminder") ? await classReminderCauses() : []),
     ];
     let started = 0;
     for (const c of causes) {
