@@ -54,6 +54,15 @@ Only the Video Editing CN funnel exists in the CRM, all 3 steps live and no redi
 are confirmed. Every other new path in the table is not built yet: the target slugs are
 proposals until each funnel is moved. Old thank-you URL for Video Editing is still unmapped.
 
+## Query 2 result (Shawn, 11 Dec, production): pages with an HTML embed
+
+- `/certifications/claude-ai-video-editing-cn`: element `e_8a4d2f40470e`
+- `/certifications/claude-ai-video-editing-cn-thank-you`: element `e_113c2407ce3d`
+
+Only these two. Zhixuan needs to serve `/api/site/embed/<pageId>/<elementId>` for them
+(signed route `/api/website/embed/...` is in this PR). The payment page has no HTML embed.
+Not checked: whether these are "whole page" embeds (rendered inline, no iframe) or iframe embeds.
+
 ## Read-only queries (run in the production database)
 
 1. What the CRM already serves at ai.thelead.io (these are the paths that will exist on
