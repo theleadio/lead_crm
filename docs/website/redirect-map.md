@@ -73,5 +73,5 @@ JOIN sales.site_route r ON r.page_id = p.id,
 WHERE v.status = 'published';
 ```
 
-Both only read. I checked that query 2 runs on a local test database; query 1 I wrote
-against the table definitions and did not run. Not run against production.
+Both only read. I checked that both run on a local test database (empty, so no real results); I wrote them
+against the table definitions. Not run against production.
