@@ -35,7 +35,7 @@ const EN_THANKS =
 const EVENTS: Event[] = [
   {
     slug: "open-day-2026-12-29",
-    title: "LEAD Open Day",
+    title: "Open Day",
     date: "2026-12-29",
     dateLine: "29 December 2026 | Time TBC | Venue TBC",
     lang: "en",
@@ -46,7 +46,7 @@ const EVENTS: Event[] = [
   },
   {
     slug: "market-update-cn-2027-01-05",
-    title: "LEAD 市场动态 MU",
+    title: "市场动态 MU",
     date: "2027-01-05",
     dateLine: "2027年1月5日 | 时间待定 | 地点待定",
     lang: "zh",
@@ -56,7 +56,7 @@ const EVENTS: Event[] = [
   },
   {
     slug: "market-update-en-2027-01-07",
-    title: "LEAD Market Update MU",
+    title: "Market Update MU",
     date: "2027-01-07",
     dateLine: "7 January 2027 | Time TBC | Venue TBC",
     lang: "en",
