@@ -13,7 +13,8 @@ export default async function DuplicatesPage() {
         <p className="text-ink-muted">Only a super admin can merge people.</p>
       </div>
     );
-  const { total, byReason, pairs } = await listAutoMergePairs(15);
+  const { total, byReason, pairs, skippedDifferentName } =
+    await listAutoMergePairs(15);
   return (
     <div className="space-y-4">
       <Link href="/people" className="text-sm underline">
@@ -29,6 +30,8 @@ export default async function DuplicatesPage() {
       <p>
         <b>{total}</b> pairs would be merged ({byReason.phone} by phone,{" "}
         {byReason.email} by email).
+        {skippedDifferentName > 0 &&
+          ` ${skippedDifferentName} more share a phone but have different names (for example a family phone) and are left alone.`}
       </p>
       {total > 0 && (
         <div className="border-line overflow-x-auto rounded-lg border">
@@ -43,7 +46,10 @@ export default async function DuplicatesPage() {
             <tbody>
               {pairs.map((p) => (
                 <tr key={p.sourceId} className="border-line border-t">
-                  <td className="p-2">same {p.reason}</td>
+                  <td className="p-2">
+                    same {p.reason}
+                    {p.origin === "exact" ? " (exact)" : ""}
+                  </td>
                   <td className="p-2">
                     {p.source.name}
                     <br />
