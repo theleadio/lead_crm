@@ -134,8 +134,20 @@ test("one idempotency key per reservation, not per submission", async () => {
   const keys = stripe.calls.map(
     (c) => (c.init.headers as Record<string, string>)["idempotency-key"],
   );
-  assert.deepEqual(keys, ["enrolment:e-1", "enrolment:e-1"]);
+  // The same request twice sends the same key (a true retry stays idempotent)
+  assert.equal(keys[0], keys[1]);
+  assert.match(String(keys[0]), /^enrolment:e-1:[0-9a-f]{10}$/);
   assert.equal(idempotencyKey("e-9"), "enrolment:e-9");
+  // ...and changed parameters (a new return address) get a new key, because
+  // Stripe answers idempotency_error to one key reused with other parameters.
+  const other = fakeStripe();
+  await createCheckoutSession({ STRIPE_SECRET_KEY: "sk_test_x" }, other.fetch)(
+    input({ amountMyr: "11.00" }),
+  );
+  assert.notEqual(
+    (other.calls[0].init.headers as Record<string, string>)["idempotency-key"],
+    keys[0],
+  );
 });
 
 test("the call carries the secret as a bearer token and a timeout", async () => {
@@ -270,7 +282,7 @@ test("embedded session answers with the client secret and no url", async () => {
   const r = await createCheckoutSession({ STRIPE_SECRET_KEY: "sk_test_x" }, stripe.fetch)(input({ embedded: "embedded_page" }));
   assert.deepEqual(r, { kind: "ok", id: "cs_test_1", url: null, clientSecret: "cs_test_1_secret_x" });
   assert.equal(stripe.calls.length, 1);
-  assert.match(String((stripe.calls[0].init.headers as Record<string, string>)["idempotency-key"]), /:embedded_page$/);
+  assert.match(String((stripe.calls[0].init.headers as Record<string, string>)["idempotency-key"]), /:embedded_page:[0-9a-f]{10}$/);
 });
 
 test("when Stripe refuses the embedded form the visitor still gets a hosted page", async () => {
