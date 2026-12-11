@@ -29,6 +29,12 @@ X-Lead-Signature: v1=<hex HMAC-SHA256 of "<timestamp>.<METHOD>.<path?query>.<raw
 - `METHOD` is upper case. `path?query` is exactly what you request, for example
   `/api/website/page?path=/certifications/claude-ai-mastery&render=1`.
 - The body is the exact bytes you send (empty for GET).
+- **`<path?query>` is normalized**: the pathname, then the query with parameters sorted by
+  name and written as `URLSearchParams` writes them (`/` becomes `%2F`). In JS:
+  `const sp = new URLSearchParams(url.search); sp.sort(); const signedPath = url.pathname + (sp.size ? `?${sp}` : "");`
+  Example: `/api/website/page?path=%2Fcertifications%2Fx%2F&render=1`. This does not depend on how
+  Netlify re-writes the query on the way in. For now the CRM also accepts the query exactly as
+  received, so switching is not a flag day; that fallback will be removed later.
 - The timestamp may be at most 5 minutes off. A bad or missing signature answers 401.
 
 Reference code: `signWebsiteRequest` in `lib/website/signature.ts`.

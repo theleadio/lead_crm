@@ -13,6 +13,20 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const WEBSITE_SIGNATURE_TOLERANCE_SECONDS = 300;
 
+// The text both sides sign for the path: the pathname, then the query with its
+// parameters sorted by name and written the way URLSearchParams writes them
+// (so "/" in a value becomes %2F, and a space becomes "+"). No "?" when there is
+// no query. This does not depend on how a proxy or the CDN re-writes the query
+// string on the way in. Sender side, in JS:
+//   const sp = new URLSearchParams(url.search); sp.sort();
+//   const signedPath = url.pathname + (sp.size ? `?${sp}` : "");
+export function canonicalPathWithQuery(pathname: string, search: string): string {
+  const sp = new URLSearchParams(search);
+  sp.sort();
+  const q = sp.toString();
+  return pathname + (q ? `?${q}` : "");
+}
+
 export function signWebsiteRequest(
   method: string,
   pathWithQuery: string,

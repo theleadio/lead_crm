@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import {
+  canonicalPathWithQuery,
   signWebsiteRequest,
   verifyWebsiteRequest,
 } from "../lib/website/signature.ts";
@@ -110,4 +111,36 @@ test("websitePath adds the trailing slash only on the website's two prefixes", (
   assert.equal(websitePath("/programmes-events/x/"), "/programmes-events/x/");
   assert.equal(websitePath("/other/x"), "/other/x");
   assert.equal(websitePath("https://e.com/certifications/x"), "https://e.com/certifications/x");
+});
+
+test("the signed query is normalized: sorted, re-encoded, same whatever form it arrives in", () => {
+  const a = canonicalPathWithQuery("/api/website/page", "?render=1&path=/certifications/x/");
+  const b = canonicalPathWithQuery("/api/website/page", "?path=%2Fcertifications%2Fx%2F&render=1");
+  assert.equal(a, "/api/website/page?path=%2Fcertifications%2Fx%2F&render=1");
+  assert.equal(a, b);
+  assert.equal(canonicalPathWithQuery("/api/website/class/X", ""), "/api/website/class/X");
+});
+
+test("readSigned accepts a normalized or a raw query signature, and rejects a wrong one", async () => {
+  const ts = Math.floor(Date.now() / 1000);
+  const url = "https://crm.test/api/website/page?render=1&path=/certifications/x/";
+  const mk = (signed: string) =>
+    new Request(url, {
+      method: "GET",
+      headers: {
+        "x-lead-timestamp": String(ts),
+        "x-lead-signature": signWebsiteRequest("GET", signed, "", secret, ts),
+      },
+    });
+  const env = { WEBSITE_API_SECRET: secret };
+  const norm = "/api/website/page?path=%2Fcertifications%2Fx%2F&render=1";
+  assert.equal((await readSigned(mk(norm), 0, env)).ok, true);
+  assert.equal((await readSigned(mk("/api/website/page?render=1&path=/certifications/x/"), 0, env)).ok, true);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal((await readSigned(mk("/api/website/page?path=/other/"), 0, env)).ok, false);
+  } finally {
+    console.warn = warn;
+  }
 });
