@@ -1,0 +1,77 @@
+# ai.thelead.io to thelead.io: draft 301 map
+
+Status: DRAFT for Shawn to confirm (11 Dec 2026). Shawn decided to keep 301s for about a year.
+Old URLs come from `/mnt/project-files/merge/landing-pages-spec/` (README and per-page files,
+captured 3 Dec from the live SalesProcess pages). New slugs are PROPOSED: the final slug list
+is still Shawn's to confirm, and the only move already made is Video Editing CN. The `-cn`,
+`-payment`, `-thank-you` naming copies that one. Keep the query string on every redirect
+(ad UTM tags). Paths on thelead.io end with `/`.
+
+Rows marked ? are my guess, not confirmed. Rows marked ?? I could not map: Shawn to decide.
+
+| Old URL on ai.thelead.io | New URL on thelead.io | Note |
+|---|---|---|
+| `/ai-agents-foundation` | `/certifications/ai-agents-foundation/` | |
+| `/ai-agents-foundation-form` | `/certifications/ai-agents-foundation-payment/` | ? old "form" page; the new funnel may use another step |
+| `/cn/ai-agents-foundation` | `/certifications/ai-agents-foundation-cn/` | |
+| `/cn/ai-agents-foundation-form` | `/certifications/ai-agents-foundation-cn-payment/` | ? |
+| `/en/courses/ai-full-stack-building-certification` | `/certifications/ai-full-stack-building-certification/` | |
+| `/ai-full-stack-building-certification-payment-form` | `/certifications/ai-full-stack-building-certification-payment/` | |
+| `/cn/courses/ai-full-stack-building-certification` | `/certifications/ai-full-stack-building-certification-cn/` | |
+| `/cn/ai-full-stack-building-certification-payment-form` | `/certifications/ai-full-stack-building-certification-cn-payment/` | |
+| `/en/courses/ai-agentic-automation-certification` | `/certifications/ai-agentic-automation-certification/` | |
+| `/ai-agentic-automation-certification-payment-form` | `/certifications/ai-agentic-automation-certification-payment/` | |
+| `/cn/courses/ai-agentic-automation-certification` and `...-1` | `/certifications/ai-agentic-automation-certification-cn/` | ? CN twins were not captured; confirm they exist and which to keep |
+| `/en/courses/professional-ai-engineering-certification` | `/certifications/professional-ai-engineering-certification/` | |
+| `/professional-ai-engineering-certification-payment-form` | `/certifications/professional-ai-engineering-certification-payment/` | |
+| `/en/courses/ai-for-data-science` | `/certifications/ai-for-data-science/` | |
+| `/ai-for-data-science-payment-form` | `/certifications/ai-for-data-science-payment/` | ? target of the Express Checkout button not confirmed in the capture |
+| `/cn/courses/ai-vibe-coding-certification` | ?? | legacy page; keep, retire, or send to the Mastery page? |
+| `/cn/ai-vibe-coding-certification-payment-form` | ?? | same |
+| `/claude-video-editing-workshop` and `/claude-ai-video-editing` | `/certifications/claude-ai-video-editing-cn/` | already moved (Shawn's notes) |
+| `/claude-ai-video-editing-payment-form` | `/certifications/claude-ai-video-editing-cn-payment/` | already moved |
+| `/en/workshop/claude-ai-mastery` | `/programmes-events/claude-ai-mastery/` | Zhixuan: Mastery under programmes-events |
+| `/claude-ai-mastery-payment-form` | `/programmes-events/claude-ai-mastery-payment/` | |
+| `/cn/workshop/claude-ai-mastery` | `/programmes-events/claude-ai-mastery-cn/` | |
+| `/en/workshop/vibe-coding-mastery` | `/programmes-events/ai-vibe-coding-mastery/` | ? not captured |
+| `/cn/workshop/vibe-coding-mastery` | `/programmes-events/ai-vibe-coding-mastery-cn/` | ? KL |
+| `/cn/workshop/vibe-coding-mastery-jb` | `/programmes-events/ai-vibe-coding-mastery-jb-cn/` | ? JB |
+| `/ai-vibe-coding-mastery-payment-form` | `/programmes-events/ai-vibe-coding-mastery-cn-payment/` | ? |
+| `/en/workshop/youth-vibe-coding-bootcamp` | `/programmes-events/youth-vibe-coding-bootcamp/` | ? workshop vs certification |
+| `/youth-vibe-coding-bootcamp-payment-form` | `/programmes-events/youth-vibe-coding-bootcamp-payment/` | ? |
+| `/cn/aios-workshop` | `/programmes-events/aios-ai-agents-workshop-cn/` | ? |
+| `/cn/penang-ai-agents-workshop-payment` and `/cn/aios-workshop-payment-form` | `/programmes-events/aios-ai-agents-workshop-cn-payment/` | ? |
+| `/ai-agents-online-workshop` | `/programmes-events/ai-agents-online-workshop/` | ? |
+| `/ai-agents-online-workshop-payment-form` and `/ai-agents-foundation/payment` | `/programmes-events/ai-agents-online-workshop-payment/` | ? the workshop's button points at the Foundation payment page; confirm which funnel owns it |
+| `/program` | none | returned 404 in the capture |
+| `/codex-online-workshop`, `/ai-vibe-coding-online-workshop`, `/ai-agent-mastery-workshop` | ?? | older pages, not captured; confirm if they still exist |
+| any other ai.thelead.io path | ?? | `https://thelead.io/` or a 404? Thank-you pages and other SalesProcess steps were not captured |
+
+## Read-only queries (run in the production database)
+
+1. What the CRM already serves at ai.thelead.io (these are the paths that will exist on
+   thelead.io once moved; compare with the table):
+
+```sql
+SELECT r.path, r.redirect_to, s.name AS funnel, p.kind, p.position,
+       (p.active_version_id IS NOT NULL) AS live
+FROM sales.site_route r
+JOIN sales.site_page p ON p.id = r.page_id
+JOIN sales.site s ON s.id = p.site_id
+WHERE r.domain = 'ai.thelead.io'
+ORDER BY s.name, p.position;
+```
+
+2. Pages that use an HTML embed (also needed by Zhixuan):
+
+```sql
+SELECT DISTINCT r.path, e->>'id' AS element
+FROM sales.site_page p
+JOIN sales.page_version v ON v.id = p.active_version_id
+JOIN sales.site_route r ON r.page_id = p.id,
+     jsonb_path_query(v.project, '$.**.els[*] ? (@.type=="embed" && @.props.mode=="html")') e
+WHERE v.status = 'published';
+```
+
+Both only read. I checked that query 2 runs on a local test database; query 1 I wrote
+against the table definitions and did not run. Not run against production.
