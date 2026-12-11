@@ -78,6 +78,7 @@ export async function getEnrolment(
     version: Number(r.version),
     status: r.status as EnrolmentStatus,
     payerType: r.payer_type as string,
+    hrdcSubmitted: r.hrdc_submitted as boolean,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
     bookerPersonId: r.booker_person_id as string | null,
@@ -399,6 +400,41 @@ export async function changeEnrolmentStatus(
     }
     throw e;
   }
+}
+
+// "HRDC submitted" tick (Daphne and Dr Lau, 11 Dec 2026). Only moves the
+// person on the seat bar, from "pending" to "HRDC reserved"; the seat rule
+// is untouched (a pending seat already holds a seat), so no seat check here.
+export async function setHrdcSubmitted(
+  id: string,
+  hrdcSubmitted: boolean,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT version, hrdc_submitted FROM enrolment
+      WHERE id = ${id} FOR UPDATE`;
+    if (!before) return { kind: "not_found" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET hrdc_submitted = ${hrdcSubmitted}
+      WHERE id = ${id} AND version = ${ifMatch}
+      RETURNING version`;
+    if (!updated) return { kind: "stale" };
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: { hrdcSubmitted: before.hrdc_submitted as boolean },
+      after: { hrdcSubmitted },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
 }
 
 // §9.6: the deal's Class row reports where its student actually sits, so it

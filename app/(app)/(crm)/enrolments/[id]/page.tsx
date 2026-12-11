@@ -17,6 +17,7 @@ import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
 import { canRecordPayment } from "@/lib/payments/service";
 import { AddTask } from "../../tasks/task-dialog";
 import { CancelEnrolment } from "./cancel-enrolment";
+import { HrdcTick } from "./hrdc-tick";
 import { RecordPayment } from "./record-payment";
 import { StatusControl } from "./status-control";
 import { TransferDialog } from "./transfer-dialog";
@@ -269,6 +270,13 @@ export default async function EnrolmentDetailPage(
               offered. Refunds are handled in Stripe, not here.
             </p>
             <div className="flex flex-wrap items-start gap-2">
+              {["payment_pending", "reserved"].includes(enrolment.status) && (
+                <HrdcTick
+                  id={enrolment.id}
+                  version={enrolment.version}
+                  checked={enrolment.hrdcSubmitted}
+                />
+              )}
               <StatusControl
                 id={enrolment.id}
                 version={enrolment.version}
