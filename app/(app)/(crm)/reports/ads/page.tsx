@@ -49,6 +49,7 @@ import {
 // The §9.0 panel error: a client component that retries the server render in
 // place. Imported where it lives rather than moved, so Home stays untouched.
 import { PanelError } from "../../dashboard/panel-kit";
+import { SummaryTab } from "./summary-tab";
 import { LeadsOverTimePanel } from "./panels/leads-over-time";
 import { CampaignTable, SourceTable, WhatsappOptinTable } from "./tables";
 import { campaignLabels } from "./panels/campaign-label";
@@ -106,8 +107,16 @@ export default async function AdsReportPage(props: PageProps<"/reports/ads">) {
 
   // Two tabs (owner, 19 Nov): Weekly answers the weekly question on one
   // screen and is the default; Ad details is the full report as it was.
-  if (searchParams.get("tab") !== "details")
+  const tab = searchParams.get("tab");
+  if (tab === "weekly")
     return <WeeklyTab user={user} searchParams={searchParams} />;
+  if (tab !== "details")
+    return (
+      <div className="flex flex-col gap-6">
+        <Header active="summary" />
+        <SummaryTab user={user} searchParams={searchParams} />
+      </div>
+    );
 
   const parsed = adsReportQuerySchema.safeParse(
     readAdsReportParams(searchParams),
@@ -568,6 +577,7 @@ function SizeSelect({ size }: { size: string }) {
 }
 
 const TABS = [
+  { id: "summary", label: "Summary" },
   { id: "weekly", label: "Weekly" },
   { id: "details", label: "Ad details" },
 ] as const;
@@ -576,7 +586,7 @@ function Header({ active }: { active: (typeof TABS)[number]["id"] }) {
   return (
     <>
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-semibold">Ads</h1>
+        <h1 className="text-xl font-semibold">Reports</h1>
         <p className="text-ink-muted text-sm">{META_DEFINITION}</p>
       </div>
       <TabStrip tabs={[...TABS]} active={active} label="Report views" />
@@ -609,7 +619,7 @@ async function WeeklyTab({
   const week = weekQuery(searchParams.get("week") ?? undefined, today);
   const thisMonday = mondayOf(today);
   const link = (monday: string) => {
-    const p = new URLSearchParams({ week: monday });
+    const p = new URLSearchParams({ tab: "weekly", week: monday });
     if (size) p.set("filter[size]", size);
     return `?${p}`;
   };
@@ -669,6 +679,7 @@ async function WeeklyTab({
           )}
         </nav>
         <form method="get" className="ml-auto flex items-center gap-2">
+          <input type="hidden" name="tab" value="weekly" />
           {week && <input type="hidden" name="week" value={week.from} />}
           <SizeSelect size={size} />
           <button

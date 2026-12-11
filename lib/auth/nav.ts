@@ -17,16 +17,6 @@ const INBOX_ROLES: readonly Role[] = [
   "sales",
 ];
 
-const ALL_STAFF: readonly Role[] = [
-  "super_admin",
-  "management",
-  "marketing",
-  "sales",
-  "support",
-  "operations",
-  "part_time",
-];
-
 // Spec §9 Shell: the sidebar shows only areas the role can read (§6). Hiding a
 // link is UX; every API route keeps its own check. Companies share `person`.
 // Where an item shows: the left sidebar (Main), a top-bar dropdown
@@ -120,13 +110,9 @@ const NAV_ITEMS: {
   },
   // Marketing and sales (merged from lead_sales). Each page checks the role
   // again; these lists only decide who sees the menu item.
-  {
-    href: "/home",
-    label: "Sales overview",
-    group: "Marketing",
-    resource: null,
-    roles: ALL_STAFF,
-  },
+  // Hidden from the menu on 11 Dec (owner): the Sales overview is a leftover
+  // of lead_sales, and Payments reads RM0 until the Stripe webhook arrives.
+  // Both pages still exist at /home and /payments; put the items back here.
   {
     href: "/email",
     label: "Email marketing",
@@ -154,13 +140,6 @@ const NAV_ITEMS: {
     group: "Marketing",
     resource: null,
     roles: ["super_admin", "management", "sales"],
-  },
-  {
-    href: "/payments",
-    label: "Payments",
-    group: "Programmes",
-    resource: null,
-    roles: ["super_admin", "management", "sales", "operations"],
   },
   {
     href: "/settings",
