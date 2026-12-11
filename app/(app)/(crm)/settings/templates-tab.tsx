@@ -1,11 +1,34 @@
 // Spec §9.15 Templates, §6: templates have no table here, so this tab only
 // says where they are edited. Read-only on purpose.
 //
-// Open (proposal question 2, for Shawn): which email service holds the email
-// templates, and its link. Until then the email line names no service.
 // shortcut: WATI's general sign-in address; swap in the account's own link
 // once Shawn confirms it.
 const WATI_URL = "https://app.wati.io/";
+
+import Link from "next/link";
+import { EMAIL_TEMPLATES } from "@/lib/sales/email/templates";
+
+const RESEND_URL = "https://resend.com/templates";
+
+// The automation emails live in Resend. The automation sends the template
+// whose id is "<name>-<language>", so the names here must match Resend's.
+const AUTOMATION_EMAILS = [
+  {
+    name: "class-confirmation",
+    label: "Class confirmation",
+    when: "When an enrolment is confirmed",
+  },
+  {
+    name: "payment-reminder",
+    label: "Payment reminder",
+    when: "A day after a seat is reserved, if still unpaid",
+  },
+  {
+    name: "class-reminder",
+    label: "Class reminder",
+    when: "7, 3 and 1 days before a class",
+  },
+];
 
 export function TemplatesTab() {
   return (
@@ -26,12 +49,49 @@ export function TemplatesTab() {
           Open WATI
         </a>
       </section>
-      <section className="space-y-1">
-        <h2 className="font-semibold">Email templates</h2>
+      <section className="space-y-2">
+        <h2 className="font-semibold">Automation emails</h2>
         <p className="text-ink-muted">
-          Email templates are edited in the email sending service, not in the
-          CRM. Where to find them will be added here.
+          Sent by automations, in English and Chinese. The wording is edited in
+          Resend; the automation picks the template by its name plus the
+          person&apos;s language, so keep the names as they are.
         </p>
+        <ul className="space-y-1">
+          {AUTOMATION_EMAILS.map((t) => (
+            <li key={t.name}>
+              <span className="font-medium">{t.label}</span>{" "}
+              <span className="text-ink-muted">
+                ({t.name}-en, {t.name}-zh). {t.when}.
+              </span>
+            </li>
+          ))}
+        </ul>
+        <a
+          href={RESEND_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="text-blue-ink inline-block underline"
+        >
+          Open Resend templates
+        </a>
+      </section>
+      <section className="space-y-2">
+        <h2 className="font-semibold">Campaign email templates</h2>
+        <p className="text-ink-muted">
+          Starting points for a new campaign. They live in the CRM: pick one
+          under &ldquo;Start from&rdquo; when you make a new email.
+        </p>
+        <ul className="space-y-1">
+          {EMAIL_TEMPLATES.map((t) => (
+            <li key={t.id}>
+              <span className="font-medium">{t.label}</span>{" "}
+              <span className="text-ink-muted">{t.note}</span>
+            </li>
+          ))}
+        </ul>
+        <Link href="/email" className="text-blue-ink inline-block underline">
+          Open Email
+        </Link>
       </section>
     </div>
   );
