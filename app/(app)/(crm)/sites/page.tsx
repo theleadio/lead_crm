@@ -24,7 +24,6 @@ import {
   page,
   PageHeader,
   searchField,
-  Segmented,
   table as t,
   Toolbar,
   ghostButton,
@@ -41,8 +40,8 @@ import {
   renameSiteAction,
 } from "./funnel/[id]/actions";
 
-// Sites & funnels: the funnel list, with folders and search. Websites come in
-// phase 2, so that tab is shown but off.
+// Sites & funnels: the funnel list, with folders and search. Website pages
+// are edited on the Website page, so there is no Websites tab here.
 export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
@@ -90,13 +89,6 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
       />
 
       <Toolbar>
-        <Segmented
-          label="Type"
-          options={[
-            { label: "Funnels", href: "/sites", current: true },
-            { label: "Websites", disabled: true, title: "Coming soon" },
-          ]}
-        />
         <form method="get" className="contents">
           <input
             type="search"
