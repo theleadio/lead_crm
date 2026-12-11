@@ -306,7 +306,6 @@ test("nav: sidebar shows only areas the role can read (§9 Shell)", () => {
     // Merged from lead_sales: sales and marketing screens.
     "Email marketing",
     "Social planner",
-    "Sites & funnels",
     "Reports",
   ]);
   const partTime = nav("part_time");
@@ -315,7 +314,7 @@ test("nav: sidebar shows only areas the role can read (§9 Shell)", () => {
   // §9.7: every role reads courses, so the link is never hidden.
   for (const role of ROLES) assert.ok(nav(role).includes("Courses"), role);
   // Inbox joined with migration 019, Website with the CRM sign-in hand-off.
-  assert.equal(nav("super_admin").length, 17);
+  assert.equal(nav("super_admin").length, 16);
   assert.ok(!nav("management").includes("Settings"));
 });
 

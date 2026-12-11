@@ -117,13 +117,8 @@ const NAV_ITEMS: {
     resource: null,
     roles: ["super_admin", "management", "marketing"],
   },
-  {
-    href: "/sites",
-    label: "Sites & funnels",
-    group: "Marketing",
-    resource: null,
-    roles: ["super_admin", "management", "marketing", "sales", "operations"],
-  },
+  // Sites & funnels is opened from Website > Landing pages (11 Dec, owner);
+  // the page itself is still /sites.
   {
     href: "/automations",
     label: "Automations",

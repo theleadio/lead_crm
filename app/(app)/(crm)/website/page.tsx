@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -8,12 +9,11 @@ const BUTTON =
 
 // The way into the two page editors. thelead.io/admin signs in through the
 // CRM by itself (it sends the browser to /auth/handoff), so these are plain
-// links: no code is made here. Landing pages live in Sites (lead_sales) until
-// it joins the CRM.
+// links: no code is made here. Landing pages and funnels are the CRM's own
+// Sites & funnels editor (/sites), opened in this tab.
 export default async function WebsitePage() {
   const user = await getCurrentUser();
   if (!user || !mayHandOff("website", user.role)) notFound();
-  const sites = process.env.SALES_APP_URL?.trim().replace(/\/+$/, "");
   // The admin on the site the code goes back to (HANDOFF_RETURN_WEBSITE), so a
   // preview under test gets its own admin; no settings, no button.
   const website = handoffConfig("website");
@@ -24,7 +24,8 @@ export default async function WebsitePage() {
       <header className="flex flex-col gap-1.5">
         <h1 className="text-[28px] leading-tight font-bold">Website</h1>
         <p className="text-ink-muted text-sm">
-          Edit thelead.io and the course landing pages. Each opens in a new tab.
+          Edit thelead.io (opens in a new tab) and the course landing pages and
+          funnels.
         </p>
       </header>
 
@@ -49,19 +50,9 @@ export default async function WebsitePage() {
         <p className="text-ink-muted text-sm">
           Course pages with sign-up forms and checkout.
         </p>
-        {sites ? (
-          <a
-            href={`${sites}/sites`}
-            target="_blank"
-            rel="noopener"
-            className={BUTTON}
-          >
-            Edit landing pages
-            <ExternalLink aria-hidden="true" className="size-4" />
-          </a>
-        ) : (
-          <p className="text-sm">Not set up yet. Ask a super admin.</p>
-        )}
+        <Link href="/sites" className={BUTTON}>
+          Edit landing pages
+        </Link>
       </section>
     </div>
   );
