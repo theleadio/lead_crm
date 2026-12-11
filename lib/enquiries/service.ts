@@ -58,9 +58,11 @@ type Change = {
   // The history row: ids and codes only (the event's before/after can never
   // be erased).
   event?: {
-    kind: "status" | "assigned" | "category";
+    kind: "status" | "assigned" | "category" | "note";
     before: Record<string, unknown>;
     after: Record<string, unknown>;
+    // Only for kind "note": the line shown in the history.
+    note?: string;
   };
   // After the UPDATE: move the assignee to the back of the round robin.
   assigned?: { teamId: string; userId: string | null };
@@ -107,7 +109,14 @@ export async function writeEnquiry(
 
     if (assigned) await noteAssigned(assigned.teamId, assigned.userId);
     if (event)
-      await enquiryEvent(id, viewer.id, event.kind, event.before, event.after);
+      await enquiryEvent(
+        id,
+        viewer.id,
+        event.kind,
+        event.before,
+        event.after,
+        event.note ?? null,
+      );
     const audited = [...columns, ...(closing ? ["closed_at"] : [])].filter(
       (c) => !UNAUDITED.has(c),
     );
@@ -237,9 +246,22 @@ export async function setEnquiryPriority(
   ifMatch: number,
   viewer: Viewer,
 ): Promise<EnquiryWriteResult> {
-  return writeEnquiry(id, ifMatch, viewer, async () => ({
-    set: { priority },
-  }));
+  return writeEnquiry(id, ifMatch, viewer, async (before) => {
+    // The history has no "priority" kind (a CHECK in migration 019), so a
+    // change is logged as a note with a fixed line: no free text, nothing
+    // personal in it.
+    const from = String(before.priority ?? "");
+    if (from === priority) return { set: { priority } };
+    return {
+      set: { priority },
+      event: {
+        kind: "note",
+        before: { priority: from },
+        after: { priority },
+        note: `Priority changed from ${from} to ${priority}`,
+      },
+    };
+  });
 }
 
 // The one writer of the outcome note. It goes to `resolution` (migration 018),

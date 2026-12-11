@@ -626,6 +626,13 @@ function TagFilter({
   value: string[];
   onChange: (value: string[]) => void;
 }) {
+  const [find, setFind] = useState("");
+  const needle = find.trim().toLowerCase();
+  // Ticked tags stay listed while searching, so a pick never vanishes.
+  const shown = options.filter(
+    (o) =>
+      !needle || value.includes(o.id) || o.name.toLowerCase().includes(needle),
+  );
   return (
     <details className="relative">
       <summary className="border-line-strong bg-surface-sunken text-ink flex h-9 cursor-pointer list-none items-center rounded-sm border px-3 text-sm">
@@ -633,8 +640,19 @@ function TagFilter({
       </summary>
       {/* Anchored to the right edge: Tags is the last filter in the row,
           so a left-anchored panel ran past the window at 1280px. */}
-      <div className="border-line bg-surface-raised absolute right-0 z-10 mt-1 w-56 space-y-1 rounded-md border p-2">
-        {options.map((o) => (
+      <div className="border-line bg-surface-raised absolute right-0 z-10 mt-1 max-h-80 w-56 space-y-1 overflow-y-auto rounded-md border p-2">
+        <input
+          type="search"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+          placeholder="Search tags"
+          aria-label="Search tags"
+          className="border-line-strong bg-surface-sunken text-ink mb-1 h-8 w-full rounded-sm border px-2 text-sm"
+        />
+        {shown.length === 0 && (
+          <p className="text-ink-muted text-sm">No tag matches.</p>
+        )}
+        {shown.map((o) => (
           <label key={o.id} className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

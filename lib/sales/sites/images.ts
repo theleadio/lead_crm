@@ -6,7 +6,7 @@ import { guard } from "./admin.ts";
 
 // Images for funnel pages (moved from the page-builder draft, PR #29). An
 // editor uploads a file; it goes to a PUBLIC Supabase Storage bucket
-// (PAGE_IMAGE_BUCKET) and the page stores the file's https link. The
+// (PAGE_IMAGE_BUCKET, default "page-images") and the page stores the file's https link. The
 // service-role key stays on the server.
 //
 // JPEG, PNG, WebP and SVG, told by the file's first bytes and not its name.
@@ -76,8 +76,10 @@ export type ImageStore = (key: string, bytes: Uint8Array, mime: string) => Promi
 export function imageStoreFromEnv(env: Record<string, string | undefined>): ImageStore | null {
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
-  const bucket = env.PAGE_IMAGE_BUCKET;
-  if (!url || !key || !bucket) return null;
+  // The bucket name is not a secret, so it has a default (as the payment
+  // proof bucket does): the public bucket "page-images" in the same project.
+  const bucket = env.PAGE_IMAGE_BUCKET || "page-images";
+  if (!url || !key) return null;
   const store = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   }).storage.from(bucket);

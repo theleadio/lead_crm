@@ -21,6 +21,7 @@ const logo = (): Block => ({
   url: LOGO_URL,
   alt: "LEAD",
   href: "https://thelead.io",
+  width: 56,
 });
 const heading = (text: string): Block => ({
   id: id(),

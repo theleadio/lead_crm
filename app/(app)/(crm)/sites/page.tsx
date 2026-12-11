@@ -5,8 +5,16 @@ import { listFolders, listSites, listTemplates } from "@/lib/sales/sites/admin";
 import { klDay, siteSummaries } from "@/lib/sales/sites/stats";
 import { canEditSites, canViewSites } from "@/lib/sales/sites/permissions";
 import { RowLink } from "../row-link";
-import { Copy, FolderInput, FolderPlus, Plus, SquareArrowOutUpRight, Trash2, Type } from "lucide-react";
-import { PUBLIC_HOST } from "@/lib/sales/sites/host";
+import {
+  Copy,
+  FolderInput,
+  FolderPlus,
+  Plus,
+  SquareArrowOutUpRight,
+  Trash2,
+  Type,
+} from "lucide-react";
+import { PUBLIC_HOST, shownHost } from "@/lib/sales/sites/host";
 import {
   Badge,
   button,
@@ -16,7 +24,6 @@ import {
   page,
   PageHeader,
   searchField,
-  Segmented,
   table as t,
   Toolbar,
   ghostButton,
@@ -33,8 +40,8 @@ import {
   renameSiteAction,
 } from "./funnel/[id]/actions";
 
-// Sites & funnels: the funnel list, with folders and search. Websites come in
-// phase 2, so that tab is shown but off.
+// Sites & funnels: the funnel list, with folders and search. Website pages
+// are edited on the Website page, so there is no Websites tab here.
 export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
@@ -49,7 +56,16 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
     listSites(user, "funnel"),
     listFolders(user, "funnel"),
     listTemplates(user, "funnel"),
-    siteSummaries(user, "funnel", klDay(new Date(new Date(`${today}T00:00:00+08:00`).getTime() - 6 * 86_400_000)), today),
+    siteSummaries(
+      user,
+      "funnel",
+      klDay(
+        new Date(
+          new Date(`${today}T00:00:00+08:00`).getTime() - 6 * 86_400_000,
+        ),
+      ),
+      today,
+    ),
   ]);
   const sites = all.filter(
     (s) =>
@@ -73,13 +89,6 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
       />
 
       <Toolbar>
-        <Segmented
-          label="Type"
-          options={[
-            { label: "Funnels", href: "/sites", current: true },
-            { label: "Websites", disabled: true, title: "Coming soon" },
-          ]}
-        />
         <form method="get" className="contents">
           <input
             type="search"
@@ -95,17 +104,26 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
           </button>
         </form>
         <span className="ml-auto flex gap-4 text-sm">
-          <Link href="/sites/templates" className="text-ink-muted hover:text-ink">
+          <Link
+            href="/sites/templates"
+            className="text-ink-muted hover:text-ink"
+          >
             Templates
           </Link>
-          <Link href="/sites/sections" className="text-ink-muted hover:text-ink">
+          <Link
+            href="/sites/sections"
+            className="text-ink-muted hover:text-ink"
+          >
             Global sections
           </Link>
         </span>
       </Toolbar>
 
       {(folders.length > 0 || edit) && (
-        <nav aria-label="Folders" className="mt-3.5 flex flex-wrap gap-1.5 text-[13px]">
+        <nav
+          aria-label="Folders"
+          className="mt-3.5 flex flex-wrap gap-1.5 text-[13px]"
+        >
           {[{ id: "", name: "All funnels" }, ...folders].map((f) => {
             const on = f.id === folder;
             const qs = new URLSearchParams({
@@ -136,7 +154,9 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
       )}
 
       {sites.length === 0 ? (
-        <EmptyState title={`No funnels ${search || folder ? "match" : "yet"}`} />
+        <EmptyState
+          title={`No funnels ${search || folder ? "match" : "yet"}`}
+        />
       ) : (
         <div className={t.wrap}>
           <table className={t.table}>
@@ -148,12 +168,20 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                 <th className={`${t.th} text-right`}>Views, 7 days</th>
                 <th className={`${t.th} text-right`}>Opt-ins, 7 days</th>
                 <th className={t.th}>Status</th>
-                {edit && <th className={t.th}><span className="sr-only">Actions</span></th>}
+                {edit && (
+                  <th className={t.th}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {sites.map((s) => (
-                <RowLink key={s.id} href={`/sites/funnel/${s.id}`} className={t.row}>
+                <RowLink
+                  key={s.id}
+                  href={`/sites/funnel/${s.id}`}
+                  className={t.row}
+                >
                   <td className={t.td}>
                     <Link
                       href={`/sites/funnel/${s.id}`}
@@ -162,7 +190,9 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                       {s.name}
                     </Link>
                     <span className={`${t.sub} break-all`}>
-                      {s.live ? s.liveUrl.replace(/^https:\/\//, "") : "Not published"}
+                      {s.live
+                        ? s.liveUrl.replace(/^https:\/\//, "")
+                        : "Not published"}
                     </span>
                   </td>
                   <td className={t.td}>{s.folderName ?? "—"}</td>
@@ -181,16 +211,33 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                   {edit && (
                     <td className={`${t.td} w-px py-1.5 text-right`}>
                       <Menu label={`More actions for ${s.name}`}>
-                        <Link href={`/sites/funnel/${s.id}`} role="menuitem" className={menuItem}>
+                        <Link
+                          href={`/sites/funnel/${s.id}`}
+                          role="menuitem"
+                          className={menuItem}
+                        >
                           <SquareArrowOutUpRight aria-hidden="true" /> Open
                         </Link>
-                        <OpenDialog target={`rename-${s.id}`} role="menuitem" className={menuItem}>
+                        <OpenDialog
+                          target={`rename-${s.id}`}
+                          role="menuitem"
+                          className={menuItem}
+                        >
                           <Type aria-hidden="true" /> Rename
                         </OpenDialog>
-                        <OpenDialog target={`move-${s.id}`} role="menuitem" className={menuItem}>
+                        <OpenDialog
+                          target={`move-${s.id}`}
+                          role="menuitem"
+                          className={menuItem}
+                        >
                           <FolderInput aria-hidden="true" /> Move to folder
                         </OpenDialog>
-                        <button type="submit" form={`dup-${s.id}`} role="menuitem" className={menuItem}>
+                        <button
+                          type="submit"
+                          form={`dup-${s.id}`}
+                          role="menuitem"
+                          className={menuItem}
+                        >
                           <Copy aria-hidden="true" /> Duplicate
                         </button>
                         <MenuSeparator />
@@ -199,13 +246,20 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                           form={`del-${s.id}`}
                           role="menuitem"
                           disabled={s.live}
-                          title={s.live ? "Unpublish its steps first" : undefined}
+                          title={
+                            s.live ? "Unpublish its steps first" : undefined
+                          }
                           className={`${menuItem} text-danger [&_svg]:text-danger`}
                         >
-                          <Trash2 aria-hidden="true" /> {s.live ? "Delete (unpublish first)" : "Delete…"}
+                          <Trash2 aria-hidden="true" />{" "}
+                          {s.live ? "Delete (unpublish first)" : "Delete…"}
                         </button>
                       </Menu>
-                      <ActionForm action={duplicateSiteAction} id={`dup-${s.id}`} className="text-left text-xs">
+                      <ActionForm
+                        action={duplicateSiteAction}
+                        id={`dup-${s.id}`}
+                        className="text-left text-xs"
+                      >
                         <input type="hidden" name="siteId" value={s.id} />
                       </ActionForm>
                       <ActionForm
@@ -229,21 +283,38 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
         sites.map((s) => (
           <div key={s.id}>
             <Dialog id={`rename-${s.id}`} title="Rename funnel">
-              <ActionForm action={renameSiteAction} className="flex flex-col gap-3">
+              <ActionForm
+                action={renameSiteAction}
+                className="flex flex-col gap-3"
+              >
                 <input type="hidden" name="siteId" value={s.id} />
-                <Field label="Name" name="name" defaultValue={s.name} required />
+                <Field
+                  label="Name"
+                  name="name"
+                  defaultValue={s.name}
+                  required
+                />
                 <div className="mt-1 flex justify-end gap-2">
                   <CloseDialog className={ghostButton}>Cancel</CloseDialog>
-                  <button type="submit" className={button}>Save</button>
+                  <button type="submit" className={button}>
+                    Save
+                  </button>
                 </div>
               </ActionForm>
             </Dialog>
             <Dialog id={`move-${s.id}`} title="Move to folder" lede={s.name}>
-              <ActionForm action={moveSiteAction} className="flex flex-col gap-3">
+              <ActionForm
+                action={moveSiteAction}
+                className="flex flex-col gap-3"
+              >
                 <input type="hidden" name="siteId" value={s.id} />
                 <label className="flex flex-col gap-1 text-sm">
                   <span className="font-medium">Folder</span>
-                  <select name="folderId" defaultValue={s.folderId ?? ""} className={field}>
+                  <select
+                    name="folderId"
+                    defaultValue={s.folderId ?? ""}
+                    className={field}
+                  >
                     <option value="">No folder</option>
                     {folders.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -254,7 +325,9 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                 </label>
                 <div className="mt-1 flex justify-end gap-2">
                   <CloseDialog className={ghostButton}>Cancel</CloseDialog>
-                  <button type="submit" className={button}>Move</button>
+                  <button type="submit" className={button}>
+                    Move
+                  </button>
                 </div>
               </ActionForm>
             </Dialog>
@@ -263,14 +336,21 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
 
       {edit && (
         <>
-          <Dialog id="new-funnel" title="New funnel" lede="You can change all of this later.">
-            <ActionForm action={createFunnelAction} className="flex flex-col gap-3.5">
+          <Dialog
+            id="new-funnel"
+            title="New funnel"
+            lede="You can change all of this later."
+          >
+            <ActionForm
+              action={createFunnelAction}
+              className="flex flex-col gap-3.5"
+            >
               <Field label="Name" name="name" required />
               <label className="flex flex-col gap-1 text-sm" htmlFor="nf-path">
                 <span className="font-medium">Web address</span>
                 <span className="flex">
                   <span className="border-line bg-surface-muted text-ink-muted rounded-l-lg border border-r-0 px-2.5 py-2 text-sm">
-                    {PUBLIC_HOST}
+                    {shownHost(PUBLIC_HOST)}
                   </span>
                   <input
                     id="nf-path"
@@ -282,21 +362,34 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                   />
                 </span>
                 <span id="nf-path-hint" className="text-ink-muted text-xs">
-                  The steps live under this, e.g. /ai-workshop
+                  The steps live under this. Certification courses:
+                  /certifications/your-course/. Mastery, workshops and free
+                  events: /programmes-events/your-event/.
                 </span>
                 <FieldError name="basePath" />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-sm" htmlFor="nf-language">
+                <label
+                  className="flex flex-col gap-1 text-sm"
+                  htmlFor="nf-language"
+                >
                   <span className="font-medium">Language</span>
                   <select id="nf-language" name="language" className={field}>
                     <option value="en">English</option>
                     <option value="zh">中文</option>
                   </select>
                 </label>
-                <label className="flex flex-col gap-1 text-sm" htmlFor="nf-folder">
+                <label
+                  className="flex flex-col gap-1 text-sm"
+                  htmlFor="nf-folder"
+                >
                   <span className="font-medium">Folder</span>
-                  <select id="nf-folder" name="folderId" defaultValue={folder} className={field}>
+                  <select
+                    id="nf-folder"
+                    name="folderId"
+                    defaultValue={folder}
+                    className={field}
+                  >
                     <option value="">No folder</option>
                     {folders.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -310,13 +403,26 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                 <legend className="mb-1.5 font-medium">Start from</legend>
                 <div className="grid max-h-[220px] gap-2 overflow-y-auto sm:grid-cols-2">
                   <label className={choiceCard}>
-                    <input type="radio" name="templateId" value="" defaultChecked className="sr-only" />
+                    <input
+                      type="radio"
+                      name="templateId"
+                      value=""
+                      defaultChecked
+                      className="sr-only"
+                    />
                     <span className="font-medium">Blank</span>
-                    <span className="text-ink-muted text-xs">Home, Payment Form, Thank You</span>
+                    <span className="text-ink-muted text-xs">
+                      Home, Payment Form, Thank You
+                    </span>
                   </label>
                   {templates.map((t) => (
                     <label key={t.id} className={choiceCard}>
-                      <input type="radio" name="templateId" value={t.id} className="sr-only" />
+                      <input
+                        type="radio"
+                        name="templateId"
+                        value={t.id}
+                        className="sr-only"
+                      />
                       <span className="font-medium">{t.name}</span>
                       <span className="text-ink-muted text-xs">Template</span>
                     </label>
@@ -331,8 +437,15 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
               </div>
             </ActionForm>
           </Dialog>
-          <Dialog id="new-folder" title="New folder" lede="Folders group funnels in the list.">
-            <ActionForm action={createFolderAction} className="flex flex-col gap-3">
+          <Dialog
+            id="new-folder"
+            title="New folder"
+            lede="Folders group funnels in the list."
+          >
+            <ActionForm
+              action={createFolderAction}
+              className="flex flex-col gap-3"
+            >
               <Field label="Name" name="name" required />
               <div className="mt-1 flex justify-end gap-2">
                 <CloseDialog className={ghostButton}>Cancel</CloseDialog>

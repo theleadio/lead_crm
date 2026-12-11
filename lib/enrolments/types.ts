@@ -16,6 +16,9 @@ export type EnrolmentPaymentRow = {
   // Whether a proof file is stored, rather than its key: the file is reached
   // only through `GET /api/payments/:id/proof`, which audits the read (§6, §14).
   hasProof: boolean;
+  // Stripe's hosted receipt, stored by the webhook for card and FPX payments.
+  // An https URL on stripe.com; null for manual payments and older rows.
+  receiptUrl: string | null;
 };
 
 export type EnrolmentDetail = {
@@ -56,6 +59,13 @@ export type EnrolmentDetail = {
   transferredToClassCode: string | null;
   transferredToClassName: string | null;
   createdAt: string;
+  // The date the person really signed up: the enrolment's own signed_up_at,
+  // else the deal's first touchpoint, else created_at (which for imported
+  // rows is the import date).
+  signedUpAt: string;
+  // Where they came from: signup_source, else the deal's touchpoint (utm
+  // source, else its channel/form). Null when nothing is known.
+  signupSource: string | null;
   // §6 payment row: null when the viewer may not read payments at all, so an
   // empty list and no access read differently on screen.
   payments: EnrolmentPaymentRow[] | null;
@@ -82,6 +92,8 @@ export type EnrolmentListItem = {
   payerType: string;
   pricePaidMyr: string | null;
   createdAt: string;
+  // created_at, unless the real sign-up date is known (signed_up_at).
+  signedUpAt: string;
   // When a reserved seat's hold runs out (§12.1); null when nothing is held.
   seatReservedUntil: string | null;
 };

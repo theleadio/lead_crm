@@ -8,8 +8,10 @@ import {
   blocksSchema,
   inlineMarkup,
   newBlock,
+  renderBlock,
   renderBlocks,
   STARTER_BLOCKS,
+  wrapEmail,
   type Block,
 } from "../../lib/sales/email/blocks.ts";
 import { cleanBody, renderCampaign } from "../../lib/sales/email/campaign.ts";
@@ -186,4 +188,48 @@ test("the sent email carries the button's link in its text version", () => {
   assert.match(m.html, /Hi Aisyah,/);
   assert.match(m.text, /Register now \(https:\/\/ai.thelead.io\/register\)/);
   assert.match(m.text, /Unsubscribe: https:\/\/sales.lead.io/);
+});
+
+test("text blocks: italic and bullet lists", () => {
+  assert.equal(inlineMarkup("a *b* **c**"), "a <em>b</em> <strong>c</strong>");
+  const html = renderBlock({
+    id: "t",
+    type: "text",
+    text: "Intro\n\n- one\n- **two**",
+    align: "left",
+  });
+  assert.match(html, /<p [^>]*>Intro<\/p>/);
+  assert.match(
+    html,
+    /<ul [^>]*><li [^>]*>one<\/li><li [^>]*><strong>two<\/strong><\/li><\/ul>/,
+  );
+});
+
+test("spacer and text colour render inside what the sender keeps", () => {
+  const html = renderBlocks([
+    { id: "h", type: "heading", text: "Hi", align: "left", color: "blue" },
+    { id: "s", type: "spacer", size: 32 },
+  ]);
+  assert.match(html, /color:#2c5674/);
+  assert.match(html, /padding:0 0 32px/);
+  const clean = cleanBody(html);
+  assert.match(clean, /color:#2c5674/);
+  assert.match(clean, /padding:0 0 32px/);
+});
+
+test("a preheader is hidden text at the top, escaped, and optional", () => {
+  const withPre = wrapEmail(
+    "<p>Hi</p>",
+    { why: "w", link: "u", url: "https://x.y" },
+    "Seats <b> left",
+  );
+  assert.match(withPre, /display:none/);
+  assert.match(withPre, /Seats &lt;b&gt; left/);
+  assert.ok(withPre.indexOf("Seats") < withPre.indexOf("<p>Hi</p>"));
+  const without = wrapEmail("<p>Hi</p>", {
+    why: "w",
+    link: "u",
+    url: "https://x.y",
+  });
+  assert.doesNotMatch(without, /display:none/);
 });

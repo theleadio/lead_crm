@@ -43,6 +43,9 @@ export async function getEnrolment(
            e.booker_person_id, e.price_paid_myr, e.onboarding_step,
            e.certificate_no, e.seat_reserved_until, e.cancelled_reason,
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
+           e.hrdc_submitted, e.signed_up_at, e.signup_source,
+           st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
+           st.channel AS touch_channel, st.form_name AS touch_form,
            -- Phones are read only to stand in for a missing name (§11.2);
            -- displayName() below decides what leaves this function.
            p.full_name, p.phone,
@@ -63,6 +66,8 @@ export async function getEnrolment(
     JOIN class c ON c.id = e.class_id
     JOIN course co ON co.id = c.course_id
     LEFT JOIN person b ON b.id = e.booker_person_id
+    LEFT JOIN deal d ON d.id = e.deal_id
+    LEFT JOIN touchpoint st ON st.id = d.source_touchpoint_id
     LEFT JOIN enrolment te ON te.id = e.transferred_to_enrolment_id
     LEFT JOIN class tc ON tc.id = te.class_id
     LEFT JOIN course tco ON tco.id = tc.course_id
@@ -123,6 +128,14 @@ export async function getEnrolment(
             r.transferred_to_class_language as string,
           ),
     createdAt: iso(r.created_at) as string,
+    signedUpAt: (iso(r.signed_up_at) ??
+      iso(r.touch_at) ??
+      iso(r.created_at)) as string,
+    signupSource:
+      (r.signup_source as string | null) ??
+      (r.touch_utm_source as string | null) ??
+      (r.touch_form as string | null) ??
+      (r.touch_channel as string | null),
     // §6 payment row: null where the viewer may not read payments at all, so
     // no access and an empty list read differently on screen.
     payments: await readPayments(id, r.deal_id as string | null, viewer),
@@ -154,7 +167,7 @@ async function readPayments(
   }
   const rows = await sql`
     SELECT id, method, amount_myr, status, paid_at, reference_no,
-           proof_file_key IS NOT NULL AS has_proof
+           proof_file_key IS NOT NULL AS has_proof, receipt_url
     FROM payment WHERE enrolment_id = ${enrolmentId}
     ORDER BY created_at DESC`;
   const payments = rows.map((x) => ({
@@ -168,6 +181,7 @@ async function readPayments(
     // §14: the key itself never leaves the server — the proof route mints a
     // short-lived signed URL per click and audits it.
     hasProof: x.has_proof as boolean,
+    receiptUrl: (x.receipt_url as string | null) ?? null,
   }));
   // §6: every view of a payment record is audit-logged, as §9.2 does.
   for (const payment of payments)

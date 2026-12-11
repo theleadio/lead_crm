@@ -1,3 +1,4 @@
+import { TagPicker } from "./tag-picker";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -39,13 +40,12 @@ export default async function CampaignPage({
   const result = Array.isArray(q.result) ? q.result[0] : q.result;
 
   return (
-    <section className={c.status === "draft" ? "max-w-6xl" : "max-w-3xl"}>
-      <Link href="/email" className="text-ink-muted text-sm underline">
-        Email marketing
-      </Link>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{c.name}</h1>
-        <StatusBadge status={c.status} />
+    <section className={c.status === "draft" ? "w-full" : "max-w-3xl"}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/email" className="text-ink-muted text-sm underline">
+          Email marketing
+        </Link>
+        {c.status === "draft" && <StatusBadge status={c.status} />}
         <form action={duplicateAction} className="ml-auto">
           <input type="hidden" name="id" value={c.id} />
           <button
@@ -56,6 +56,12 @@ export default async function CampaignPage({
           </button>
         </form>
       </div>
+      {c.status !== "draft" && (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold">{c.name}</h1>
+          <StatusBadge status={c.status} />
+        </div>
+      )}
       <ResultNote code={result} />
       {c.note && c.status === "draft" && (
         <p
@@ -92,84 +98,54 @@ async function Draft({
   const earliest = toMytInput(new Date(now.getTime() + MIN_SCHEDULE_AHEAD_MS));
   return (
     <>
-      <form action={saveCampaignAction} className="mt-6 space-y-4">
+      <form action={saveCampaignAction} className="mt-4 space-y-6">
         <input type="hidden" name="id" value={c.id} />
-        <div className="max-w-3xl space-y-4">
-          <label className="block text-sm">
-            <span className="font-medium">Name (only you see this)</span>
-            <input
-              name="name"
-              defaultValue={c.name}
-              required
-              maxLength={120}
-              className={`${field} mt-1 w-full`}
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="font-medium">Subject</span>
-            <input
-              name="subject"
-              defaultValue={c.subject}
-              required
-              maxLength={200}
-              className={`${field} mt-1 w-full`}
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="font-medium">Language</span>
-            <select
-              name="language"
-              defaultValue={c.language ?? ""}
-              className={`${field} mt-1 w-full`}
-            >
-              <option value="">
-                Everyone (each person&apos;s own language)
-              </option>
-              <option value="en">English only</option>
-              <option value="zh">Chinese only</option>
-            </select>
-          </label>
-          <fieldset className="text-sm">
-            <legend className="font-medium">Only people tagged (any of)</legend>
-            <p className="text-ink-muted">
-              Leave all unticked to include everyone who agreed.
-            </p>
-            <div className="border-line mt-1 grid max-h-48 grid-cols-2 gap-1 overflow-y-auto rounded-lg border p-2">
-              {tags.map((t) => (
-                <label key={t.id} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="tagIds"
-                    value={t.id}
-                    defaultChecked={c.tagIds.includes(t.id)}
-                  />
-                  {t.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </div>
         <EmailEditor
           initialBlocks={c.blocks}
           initialHtml={c.bodyHtml}
+          nameInit={c.name}
+          subjectInit={c.subject}
+          preheaderInit={c.preheader}
+          canSaveTemplate={!!c.blocks}
           library={media.map((m) => ({ id: m.id, url: m.url, name: m.name }))}
         />
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" className={button}>
-            Save
-          </button>
-          <button
-            type="submit"
-            name="then"
-            value="test"
-            className={`${button} !bg-surface-muted !text-ink border-line border`}
-          >
-            Save and email me a test
-          </button>
+        <div className="border-line max-w-3xl rounded-2xl border p-4">
+          <h2 className="font-medium">Audience</h2>
+          <p className="text-ink-muted mt-0.5 text-sm">
+            Saved with the Save button at the top of the editor.
+          </p>
+          <div className="mt-3 space-y-4">
+            <label className="block text-sm">
+              <span className="font-medium">Language</span>
+              <select
+                name="language"
+                defaultValue={c.language ?? ""}
+                className={`${field} mt-1 w-full`}
+              >
+                <option value="">
+                  Everyone (each person&apos;s own language)
+                </option>
+                <option value="en">English only</option>
+                <option value="zh">Chinese only</option>
+              </select>
+            </label>
+            <fieldset className="text-sm">
+              <legend className="font-medium">
+                Only people tagged (any of)
+              </legend>
+              <p className="text-ink-muted">
+                Leave all unticked to include everyone who agreed.
+              </p>
+              <TagPicker tags={tags} selected={c.tagIds} />
+            </fieldset>
+            <button type="submit" className={button}>
+              Save
+            </button>
+          </div>
         </div>
       </form>
 
-      <div className="border-line mt-8 max-w-3xl rounded-2xl border p-4">
+      <div className="border-line mt-6 max-w-3xl rounded-2xl border p-4">
         <h2 className="font-medium">Who gets it</h2>
         <p className="mt-1 text-2xl font-semibold">
           {size.toLocaleString("en-MY")}
