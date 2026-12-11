@@ -1,3 +1,4 @@
+import { shownHost } from "@/lib/sales/sites/host";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -13,7 +14,10 @@ import EditorLoader from "../editor-loader";
 // The editor: permission, the draft and the edit lock are settled here; the
 // editor itself is a client component (editor-loader.tsx, ssr: false: the
 // canvas iframe only exists in the browser).
-export default async function EditorPage({ params, searchParams }: PageProps<"/sites/editor/[pageId]">) {
+export default async function EditorPage({
+  params,
+  searchParams,
+}: PageProps<"/sites/editor/[pageId]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!canViewSites(user.role)) redirect("/home");
@@ -29,14 +33,19 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/s
     if (holder) {
       return (
         <main className="mx-auto max-w-md p-10">
-          <h1 className="text-lg font-semibold">{holder.name} is editing this step</h1>
+          <h1 className="text-lg font-semibold">
+            {holder.name} is editing this step
+          </h1>
           <p className="text-ink-muted mt-2 text-sm">
-            Open it read-only, or take over (they will see a message and their next save will be refused).
+            Open it read-only, or take over (they will see a message and their
+            next save will be refused).
           </p>
           <div className="mt-6 flex gap-3">
             <form action={takeOverAction}>
               <input type="hidden" name="pageId" value={pageId} />
-              <button className="bg-action text-action-ink cursor-pointer rounded-lg px-4 py-2 text-sm font-medium">Take over</button>
+              <button className="bg-action text-action-ink cursor-pointer rounded-lg px-4 py-2 text-sm font-medium">
+                Take over
+              </button>
             </form>
             <Link
               href={`/sites/editor/${pageId}?mode=readonly`}
@@ -61,20 +70,38 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/s
 
   // A new step has an empty project; anything else must be a v2 page tree
   // (old editor data is not openable here).
-  const empty = !draft.project || (typeof draft.project === "object" && Object.keys(draft.project).length === 0);
-  const parsed = empty ? { ok: true as const, page: { version: 2 as const, sections: [], popups: [] } } : parsePage(draft.project);
+  const empty =
+    !draft.project ||
+    (typeof draft.project === "object" &&
+      Object.keys(draft.project).length === 0);
+  const parsed = empty
+    ? {
+        ok: true as const,
+        page: { version: 2 as const, sections: [], popups: [] },
+      }
+    : parsePage(draft.project);
   if (!parsed.ok) {
     return (
       <main className="mx-auto max-w-md p-10">
-        <h1 className="text-lg font-semibold">This step can&apos;t be opened</h1>
-        <p className="text-ink-muted mt-2 text-sm">Its saved content is not in the current format ({parsed.message}).</p>
-        <Link href={`/sites/funnel/${site.id}`} className="border-line mt-6 inline-block rounded-lg border px-4 py-2 text-sm">
+        <h1 className="text-lg font-semibold">
+          This step can&apos;t be opened
+        </h1>
+        <p className="text-ink-muted mt-2 text-sm">
+          Its saved content is not in the current format ({parsed.message}).
+        </p>
+        <Link
+          href={`/sites/funnel/${site.id}`}
+          className="border-line mt-6 inline-block rounded-lg border px-4 py-2 text-sm"
+        >
           Back to the funnel
         </Link>
       </main>
     );
   }
-  const [values, schedule] = await Promise.all([listCustomValues(v), crmScheduleCached()]);
+  const [values, schedule] = await Promise.all([
+    listCustomValues(v),
+    crmScheduleCached(),
+  ]);
   const st = site.settings ?? {};
 
   return (
@@ -82,7 +109,7 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/s
       pageId={pageId}
       siteId={site.id}
       siteName={site.name}
-      domain={site.domain}
+      domain={shownHost(site.domain)}
       basePath={site.basePath}
       pageName={draft.name}
       path={draft.path}
@@ -90,10 +117,34 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/s
       siteVersion={site.version}
       page={parsed.page}
       readOnly={readOnly}
-      steps={site.steps.map((x) => ({ id: x.id, name: x.name, path: x.path, kind: x.kind, livePath: x.livePath }))}
-      settings={{ theme: { ...DEFAULT_THEME, ...st.theme }, seo: st.seo ?? {}, pixels: st.pixels ?? {}, capi: !!st.capi }}
-      classes={schedule.kind === "ok" ? schedule.classes.map(({ code, courseName, startDate }) => ({ code, courseName, startDate })) : []}
-      values={values.map(({ key, label, value, version }) => ({ key, label, value, version }))}
+      steps={site.steps.map((x) => ({
+        id: x.id,
+        name: x.name,
+        path: x.path,
+        kind: x.kind,
+        livePath: x.livePath,
+      }))}
+      settings={{
+        theme: { ...DEFAULT_THEME, ...st.theme },
+        seo: st.seo ?? {},
+        pixels: st.pixels ?? {},
+        capi: !!st.capi,
+      }}
+      classes={
+        schedule.kind === "ok"
+          ? schedule.classes.map(({ code, courseName, startDate }) => ({
+              code,
+              courseName,
+              startDate,
+            }))
+          : []
+      }
+      values={values.map(({ key, label, value, version }) => ({
+        key,
+        label,
+        value,
+        version,
+      }))}
     />
   );
 }

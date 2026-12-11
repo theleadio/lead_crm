@@ -35,7 +35,7 @@ export async function GET(
   const site = toSite(p as never);
   const code = fullPageCode(p.project);
   if (code)
-    return codeResponse({ code, values: await loadValues() }, site, {
+    return codeResponse({ code, values: await loadValues(code) }, site, {
       "X-Robots-Tag": "noindex",
       "Cache-Control": "no-store",
     });
@@ -53,7 +53,11 @@ export async function GET(
   const nonce = newNonce();
   return new Response(
     renderDocument(
-      { html: tree.html, css: tree.css, values: await loadValues() },
+      {
+        html: tree.html,
+        css: tree.css,
+        values: await loadValues(`${tree.html}${tree.css}`),
+      },
       site,
       nonce,
     ),

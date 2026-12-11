@@ -609,7 +609,11 @@ const LAST_TOUCH_SQL = (sql: postgres.Sql) => sql`
 // The participant sheet's signups (migration 026): one per person and class,
 // dated by when the row first reached the CRM. Run apart from the main query
 // so a database without the 026 tables still draws the rest of the report.
-async function sheetRows(sql: postgres.Sql, q: AdsReportQuery, from: string) {
+export async function sheetRows(
+  sql: postgres.Sql,
+  q: AdsReportQuery,
+  from: string,
+) {
   return sql`
     WITH ${campaignMapSql(sql)},
     ${firstCampaignSql(sql)},
@@ -627,6 +631,7 @@ async function sheetRows(sql: postgres.Sql, q: AdsReportQuery, from: string) {
       LEFT JOIN class cl ON cl.id = l.class_id
       LEFT JOIN course co ON co.id = cl.course_id
       WHERE r.deleted_at IS NULL AND r.merged_into_id IS NULL
+        AND co.list_price_myr IS DISTINCT FROM 0
         ${sizeSql(sql, q)}
         AND ${between(sql, "pe.first_seen_at", from, q.to)}
         AND NOT EXISTS (SELECT 1 FROM enrolment e
@@ -661,7 +666,11 @@ async function sheetRows(sql: postgres.Sql, q: AdsReportQuery, from: string) {
 
 // Labels with no class, for the people who signed up in range, and when the
 // sheet last reached the CRM.
-async function sheetStatus(sql: postgres.Sql, q: AdsReportQuery, from: string) {
+export async function sheetStatus(
+  sql: postgres.Sql,
+  q: AdsReportQuery,
+  from: string,
+) {
   const [unmapped, last] = await Promise.all([
     sql`
       SELECT l.raw_label AS label, count(DISTINCT pe.person_id)::int AS people
@@ -699,17 +708,17 @@ export async function weeklySummary(
 
   const prev = previousWindow(q);
 
-  // The participant sheet does not depend on the main reads, so it starts
-  // now and overlaps them instead of waiting its turn. If its tables are not
-  // there yet (migration 026 not applied) or the read fails, the report is
-  // drawn without it.
-  const sheetRead = Promise.all([
-    sheetRows(sql, q, from),
-    sheetStatus(sql, q, from),
-  ]).catch((err) => {
-    console.error("[ads report] participant sheet failed", err);
-    return null;
-  });
+  // The participant sheet is retired (11 Dec): its rows were imported as real
+  // enrolments and the team works in the CRM now, so the report no longer
+  // reads it. It was the slowest query on the page and added nobody (0 people
+  // were only on the sheet). `sheetRows`/`sheetStatus` stay for a later clean-up.
+  const sheetRead: Promise<
+    | [
+        Awaited<ReturnType<typeof sheetRows>>,
+        Awaited<ReturnType<typeof sheetStatus>>,
+      ]
+    | null
+  > = Promise.resolve(null);
 
   const [mainSignups, pending, spend, links, previousSpend] = await Promise.all(
     [
@@ -728,6 +737,9 @@ export async function weeklySummary(
         JOIN course co ON co.id = cl.course_id
         LEFT JOIN deal d ON d.id = e.deal_id
         WHERE e.status IN ${sql(PAID_SEAT)}
+          -- A class whose course is priced at exactly RM0 is free (a
+          -- masterclass): its seats are not paid signups.
+          AND co.list_price_myr IS DISTINCT FROM 0
           AND ${livePersonSql(sql)}
           ${sizeSql(sql, q)}
           AND ${between(sql, "e.created_at", from, to)}
@@ -792,6 +804,7 @@ export async function weeklySummary(
       WHERE (e.status = 'payment_pending'
              -- A hold that has run out has freed its seat (seatTakenSql).
              OR (e.status = 'reserved' AND e.seat_reserved_until > now()))
+        AND co.list_price_myr IS DISTINCT FROM 0
         AND ${livePersonSql(sql)}
         ${sizeSql(sql, q)}
         AND ${between(sql, "e.created_at", from, to)}

@@ -85,15 +85,6 @@ export function Stat({
   );
 }
 
-const formatSeen = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Kuala_Lumpur",
-  });
-
 export const pct = (part: number, whole: number) =>
   whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
 
@@ -170,17 +161,12 @@ export function WeeklyCards({
       )}
       {!week && (
         <p className="text-ink-muted text-sm">
-          In the whole date range: {summary.sources.seat} paid seats in the CRM,{" "}
-          {summary.sources.order} paid SalesProcess orders with no seat yet, and{" "}
-          {summary.sources.sheet} people only on the participant sheet. One
-          person in one class counts once.
+          In the whole date range: {summary.sources.seat} paid seats in the CRM
+          and {summary.sources.order} paid SalesProcess orders with no seat yet.
+          One person in one class counts once. Free classes (priced RM0, such as
+          masterclasses) are not counted as sign-ups.
         </p>
       )}
-      <p className="text-ink-muted text-sm">
-        {summary.sheetLastSeen
-          ? `The participant sheet last reached the CRM ${formatSeen(summary.sheetLastSeen)}.`
-          : "The participant sheet hasn't reached the CRM yet, so sign-ups only on the sheet aren't counted."}
-      </p>
     </PanelCard>
   );
 }

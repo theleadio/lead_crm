@@ -50,18 +50,25 @@ export async function fundingFromLms(
   // The size filter is applied here, after the price join, because the price
   // is what decides the size. A course nobody has priced has no size, so a
   // filtered view leaves it out rather than guessing which band it is in.
-  return rows
-    .filter((row) => matchesSize(prices.get(row.courseName) ?? null, q.size))
-    .map((row) => ({
-      course: row.courseName,
-      language: crmLanguage(row.language),
-      durationDays: row.durationDays,
-      // The LMS still has no price — courses.price_cents is 0 and
-      // cohorts.price_cents is null on every row — so the figure comes from the
-      // CRM. It is the self-funded list price before 8% SST; the HRDC and
-      // with-coaching tiers have no column yet.
-      listPriceMyr: prices.get(row.courseName) ?? null,
-      hrdc: row.hrdc,
-      notHrdc: row.seats - row.hrdc,
-    }));
+  return (
+    rows
+      // A course priced at exactly RM0 is free (a masterclass): not a paid seat.
+      .filter((row) => {
+        const price = prices.get(row.courseName);
+        return !(price !== undefined && Number(price) === 0);
+      })
+      .filter((row) => matchesSize(prices.get(row.courseName) ?? null, q.size))
+      .map((row) => ({
+        course: row.courseName,
+        language: crmLanguage(row.language),
+        durationDays: row.durationDays,
+        // The LMS still has no price — courses.price_cents is 0 and
+        // cohorts.price_cents is null on every row — so the figure comes from the
+        // CRM. It is the self-funded list price before 8% SST; the HRDC and
+        // with-coaching tiers have no column yet.
+        listPriceMyr: prices.get(row.courseName) ?? null,
+        hrdc: row.hrdc,
+        notHrdc: row.seats - row.hrdc,
+      }))
+  );
 }

@@ -7,6 +7,7 @@ import {
   consentSummary,
   listCampaigns,
 } from "@/lib/sales/email/marketing";
+import { EMAIL_TEMPLATES } from "@/lib/sales/email/templates";
 import { RowLink } from "../row-link";
 import {
   button,
@@ -42,7 +43,12 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
   if (!canEditEmail(user.role)) redirect("/home");
   const q = await searchParams;
   const result = one(q.result);
-  const show: Filter = one(q.show) === "drafts" ? "drafts" : one(q.show) === "sent" ? "sent" : "all";
+  const show: Filter =
+    one(q.show) === "drafts"
+      ? "drafts"
+      : one(q.show) === "sent"
+        ? "sent"
+        : "all";
   const search = (one(q.q) ?? "").trim().slice(0, 200);
   const [all, consent] = await Promise.all([listCampaigns(), consentSummary()]);
   const campaigns = all.filter(
@@ -68,7 +74,20 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
         title="Email marketing"
         lede="Newsletters go only to people who agreed to marketing email."
         action={
-          <form action={newCampaignAction}>
+          <form action={newCampaignAction} className="flex items-center gap-2">
+            <select
+              name="template"
+              aria-label="Start from"
+              defaultValue=""
+              className={searchField}
+            >
+              <option value="">Blank campaign</option>
+              {EMAIL_TEMPLATES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
             <button type="submit" className={button}>
               <Plus className="size-[18px]" aria-hidden="true" />
               New campaign
@@ -87,8 +106,8 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
       </div>
       {consent.consented === 0 && (
         <p className="text-ink-muted mt-2 max-w-[75ch] text-sm">
-          No one has agreed to marketing email yet, so a campaign would reach
-          no one. Website and Meta form sign-ups who tick the box are added
+          No one has agreed to marketing email yet, so a campaign would reach no
+          one. Website and Meta form sign-ups who tick the box are added
           automatically. For people who already opted in elsewhere, see
           docs/email-marketing.md (the consent import).
         </p>
@@ -157,7 +176,9 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
                   <td className={t.td}>
                     <StatusBadge status={c.status} />
                     {c.status === "scheduled" && c.scheduledAt && (
-                      <span className={`${t.sub} mt-0.5`}>{myt(c.scheduledAt)}</span>
+                      <span className={`${t.sub} mt-0.5`}>
+                        {myt(c.scheduledAt)}
+                      </span>
                     )}
                   </td>
                   <td className={`${t.td} ${t.num}`}>
@@ -170,12 +191,16 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
                       <>
                         {c.counts.sent.toLocaleString("en-MY")}
                         {c.counts.failed > 0 && (
-                          <span className={t.sub}>{c.counts.failed} failed</span>
+                          <span className={t.sub}>
+                            {c.counts.failed} failed
+                          </span>
                         )}
                       </>
                     )}
                   </td>
-                  <td className={`${t.td} whitespace-nowrap`}>{myt(c.createdAt)}</td>
+                  <td className={`${t.td} whitespace-nowrap`}>
+                    {myt(c.createdAt)}
+                  </td>
                   <td className={`${t.td} pl-0`}>
                     <form action={duplicateAction}>
                       <input type="hidden" name="id" value={c.id} />
