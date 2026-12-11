@@ -6,7 +6,7 @@ import {
   requirePermission,
   type Viewer,
 } from "../auth/permissions.ts";
-import { classWhenSql, seatTakenSql } from "../classes/seats.ts";
+import { classWhenSql, seatPartSql } from "../classes/seats.ts";
 import {
   campaignIdSql,
   campaignJoinSql,
@@ -157,8 +157,9 @@ export async function upcomingClasses(viewer: Viewer): Promise<HomeClass[]> {
            to_char(c.end_date, 'YYYY-MM-DD') AS end_date,
            c.venue_name, c.city, c.status, c.capacity,
            co.name_en AS course_name,
-           (SELECT count(*)::int FROM enrolment e
-             WHERE e.class_id = c.id AND ${seatTakenSql(sql)}) AS sold
+           ${seatPartSql(sql, "sold")} AS sold,
+           ${seatPartSql(sql, "hrdc")} AS hrdc,
+           ${seatPartSql(sql, "pending")} AS pending
     FROM class c
     JOIN course co ON co.id = c.course_id
     WHERE c.status <> 'cancelled'
@@ -187,6 +188,8 @@ export async function upcomingClasses(viewer: Viewer): Promise<HomeClass[]> {
     status: r.status,
     capacity: r.capacity,
     sold: r.sold,
+    hrdc: r.hrdc,
+    pending: r.pending,
     optins: optins
       ? (optins.get(r.id) ?? { linkedCampaigns: 0, people: 0 })
       : null,

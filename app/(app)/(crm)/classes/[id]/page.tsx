@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BackLink, DetailHeader } from "@/components/detail-kit";
+import { SeatBar, seatSummary } from "@/components/seat-bar";
 import { TabStrip } from "@/components/tab-strip";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
@@ -18,11 +19,7 @@ import { listRoster } from "@/lib/classes/roster";
 import { getCourse, listCourses } from "@/lib/courses/service";
 import { courseListQuerySchema } from "@/lib/validation/course";
 import { getClass, type ClassRecord } from "@/lib/classes/service";
-import {
-  classLabel,
-  classStatusBadge,
-  seatBarColor,
-} from "@/lib/classes/types";
+import { classLabel, classStatusBadge } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { ClassForm } from "../class-form";
 import { ClassControls } from "./class-controls";
@@ -105,7 +102,7 @@ export default async function ClassDetailPage(
           courseListPriceMyr={course?.listPriceMyr ?? null}
           // §12.1: seats taken is the two counts the database gave us, so the
           // dialog's number needs no query of its own.
-          seatHolders={cls.confirmedCount + cls.reservedCount}
+          seatHolders={cls.soldCount + cls.hrdcCount + cls.pendingCount}
           campaigns={await classCampaigns(id, user)}
           canLinkCampaigns={canLinkCampaigns(user)}
         />
@@ -144,8 +141,6 @@ function ClassHeader({
   const badge = classStatusBadge(cls.status);
   // The header has no language of its own (it is on the Details tab).
   const title = classLabel(cls.code, cls.courseName, cls.language);
-  const sold = cls.confirmedCount + cls.reservedCount;
-  const pct = Math.min(100, Math.round((sold / cls.capacity) * 100));
 
   return (
     <DetailHeader
@@ -164,15 +159,18 @@ function ClassHeader({
           {/* The numbers are written out beside the bar, so the colour is
               never the only signal (§13). */}
           <span className="flex items-center gap-2">
-            <span className="bg-surface-sunken h-1.5 w-24 overflow-hidden rounded-full">
-              <span
-                className={`block h-full rounded-full ${seatBarColor(cls.status)}`}
-                style={{ width: `${pct}%` }}
+            <span className="w-24">
+              <SeatBar
+                capacity={cls.capacity}
+                sold={cls.soldCount}
+                hrdc={cls.hrdcCount}
+                pending={cls.pendingCount}
+                status={cls.status}
               />
             </span>
             <span className="text-ink text-xs font-semibold">
-              {cls.confirmedCount} confirmed, {cls.reservedCount} reserved,{" "}
-              {cls.seatsAvailable} of {cls.capacity} seats available
+              {seatSummary(cls.soldCount, cls.hrdcCount, cls.pendingCount)},{" "}
+              {cls.seatsAvailable} of {cls.capacity} seats left
             </span>
           </span>
         </>
