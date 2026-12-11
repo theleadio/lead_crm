@@ -42,7 +42,7 @@ test("canonical only for /certifications/ pages, pointing to thelead.io", () => 
   );
   assert.match(
     a,
-    /<link rel="canonical" href="https:\/\/thelead\.io\/certifications\/ai-x">/,
+    /<link rel="canonical" href="https:\/\/thelead\.io\/certifications\/ai-x\/">/,
   );
   assert.doesNotMatch(
     renderDocument({ html: "", css: "", path: "/other" }, site, "N"),

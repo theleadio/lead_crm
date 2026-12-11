@@ -6,6 +6,17 @@ export const PUBLIC_HOST = "ai.thelead.io";
 // the public host, so the browser sends Origin/Referer of these hosts.
 export const WEBSITE_HOSTS = ["thelead.io", "www.thelead.io"];
 export const WEBSITE_CERT_PREFIX = "/certifications/";
+// Paths the website serves from this app: certification courses, and Mastery,
+// workshops and free AI events.
+export const WEBSITE_PAGE_PREFIXES = [WEBSITE_CERT_PREFIX, "/programmes-events/"];
+export const isWebsitePagePath = (path: string): boolean =>
+  WEBSITE_PAGE_PREFIXES.some((p) => path.startsWith(p));
+// thelead.io uses a trailing slash on every page (Astro trailingSlash "always"),
+// so every path the website sees from here (page paths, step paths, canonical,
+// the thank-you return URL, redirects) ends with "/". The CRM stores and
+// matches paths without it; normalizePath accepts both on the way in.
+export const websitePath = (path: string): string =>
+  isWebsitePagePath(path) && !path.endsWith("/") ? `${path}/` : path;
 export const isWebsiteHost = (host: string): boolean =>
   WEBSITE_HOSTS.includes(host.toLowerCase().replace(/:\d+$/, ""));
 
