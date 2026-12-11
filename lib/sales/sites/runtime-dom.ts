@@ -667,6 +667,28 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       out = failure(lang, 0, {});
     }
     show(out);
+    // Browser half of the Meta events the server also queues (same event ids, so Meta
+    // counts each once). Lead for a form, InitiateCheckout when the card step opens.
+    if (
+      out.kind === "go" ||
+      out.kind === "embed" ||
+      (out.kind === "text" && out.ok)
+    ) {
+      const fbq = (window as unknown as { fbq?: (...a: unknown[]) => void })
+        .fbq;
+      if (typeof fbq === "function") {
+        try {
+          fbq(
+            "track",
+            kind === "order" ? "InitiateCheckout" : "Lead",
+            {},
+            { eventID: (kind === "order" ? "checkout:" : "lead:") + key },
+          );
+        } catch {
+          /* tracking must never break the form */
+        }
+      }
+    }
     // A form that was accepted stays disabled; a failure can be retried (same key replays).
     if (!(
       out.kind === "go" ||

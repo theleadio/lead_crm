@@ -1,5 +1,9 @@
 import { db } from "../sales/sql.ts";
-import { isWebsitePagePath, PUBLIC_HOST, websitePath } from "../sales/sites/host.ts";
+import {
+  isWebsitePagePath,
+  PUBLIC_HOST,
+  websitePath,
+} from "../sales/sites/host.ts";
 import { normalizePath } from "../sales/sites/model.ts";
 import { pageResponse, resolve } from "../sales/sites/serve.ts";
 import { addChromeMounts, variantFor } from "./chrome.ts";
@@ -64,7 +68,11 @@ export async function resolveWebsitePage(
     pageId: r.pageId,
     path: websitePath(r.path ?? path),
     pageKind: meta?.kind ?? "page",
-    funnel: { id: r.site.id, name: meta?.name ?? "", language: r.site.language },
+    funnel: {
+      id: r.site.id,
+      name: meta?.name ?? "",
+      language: r.site.language,
+    },
     settings: r.site.settings,
     html: r.html,
     css: r.css,
@@ -91,4 +99,21 @@ export async function resolveWebsitePage(
     };
   }
   return out;
+}
+
+// Live landing pages for the website's sitemap: published landing steps of funnels that are not
+// noindex, on the paths the website serves from here.
+export async function websiteSitemapPaths(): Promise<string[]> {
+  const rows = await db()`
+    SELECT rt.path
+    FROM sales.site_page p
+    JOIN sales.site s ON s.id = p.site_id
+    JOIN sales.site_route rt ON rt.page_id = p.id AND rt.domain = ${PUBLIC_HOST}
+    JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
+    WHERE p.kind = 'page' AND COALESCE(s.settings #>> '{seo,noindex}', 'false') <> 'true'
+    ORDER BY rt.path`;
+  return rows
+    .map((r) => r.path as string)
+    .filter(isWebsitePagePath)
+    .map(websitePath);
 }
