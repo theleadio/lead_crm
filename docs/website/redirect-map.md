@@ -21,13 +21,13 @@ Rows marked ? are my guess, not confirmed. Rows marked ?? I could not map: Shawn
 | `/cn/ai-full-stack-building-certification-payment-form` | `/certifications/ai-full-stack-building-certification-cn-payment/` | |
 | `/en/courses/ai-agentic-automation-certification` | `/certifications/ai-agentic-automation-certification/` | |
 | `/ai-agentic-automation-certification-payment-form` | `/certifications/ai-agentic-automation-certification-payment/` | |
-| `/cn/courses/ai-agentic-automation-certification` and `...-1` | `/certifications/ai-agentic-automation-certification-cn/` | ? CN twins were not captured; confirm they exist and which to keep |
+| `/cn/courses/ai-agentic-automation-certification` and `...-1` | `/certifications/ai-agentic-automation-certification-cn/` | Both exist (captured 11 Dec, see `landing-pages-spec/04b`). The first is current (Penang 14-15 Dec, own payment form); `-1` is an older copy with a SalesProcess payment link. Both redirect here; funnel not built yet |
 | `/en/courses/professional-ai-engineering-certification` | `/certifications/professional-ai-engineering-certification/` | |
 | `/professional-ai-engineering-certification-payment-form` | `/certifications/professional-ai-engineering-certification-payment/` | |
 | `/en/courses/ai-for-data-science` | `/certifications/ai-for-data-science/` | |
 | `/ai-for-data-science-payment-form` | `/certifications/ai-for-data-science-payment/` | ? target of the Express Checkout button not confirmed in the capture |
-| `/cn/courses/ai-vibe-coding-certification` | ?? | legacy page; keep, retire, or send to the Mastery page? |
-| `/cn/ai-vibe-coding-certification-payment-form` | ?? | same |
+| `/cn/courses/ai-vibe-coding-certification` | none (retired) | Shawn, 11 Dec: retire it. No funnel, no redirect (404 or site-wide fallback) |
+| `/cn/ai-vibe-coding-certification-payment-form` | none (retired) | same |
 | `/claude-video-editing-workshop` and `/claude-ai-video-editing` | `/certifications/claude-ai-video-editing-cn/` | already moved (Shawn's notes) |
 | `/claude-ai-video-editing-payment-form` | `/certifications/claude-ai-video-editing-cn-payment/` | already moved |
 | `/en/workshop/claude-ai-mastery` | `/programmes-events/claude-ai-mastery/` | Zhixuan: Mastery under programmes-events |
