@@ -20,6 +20,16 @@ const linkOrMail = z
   );
 const align = z.enum(["left", "center"]);
 const id = z.string().max(40);
+// Optional text colour, from a short palette (hex, so the sender's cleaner keeps it).
+export const TEXT_COLORS = {
+  default: { hex: "", label: "Default" },
+  muted: { hex: "#6e6e73", label: "Grey" },
+  blue: { hex: "#2c5674", label: "Deep blue" },
+  red: { hex: "#b42318", label: "Red" },
+} as const;
+export type TextColor = keyof typeof TEXT_COLORS;
+const textColor = z.enum(["default", "muted", "blue", "red"]).optional();
+export const SPACER_SIZES = [16, 32, 48] as const;
 
 export const BUTTON_COLORS = {
   charcoal: { bg: "#3d3d3d", fg: "#ffffff", label: "Charcoal" },
@@ -34,12 +44,14 @@ export const blockSchema = z.discriminatedUnion("type", [
     type: z.literal("heading"),
     text: z.string().max(300),
     align,
+    color: textColor,
   }),
   z.object({
     id,
     type: z.literal("text"),
     text: z.string().max(10000),
     align,
+    color: textColor,
   }),
   z.object({
     id,
@@ -66,6 +78,11 @@ export const blockSchema = z.discriminatedUnion("type", [
     color: z.enum(["charcoal", "yellow", "blue"]),
   }),
   z.object({ id, type: z.literal("divider") }),
+  z.object({
+    id,
+    type: z.literal("spacer"),
+    size: z.union([z.literal(16), z.literal(32), z.literal(48)]),
+  }),
 ]);
 export const blocksSchema = z.array(blockSchema).max(MAX_BLOCKS);
 
@@ -84,6 +101,7 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   image: "Image",
   button: "Button",
   divider: "Divider",
+  spacer: "Space",
 };
 
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -113,6 +131,8 @@ export function newBlock(type: BlockType): Block {
       };
     case "divider":
       return { id: newId(), type };
+    case "spacer":
+      return { id: newId(), type, size: 32 };
   }
 }
 
@@ -148,13 +168,15 @@ export function inlineMarkup(raw: string): string {
 
 const alignStyle = (a: "left" | "center") =>
   a === "center" ? "text-align:center;" : "";
+const colorStyle = (c: TextColor | undefined) =>
+  c && TEXT_COLORS[c].hex ? `color:${TEXT_COLORS[c].hex};` : "";
 
 // One block as email HTML.
 export function renderBlock(b: Block): string {
   switch (b.type) {
     case "heading":
       return b.text.trim()
-        ? `<h2 style="${alignStyle(b.align)}font-size:24px;line-height:1.3;margin:0 0 16px">${escapeHtml(b.text)}</h2>`
+        ? `<h2 style="${alignStyle(b.align)}${colorStyle(b.color)}font-size:24px;line-height:1.3;margin:0 0 16px">${escapeHtml(b.text)}</h2>`
         : "";
     case "text":
       return b.text
@@ -170,9 +192,9 @@ export function renderBlock(b: Block): string {
                   `<li style="margin:0 0 4px">${inlineMarkup(l.replace(/^- +/, ""))}</li>`,
               )
               .join("");
-            return `<ul style="${alignStyle(b.align)}margin:0 0 16px;padding:0 0 0 20px">${items}</ul>`;
+            return `<ul style="${alignStyle(b.align)}${colorStyle(b.color)}margin:0 0 16px;padding:0 0 0 20px">${items}</ul>`;
           }
-          return `<p style="${alignStyle(b.align)}margin:0 0 16px">${inlineMarkup(p)}</p>`;
+          return `<p style="${alignStyle(b.align)}${colorStyle(b.color)}margin:0 0 16px">${inlineMarkup(p)}</p>`;
         })
         .join("");
     case "image": {
@@ -188,6 +210,8 @@ export function renderBlock(b: Block): string {
         `</div>`
       );
     }
+    case "spacer":
+      return `<div style="padding:0 0 ${b.size}px"></div>`;
     case "divider":
       return `<hr style="border:none;border-top:1px solid #e5e5ea;margin:24px 0" />`;
   }

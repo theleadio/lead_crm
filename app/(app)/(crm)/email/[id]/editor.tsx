@@ -8,7 +8,10 @@ import {
   FOOTER,
   newBlock,
   renderBlocks,
+  SPACER_SIZES,
   STARTER_BLOCKS,
+  TEXT_COLORS,
+  type TextColor,
   wrapEmail,
   type Block,
   type BlockType,
@@ -21,7 +24,14 @@ import { field } from "../../ui";
 // form gets `mode`, and `blocks` (JSON) or `bodyHtml`; the server renders
 // the blocks again itself, so the preview only has to look right.
 
-const TYPES: BlockType[] = ["heading", "text", "image", "button", "divider"];
+const TYPES: BlockType[] = [
+  "heading",
+  "text",
+  "image",
+  "button",
+  "divider",
+  "spacer",
+];
 const SAMPLE_NAME = "Aisyah";
 
 function previewDoc(body: string): string {
@@ -427,6 +437,10 @@ function BlockFields({
             className={`${input} font-semibold`}
           />
           <Align value={b.align} onChange={(align) => update({ align })} />
+          <ColourSelect
+            value={b.color}
+            onChange={(color) => update({ color })}
+          />
         </div>
       );
     case "text":
@@ -582,6 +596,26 @@ function BlockFields({
               </button>
             ))}
           </div>
+        </div>
+      );
+    case "spacer":
+      return (
+        <div className="mt-2 flex items-center gap-2 text-sm">
+          <span className="text-ink-muted">Empty space</span>
+          <select
+            aria-label="Space size"
+            value={b.size}
+            onChange={(e) =>
+              update({ size: Number(e.target.value) as 16 | 32 | 48 })
+            }
+            className={`${field} !py-1.5`}
+          >
+            {SPACER_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n === 16 ? "Small" : n === 32 ? "Medium" : "Large"}
+              </option>
+            ))}
+          </select>
         </div>
       );
     case "divider":
@@ -741,5 +775,28 @@ function TextField({
       />
       {align}
     </div>
+  );
+}
+
+function ColourSelect({
+  value,
+  onChange,
+}: {
+  value: TextColor | undefined;
+  onChange: (v: TextColor) => void;
+}) {
+  return (
+    <select
+      aria-label="Text colour"
+      value={value ?? "default"}
+      onChange={(e) => onChange(e.target.value as TextColor)}
+      className={`${field} !py-1.5`}
+    >
+      {(Object.keys(TEXT_COLORS) as TextColor[]).map((k) => (
+        <option key={k} value={k}>
+          {TEXT_COLORS[k].label}
+        </option>
+      ))}
+    </select>
   );
 }

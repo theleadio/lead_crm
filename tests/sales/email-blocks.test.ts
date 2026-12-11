@@ -203,3 +203,15 @@ test("text blocks: italic and bullet lists", () => {
     /<ul [^>]*><li [^>]*>one<\/li><li [^>]*><strong>two<\/strong><\/li><\/ul>/,
   );
 });
+
+test("spacer and text colour render inside what the sender keeps", () => {
+  const html = renderBlocks([
+    { id: "h", type: "heading", text: "Hi", align: "left", color: "blue" },
+    { id: "s", type: "spacer", size: 32 },
+  ]);
+  assert.match(html, /color:#2c5674/);
+  assert.match(html, /padding:0 0 32px/);
+  const clean = cleanBody(html);
+  assert.match(clean, /color:#2c5674/);
+  assert.match(clean, /padding:0 0 32px/);
+});
