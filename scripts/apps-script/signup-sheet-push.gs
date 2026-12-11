@@ -27,6 +27,9 @@ var CFG = {
   // Tabs that are not classes.
   SKIP_TABS: ['Key', 'Dashboard', 'LEADERS Club'],
   TZ: 'Asia/Kuala_Lumpur',
+  // The CRM only answers dry runs for now (it reports differences, writes
+  // nothing). Flip to true only when Shawn says the CRM can apply.
+  APPLY_ENABLED: false,
   // Header names, matched case-insensitively, by the start of the header.
   H: { name: 'name', company: 'company', email: 'email', phone: 'wa', status: 'status', paid: 'paid' }
 };
@@ -42,7 +45,8 @@ function onOpen() {
 
 function install() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('syncNow').timeBased().everyHours(1).create();
+  // The hourly trigger is added once the CRM can apply (APPLY_ENABLED).
+  if (CFG.APPLY_ENABLED) ScriptApp.newTrigger('syncNow').timeBased().everyHours(1).create();
   ScriptApp.newTrigger('onOpen').forSpreadsheet(SpreadsheetApp.getActive()).onOpen().create();
 }
 
@@ -136,8 +140,8 @@ function run_(dryRun) {
     var res = UrlFetchApp.fetch(prop_('CRM_URL'), {
       method: 'post',
       contentType: 'application/json',
-      headers: { 'x-sync-key': prop_('SIGNUP_SYNC_KEY') },
-      payload: JSON.stringify({ dryRun: dryRun, tab: tab }),
+      headers: { 'x-api-key': prop_('SIGNUP_SYNC_KEY') },
+      payload: JSON.stringify({ dryRun: dryRun || !CFG.APPLY_ENABLED, tab: tab }),
       muteHttpExceptions: true
     });
     out.push(tab.name + ': HTTP ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 300));
