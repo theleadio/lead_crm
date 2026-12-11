@@ -1,0 +1,317 @@
+/* Default look of the LEAD form and order form that runtime.js builds. Loaded
+   before the page's own CSS, and every selector starts with :where(), so any
+   rule the marketer writes overrides it. */
+:where(.lead-form, [data-lead="form"], [data-lead="order"]) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 480px;
+  margin-inline: auto;
+  font: 16px/1.5 Inter, system-ui, sans-serif;
+  color: #0a0a0a;
+  text-align: left;
+}
+:where(.lead-form .lead-form) {
+  width: 100%;
+  margin: 0;
+}
+:where(.lead-form) label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+:where(.lead-form) :is(input:not([type="checkbox"]), textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #c7c7cc;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0a0a0a;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+:where(.lead-form) textarea {
+  resize: vertical;
+}
+:where(.lead-form) :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: #b42318;
+}
+:where(.lead-form) :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid #0a0a0a;
+  outline-offset: 2px;
+}
+:where(.lead-form) label:has(> input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 400;
+}
+:where(.lead-form) input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: #3d3d3d;
+}
+/* Error text sits right under its field (the field's label above it). */
+:where(.lead-form) [role="alert"] {
+  margin-top: -8px;
+  color: #b42318;
+  font-size: 13px;
+}
+:where(.lead-form) [role="alert"]:empty {
+  display: none;
+}
+:where(.lead-form) button[type="submit"] {
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #3d3d3d;
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+:where(.lead-form) button[type="submit"]:hover:not(:disabled) {
+  background: #0a0a0a;
+}
+:where(.lead-form) button[type="submit"]:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:where(.lead-form) [role="status"]:not(:empty) {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f5f5f7;
+  font-size: 15px;
+}
+:where(.lead-form) .lead-class {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+:where(.lead-form) .lead-class:empty {
+  display: none;
+}
+
+/* Scroll animations: hidden only when runtime.js set html.lead-anim (IntersectionObserver present, motion allowed). */
+html.lead-anim [data-anim]{opacity:0;transition:opacity .6s ease,transform .6s ease}
+html.lead-anim [data-anim="up"]{transform:translateY(28px)}
+html.lead-anim [data-anim="left"]{transform:translateX(-28px)}
+html.lead-anim [data-anim="zoom"]{transform:scale(.94)}
+html.lead-anim [data-anim].in{opacity:1;transform:none}
+
+/* Popups */
+.lead-pop{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}
+.lead-pop-dlg{position:relative;box-sizing:border-box;width:min(560px,100%);max-height:90vh;overflow:auto;background:#fff;color:#0a0a0a;border-radius:12px;outline:none}
+.lead-pop-x{position:absolute;top:6px;right:6px;z-index:1;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.9);color:#0a0a0a;font:400 28px/1 system-ui,sans-serif;cursor:pointer}
+.lead-pop-x:focus-visible{outline:2px solid #0a0a0a;outline-offset:2px}
+
+/* Menu items and buttons that link to a section anchor glide there. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+/* Extra questions: groups of radio buttons / tick boxes. */
+:where(.lead-form) fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+:where(.lead-form) legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+:where(.lead-form) fieldset label {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 400;
+}
+:where(.lead-form) fieldset input[type="radio"],
+:where(.lead-form) fieldset input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  min-height: 0;
+  accent-color: #3d3d3d;
+}
+:where(.lead-form) .lead-intakes label {
+  padding: 10px 12px;
+  border: 1px solid #c7c7cc;
+  border-radius: 8px;
+  background: #ffffff;
+}
+:where(.lead-form) .lead-intakes label:has(input:checked) {
+  border-color: #0a0a0a;
+}
+:where(.lead-form) .lead-intakes label:has(input:disabled) {
+  opacity: 0.55;
+}
+
+/* Ticket-table order form (order block with layout "table"): the look of the
+   SalesProcess one-step order form. Low specificity so a page's own CSS wins. */
+:where([data-lead="order"]:has(.lead-order)) {
+  width: 100%;
+  max-width: none;
+}
+:where(.lead-order) {
+  width: 100%;
+  margin: 0;
+  max-width: none;
+  gap: 15px;
+  font: 13px/1.5 Inter, system-ui, sans-serif;
+}
+:where(.lead-order) .lead-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+:where(.lead-order) label {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+:where(.lead-order) :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  font-size: 14px;
+}
+:where(.lead-order) .lead-div {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+  height: 16px;
+  border-bottom: 2px solid #e5e7eb;
+  margin-bottom: 8px;
+}
+:where(.lead-order) .lead-div span {
+  position: relative;
+  top: 7px;
+  padding: 0 6px 0 0;
+  background: #fff;
+  color: #626262;
+  font-size: 12px;
+  font-weight: 700;
+}
+:where(.lead-order) :is(.lead-th, .lead-tr, .lead-sl, .lead-tot) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 200px;
+  align-items: center;
+  column-gap: 0;
+}
+:where(.lead-order) .lead-th {
+  padding-bottom: 6px;
+  border-bottom: 2px solid #888;
+  font-weight: 700;
+}
+:where(.lead-order) .lead-tr {
+  min-height: 34px;
+  cursor: pointer;
+}
+:where(.lead-order) .lead-tn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where(.lead-order) .lead-tn input {
+  width: 13px;
+  height: 13px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #1571a8;
+}
+:where(.lead-order) .lead-fee {
+  color: #1571a8;
+  font-weight: 700;
+  text-align: right;
+}
+:where(.lead-order) .lead-tq {
+  text-align: center;
+}
+:where(.lead-order) .lead-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:where(.lead-order) .lead-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+:where(.lead-order) .lead-sh {
+  font-weight: 400;
+}
+:where(.lead-order) :is(.lead-sl, .lead-tot) {
+  display: flex;
+  justify-content: space-between;
+  color: #333;
+  font-weight: 700;
+}
+:where(.lead-order) .lead-tot {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 2px solid #888;
+}
+:where(.lead-order) :is(.lead-sl, .lead-tot) span:last-child {
+  color: #1571a8;
+}
+:where(.lead-order) button[type="submit"] {
+  min-height: 43px;
+  padding: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+  background: #f6ad55;
+  color: #3d3d3d;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+:where(.lead-order) button[type="submit"]:hover:not(:disabled) {
+  background: #f6ad55;
+  filter: brightness(0.95);
+}
+:where(.lead-order) label:has(> input[type="checkbox"]) {
+  min-height: 0;
+  color: #9c9c9c;
+  font-size: 12px;
+}
+:where(.lead-order) .lead-coupon {
+  display: flex;
+  gap: 8px;
+}
+:where(.lead-order) .lead-coupon input {
+  flex: 1;
+  min-width: 0;
+}
+:where(.lead-order) .lead-coupon button {
+  background: #f6ad55;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 16px;
+  cursor: pointer;
+}

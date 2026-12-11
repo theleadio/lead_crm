@@ -3,9 +3,9 @@
 // schedule's leak check. Handlers are called with a plain Request and a fake
 // env and CAPTCHA (no network). Rolled-back tests, except the one concurrency
 // test, which commits and cleans up after itself. Skipped without DATABASE_URL.
+import { isGatedPath } from "../lib/auth/gated-routes.ts";
 import { after, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
   allowedOrigins,
   checkApiKey,
@@ -131,22 +131,18 @@ test("allowedOrigins: no wildcard, https only (http for localhost), junk dropped
   assert.deepEqual(allowedOrigins({}), []);
 });
 
-test("proxy matcher: /api/public/* skips the session proxy, CRM routes and other APIs do not", () => {
-  const src = readFileSync(new URL("../proxy.ts", import.meta.url), "utf8");
-  // The array wraps once it holds more than a couple of exclusions, so the
-  // reader cannot assume the string sits on the `matcher:` line.
-  const matcher = /matcher:\s*\[\s*"([^"]+)"/.exec(src)?.[1];
-  assert.ok(matcher, "matcher not found in proxy.ts");
-  const re = new RegExp(`^${matcher}$`);
+test("proxy matcher: /api/public/* needs no session; CRM screens do", () => {
+  // The matcher itself only skips static files (public host pages must reach
+  // the proxy); which paths need a session is lib/auth/gated-routes.ts.
   for (const p of [
     "/api/public/schedule",
     "/api/public/leads",
     "/schedule",
     "/enquiry",
   ])
-    assert.equal(re.test(p), false, `${p} should bypass the proxy`);
-  for (const p of ["/people", "/deals", "/api/people", "/api/classes", "/"])
-    assert.equal(re.test(p), true, `${p} should go through the proxy`);
+    assert.equal(isGatedPath(p), false, `${p} should not need a session`);
+  for (const p of ["/people", "/deals", "/home", "/sites"])
+    assert.equal(isGatedPath(p), true, `${p} should need a session`);
 });
 
 test("proxy: an API call with no session is never redirected to sign-in (handlers authenticate themselves)", async () => {
@@ -240,24 +236,20 @@ it("CAPTCHA: a bad or missing token is refused and nothing is written", async ()
   assert.equal(await count("person", "email_norm = $1", email), 0);
 });
 
-test("CAPTCHA default: closed with no provider; the dev switch works only outside production; Turnstile checked with a fake fetch", async () => {
-  assert.equal(await defaultCaptcha({})("good", null), false);
-  assert.equal(
-    await defaultCaptcha({ PUBLIC_CAPTCHA_DISABLED: "yes" })(null, null),
-    false,
-  );
-  assert.equal(
-    await defaultCaptcha({ PUBLIC_CAPTCHA_DISABLED: "true" })(null, null),
-    true,
-  );
-  assert.equal(
-    await defaultCaptcha({
-      PUBLIC_CAPTCHA_DISABLED: "true",
-      NODE_ENV: "production",
-    })(null, null),
-    false,
-  );
-
+test("CAPTCHA default: open until secret and both site keys are set; Turnstile checked with a fake fetch", async () => {
+  const keys = {
+    TURNSTILE_SECRET_KEY: "s",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "k",
+    TURNSTILE_SITE_KEY: "k",
+  };
+  assert.equal(await defaultCaptcha({})(null, null), true);
+  for (const missing of Object.keys(keys))
+    assert.equal(
+      await defaultCaptcha({ ...keys, [missing]: "" })(null, null),
+      true,
+    );
+  // Fully configured: no token is refused (before any network call).
+  assert.equal(await defaultCaptcha(keys)(null, null), false);
   const answer = (body: unknown, ok = true) =>
     (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
   assert.equal(
@@ -927,6 +919,31 @@ it("lead: createDeal false makes person and touchpoint but no deal; LeadCaptured
   assert.equal(e.payload.dealId, null);
 });
 
+it("lead: a dated workshop form records the person and touchpoint but opens no deal and raises no LeadCaptured; a repeat key answers the same", async () => {
+  const body = form({
+    formName: ".02 LEAD - AI Vibe Coding Masterclass 18 Dec 2026",
+  });
+  const r = (await (await lead(body)).json()) as {
+    ok: true;
+    personId: string;
+    dealId: string | null;
+  };
+  assert.equal(r.dealId, null);
+  assert.equal(await count("touchpoint", "person_id = $1", r.personId), 1);
+  assert.equal(await count("deal", "person_id = $1", r.personId), 0);
+  assert.equal(
+    await count(
+      "event_outbox",
+      "type = 'LeadCaptured' AND aggregate_id = $1",
+      r.personId,
+    ),
+    0,
+  );
+  const again = await lead(body);
+  assert.equal((await ok(again)).personId, r.personId);
+  assert.equal(await count("touchpoint", "person_id = $1", r.personId), 1);
+});
+
 it("X-Lead-Client-Ip: used for the rate limit with a valid key, ignored without one", async () => {
   const ip = "203.0.113.55";
   const bucket = `ip:${createHmac("sha256", RL_SECRET).update(ip).digest("hex")}`;
@@ -1035,6 +1052,44 @@ it("attribution: a first-touch cookie without a usable time makes no synthetic t
       await db()`SELECT first_touchpoint_id FROM person WHERE id = ${r.personId}`;
     assert.equal(p.first_touchpoint_id, rows[0].id);
   }
+});
+
+it("attribution: a first visit carrying only a click id, utm_id or utm_ad_id is kept as the first touch", async () => {
+  const at = new Date(Date.now() - 5 * 86_400_000).toISOString();
+  const cases: [string, Record<string, string>, Record<string, string>][] = [
+    ["fbclid only vs an untagged visit", { fbclid: "fb1" }, {}],
+    ["gclid only vs an untagged visit", { gclid: "g1" }, {}],
+    ["utm_id only vs an untagged visit", { utmId: "123" }, {}],
+    ["utm_ad_id only vs an untagged visit", { utmAdId: "456" }, {}],
+    [
+      "a second ad in the same campaign",
+      { utmSource: "facebook", utmCampaign: "paid", utmAdId: "1" },
+      { utmSource: "facebook", utmCampaign: "paid", utmAdId: "2" },
+    ],
+  ];
+  for (const [name, first, now] of cases) {
+    const r = await ok(
+      await lead(
+        form({ attribution: { ...now, firstTouch: { ...first, occurredAt: at } } }),
+      ),
+    );
+    const rows = await db()`
+      SELECT is_first_touch FROM touchpoint
+      WHERE person_id = ${r.personId} ORDER BY occurred_at`;
+    assert.equal(rows.length, 2, name);
+    assert.equal(rows[0].is_first_touch, true, name);
+    assert.equal(rows[1].is_first_touch, false, name);
+  }
+  // The same visit repeated is not a second touch.
+  const same = await ok(
+    await lead(
+      form({
+        attribution: { fbclid: "fb1", firstTouch: { fbclid: "fb1", occurredAt: at } },
+      }),
+    ),
+  );
+  const [n] = await db()`SELECT count(*)::int AS n FROM touchpoint WHERE person_id = ${same.personId}`;
+  assert.equal(n.n, 1);
 });
 
 it("attribution: the cookie's touch is never later than the submission and does not count toward 3 per phone per hour", async () => {

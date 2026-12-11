@@ -27,7 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { enumLabel } from "@/lib/classes/types";
+import { classLabel, enumLabel } from "@/lib/classes/types";
 import {
   ENROLMENT_STATUS_BADGE,
   type EnrolmentListItem,
@@ -38,8 +38,8 @@ import type { ListResponse } from "@/lib/people/types";
 import type { EnrolmentListQuery } from "@/lib/validation/enrolment-query";
 
 const LIMIT = 25;
-// Person, class, course, dates, status, seat, payer, price, enrolled.
-const COLUMNS = 9;
+// Person, class, dates, status, seat, payer, price, enrolled.
+const COLUMNS = 8;
 
 type State =
   | { status: "loading" }
@@ -58,7 +58,7 @@ export function EnrolmentsList({
   initial: ListResponse<EnrolmentListItem>;
   initialQuery: EnrolmentListQuery;
   courses: { id: string; nameEn: string }[];
-  classes: { id: string; code: string }[];
+  classes: { id: string; label: string }[];
 }) {
   const [when, setWhen] = useState(initialQuery.when);
   const [search, setSearch] = useState(initialQuery.q ?? "");
@@ -275,7 +275,7 @@ export function EnrolmentsList({
           label="Class"
           value={classId}
           onChange={filter(setClassId)}
-          options={classes.map((c) => [c.id, c.code])}
+          options={classes.map((c) => [c.id, c.label])}
         />
         <FilterSelect
           label="Course"
@@ -354,7 +354,6 @@ export function EnrolmentsList({
                   setPage(1);
                 }}
               />
-              <TableHead>Course</TableHead>
               <TableHead>Dates</TableHead>
               <SortableHead
                 label="Status"
@@ -438,13 +437,15 @@ export function EnrolmentsList({
                 <TableCell>
                   <Link
                     href={`/classes/${row.classId}`}
+                    title={row.classCode}
                     className="text-blue-ink hover:underline"
                   >
-                    {row.classCode}
+                    {classLabel(
+                      row.classCode,
+                      row.courseName,
+                      row.classLanguage,
+                    )}
                   </Link>
-                </TableCell>
-                <TableCell className="text-ink-muted">
-                  {row.courseName}
                 </TableCell>
                 <TableCell className="text-ink-muted">
                   {formatDateRange(row.classStartDate, row.classEndDate)}

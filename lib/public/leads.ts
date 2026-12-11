@@ -3,6 +3,7 @@ import { writeAudit } from "../audit.ts";
 import { raiseEvent } from "../events/raise.ts";
 import { normalizeEmail } from "../format/email.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
+import { parseWorkshopForm } from "../import/ghl-forms.ts";
 import { findDuplicate } from "../people/dedupe.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
 import { dedupeCandidates, normaliseCompanyName } from "../people/service.ts";
@@ -57,6 +58,22 @@ const isUniqueViolation = (err: unknown, constraint?: string) =>
   (!constraint ||
     (err as { constraint_name?: string }).constraint_name === constraint);
 
+// Every tag or click id the first-touch cookie can carry. A first visit that
+// has any of them is believed, and it counts as a different visit when any of
+// them differs from this submission's (a fbclid- or gclid-only visit, or a
+// second ad in the same campaign, must not be dropped).
+const FIRST_TOUCH_TAGS = [
+  "utmSource",
+  "utmMedium",
+  "utmCampaign",
+  "utmContent",
+  "utmTerm",
+  "utmId",
+  "utmAdId",
+  "gclid",
+  "fbclid",
+] as const;
+
 // A repeat idempotencyKey (§4, §8.2 step 8) finds the first call's touchpoint
 // (migration 009, O31) and answers with the same ids. The deal is the one the
 // call created (deal.source_touchpoint_id) or, when it attached to an
@@ -75,7 +92,9 @@ export async function findReplay(key: string): Promise<LeadResult | null> {
     WHERE type = 'LeadCaptured' AND aggregate_id = ${t.person_id}
       AND payload->>'touchpointId' = ${t.id}
     LIMIT 1`;
-  return e ? { personId: t.person_id, dealId: e.deal_id } : null;
+  // A workshop sign-up has neither a deal nor a LeadCaptured row: the touchpoint
+  // alone says the first call finished.
+  return { personId: t.person_id, dealId: e?.deal_id ?? null };
 }
 
 const isReplayRace = (err: unknown) =>
@@ -111,6 +130,16 @@ async function insertLead(
   const emailNorm = input.email ? normalizeEmail(input.email) : null;
   const phoneE164 = input.phone ? normalizePhoneE164(input.phone) : null;
   const a = input.attribution;
+  // A sign-up for a free workshop (form named like "LEAD - <title> - 12 Nov
+  // 2026") is interest, not a sales opportunity: the person, touchpoint and
+  // consent are recorded, but no deal opens and no LeadCaptured fires, or
+  // every registrant (150-300 a masterclass) would start the "New lead"
+  // automation. A person who goes further (enquiry, call, payment) gets a deal
+  // then.
+  const workshop = input.formName
+    ? parseWorkshopForm(input.formName) !== null
+    : false;
+  const wantDeal = input.createDeal && !workshop;
 
   return withTransaction(async () => {
     const sql = db();
@@ -187,8 +216,9 @@ async function insertLead(
     const cookieFirst =
       priorTouches === 0 &&
       ftTime !== null &&
-      !!(ft?.utmSource || ft?.utmCampaign || ft?.utmContent || ft?.fbclid) &&
-      (ft?.utmSource !== a?.utmSource || ft?.utmCampaign !== a?.utmCampaign);
+      !!ft &&
+      FIRST_TOUCH_TAGS.some((k) => !!ft[k]) &&
+      FIRST_TOUCH_TAGS.some((k) => (ft[k] ?? null) !== (a?.[k] ?? null));
 
     const [tp] = await sql`
       INSERT INTO touchpoint (person_id, channel, utm_source, utm_medium,
@@ -276,9 +306,8 @@ async function insertLead(
     // same course. Class code wins over course interest; unknown codes, and
     // classes the public schedule does not show (private, draft, cancelled,
     // completed), are ignored: the lead is still worth capturing.
-    const [cls] =
-      input.createDeal && input.classCode
-        ? await sql`
+    const [cls] = wantDeal && input.classCode
+      ? await sql`
           SELECT id, course_id FROM class
           WHERE lower(code) = lower(${input.classCode})
             AND is_public AND status IN ('open', 'few_seats', 'full')`
@@ -295,7 +324,7 @@ async function insertLead(
     // until commit, so the second waits there and then sees the first's deal.
     // (tests/public-api-db.test.ts fails if that UPDATE is removed.) If that
     // UPDATE ever moves after this lookup, lock the row here with FOR UPDATE.
-    const [open] = input.createDeal
+    const [open] = wantDeal
       ? await sql`
       SELECT id FROM deal
       WHERE person_id = ${personId} AND deleted_at IS NULL
@@ -304,7 +333,7 @@ async function insertLead(
       ORDER BY created_at DESC LIMIT 1`
       : [];
     let dealId: string | null = null;
-    if (!input.createDeal) {
+    if (!wantDeal) {
       // no deal
     } else if (open) {
       dealId = open.id;
@@ -326,7 +355,8 @@ async function insertLead(
       });
     }
 
-    // 7. LeadCaptured, in this transaction (§11.1).
+    // 7. LeadCaptured, in this transaction (§11.1). Not for a workshop sign-up.
+    if (workshop) return { personId, dealId };
     await raiseEvent(
       "LeadCaptured",
       personId,

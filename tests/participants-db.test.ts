@@ -18,7 +18,8 @@ const it = (name: string, fn: () => Promise<void>) =>
   );
 
 const uid = () => crypto.randomUUID().slice(0, 12);
-const TODAY = new Date().toISOString().slice(0, 10);
+// Malaysia date (UTC+8): the report counts Asia/Kuala_Lumpur days.
+const TODAY = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
 const RANGE = adsReportQuerySchema.parse({
   from: new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10),
   to: TODAY,
@@ -198,4 +199,24 @@ it("a Source typed in after the first sync is recorded, dated before the signup"
       AND t.form_name = 'participant-sheet' AND t.utm_source LIKE 'self:%'`;
   assert.equal(rows.length, 1);
   assert.equal(rows[0].before_signup, true);
+});
+
+it("an existing person's Source on their first sheet sync is dated before the signup, not now", async () => {
+  const date = day(-30);
+  await newClass(date);
+  const r = row({
+    classes: labelFor(date),
+    latestClassDate: date,
+    source: "Referral",
+  });
+  await db()`INSERT INTO person (full_name, email) VALUES ('Existing', ${r.email})`;
+  await syncParticipants({ rows: [r], mode: "backfill", dryRun: false });
+  const [t] = await db()`
+    SELECT t.occurred_at <= e.first_seen_at AS before_signup
+    FROM touchpoint t
+    JOIN person p ON p.id = t.person_id
+    JOIN participant_entry e ON e.person_id = p.id
+    WHERE p.email_norm = ${r.email.toLowerCase()}
+      AND t.form_name = 'participant-sheet' AND t.utm_source LIKE 'self:%'`;
+  assert.equal(t.before_signup, true);
 });

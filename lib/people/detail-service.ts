@@ -6,10 +6,11 @@ import {
   type Viewer,
 } from "../auth/permissions.ts";
 import { writeAudit } from "../audit.ts";
+import { classLabel, enrolmentLine } from "../classes/types.ts";
 import { stageLabel } from "../deals/types.ts";
 import { normalizeEmail } from "../format/email.ts";
 import { maskEmail, maskPhone } from "../format/mask.ts";
-import { formatDate } from "../format/date.ts";
+import { formatDate, formatDateRange } from "../format/date.ts";
 import { formatMoneyMyr } from "../format/money.ts";
 import { parseWorkshopForm } from "../import/ghl-forms.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
@@ -60,7 +61,7 @@ type PersonRow = {
   company_id: string | null;
   company_name: string | null;
   company_name_given: string | null;
-  stage: "lead" | "student" | "customer";
+  stage: "lead" | "student";
 };
 
 function selectPerson(sql: postgres.Sql) {
@@ -218,12 +219,18 @@ export async function getPersonDetail(
   const enrolments = can(viewer, "enrolment").allowed
     ? (
         await sql`
-          SELECT e.id, cl.code AS class_code, e.status, e.price_paid_myr
+          SELECT e.id, cl.code AS class_code, e.status, e.price_paid_myr,
+                 co.name_en AS course_name, cl.language,
+                 to_char(cl.start_date, 'YYYY-MM-DD') AS start_date,
+                 to_char(cl.end_date, 'YYYY-MM-DD') AS end_date
           FROM enrolment e JOIN class cl ON cl.id = e.class_id
+          JOIN course co ON co.id = cl.course_id
           WHERE e.person_id = ${p.id} ORDER BY e.created_at DESC`
       ).map((e) => ({
         id: e.id,
         classCode: e.class_code,
+        className: classLabel(e.class_code, e.course_name, e.language),
+        classDates: formatDateRange(e.start_date, e.end_date),
         status: e.status,
         pricePaidMyr: e.price_paid_myr,
       }))
@@ -297,14 +304,15 @@ export async function getPersonTimeline(
   const task = can(viewer, "task");
   const branches = [
     sql`SELECT occurred_at AS at, 'touchpoint' AS kind, channel AS a, utm_source AS b,
-               NULL::numeric AS amount, NULL::uuid AS record_id, NULL::text AS pipeline
+               NULL::numeric AS amount, NULL::uuid AS record_id, NULL::text AS pipeline,
+               NULL::jsonb AS class
         FROM touchpoint WHERE person_id = ${pid}`,
-    sql`SELECT coalesce(sent_at, created_at), 'message', channel, direction, NULL, id, NULL
+    sql`SELECT coalesce(sent_at, created_at), 'message', channel, direction, NULL, id, NULL, NULL
         FROM message_log WHERE person_id = ${pid}`,
   ];
   if (can(viewer, "deal").allowed)
     branches.push(sql`
-      SELECT h.changed_at, 'stage_change', coalesce(c.name_en, 'a deal'), h.to_stage, NULL, d.id, d.pipeline
+      SELECT h.changed_at, 'stage_change', coalesce(c.name_en, 'a deal'), h.to_stage, NULL, d.id, d.pipeline, NULL
       FROM deal_stage_history h JOIN deal d ON d.id = h.deal_id
       LEFT JOIN course c ON c.id = d.course_id
       WHERE d.person_id = ${pid} AND d.deleted_at IS NULL`);
@@ -314,16 +322,21 @@ export async function getPersonTimeline(
              CASE WHEN done_at IS NULL THEN 'created'
                   WHEN is_cancelled AND type = 'hrdc_deadline' THEN 'hrdc_withdrawn'
                   WHEN is_cancelled THEN 'withdrawn'
-                  ELSE 'done' END, NULL, id, NULL
+                  ELSE 'done' END, NULL, id, NULL, NULL
       FROM task WHERE person_id = ${pid}
         ${task.assignedOnly ? sql`AND assigned_user_id = ${viewer.id}` : sql``}`);
   if (can(viewer, "enrolment").allowed)
     branches.push(sql`
-      SELECT e.updated_at, 'enrolment_change', cl.code, e.status, NULL, e.id, NULL
-      FROM enrolment e JOIN class cl ON cl.id = e.class_id WHERE e.person_id = ${pid}`);
+      SELECT e.updated_at, 'enrolment_change', cl.code, e.status, NULL, e.id, NULL,
+             jsonb_build_object('course', co.name_en, 'language', cl.language,
+               'start', to_char(cl.start_date, 'YYYY-MM-DD'),
+               'end', to_char(cl.end_date, 'YYYY-MM-DD'))
+      FROM enrolment e JOIN class cl ON cl.id = e.class_id
+      JOIN course co ON co.id = cl.course_id
+      WHERE e.person_id = ${pid}`);
   if (can(viewer, "payment").allowed)
     branches.push(sql`
-      SELECT coalesce(x.paid_at, x.created_at), 'payment', x.method, x.status, x.amount_myr, x.id, NULL
+      SELECT coalesce(x.paid_at, x.created_at), 'payment', x.method, x.status, x.amount_myr, x.id, NULL, NULL
       FROM (${paymentsSql(sql, pid, viewer)}) x`);
 
   const union = branches.reduce((acc, b) => sql`${acc} UNION ALL ${b}`);
@@ -353,7 +366,7 @@ export async function getPersonTimeline(
           ? "HRDC deadline withdrawn"
           : `Task ${r.b}: ${r.a}`;
       case "enrolment_change":
-        return `Enrolment in ${r.a} is ${words(r.b)}`;
+        return enrolmentLine(r.a, r.class, r.b);
       default:
         return `Payment of ${formatMoneyMyr(r.amount)} ${words(r.b)}`;
     }

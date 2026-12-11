@@ -5,6 +5,8 @@ import {
   requirePermission,
   type Viewer,
 } from "../auth/permissions.ts";
+import { formatDateTime } from "../format/date.ts";
+import { formatMoneyMyr } from "../format/money.ts";
 import { displayName, type ListResponse } from "../people/types.ts";
 import { db } from "../sql.ts";
 import type { TaskListQuery } from "../validation/task.ts";
@@ -44,8 +46,11 @@ function selectRows(sql: postgres.Sql, where: Fragment, tail: Fragment) {
            t.deal_id, co.name_en AS course_name,
            coalesce(t.person_id, d.person_id, e.person_id) AS person_id,
            coalesce(p.full_name, dp.full_name, ep.full_name) AS person_name,
-           coalesce(p.phone, dp.phone, ep.phone) AS person_phone
+           coalesce(p.phone, dp.phone, ep.phone) AS person_phone,
+           t.payment_id, pay.amount_myr::text AS payment_amount,
+           pay.paid_at AS payment_paid_at
     FROM task t
+    LEFT JOIN payment pay ON pay.id = t.payment_id
     LEFT JOIN app_user u ON u.id = t.assigned_user_id
     LEFT JOIN person p ON p.id = t.person_id
     LEFT JOIN deal d ON d.id = t.deal_id
@@ -58,10 +63,40 @@ function selectRows(sql: postgres.Sql, where: Fragment, tail: Fragment) {
     ${tail}`;
 }
 
+// The payer's name from the match task's notes, which the Stripe webhook
+// writes as "Payer: <name>, <email>." (lib/sales/payments/stripe-webhook.ts
+// recordUnmatched). The email is left out.
+// shortcut: parses the webhook's text (tests/tasks-payer-name.test.ts pins
+// it); a payer column on the task or payment would replace it.
+export function payerName(notes: string | null): string | null {
+  const m = /^Payer: (.+?), [^,]*\.?$/m.exec(notes ?? "");
+  const name = m?.[1].trim();
+  return name && name !== "no name" ? name : null;
+}
+
 // Design 6: the link goes to the first record the viewer may open, and a
 // course or class name from a record they may not read is not shown. A
 // part-timer or marketing never lands on a 403 page from here.
 export function aboutFor(r: postgres.Row, viewer: Viewer): TaskAbout | null {
+  // §11.3: a match_payment task is about its payment, which has no person
+  // yet. Only payment-write roles get the link to the match screen.
+  if (r.type === "match_payment" && r.payment_id)
+    return {
+      label: `${formatMoneyMyr(r.payment_amount as string)} Stripe payment`,
+      // Tells several match tasks apart: who paid (as told to Stripe) and when.
+      detail:
+        [
+          payerName(r.notes as string | null),
+          r.payment_paid_at
+            ? `paid ${formatDateTime(r.payment_paid_at as Date)}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
+      href: permissionFor(viewer, "payment", "write").allowed
+        ? `/payments/${r.payment_id}/match`
+        : null,
+    };
   const can = (resource: "enrolment" | "deal" | "person") =>
     permissionFor(viewer, resource, "read").allowed;
   const enrolment = r.enrolment_id && can("enrolment");

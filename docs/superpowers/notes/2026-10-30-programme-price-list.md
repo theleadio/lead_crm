@@ -53,3 +53,7 @@ The products page in the sales system (38 products) agrees where it shows one pr
 - https://ai.thelead.io/en/workshop/claude-ai-mastery
 - https://ai.thelead.io/cn/aios-workshop and https://ai.thelead.io/ai-agents-online-workshop
 - SalesProcess products list (signed-in page, read-only)
+
+## Update 1 Dec 2026: the CRM stores the SST-inclusive price
+
+Every price above is before 8% SST, as the pages show it. Shawn checked with finance on 1 Dec: the landing page may show the SST-inclusive price, or the ex-SST price plus 8% SST in detail, and the system stores the **inclusive** price. `apply-prices.mjs` now writes the inclusive figures: 3,456.00 (certifications), 734.40 (one-day mastery) and 246.24 (online workshop). The ex-SST figures in this file stay as the published list prices. A class price (`class.price_myr`) wins over the course price, so any class that already has one must be entered inclusive by hand.

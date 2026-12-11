@@ -446,6 +446,9 @@ export async function syncParticipants(input: SyncInput): Promise<SyncResult> {
     first_seen_at: string | null;
     approx_date: boolean;
   }[] = [];
+  // An existing person's source is recorded after their sheet rows are in
+  // (below): it is dated at the earliest of them, and none exist yet here.
+  const sourcesToRecord: { personId: string; source: string }[] = [];
 
   for (const p of prepared) {
     let personId = personFor(p);
@@ -484,7 +487,7 @@ export async function syncParticipants(input: SyncInput): Promise<SyncResult> {
     }
 
     if (!input.dryRun && !isNew && personId && p.source)
-      await recordSource(personId, p.source);
+      sourcesToRecord.push({ personId, source: p.source });
   }
 
   if (!input.dryRun && newRows.length > 0)
@@ -498,6 +501,8 @@ export async function syncParticipants(input: SyncInput): Promise<SyncResult> {
             })),
           )}
         ON CONFLICT DO NOTHING`;
+
+  for (const r of sourcesToRecord) await recordSource(r.personId, r.source);
   return result;
 }
 
@@ -573,7 +578,12 @@ async function createPerson(p: Prepared): Promise<{ id: string }> {
 // so it does not collide with createPerson's empty `sheet:<id>` touch.
 async function recordSource(personId: string, source: string): Promise<void> {
   const value = `self:${source}`;
-  await db()`
+  // Two overlapping runs (chunks, or a chunk and the hourly run) must not each
+  // add their own self: touch: the guard below reads, so serialise per person.
+  await withTransaction(async () => {
+    const sql = db();
+    await sql`SELECT pg_advisory_xact_lock(hashtext(${`participants-source:${personId}`}))`;
+    await sql`
     INSERT INTO touchpoint (person_id, channel, occurred_at, utm_source,
                             form_name, is_first_touch, external_ref)
     SELECT ${personId}, 'import',
@@ -586,4 +596,5 @@ async function recordSource(personId: string, source: string): Promise<void> {
                         AND form_name = 'participant-sheet'
                         AND utm_source LIKE 'self:%')
     ON CONFLICT DO NOTHING`;
+  });
 }

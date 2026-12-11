@@ -80,13 +80,19 @@ test("origins: listed https origins only; no Origin is a same-site post", () => 
   assert.equal(requestIp(new Headers({ "x-real-ip": "junk" })), null);
 });
 
-test("captcha: off until a key is set; then a token is required", async () => {
+test("captcha: off until all keys are set; then a token is required", async () => {
+  const keys = {
+    TURNSTILE_SECRET_KEY: "k",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "k",
+    TURNSTILE_SITE_KEY: "k",
+  };
   assert.equal(helpCaptcha({}), null);
-  const ok = helpCaptcha({ TURNSTILE_SECRET_KEY: "k" }, (async () =>
+  assert.equal(helpCaptcha({ TURNSTILE_SECRET_KEY: "k" }), null);
+  const ok = helpCaptcha(keys, (async () =>
     Response.json({ success: true })) as typeof fetch)!;
   assert.equal(await ok("token", null), true);
   assert.equal(await ok(null, null), false);
-  const down = helpCaptcha({ TURNSTILE_SECRET_KEY: "k" }, (async () => {
+  const down = helpCaptcha(keys, (async () => {
     throw new Error("down");
   }) as typeof fetch)!;
   assert.equal(await down("token", null), false);

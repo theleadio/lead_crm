@@ -141,5 +141,27 @@ export const registerSchema = leadSchema.safeExtend({
   // Where Stripe sends the payer back (lead_sales pages). Anything off
   // https://ai.thelead.io/ is ignored in returnUrls, not rejected.
   returnUrl: text(2000),
+  // A Stripe promotion code typed on a lead_sales page; checked in register().
+  couponCode: text(40),
+  // The page can show Stripe's card form inside itself. Only honoured when the
+  // server has a publishable key; otherwise the answer is the usual payment URL.
+  embedded: z
+    .boolean()
+    .nullish()
+    .transform((v) => v === true),
+  // The second participant of a two-person ticket. Their seat is held with the
+  // buyer's and confirmed with the one payment.
+  companion: z
+    .object({
+      fullName: z.string().trim().min(1).max(200),
+      email: z
+        .string()
+        .trim()
+        .max(254)
+        .refine((v) => isValidEmail(v), "Enter a valid email"),
+      phone: z.string().trim().min(5).max(40),
+    })
+    .nullish()
+    .transform((v) => v ?? null),
 });
 export type RegisterInput = z.output<typeof registerSchema>;

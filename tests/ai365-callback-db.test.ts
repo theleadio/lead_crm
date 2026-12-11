@@ -178,6 +178,29 @@ test("callback: exchange 401 → start again", async () => {
   assert.equal(ai365.calls.length, 1); // never retried
 });
 
+test("a failed sign-in keeps where the user was going", async () => {
+  const next = `/auth/handoff?app=website&state=${"h".repeat(43)}`;
+  const failed = await finishSignIn(
+    withState(`code=c1&state=${STATE}`, next),
+    fakeAi365(401, { error: "invalid_code" }).fetchFn,
+  );
+  const to = new URL(failed.headers.get("location")!);
+  assert.equal(to.pathname, "/sign-in");
+  assert.equal(to.searchParams.get("error"), "expired");
+  assert.equal(to.searchParams.get("next"), next);
+
+  delete process.env.AI365_BASE_URL;
+  const start = startSignIn(
+    new Request(
+      `https://crm.test/auth/ai365/start?next=${encodeURIComponent(next)}`,
+    ),
+  );
+  assert.equal(
+    new URL(start.headers.get("location")!).searchParams.get("next"),
+    next,
+  );
+});
+
 test("callback: AI365 down or odd → sign-in unavailable, one call", async () => {
   for (const ai365 of [fakeAi365(500), fakeAi365(200, { full_name: "x" })]) {
     assertError(
@@ -294,6 +317,20 @@ it("dev sign-in: a session for DEV_USER_ID, audited as dev", async () => {
   const [row] = await auditRows("sign_in");
   assert.equal(row.user_id, id);
   assert.deepEqual(row.after, { method: "dev" });
+});
+
+it("dev sign-in: goes on to next, e.g. a website hand-off", async () => {
+  const id = await newStaff("devnext@lead.test");
+  Object.assign(process.env, { NODE_ENV: "development", DEV_USER_ID: id });
+  const next = `/auth/handoff?app=website&state=${"h".repeat(43)}`;
+  const res = await devSignIn(
+    new Request("http://localhost:3000/auth/dev-sign-in", {
+      method: "POST",
+      body: new URLSearchParams({ next }),
+    }),
+  );
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.get("location"), `http://localhost:3000${next}`);
 });
 
 it("dev sign-in: a deactivated DEV_USER_ID gets no session", async () => {

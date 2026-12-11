@@ -1,0 +1,297 @@
+// Pure logic of public/site/runtime.js (no DOM). scripts/build-runtime.ts strips
+// the types and inlines this file, so keep imports single-line and relative.
+// Attribution rules mirror lib/crm/attribution.ts.
+import { COPY } from "./runtime-copy.ts";
+
+export type Lang = "en" | "zh";
+export const langOf = (l: string | null | undefined): Lang => (/^zh/i.test(l ?? "") ? "zh" : "en");
+export const t = (lang: Lang, k: string): string => COPY[lang][k] ?? COPY.en[k] ?? k;
+
+// ---- attribution cookies ----
+export const FIRST = "lead_first_touch";
+export const LAST = "lead_last_touch";
+const KEYS: [string, string, number][] = [
+  ["utmSource", "utm_source", 200], ["utmMedium", "utm_medium", 200], ["utmCampaign", "utm_campaign", 200],
+  ["utmContent", "utm_content", 200], ["utmTerm", "utm_term", 200], ["gclid", "gclid", 200],
+  ["fbclid", "fbclid", 500], ["gbraid", "gbraid", 200], ["wbraid", "wbraid", 200],
+  ["liFatId", "li_fat_id", 200], ["ttclid", "ttclid", 200],
+];
+const KEEP = /^(utm_[a-z]+|gclid|fbclid|gbraid|wbraid|li_fat_id|ttclid)$/;
+
+export function trimUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    u.username = "";
+    u.password = "";
+    u.hash = "";
+    for (const k of [...u.searchParams.keys()]) if (!KEEP.test(k)) u.searchParams.delete(k);
+    return u.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
+}
+
+export function touchFrom(href: string, referrer: string | null, now: Date): Record<string, string | null> {
+  let q = new URLSearchParams();
+  try {
+    q = new URL(href).searchParams;
+  } catch {}
+  const o: Record<string, string | null> = {};
+  for (const [name, param, max] of KEYS) o[name] = (q.get(param) ?? "").trim().slice(0, max) || null;
+  o.landingUrl = trimUrl(href);
+  o.referrer = trimUrl(referrer);
+  o.occurredAt = now.toISOString();
+  return o;
+}
+
+export const hasCampaign = (o: Record<string, string | null>): boolean => KEYS.some(([n]) => !!o[n]);
+
+// Same tolerance as the CRM's parseTouch: JSON first, percent-decoded JSON second.
+export function readable(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  for (const f of [(s: string) => s, decodeURIComponent]) {
+    try {
+      const o = JSON.parse(f(raw));
+      if (o && typeof o === "object" && typeof o.occurredAt === "string") return true;
+    } catch {}
+  }
+  return false;
+}
+
+export function touchCookie(name: string, value: string, secure: boolean): string {
+  return [`${name}=${value}`, "Path=/", `Max-Age=${90 * 86400}`, "SameSite=Lax", ...(secure ? ["Secure"] : [])].join("; ");
+}
+
+// Cookie lines to write for this arrival. Nothing unless the URL carries a UTM
+// param or click id; the first touch is never replaced; the last always is.
+export function cookiesToWrite(
+  existingFirst: string | null | undefined,
+  href: string,
+  referrer: string | null,
+  now: Date,
+): string[] {
+  const arrival = touchFrom(href, referrer, now);
+  if (!hasCampaign(arrival)) return [];
+  const v = encodeURIComponent(JSON.stringify(arrival));
+  const secure = /^https:/i.test(href);
+  const out = [touchCookie(LAST, v, secure)];
+  if (!readable(existingFirst)) out.unshift(touchCookie(FIRST, v, secure));
+  return out;
+}
+
+export function cookieValue(all: string, name: string): string | null {
+  for (const p of all.split(";")) {
+    const i = p.indexOf("=");
+    if (i > 0 && p.slice(0, i).trim() === name) return p.slice(i + 1).trim();
+  }
+  return null;
+}
+
+// ---- settings (untrusted JSON from data-settings) ----
+export type CustomKind = "text" | "choice" | "multi" | "address" | "pax";
+export type CustomField = { key: string; label: string; kind: CustomKind; options: string[]; required: boolean };
+export type FormSettings = {
+  fields: string[];
+  askCompany: boolean;
+  classCode: string;
+  // Order blocks: every class on offer (one entry for a single-class block).
+  classCodes: string[];
+  // Order blocks only: "table" shows the intakes as a ticket table with an order summary.
+  table?: boolean;
+  coupon?: boolean;
+  // Order blocks only: people each intake covers (1 or 2), same order as classCodes.
+  seats?: number[];
+  // Order blocks only: one display name per class, in the same order as classCodes.
+  labels?: string[];
+  ticketLabel?: string;
+  feeLabel?: string;
+  custom: CustomField[];
+};
+const OPTIONAL = ["company", "jobTitle", "message"];
+const KINDS = ["text", "choice", "multi", "address", "pax"];
+const isStr = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
+
+// Extra questions: anything malformed is dropped, never trusted.
+export function parseCustom(raw: unknown): CustomField[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CustomField[] = [];
+  for (const f of raw.slice(0, 10)) {
+    if (!f || typeof f !== "object") continue;
+    const o = f as Record<string, unknown>;
+    if (typeof o.key !== "string" || !/^[a-z][a-zA-Z0-9]{0,29}$/.test(o.key) || !isStr(o.label, 120) || !KINDS.includes(o.kind as string)) continue;
+    const options = Array.isArray(o.options) ? o.options.filter((x): x is string => isStr(x, 100)).slice(0, 20) : [];
+    if ((o.kind === "choice" || o.kind === "multi") && !options.length) continue;
+    out.push({ key: o.key, label: o.label, kind: o.kind as CustomKind, options, required: o.required === true });
+  }
+  return out;
+}
+
+export function parseSettings(raw: string | null | undefined, kind: "form" | "order"): FormSettings | null {
+  let o: Record<string, unknown>;
+  try {
+    o = JSON.parse(raw ?? "");
+  } catch {
+    return null;
+  }
+  if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+  const custom = parseCustom(o.custom);
+  if (kind === "order") {
+    if (typeof o.askCompany !== "boolean") return null;
+    const many = Array.isArray(o.classCodes) && o.classCodes.length > 0;
+    const codes = many ? (o.classCodes as unknown[]) : [o.classCode];
+    // With several intakes, an empty code is an intake that has no CRM class yet
+    // ("not open yet"); it must not hide the intakes that do. A single code must be real.
+    const okCode = (c: unknown) => (many ? typeof c === "string" && c.length <= 60 : isStr(c, 60));
+    if (codes.length > 12 || !codes.every(okCode)) return null;
+    const seats = Array.isArray(o.seats) && o.seats.length === codes.length && o.seats.every((x) => x === 1 || x === 2) ? (o.seats as number[]) : undefined;
+    const labels = Array.isArray(o.labels) ? o.labels.filter((x): x is string => isStr(x, 200)).slice(0, 12) : [];
+    return {
+      fields: o.askCompany ? ["company"] : [],
+      askCompany: o.askCompany,
+      classCode: codes[0] as string,
+      classCodes: codes as string[],
+      ...(o.layout === "table" ? { table: true } : {}),
+      ...(labels.length === codes.length ? { labels } : {}),
+      ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
+      ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
+      ...(o.coupon === true ? { coupon: true } : {}),
+      ...(seats?.includes(2) ? { seats } : {}),
+      custom,
+    };
+  }
+  if (!Array.isArray(o.fields)) return null;
+  return { fields: o.fields.filter((f: unknown) => OPTIONAL.includes(f as string)), askCompany: false, classCode: "", classCodes: [], custom };
+}
+
+// ---- request / response ----
+export type Values = Record<string, string>;
+export type Companion = { fullName: string; email: string; phone: string };
+export type Extra = { answers?: Record<string, string | string[]>; classCode?: string; couponCode?: string; companion?: Companion };
+
+// People the picked intake covers: 2 for a two-person ticket, otherwise 1.
+export function seatsFor(s: Pick<FormSettings, "classCodes" | "seats">, classCode: string): number {
+  const i = s.classCodes.indexOf(classCode);
+  return i >= 0 && s.seats?.[i] === 2 ? 2 : 1;
+}
+export function buildPayload(
+  s: FormSettings,
+  ids: { pageId: string; formId: string; idempotencyKey: string; landingUrl: string; referrer: string },
+  v: Values,
+  consent: boolean,
+  captchaToken?: string,
+  extra: Extra = {},
+): Record<string, unknown> {
+  const p: Record<string, unknown> = {
+    ...ids,
+    fullName: v.fullName ?? "",
+    email: v.email ?? "",
+    phone: v.phone ?? "",
+    consentMarketing: consent,
+  };
+  if (s.fields.includes("company")) p.companyName = v.companyName ?? "";
+  if (s.fields.includes("jobTitle")) p.jobTitle = v.jobTitle ?? "";
+  if (s.fields.includes("message")) p.message = v.message ?? "";
+  if (captchaToken) p.captchaToken = captchaToken;
+  // Only answers to questions this block really asks; the server checks them again.
+  if (s.custom.length && extra.answers) {
+    const a: Record<string, string | string[]> = {};
+    for (const f of s.custom) if (f.key in extra.answers) a[f.key] = extra.answers[f.key];
+    p.answers = a;
+  }
+  if (extra.classCode && s.classCodes.length > 1 && s.classCodes.includes(extra.classCode)) p.classCode = extra.classCode;
+  if (extra.couponCode && s.coupon) p.couponCode = extra.couponCode.slice(0, 40);
+  // A two-person ticket sends the second participant; the server checks it again.
+  const picked = p.classCode ? String(p.classCode) : s.classCodes[0];
+  if (extra.companion && seatsFor(s, picked) === 2) {
+    p.companion = {
+      fullName: extra.companion.fullName.slice(0, 200),
+      email: extra.companion.email.slice(0, 320),
+      phone: extra.companion.phone.slice(0, 50),
+    };
+  }
+  return p;
+}
+
+export type Outcome =
+  | { kind: "text"; text: string; ok: boolean; fields?: Record<string, string>; whatsapp?: string }
+  | { kind: "go"; url: string }
+  // The card form inside the page (Stripe embedded Checkout).
+  | { kind: "embed"; clientSecret: string; publishableKey: string; uiMode: "embedded_page" | "embedded" };
+
+const STRIPE = "https://checkout.stripe.com/";
+const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact", "coupon_invalid"];
+const WA = /^https:\/\/wa\.me\/\d+$/;
+const obj = (b: unknown): Record<string, unknown> => (b && typeof b === "object" ? (b as Record<string, unknown>) : {});
+
+// 200 from /api/site/form. A step target arrives as a same-origin path.
+export function formSuccess(lang: Lang, body: unknown): Outcome {
+  const a = obj(obj(body).after);
+  if (a.kind === "url" && typeof a.url === "string" && a.url.startsWith("https://")) return { kind: "go", url: a.url };
+  if (a.kind === "step" && typeof a.path === "string" && /^\/(?!\/)[^\\\s\x00-\x1f]*$/.test(a.path)) return { kind: "go", url: a.path };
+  if (a.kind === "message" && typeof a.text === "string" && a.text) return { kind: "text", ok: true, text: a.text };
+  return { kind: "text", ok: true, text: t(lang, "success") };
+}
+
+// 200 from /api/site/checkout: only a Stripe Checkout URL is followed.
+export function checkoutSuccess(lang: Lang, body: unknown): Outcome {
+  const b = obj(body);
+  const e = obj(b.embedded);
+  if (
+    typeof e.clientSecret === "string" && /^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
+    typeof e.publishableKey === "string" && /^pk_(test|live)_[A-Za-z0-9]+$/.test(e.publishableKey) &&
+    (e.uiMode === "embedded_page" || e.uiMode === "embedded")
+  )
+    return { kind: "embed", clientSecret: e.clientSecret, publishableKey: e.publishableKey, uiMode: e.uiMode };
+  if (typeof b.redirect === "string" && b.redirect.startsWith(STRIPE)) return { kind: "go", url: b.redirect };
+  if (typeof b.result === "string" && RESULTS.includes(b.result)) {
+    return { kind: "text", ok: b.result === "already_enrolled" || b.result === "hrdc_contact", text: t(lang, b.result) };
+  }
+  return failure(lang, 502, {});
+}
+
+export function failure(lang: Lang, status: number, body: unknown): Outcome {
+  const b = obj(body);
+  if (status === 429) return { kind: "text", ok: false, text: t(lang, "limited") };
+  if (status === 400 && b.error === "captcha") return { kind: "text", ok: false, text: t(lang, "captcha") };
+  if (status === 400 && b.error === "invalid") {
+    const fields: Record<string, string> = {};
+    for (const k of Object.keys(obj(b.fields))) fields[k] = t(lang, "invalid");
+    return { kind: "text", ok: false, text: t(lang, "checkFields"), fields };
+  }
+  const wa = typeof b.whatsapp === "string" && WA.test(b.whatsapp) ? b.whatsapp : undefined;
+  return { kind: "text", ok: false, text: t(lang, "unavailable"), whatsapp: wa };
+}
+
+// ---- popups, animation, button actions ----
+export type PopupState = { touch: boolean; elapsedSec: number; exitIntent: boolean; seen: boolean; delaySec: number };
+// Button-triggered popups open only through their button. Exit intent never fires on touch.
+export function popupShouldOpen(trigger: string, s: PopupState): boolean {
+  if (s.seen) return false;
+  if (trigger === "timer") return s.elapsedSec >= s.delaySec;
+  if (trigger === "exit") return !s.touch && s.exitIntent;
+  return false;
+}
+
+export type Target = { kind: "scroll" | "nav" | "popup" | "none"; value?: string };
+// "form"/"next"/"url" hrefs are already correct in the markup; only popup needs JS.
+export function buttonTarget(action: string | null | undefined, ctx: { popupIds: string[] }): Target {
+  const a = action ?? "";
+  if (a === "form") return { kind: "scroll", value: '[data-lead="form"],[data-lead="order"]' };
+  if (a === "next" || a === "url") return { kind: "nav" };
+  if (a.startsWith("popup:")) {
+    const id = a.slice(6);
+    return ctx.popupIds.includes(id) ? { kind: "popup", value: id } : { kind: "none" };
+  }
+  return { kind: "none" };
+}
+
+export const animEnabled = (hasObserver: boolean, reducedMotion: boolean): boolean => hasObserver && !reducedMotion;
+
+export function countdownParts(to: string, nowMs: number): { done: boolean; d: number; h: number; m: number; s: number } {
+  const ms = Date.parse(to) - nowMs;
+  if (!isFinite(ms) || ms <= 0) return { done: true, d: 0, h: 0, m: 0, s: 0 };
+  const x = Math.floor(ms / 1000);
+  return { done: false, d: Math.floor(x / 86400), h: Math.floor((x % 86400) / 3600), m: Math.floor((x % 3600) / 60), s: x % 60 };
+}

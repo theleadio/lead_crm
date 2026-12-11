@@ -19,12 +19,12 @@ const ALIASES: Record<string, string> = {
   "l.instagram.com": "instagram",
 };
 
-// The canonical name for a known spelling; anything else is kept as typed
-// (trimmed), and blank is null. The sheet's "self:..." values pass through.
+// The canonical name for a known spelling; anything else is trimmed and
+// lowercased (so "Google" and "google" are one source), and blank is null. The sheet's "self:..." values pass through.
 export function normalizeSource(raw: string | null | undefined): string | null {
   const s = (raw ?? "").trim();
   if (!s) return null;
-  return ALIASES[s.toLowerCase()] ?? s;
+  return ALIASES[s.toLowerCase()] ?? s.toLowerCase();
 }
 
 // The source to store: the tagged one, else what a click id proves. An

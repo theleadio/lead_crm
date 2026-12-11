@@ -10,6 +10,15 @@ type Sql = postgres.Sql;
 
 const globalForSql = globalThis as unknown as { __leadSql?: Sql };
 
+// The transaction pooler (6543) allows hundreds of clients, so a serverless
+// function may use a few: with one, every Promise.all on a page (the ads
+// report fires thirteen reads) ran one query at a time. The session pooler
+// stays at one.
+export function poolSize(url: string, serverless: boolean): number {
+  if (!serverless) return 5;
+  return url.includes(":6543") ? 4 : 1;
+}
+
 function root(): Sql {
   if (!globalForSql.__leadSql) {
     const url = process.env.DATABASE_URL;
@@ -22,8 +31,10 @@ function root(): Sql {
       // shared by every server. A serverless function (Netlify runs on
       // Lambda) gets one connection, and idle ones are released, so warm
       // functions don't hold the pool: "max clients reached in session mode".
-      max: process.env.AWS_LAMBDA_FUNCTION_NAME ? 1 : 5,
+      max: poolSize(url, Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME)),
       idle_timeout: 20,
+      // "already exists, skipping" notices from IF NOT EXISTS are noise.
+      onnotice: () => {},
       // Supabase's pooler (port 6543, transaction mode) drops prepared
       // statements between queries: Postgres 26000, "prepared statement ...
       // does not exist", from routine FetchPreparedStatement. Parallel reads
@@ -40,6 +51,15 @@ const txStore = new AsyncLocalStorage<postgres.TransactionSql>();
 // The current transaction if one is open, else the pool.
 export function db(): Sql {
   return (txStore.getStore() as unknown as Sql) ?? root();
+}
+
+// Runs fn on the pool, outside any open transaction, so what it writes
+// commits on its own (with its own withTransaction). For a record that must
+// survive whatever the caller's transaction does next, such as a WhatsApp
+// send saved before WATI is called (lib/wati/sender.ts). Needs a second
+// connection: not for a one-connection (Lambda) pool.
+export function outsideTransaction<T>(fn: () => Promise<T>): Promise<T> {
+  return txStore.exit(fn);
 }
 
 // Spec §7 Transactions: check + write in one transaction. A nested call joins

@@ -28,6 +28,7 @@ import {
 import {
   CLASS_STATUSES,
   classStatusBadge,
+  classTitle,
   seatBarColor,
   type ClassListItem,
 } from "@/lib/classes/types";
@@ -35,7 +36,7 @@ import { formatDateRange } from "@/lib/format/date";
 import type { ListResponse } from "@/lib/people/types";
 
 const LIMIT = 25;
-// Class (code over course), dates, format (language over mode), venue, seats,
+// Class (its name, code on hover), dates, format (language over mode), venue, seats,
 // status (status over website). No actions column: the row opens the class,
 // and Edit lives on the class page.
 const COLUMNS = 6;
@@ -340,13 +341,14 @@ export function ClassesList({
 
 function ClassRow({ cls }: { cls: ClassListItem }) {
   const href = `/classes/${cls.id}`;
+  const title = classTitle(cls.code, cls.courseName);
   const badge = classStatusBadge(cls.status);
   const sold = cls.confirmedCount + cls.reservedCount;
   const pct = Math.min(100, Math.round((sold / cls.capacity) * 100));
   const venue = [cls.venueName, cls.city].filter(Boolean).join(", ");
 
   return (
-    // The whole row opens the class, as on People (§9): the code stays a real
+    // The whole row opens the class, as on People (§9): the name stays a real
     // link for keyboard and middle-click, and clicks on it aren't hijacked.
     <LinkRow href={href}>
       <TableCell>
@@ -357,14 +359,8 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
           title={cls.code}
           className="hover:text-blue-ink block truncate font-semibold"
         >
-          {cls.code}
+          {title}
         </Link>
-        <span
-          className="text-ink-muted block truncate text-xs"
-          title={cls.courseName}
-        >
-          {cls.courseName}
-        </span>
       </TableCell>
       <TableCell>{formatDateRange(cls.startDate, cls.endDate)}</TableCell>
       <TableCell>
@@ -413,8 +409,9 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
   );
 }
 
-// One column, two sorts: the class code leads the cell and the course name
-// sits under it, so both keep the sort they had as separate columns.
+// One column, two sorts: the cell shows the class name (course first). Class
+// sorts as the name reads (course, then date, both ways); Course sorts by the
+// course name, soonest date first.
 function ClassHead({
   sort,
   onSort,

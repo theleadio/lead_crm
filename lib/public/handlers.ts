@@ -171,6 +171,7 @@ export const handleRegister = (request: Request, d: PublicDeps = live()) =>
       });
       switch (result.kind) {
         case "checkout":
+        case "embedded":
         case "hrdc":
           return registerOk(d, ctx.origin, result);
         case "class_unavailable":
@@ -191,8 +192,18 @@ export const handleRegister = (request: Request, d: PublicDeps = live()) =>
             "already_enrolled",
             "You are already registered for that class.",
           );
+        case "companion_unavailable":
+          return fail(
+            d,
+            ctx.origin,
+            409,
+            "companion_unavailable",
+            "The second participant is already registered for that class.",
+          );
         case "not_configured":
           return fail(d, ctx.origin, 503, "not_configured", "Not available.");
+        case "coupon_invalid":
+          return fail(d, ctx.origin, 422, "coupon_invalid", "That coupon code is not valid.");
         case "provider_failed":
           return fail(
             d,
@@ -218,6 +229,14 @@ function registerOk(
         dealId: string;
         checkoutUrl: string;
       }
+    | {
+        kind: "embedded";
+        personId: string;
+        dealId: string;
+        clientSecret: string;
+        publishableKey: string;
+        uiMode: "embedded_page" | "embedded";
+      }
     | { kind: "hrdc"; personId: string; dealId: string },
 ) {
   const body =
@@ -229,7 +248,17 @@ function registerOk(
           personId: r.personId,
           dealId: r.dealId,
         }
-      : {
+      : r.kind === "embedded"
+        ? {
+            ok: true,
+            next: "embedded",
+            clientSecret: r.clientSecret,
+            publishableKey: r.publishableKey,
+            uiMode: r.uiMode,
+            personId: r.personId,
+            dealId: r.dealId,
+          }
+        : {
           ok: true,
           next: "hrdc_contact",
           personId: r.personId,

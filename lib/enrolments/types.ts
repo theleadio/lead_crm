@@ -33,6 +33,7 @@ export type EnrolmentDetail = {
   classId: string;
   classCode: string;
   courseName: string;
+  classLanguage: string;
   classStartDate: string;
   classEndDate: string;
   classCourseId: string;
@@ -51,6 +52,7 @@ export type EnrolmentDetail = {
   // Set when the status is `transferred` (§5), so the screen can follow it.
   transferredToEnrolmentId: string | null;
   transferredToClassCode: string | null;
+  transferredToClassName: string | null;
   createdAt: string;
   // §6 payment row: null when the viewer may not read payments at all, so an
   // empty list and no access read differently on screen.
@@ -68,6 +70,7 @@ export type EnrolmentListItem = {
   classId: string;
   classCode: string;
   courseName: string;
+  classLanguage: string;
   classStartDate: string;
   classEndDate: string;
   status: EnrolmentStatus;

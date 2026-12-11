@@ -2,13 +2,17 @@ import Link from "next/link";
 import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
 import { checkoutConfigured } from "@/lib/payments/checkout";
-import { privacyUrl } from "@/lib/public/links";
+import {
+  privacyUrl,
+  WEBSITE_CONTACT,
+  WEBSITE_EVENTS,
+  websiteUrl,
+} from "@/lib/public/links";
 import type { ScheduleClass } from "@/lib/public/schedule";
 import { dictionary, type Dict } from "../dictionaries";
 import { EnquiryForm, type FormLabels } from "../enquiry/enquiry-form";
-import { enquiryUrl } from "../enquiry-link";
 import { CourseHeading } from "../course-heading";
-import { LOCALE_LANG, localePath, type Locale } from "../locale";
+import { LOCALE_LANG, type Locale } from "../locale";
 import { getSchedule } from "../schedule/feed";
 import { registerState, type RegisterState } from "./register-view";
 import {
@@ -100,7 +104,7 @@ export async function RegisterPage({
           />
         </>
       ) : (
-        <Blocked state={state} code={cls?.code ?? code} locale={locale} t={t} />
+        <Blocked state={state} t={t} />
       )}
     </main>
   );
@@ -152,19 +156,8 @@ function Row({
 }
 
 // No booking today, for one of three reasons. Each says which, and each
-// offers the enquiry form in this page's locale, carrying the code where
-// there is one — a lead-shaped exit, never a dead end (website-lead-capture).
-function Blocked({
-  state,
-  code,
-  locale,
-  t,
-}: {
-  state: RegisterState;
-  code: string | null;
-  locale: Locale;
-  t: Dict;
-}) {
+// offers the website's contact form and class list — never a dead end.
+function Blocked({ state, t }: { state: RegisterState; t: Dict }) {
   const key = state === "bookable" ? "unavailable" : state;
   return (
     <div className="border-line bg-surface-raised rounded-2xl border p-6">
@@ -176,13 +169,13 @@ function Blocked({
       </p>
       <div className="mt-4 flex flex-wrap gap-4 text-sm">
         <Link
-          href={enquiryUrl(locale, code)}
+          href={websiteUrl(WEBSITE_CONTACT)}
           className="text-ink underline underline-offset-4"
         >
           {t["register.toEnquiry"]}
         </Link>
         <Link
-          href={localePath(locale, "/schedule")}
+          href={websiteUrl(WEBSITE_EVENTS)}
           className="text-ink-muted hover:text-ink underline underline-offset-4"
         >
           {t["register.toSchedule"]}

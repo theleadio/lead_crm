@@ -15,7 +15,7 @@ export function displayName(
 }
 
 export type Language = "en" | "zh";
-export type LifecycleStage = "lead" | "student" | "customer";
+export type LifecycleStage = "lead" | "student";
 
 export type PersonListItem = {
   id: string;
@@ -123,6 +123,9 @@ export type DealSummary = {
 export type EnrolmentSummary = {
   id: string;
   classCode: string;
+  // classLabel() and the date range, ready to show.
+  className: string;
+  classDates: string;
   status: string;
   pricePaidMyr: string | null;
 };

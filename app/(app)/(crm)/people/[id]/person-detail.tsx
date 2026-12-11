@@ -191,13 +191,7 @@ export function PersonDetailView({
         meta={
           <>
             <Badge
-              variant={
-                p.stage === "customer"
-                  ? "default"
-                  : p.stage === "student"
-                    ? "secondary"
-                    : "outline"
-              }
+              variant={p.stage === "student" ? "secondary" : "outline"}
               className="capitalize"
             >
               {p.stage}
@@ -336,10 +330,14 @@ export function PersonDetailView({
                   <span>
                     <Link
                       href={`/enrolments/${e.id}`}
+                      title={e.classCode}
                       className="text-blue-ink hover:underline"
                     >
-                      {e.classCode}
+                      {e.className}
                     </Link>
+                    <span className="text-ink-muted block text-xs">
+                      {e.classDates}
+                    </span>
                   </span>
                   <span className="capitalize">{label(e.status)}</span>
                   <span>

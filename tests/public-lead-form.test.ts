@@ -761,11 +761,6 @@ test("consent is unticked in both locales and never a condition of submitting", 
 test("no secret reaches either locale's page", () => {
   for (const p of [
     "../app/(public)/enquiry/enquiry-form.tsx",
-    "../app/(public)/enquiry/enquiry-page.tsx",
-    "../app/(public)/(en)/enquiry/page.tsx",
-    "../app/(public)/zh/enquiry/page.tsx",
-    "../app/(public)/(en)/schedule/page.tsx",
-    "../app/(public)/zh/schedule/page.tsx",
     "../app/(public)/public-chrome.tsx",
     "../app/(public)/language-link.tsx",
   ]) {
@@ -835,23 +830,4 @@ test("a captured enquiry leaves the form's page, so it cannot be lost", () => {
   // The code is checked, not the file — the comment there names both ids.
   const target = /redirect\(localePath\(locale, (.+?)\)\)/.exec(submit)?.[1];
   assert.equal(target, '"/enquiry/thank-you"');
-});
-
-test("the enquiry thank-you is served in both languages", () => {
-  for (const [file, locale] of [
-    ["(en)/enquiry/thank-you/page.tsx", "en"],
-    ["zh/enquiry/thank-you/page.tsx", "zh"],
-  ] as const) {
-    const src = readFileSync(
-      new URL(`../app/(public)/${file}`, import.meta.url),
-      "utf8",
-    );
-    // Each names its own locale, so the pair is a language switch away from
-    // each other rather than a dead end.
-    assert.ok(src.includes(`alternates("${locale}", "/enquiry/thank-you")`));
-    assert.ok(src.includes(`locale="${locale}"`));
-    // A confirmation is not a landing page: a searcher who found it would be
-    // told their enquiry was received when it was not.
-    assert.match(src, /robots: \{ index: false/);
-  }
 });

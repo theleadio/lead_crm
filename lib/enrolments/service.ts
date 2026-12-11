@@ -6,6 +6,7 @@ import {
   type Viewer,
 } from "../auth/permissions.ts";
 import { SEAT_STATUSES, seatCountSql } from "../classes/seats.ts";
+import { classLabel } from "../classes/types.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { db, withTransaction } from "../sql.ts";
@@ -47,11 +48,14 @@ export async function getEnrolment(
            p.full_name, p.phone,
            b.full_name AS booker_full_name, b.phone AS booker_phone,
            c.id AS class_id, c.code AS class_code, c.course_id,
+           c.language AS class_language,
            c.capacity, c.status AS class_status,
            to_char(c.start_date, 'YYYY-MM-DD') AS class_start_date,
            to_char(c.end_date, 'YYYY-MM-DD') AS class_end_date,
            co.name_en AS course_name,
            tc.code AS transferred_to_class_code,
+           tc.language AS transferred_to_class_language,
+           tco.name_en AS transferred_to_course_name,
            ${seatCountSql(sql, false)} AS confirmed_count,
            ${seatCountSql(sql, true)} AS reserved_count
     FROM enrolment e
@@ -61,6 +65,7 @@ export async function getEnrolment(
     LEFT JOIN person b ON b.id = e.booker_person_id
     LEFT JOIN enrolment te ON te.id = e.transferred_to_enrolment_id
     LEFT JOIN class tc ON tc.id = te.class_id
+    LEFT JOIN course tco ON tco.id = tc.course_id
     WHERE e.id = ${id}`;
   if (!r) return null;
 
@@ -87,6 +92,7 @@ export async function getEnrolment(
     classId: r.class_id as string,
     classCode: r.class_code as string,
     courseName: r.course_name as string,
+    classLanguage: r.class_language as string,
     classStartDate: r.class_start_date as string,
     classEndDate: r.class_end_date as string,
     classCourseId: r.course_id as string,
@@ -107,6 +113,14 @@ export async function getEnrolment(
     completedAt: iso(r.completed_at),
     transferredToEnrolmentId: r.transferred_to_enrolment_id as string | null,
     transferredToClassCode: r.transferred_to_class_code as string | null,
+    transferredToClassName:
+      r.transferred_to_class_code === null
+        ? null
+        : classLabel(
+            r.transferred_to_class_code as string,
+            r.transferred_to_course_name as string,
+            r.transferred_to_class_language as string,
+          ),
     createdAt: iso(r.created_at) as string,
     // §6 payment row: null where the viewer may not read payments at all, so
     // no access and an empty list read differently on screen.
@@ -207,17 +221,21 @@ export type EnrolmentWriteResult =
 // §12.1: which statuses occupy a seat. A reservation whose hold has run out is
 // one of these by status but holds nothing, so moving it on is a fresh claim —
 // which is why the count below comes from the database, not from this list.
-function holdsSeat(status: string): boolean {
+export function holdsSeat(status: string): boolean {
   return SEAT_STATUSES.includes(status);
 }
 
 // §12.1: a cancelled or completed class is exempt from the seat guard, so
 // history can be imported and corrected. The 006 trigger exempts the same two.
-const SEAT_GUARD_EXEMPT = ["cancelled", "completed"];
+export const SEAT_GUARD_EXEMPT = ["cancelled", "completed"];
+
+// §9.12, §5: a seat in one of these is not live: it holds no place, takes no
+// money, and does not count toward the one-live-seat rule.
+export const BLOCKED_STATUSES = ["cancelled", "refunded", "transferred"];
 
 // The database's own count (migration 006), read under the class row lock, so
 // the friendly message is judged by the number that refuses an oversell.
-async function seatsTaken(classId: string): Promise<number> {
+export async function seatsTaken(classId: string): Promise<number> {
   const [row] = await db()`SELECT class_seats_taken(${classId}) AS taken`;
   return row.taken as number;
 }
@@ -226,7 +244,7 @@ async function seatsTaken(classId: string): Promise<number> {
 // a published class. Caught outside the transaction, as `merge-service.ts`
 // catches `merge_blocked:`, and answered with the same 409 as the friendly
 // check (design 3).
-function isNoSeats(e: unknown): boolean {
+export function isNoSeats(e: unknown): boolean {
   return Boolean((e as { message?: string }).message?.includes("no_seats"));
 }
 
@@ -241,7 +259,7 @@ function isDuplicate(e: unknown): boolean {
   );
 }
 
-async function liveEnrolmentId(
+export async function liveEnrolmentId(
   personId: string,
   classId: string,
 ): Promise<string | null> {
@@ -250,6 +268,24 @@ async function liveEnrolmentId(
     WHERE person_id = ${personId} AND class_id = ${classId}
       AND status NOT IN ('cancelled', 'refunded', 'transferred')`;
   return (row?.id as string) ?? null;
+}
+
+// §11.3 payment match: a confirmed seat at the class price snapshot (§12.7),
+// inside the caller's transaction, which holds the class lock and has checked
+// the seat guard. Here, not in lib/payments, which never touches the price
+// (O16 boundary, tests/payments-o16-boundary.test.ts).
+export async function insertConfirmedSeat(
+  personId: string,
+  classId: string,
+  createdBy: string,
+): Promise<string> {
+  const [row] = await db()`
+    INSERT INTO enrolment (person_id, class_id, status, price_paid_myr,
+                           created_by)
+    SELECT ${personId}, ${classId}, 'confirmed', price_myr, ${createdBy}
+    FROM class WHERE id = ${classId}
+    RETURNING id`;
+  return row.id as string;
 }
 
 async function classCode(classId: string): Promise<string> {

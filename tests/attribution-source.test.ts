@@ -18,6 +18,7 @@ test("known spellings fold to one source name, others are kept", () => {
   for (const raw of ["ig", "Instagram"])
     assert.equal(normalizeSource(raw), "instagram", raw);
   assert.equal(normalizeSource("newsletter"), "newsletter");
+  assert.equal(normalizeSource(" Newsletter "), "newsletter");
   assert.equal(normalizeSource("self:referral"), "self:referral");
   assert.equal(normalizeSource("  "), null);
   assert.equal(normalizeSource(null), null);

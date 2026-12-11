@@ -1,13 +1,26 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TabStrip } from "@/components/tab-strip";
+import {
+  ACTION_OPTIONS,
+  actionLabel,
+  changedFields,
+  ENTITY_LABELS,
+  entityLabel,
+  listAuditLog,
+  PAGE_SIZE,
+  parseAuditFilters,
+  recordLinks,
+} from "@/lib/audit-log";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { formatDateTime } from "@/lib/format/date";
 import { settingsView } from "@/lib/enquiries/settings";
 import { ENQUIRY_CHANNELS } from "@/lib/enquiries/types";
 import { listAllLostReasons } from "@/lib/settings/lost-reasons";
 import { listAllTags } from "@/lib/settings/tags";
 import { pickSettingsTab, settingsTabsFor } from "@/lib/settings/tabs";
 import { listUsers } from "@/lib/users/service";
+import { AuditLogTab } from "./audit-log-tab";
 import { EnquirySettings } from "./enquiries/enquiry-settings";
 import { LostReasonsTab } from "./lost-reasons-tab";
 import { TagsTab } from "./tags-tab";
@@ -22,7 +35,8 @@ export default async function SettingsPage(props: PageProps<"/settings">) {
   const user = await getCurrentUser();
   const tabs = user ? settingsTabsFor(user.role) : [];
   if (!user || !tabs.length) notFound();
-  const tab = pickSettingsTab(tabs, (await props.searchParams).tab);
+  const searchParams = await props.searchParams;
+  const tab = pickSettingsTab(tabs, searchParams.tab);
 
   return (
     // Full width like the other list pages: the Users table needs the room.
@@ -60,7 +74,56 @@ export default async function SettingsPage(props: PageProps<"/settings">) {
             />
           </div>
         )}
+        {tab === "audit-log" && <AuditLog searchParams={searchParams} />}
       </section>
     </div>
+  );
+}
+
+// §9.16: rows labelled here, on the server, so the browser gets text only.
+async function AuditLog({
+  searchParams,
+}: {
+  searchParams: Record<string, string | string[] | undefined>;
+}) {
+  const f = parseAuditFilters(searchParams);
+  const [{ rows, total }, users] = await Promise.all([
+    listAuditLog(f),
+    listUsers(),
+  ]);
+  const links = await recordLinks(rows);
+  const options = (labels: Record<string, string>) =>
+    Object.entries(labels).sort((a, b) => a[1].localeCompare(b[1]));
+  return (
+    <AuditLogTab
+      rows={rows.map((r) => ({
+        id: r.id,
+        when: formatDateTime(r.at),
+        who: r.who,
+        action: actionLabel(r.action),
+        recordType: r.entity ? entityLabel(r.entity) : "",
+        hasRecord: !!r.entityId,
+        link: links[r.id] ?? null,
+        ip: r.ip,
+        changes:
+          r.before == null && r.after == null
+            ? null
+            : changedFields(r.before, r.after),
+      }))}
+      total={total}
+      page={f.page}
+      limit={PAGE_SIZE}
+      filters={{
+        user: f.userId ?? "",
+        entity: f.entity ?? "",
+        action: f.action ?? "",
+        from: f.fromDate,
+        to: f.toDate,
+      }}
+      datesReversed={f.datesReversed}
+      users={users.map((u) => [u.id, u.fullName])}
+      entities={options(ENTITY_LABELS)}
+      actions={ACTION_OPTIONS}
+    />
   );
 }
