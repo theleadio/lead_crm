@@ -8,6 +8,7 @@ import {
   blocksSchema,
   inlineMarkup,
   newBlock,
+  renderBlock,
   renderBlocks,
   STARTER_BLOCKS,
   type Block,
@@ -186,4 +187,19 @@ test("the sent email carries the button's link in its text version", () => {
   assert.match(m.html, /Hi Aisyah,/);
   assert.match(m.text, /Register now \(https:\/\/ai.thelead.io\/register\)/);
   assert.match(m.text, /Unsubscribe: https:\/\/sales.lead.io/);
+});
+
+test("text blocks: italic and bullet lists", () => {
+  assert.equal(inlineMarkup("a *b* **c**"), "a <em>b</em> <strong>c</strong>");
+  const html = renderBlock({
+    id: "t",
+    type: "text",
+    text: "Intro\n\n- one\n- **two**",
+    align: "left",
+  });
+  assert.match(html, /<p [^>]*>Intro<\/p>/);
+  assert.match(
+    html,
+    /<ul [^>]*><li [^>]*>one<\/li><li [^>]*><strong>two<\/strong><\/li><\/ul>/,
+  );
 });

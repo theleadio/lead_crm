@@ -13,6 +13,7 @@ import {
   type Block,
   type BlockType,
 } from "@/lib/sales/email/blocks";
+import { LOGO_URL } from "@/lib/sales/email/templates";
 import { UploadButton, type PickerImage } from "../../social/media-picker";
 import { field } from "../../ui";
 
@@ -51,6 +52,20 @@ export function EmailEditor({
   const [width, setWidth] = useState<"desktop" | "phone">("desktop");
   const [images, setImages] = useState(library);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [subject, setSubject] = useState("");
+
+  // The subject is a field of the page's own form; mirror it in the preview.
+  useEffect(() => {
+    const el = document.querySelector<HTMLInputElement>(
+      'input[name="subject"]',
+    );
+    if (!el) return;
+    const sync = () => setSubject(el.value);
+    sync();
+    el.addEventListener("input", sync);
+    return () => el.removeEventListener("input", sync);
+  }, []);
 
   const body = mode === "blocks" ? renderBlocks(blocks) : html;
   // An unfinished block stops the form from submitting (and losing the
@@ -82,6 +97,25 @@ export function EmailEditor({
       [next[i], next[j]] = [next[j], next[i]];
       return next;
     });
+  const moveTo = (from: number, to: number) =>
+    setBlocks((bs) => {
+      if (from === to || to < 0 || to >= bs.length) return bs;
+      const next = [...bs];
+      const [m] = next.splice(from, 1);
+      next.splice(to, 0, m);
+      return next;
+    });
+  const addLogo = () =>
+    setBlocks((bs) => [
+      {
+        ...newBlock("image"),
+        url: LOGO_URL,
+        alt: "LEAD",
+        href: "https://thelead.io",
+        width: 56,
+      } as Block,
+      ...bs,
+    ]);
   const remove = (id: string) =>
     setBlocks((bs) => bs.filter((b) => b.id !== id));
   const add = (t: BlockType, at = blocks.length) =>
@@ -150,9 +184,9 @@ export function EmailEditor({
           )}
         </div>
         <p className="text-ink-muted mt-1 text-xs">
-          Use {"{{name}}"} for the person&apos;s name.
-          {mode === "blocks" &&
-            " In text, **two stars** make bold and [words](https://link) make a link."}{" "}
+          {mode === "blocks"
+            ? "Drag a block by its handle to reorder it. In a text block, use the buttons above the box."
+            : "Use {{name}} for the person's name."}{" "}
           An unsubscribe link is always added at the bottom.
         </p>
 
@@ -167,8 +201,32 @@ export function EmailEditor({
         ) : (
           <ol className="mt-3 space-y-3">
             {blocks.map((b, i) => (
-              <li key={b.id} className="border-line rounded-xl border p-3">
+              <li
+                key={b.id}
+                className={`border-line rounded-xl border p-3 ${dragFrom === i ? "opacity-50" : ""}`}
+                onDragOver={(e) => {
+                  if (dragFrom !== null) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragFrom !== null) moveTo(dragFrom, i);
+                  setDragFrom(null);
+                }}
+              >
                 <div className="flex items-center gap-1">
+                  <span
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      setDragFrom(i);
+                    }}
+                    onDragEnd={() => setDragFrom(null)}
+                    title="Drag to reorder"
+                    aria-hidden="true"
+                    className="text-ink-muted cursor-grab px-1 select-none"
+                  >
+                    ⠿
+                  </span>
                   <span className="text-ink-muted mr-auto text-xs font-medium tracking-wide uppercase">
                     {BLOCK_LABEL[b.type]}
                   </span>
@@ -215,6 +273,13 @@ export function EmailEditor({
         {mode === "blocks" && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-ink-muted text-xs">Add</span>
+            <button
+              type="button"
+              onClick={addLogo}
+              className="border-line hover:bg-surface-muted cursor-pointer rounded-lg border px-3 py-1.5 text-sm"
+            >
+              + LEAD logo
+            </button>
             {TYPES.map((t) => (
               <button
                 key={t}
@@ -252,11 +317,31 @@ export function EmailEditor({
         </div>
         <div className="bg-surface-muted border-line mt-2 rounded-xl border p-3">
           {/* No scripts, no same-origin: the preview can't touch the app. */}
+          <div
+            className="bg-surface mx-auto rounded-t-lg border-b px-4 py-3 text-sm"
+            style={{
+              maxWidth: width === "phone" ? 375 : 640,
+              borderColor: "var(--line)",
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#3d3d3d] text-xs font-bold text-[#fbe33b]">
+                L
+              </span>
+              <div className="min-w-0">
+                <div className="truncate font-semibold">LEAD</div>
+                <div className="text-ink-muted text-xs">to me</div>
+              </div>
+            </div>
+            <div className="mt-2 font-semibold">
+              {subject.trim() || "(no subject yet)"}
+            </div>
+          </div>
           <iframe
             title="Email preview"
             sandbox=""
             srcDoc={doc}
-            className="bg-surface mx-auto block h-[36rem] w-full rounded-lg border-0 shadow-sm"
+            className="bg-surface mx-auto block h-[36rem] w-full rounded-b-lg border-0 shadow-sm"
             style={{ maxWidth: width === "phone" ? 375 : 640 }}
           />
         </div>
@@ -346,17 +431,14 @@ function BlockFields({
       );
     case "text":
       return (
-        <div className="mt-2 space-y-2">
-          <textarea
-            aria-label="Text"
-            value={b.text}
-            maxLength={10000}
-            rows={Math.min(12, Math.max(3, b.text.split("\n").length + 1))}
-            onChange={(e) => update({ text: e.target.value })}
-            className={input}
-          />
-          <Align value={b.align} onChange={(align) => update({ align })} />
-        </div>
+        <TextField
+          value={b.text}
+          onChange={(text) => update({ text })}
+          input={input}
+          align={
+            <Align value={b.align} onChange={(align) => update({ align })} />
+          }
+        />
       );
     case "image":
       return (
@@ -429,6 +511,22 @@ function BlockFields({
             onChange={(e) => update({ alt: e.target.value })}
             className={input}
           />
+          <select
+            aria-label="Image width"
+            value={b.width ?? 0}
+            onChange={(e) =>
+              update({
+                width: Number(e.target.value) || undefined,
+              } as Partial<Block>)
+            }
+            className={`${field} !py-1.5`}
+          >
+            <option value={0}>Full width</option>
+            <option value={56}>Logo size (56 px)</option>
+            <option value={150}>Small (150 px)</option>
+            <option value={300}>Medium (300 px)</option>
+            <option value={480}>Large (480 px)</option>
+          </select>
           <input
             aria-label="Link when the image is clicked"
             placeholder="Link when clicked (optional, https://…)"
@@ -493,4 +591,155 @@ function BlockFields({
         </p>
       );
   }
+}
+
+// A text box with a small toolbar. It writes the same marks the renderer
+// understands (**bold**, *italic*, [link](url), "- " lists), so nobody has to
+// type them by hand.
+const FIELDS = [{ label: "Person's name", value: "{{name}}" }];
+
+function TextField({
+  value,
+  onChange,
+  input,
+  align,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  input: string;
+  align: React.ReactNode;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  const edit = (
+    fn: (
+      before: string,
+      sel: string,
+      after: string,
+    ) => [string, number, number],
+  ) => {
+    const el = ref.current;
+    if (!el) return;
+    const a = el.selectionStart;
+    const z = el.selectionEnd;
+    const [next, s0, s1] = fn(
+      value.slice(0, a),
+      value.slice(a, z),
+      value.slice(z),
+    );
+    onChange(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(s0, s1);
+    });
+  };
+  const wrap = (mark: string, fallback: string) =>
+    edit((b, s, a) => {
+      const t = s || fallback;
+      return [
+        `${b}${mark}${t}${mark}${a}`,
+        b.length + mark.length,
+        b.length + mark.length + t.length,
+      ];
+    });
+  const link = () => {
+    const url = window.prompt(
+      "Link address (starts with https://)",
+      "https://",
+    );
+    if (!url) return;
+    edit((b, s, a) => {
+      const t = s || "link text";
+      const out = `${b}[${t}](${url})${a}`;
+      return [out, b.length + 1, b.length + 1 + t.length];
+    });
+  };
+  const list = () =>
+    edit((b, s, a) => {
+      const start = b.lastIndexOf("\n") + 1;
+      const head = b.slice(0, start);
+      const block = (b.slice(start) + s)
+        .split("\n")
+        .map((l) => (l.startsWith("- ") ? l : `- ${l}`))
+        .join("\n");
+      return [head + block + a, head.length, head.length + block.length];
+    });
+  const insert = (text: string) =>
+    edit((b, _s, a) => [
+      b + text + a,
+      b.length + text.length,
+      b.length + text.length,
+    ]);
+
+  const btn =
+    "border-line hover:bg-surface-muted h-7 min-w-7 cursor-pointer rounded-md border px-2 text-xs";
+  return (
+    <div className="mt-2 space-y-2">
+      <div
+        className="flex flex-wrap items-center gap-1"
+        role="toolbar"
+        aria-label="Text formatting"
+      >
+        <button
+          type="button"
+          className={`${btn} font-bold`}
+          title="Bold"
+          aria-label="Bold"
+          onClick={() => wrap("**", "bold text")}
+        >
+          B
+        </button>
+        <button
+          type="button"
+          className={`${btn} italic`}
+          title="Italic"
+          aria-label="Italic"
+          onClick={() => wrap("*", "italic text")}
+        >
+          I
+        </button>
+        <button
+          type="button"
+          className={btn}
+          title="Add a link"
+          aria-label="Link"
+          onClick={link}
+        >
+          Link
+        </button>
+        <button
+          type="button"
+          className={btn}
+          title="Bullet list"
+          aria-label="Bullet list"
+          onClick={list}
+        >
+          • List
+        </button>
+        <select
+          aria-label="Insert a personal field"
+          value=""
+          onChange={(e) => e.target.value && insert(e.target.value)}
+          className="border-line bg-surface h-7 rounded-md border px-1.5 text-xs"
+        >
+          <option value="">Insert field…</option>
+          {FIELDS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <textarea
+        ref={ref}
+        aria-label="Text"
+        value={value}
+        maxLength={10000}
+        rows={Math.min(12, Math.max(3, value.split("\n").length + 1))}
+        onChange={(e) => onChange(e.target.value)}
+        className={input}
+      />
+      {align}
+    </div>
+  );
 }

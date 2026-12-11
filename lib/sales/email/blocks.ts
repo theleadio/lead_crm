@@ -130,12 +130,15 @@ export const escapeHtml = (s: string) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-// Text blocks take two marks: **bold** and [words](https://link). Everything
+// Text blocks take three marks: **bold**, *italic* and [words](https://link).
+// A paragraph whose every line starts with "- " is a bullet list. Everything
 // else is plain text. The text is escaped first, so a mark can't smuggle in
 // HTML; a link that isn't https or mailto stays as plain text.
 export function inlineMarkup(raw: string): string {
   let s = escapeHtml(raw);
   s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  // *italic*: a single star on each side, never touching a second star.
+  s = s.replace(/(^|[^*])\*([^*\s][^*\n]*?)\*(?!\*)/g, "$1<em>$2</em>");
   s = s.replace(
     /\[([^\]\n]+)\]\(((?:https:\/\/|mailto:)[^\s()"<>]+)\)/g,
     '<a href="$2" style="color:#2c5674">$1</a>',
@@ -158,10 +161,19 @@ export function renderBlock(b: Block): string {
         .split(/\n{2,}/)
         .map((p) => p.trim())
         .filter(Boolean)
-        .map(
-          (p) =>
-            `<p style="${alignStyle(b.align)}margin:0 0 16px">${inlineMarkup(p)}</p>`,
-        )
+        .map((p) => {
+          const lines = p.split("\n").map((l) => l.trim());
+          if (lines.every((l) => /^- +\S/.test(l))) {
+            const items = lines
+              .map(
+                (l) =>
+                  `<li style="margin:0 0 4px">${inlineMarkup(l.replace(/^- +/, ""))}</li>`,
+              )
+              .join("");
+            return `<ul style="${alignStyle(b.align)}margin:0 0 16px;padding:0 0 0 20px">${items}</ul>`;
+          }
+          return `<p style="${alignStyle(b.align)}margin:0 0 16px">${inlineMarkup(p)}</p>`;
+        })
         .join("");
     case "image": {
       if (!b.url) return "";
