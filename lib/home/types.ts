@@ -52,7 +52,11 @@ export type HomeClass = {
   status: string;
   capacity: number;
   // Seats taken per §12.1.
+  // Seats sold (confirmed and beyond); HRDC-submitted and other unpaid seat-
+  // holders are shown apart and do not count as sold (11 Dec 2026).
   sold: number;
+  hrdc: number;
+  pending: number;
   // WhatsApp opt-ins from the Meta campaigns linked to this class (migration
   // 023): distinct live people, all time. null when this viewer may not see
   // lead counts (canSeeLeadCounts).

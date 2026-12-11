@@ -2,11 +2,8 @@ import Link from "next/link";
 import { kualaLumpurDay } from "@/lib/validation/report";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import {
-  classStatusBadge,
-  classTitle,
-  seatBarColor,
-} from "@/lib/classes/types";
+import { SeatBar } from "@/components/seat-bar";
+import { classStatusBadge, classTitle } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import type { HomeClass } from "@/lib/home/types";
 
@@ -90,7 +87,7 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
   const title = classTitle(c.code, c.courseName);
   const share = c.capacity > 0 ? c.sold / c.capacity : 0;
   const pct = Math.min(100, Math.round(share * 100));
-  const left = Math.max(0, c.capacity - c.sold);
+  const left = Math.max(0, c.capacity - c.sold - c.hrdc - c.pending);
   // Draft and full classes take no bookings to push.
   const needsPush =
     ["open", "few_seats"].includes(c.status) &&
@@ -136,12 +133,24 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
             {pct}%
           </span>
         </span>
-        <span className="bg-surface-sunken h-2 overflow-hidden rounded-full">
-          <span
-            className={`block h-full rounded-full ${seatBarColor(c.status)}`}
-            style={{ width: `${pct}%` }}
-          />
-        </span>
+        <SeatBar
+          capacity={c.capacity}
+          sold={c.sold}
+          hrdc={c.hrdc}
+          pending={c.pending}
+          status={c.status}
+          className="h-2"
+        />
+        {(c.hrdc > 0 || c.pending > 0) && (
+          <span className="text-ink-muted text-xs">
+            {[
+              c.hrdc > 0 ? `${c.hrdc} HRDC reserved` : null,
+              c.pending > 0 ? `${c.pending} pending payment` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
       </span>
 
       {c.optins && (

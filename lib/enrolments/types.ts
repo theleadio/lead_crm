@@ -24,6 +24,8 @@ export type EnrolmentDetail = {
   version: number;
   status: EnrolmentStatus;
   payerType: string;
+  // Unpaid but HRDC submitted: shown as "HRDC reserved" on the seat bar.
+  hrdcSubmitted: boolean;
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;

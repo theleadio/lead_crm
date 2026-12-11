@@ -45,6 +45,11 @@ export type ClassListItem = {
   // §12.1, split: confirmed-and-beyond, then live reservations.
   confirmedCount: number;
   reservedCount: number;
+  // The seat bar (11 Dec 2026): sold, then HRDC-submitted unpaid, then other
+  // unpaid. All three hold a seat; only `soldCount` is sold.
+  soldCount: number;
+  hrdcCount: number;
+  pendingCount: number;
   seatsAvailable: number;
   status: string;
   isPublic: boolean;

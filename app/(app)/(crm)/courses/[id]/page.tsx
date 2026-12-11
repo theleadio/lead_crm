@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LinkRow } from "@/components/link-row";
+import { SeatBar } from "@/components/seat-bar";
 import { BackLink, DetailHeader } from "@/components/detail-kit";
 import { EmptyRow, TableCard } from "@/components/list-kit";
 import { Badge } from "@/components/ui/badge";
@@ -14,11 +15,7 @@ import {
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canWriteCourse, permissionFor } from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
-import {
-  classStatusBadge,
-  seatBarColor,
-  type ClassListItem,
-} from "@/lib/classes/types";
+import { classStatusBadge, type ClassListItem } from "@/lib/classes/types";
 import { getCourse } from "@/lib/courses/service";
 import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
@@ -181,11 +178,6 @@ function ClassTable({
               <EmptyRow columns={5}>{empty}</EmptyRow>
             ) : (
               rows.map((c) => {
-                const sold = c.confirmedCount + c.reservedCount;
-                const pct = Math.min(
-                  100,
-                  Math.round((sold / c.capacity) * 100),
-                );
                 const badge = classStatusBadge(c.status);
                 return (
                   <LinkRow key={c.id} href={`/classes/${c.id}`}>
@@ -205,14 +197,15 @@ function ClassTable({
                     </TableCell>
                     <TableCell>
                       <span className="flex items-center gap-2.5">
-                        <span className="bg-surface-sunken h-1.5 flex-1 overflow-hidden rounded-full">
-                          <span
-                            className={`block h-full rounded-full ${seatBarColor(c.status)}`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </span>
+                        <SeatBar
+                          capacity={c.capacity}
+                          sold={c.soldCount}
+                          hrdc={c.hrdcCount}
+                          pending={c.pendingCount}
+                          status={c.status}
+                        />
                         <span className="w-12 text-xs font-semibold tabular-nums">
-                          {sold}/{c.capacity}
+                          {c.soldCount}/{c.capacity}
                         </span>
                       </span>
                     </TableCell>

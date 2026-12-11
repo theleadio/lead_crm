@@ -54,6 +54,34 @@ export function seatCountSql(sql: postgres.Sql, reserved: boolean) {
       ${reserved ? sql`AND e.status = 'reserved'` : sql`AND e.status <> 'reserved'`})`;
 }
 
+// The seat bar's three parts (Dr Lau and Daphne, 11 Dec 2026), over an
+// `enrolment` counted for a `class` aliased as `c`. Together they are every
+// seat taken, so they add up to seatCountSql(false) + seatCountSql(true):
+//   sold    — confirmed, onboarded, attended, completed
+//   hrdc    — still unpaid (pending or reserved) with "HRDC submitted" ticked;
+//             holds a seat and is shown apart from sold
+//   pending — the rest of the unpaid seat-holders; also hold a seat, never sold
+export const SOLD_STATUSES = [
+  "confirmed",
+  "onboarded",
+  "attended",
+  "completed",
+];
+
+export function seatPartSql(
+  sql: postgres.Sql,
+  part: "sold" | "hrdc" | "pending",
+) {
+  const cond =
+    part === "sold"
+      ? sql`e.status IN ${sql(SOLD_STATUSES)}`
+      : part === "hrdc"
+        ? sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND e.hrdc_submitted`
+        : sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND NOT e.hrdc_submitted`;
+  return sql`(SELECT count(*)::int FROM enrolment e
+    WHERE e.class_id = c.id AND ${seatTakenSql(sql)} AND ${cond})`;
+}
+
 // Spec §4 + §9.8: a Kuala Lumpur day, not the server's. Compared against
 // `end_date`, not `start_date`, so a class that has started but not finished is
 // still upcoming for Operations. Shared by the §9.8 Classes list and the §9.11
