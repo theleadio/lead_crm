@@ -4,7 +4,7 @@ import { fbcFrom, queueCapi } from "./capi.ts";
 import { isValidEmail } from "../../format/email.ts";
 import { checkAnswers, withAnswers } from "./answers.ts";
 import { crmRegister, type CrmRegisterInput } from "./crm-api.ts";
-import { PUBLIC_HOST } from "./host.ts";
+import { PUBLIC_HOST, websitePath } from "./host.ts";
 import { orderClassCodes, orderFormSettingsSchema, siteSettingsSchema } from "./model.ts";
 import { landingAndAttribution, whatsappFallback } from "./public-request.ts";
 import { components } from "./publish.ts";
@@ -101,7 +101,7 @@ export async function submitOrder(
     consentMarketing: raw.consentMarketing,
     captchaToken: raw.captchaToken,
     couponCode: o.coupon && raw.couponCode?.trim() ? raw.couponCode.trim() : undefined,
-    returnUrl: `${ctx.returnOrigin ?? `https://${ctx.host ?? PUBLIC_HOST}`}${thanks.path}`,
+    returnUrl: `${ctx.returnOrigin ?? `https://${ctx.host ?? PUBLIC_HOST}`}${ctx.returnOrigin ? websitePath(thanks.path) : thanks.path}`,
     embedded: true,
     ...(companion?.ok ? { companion: companion.person } : {}),
     attribution,

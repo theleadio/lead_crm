@@ -6,7 +6,7 @@ import { fullPageCode, SANDBOX_CSP } from "./embed.ts";
 import { AUTO_HEIGHT } from "./render/auto-height.ts";
 import { FONTS_URL } from "./fonts.ts";
 import { holdingHtml } from "./holding.ts";
-import { isPublicHost, isRenderHost, isWebsitePagePath, PUBLIC_HOST, WEBSITE_HOSTS } from "./host.ts";
+import { isPublicHost, isRenderHost, isWebsitePagePath, websitePath, PUBLIC_HOST, WEBSITE_HOSTS } from "./host.ts";
 import {
   normalizePath,
   siteSettingsSchema,
@@ -163,7 +163,7 @@ function headTags(
     // Pages under /certifications/ and /programmes-events/ are also served by the website, whose
     // URL is the canonical one.
     page.path && isWebsitePagePath(page.path) &&
-      `<link rel="canonical" href="${esc(`https://${WEBSITE_HOSTS[0]}${page.path}`)}">`,
+      `<link rel="canonical" href="${esc(`https://${WEBSITE_HOSTS[0]}${websitePath(page.path)}`)}">`,
     favicon && `<link rel="icon" href="${esc(favicon)}">`,
     ...alternates.map(
       (a) =>

@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { submitForm } from "@/lib/sales/sites/forms";
 import { readSigned } from "@/lib/website/auth";
 import { WEBSITE_HOST } from "@/lib/website/client";
-import { parseJson, parseVisitor, str } from "@/lib/website/client";
+import { websitePath } from "@/lib/sales/sites/host";
+import { missingIp, parseJson, parseVisitor, str } from "@/lib/website/client";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest) {
   )
     return Response.json({ error: "bad_request" }, { status: 400 });
   const v = parseVisitor(b.client);
+  const noIp = missingIp(v);
+  if (noIp) return noIp;
   const r = await submitForm(
     {
       pageId: b.pageId,
@@ -46,7 +49,12 @@ export async function POST(req: NextRequest) {
   );
   switch (r.kind) {
     case "ok":
-      return Response.json({ after: r.after });
+      return Response.json({
+        after:
+          r.after.kind === "step"
+            ? { ...r.after, path: websitePath(r.after.path) }
+            : r.after,
+      });
     case "invalid":
       return Response.json({ error: "invalid", fields: r.fields }, { status: 400 });
     case "captcha":

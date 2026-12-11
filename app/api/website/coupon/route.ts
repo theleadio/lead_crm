@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { ipLimited, rateLimitSecret } from "@/lib/public/guard";
 import { findPromotion } from "@/lib/payments/promo";
-import { parseJson, parseVisitor, str } from "@/lib/website/client";
+import { missingIp, parseJson, parseVisitor, str } from "@/lib/website/client";
 import { readSigned } from "@/lib/website/auth";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,10 @@ export async function POST(req: NextRequest) {
   if (!code) return Response.json({ error: "invalid" }, { status: 400 });
   if (!rateLimitSecret(process.env))
     return Response.json({ error: "unavailable" }, { status: 503 });
-  if (await ipLimited(process.env, parseVisitor(b.client).ip))
+  const v = parseVisitor(b.client);
+  const noIp = missingIp(v);
+  if (noIp) return noIp;
+  if (await ipLimited(process.env, v.ip))
     return Response.json({ error: "limited" }, { status: 429 });
   const p = await findPromotion(process.env, code);
   if (p === "error")

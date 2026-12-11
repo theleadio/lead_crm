@@ -7,8 +7,9 @@ import {
   signWebsiteRequest,
   verifyWebsiteRequest,
 } from "../lib/website/signature.ts";
+import { websitePath } from "../lib/sales/sites/host.ts";
 import { readSigned } from "../lib/website/auth.ts";
-import { parseVisitor, returnOriginFor } from "../lib/website/client.ts";
+import { missingIp, parseVisitor, returnOriginFor } from "../lib/website/client.ts";
 
 const secret = "website_secret_0123456789";
 const now = 1_800_000_000;
@@ -94,4 +95,19 @@ test("the Stripe return origin is the website unless the caller names an allowed
   assert.equal(returnOriginFor("https://evil.example", env), "https://thelead.io");
   assert.equal(returnOriginFor(undefined, env), "https://thelead.io");
   assert.equal(returnOriginFor(undefined, {}), "https://thelead.io");
+});
+
+test("a call without a visitor IP is refused with 400, so one bad forwarder cannot share a rate-limit bucket", async () => {
+  assert.equal(missingIp(parseVisitor({ ip: "1.2.3.4" })), null);
+  const r = missingIp(parseVisitor({ userAgent: "x" }));
+  assert.equal(r?.status, 400);
+  assert.deepEqual(await r?.json(), { error: "client_ip_required" });
+  assert.equal(missingIp(parseVisitor({ ip: "" }))?.status, 400);
+});
+
+test("websitePath adds the trailing slash only on the website's two prefixes", () => {
+  assert.equal(websitePath("/certifications/x"), "/certifications/x/");
+  assert.equal(websitePath("/programmes-events/x/"), "/programmes-events/x/");
+  assert.equal(websitePath("/other/x"), "/other/x");
+  assert.equal(websitePath("https://e.com/certifications/x"), "https://e.com/certifications/x");
 });

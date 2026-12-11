@@ -50,4 +50,10 @@ export function parseJson(text: string): Record<string, unknown> {
   }
 }
 
+// Rate limits are per visitor IP. A call with no IP would put every visitor in
+// one shared bucket, so the routes that rate-limit refuse it with 400 and a
+// fault on the website's side shows at once.
+export const missingIp = (v: VisitorInfo): Response | null =>
+  v.ip ? null : Response.json({ error: "client_ip_required" }, { status: 400 });
+
 export { str };

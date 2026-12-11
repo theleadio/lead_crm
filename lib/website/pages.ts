@@ -1,5 +1,5 @@
 import { db } from "../sales/sql.ts";
-import { isWebsitePagePath, PUBLIC_HOST } from "../sales/sites/host.ts";
+import { isWebsitePagePath, PUBLIC_HOST, websitePath } from "../sales/sites/host.ts";
 import { normalizePath } from "../sales/sites/model.ts";
 import { pageResponse, resolve } from "../sales/sites/serve.ts";
 
@@ -45,7 +45,7 @@ export async function resolveWebsitePage(
   const path = normalizePath(rawPath);
   if (!isWebsitePagePath(path)) return { kind: "not_found" };
   const r = await resolve(PUBLIC_HOST, path);
-  if (r.kind === "redirect") return { kind: "redirect", to: r.to };
+  if (r.kind === "redirect") return { kind: "redirect", to: websitePath(r.to) };
   if (r.kind !== "page") return { kind: "not_found" };
 
   const sql = db();
@@ -61,7 +61,7 @@ export async function resolveWebsitePage(
   const out: WebsitePage = {
     kind: "page",
     pageId: r.pageId,
-    path: r.path ?? path,
+    path: websitePath(r.path ?? path),
     pageKind: meta?.kind ?? "page",
     funnel: { id: r.site.id, name: meta?.name ?? "", language: r.site.language },
     settings: r.site.settings,
@@ -74,7 +74,7 @@ export async function resolveWebsitePage(
       position: s.position as number,
       kind: s.kind as WebsiteStep["kind"],
       name: s.name as string,
-      path: s.path as string,
+      path: websitePath(s.path as string),
     })),
   };
   if (opts.render) {

@@ -46,7 +46,10 @@ answered; any other path is 404.
   the headers that must go with it (`content-security-policy`, `x-robots-tag`). Serving
   that is the shortest route to a page that behaves exactly as it does now: Astro adds no
   page logic.
-- `200` `{ redirect: "/new-path" }` for a retired path. `404` when nothing is live.
+- Paths come back with a trailing slash (`/certifications/<slug>/`), the same as the
+  canonical link, the funnel steps, and the thank-you URL Stripe returns to, to match
+  thelead.io's `trailingSlash: 'always'`. Request paths may have it or not.
+- `200` `{ redirect: "/new-path/" }` for a retired path. `404` when nothing is live.
 - Not cached by the CRM. Cache it for about 60 seconds on your side, and keep serving the
   last copy if the CRM does not answer.
 
@@ -75,6 +78,9 @@ The CRM cannot see the visitor, so pass it on:
 (rate limits and Meta CAPI use it), `firstTouch` / `lastTouch` are the values of the
 `lead_first_touch` / `lead_last_touch` cookies, `fbp` the `_fbp` cookie, `origin` the
 page's origin. Without `firstTouch` / `lastTouch`, UTM attribution is lost.
+`ip` is required on `form`, `coupon` and `checkout`: without it they answer
+`400 { error: "client_ip_required" }`, so a missing header on your side shows at once
+instead of putting every visitor in one rate-limit bucket (429 for all).
 
 ## What the browser calls on thelead.io
 
@@ -87,18 +93,24 @@ these paths on the page's own origin, so Astro needs routes with the same paths:
 | `POST /api/site/coupon` | `POST /api/website/coupon` |
 | `POST /api/site/form` | `POST /api/website/form` |
 | `POST /api/site/checkout` | `POST /api/website/checkout` |
-| `POST /api/site/view` | **not in this PR** |
-| `GET /api/site/embed/...` | **not in this PR** |
+| `GET /api/site/embed/<pageId>/<elementId>` | `GET /api/website/embed/<pageId>/<elementId>` (signed; pass on body, `content-type`, `content-security-policy`) |
+| `POST /api/site/view` | **not in this PR** (answer 204) |
 
-Serve `/site/runtime.js` and `/site/runtime.css` from Astro (copy from `public/site/`;
-rebuild with `npm run sales:build-runtime` when the runtime changes). Check the browser's
+`/site/runtime.js` and `/site/runtime.css` are static files in this repo (`public/site/`).
+Proxy them rather than copying: `/site/*` on thelead.io to `https://crm.thelead.io/site/*`,
+so they never drift (rebuilt with `npm run sales:build-runtime`). I have not checked that
+crm.thelead.io serves them today (no network access to it from here): please test it on
+the deploy preview. Check the browser's
 `Origin` yourself on the form, checkout and coupon routes: the CRM no longer sees it.
 
 ## Not in this PR
 
-- **Page views** (`/api/site/view`) and **HTML embeds** (`/api/site/embed/...`): the
-  CRM's own endpoints still work, but the thelead.io versions need a signed route each.
-  Shawn is checking which pages use an embed. Answer 204 for views until then.
+- **Page views** (`/api/site/view`): the CRM's own endpoint still works, but the
+  thelead.io version needs a signed route. Answer 204 for views until then.
+- **HTML embeds** are covered by `GET /api/website/embed/...` above. To see which
+  published pages have one, run in the database (read-only):
+  `SELECT DISTINCT r.path, e->>'id' AS element FROM sales.site_page p JOIN sales.page_version v ON v.id=p.active_version_id JOIN sales.site_route r ON r.page_id=p.id, jsonb_path_query(v.project, '$.**.els[*] ? (@.type=="embed" && @.props.mode=="html")') e WHERE v.status='published' AND r.path ~ '^/(certifications|programmes-events)/';`
+  (Not run against production by me.)
 - **Fallback if Astro cannot render on request:** keep the Netlify proxy from thelead.io
   to the CRM (it works today for `/certifications/`, PR 168) and add `/programmes-events/`.
   Then none of the above is needed: the CRM serves the pages and its own `/api/site/*`.

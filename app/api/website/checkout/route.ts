@@ -4,6 +4,7 @@ import { readSigned } from "@/lib/website/auth";
 import { WEBSITE_HOST } from "@/lib/website/client";
 import {
   parseJson,
+  missingIp,
   parseVisitor,
   returnOriginFor,
   str,
@@ -26,6 +27,8 @@ export async function POST(req: NextRequest) {
   )
     return Response.json({ error: "bad_request" }, { status: 400 });
   const v = parseVisitor(b.client);
+  const noIp = missingIp(v);
+  if (noIp) return noIp;
   const r = await submitOrder(
     {
       pageId: b.pageId,

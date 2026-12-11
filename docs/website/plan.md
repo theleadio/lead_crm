@@ -12,7 +12,8 @@ forwards the forms, coupon and checkout to the CRM the same way. Certification c
 live at `/certifications/<slug>`; Mastery, workshops and free AI events at
 `/programmes-events/<slug>`. Stripe sends the buyer back to the thelead.io thank-you
 page; Stripe's webhook stays on crm.thelead.io. ai.thelead.io is shut down with
-SalesProcess, so there are no redirects; old links are updated instead.
+SalesProcess. Whether to keep 301 redirects from old ai.thelead.io paths for about a
+year is open (Shawn to decide).
 
 ## The five flows
 
@@ -61,4 +62,4 @@ SalesProcess, so there are no redirects; old links are updated instead.
 
 - Pages depend on the CRM at request time (softened by the stale copy).
 - Netlify cost per cache miss is not measured.
-- Page-view counting and HTML embeds are not covered yet (see `astro-api.md`).
+- Page-view counting is not covered yet (see `astro-api.md`); HTML embeds have a signed route.

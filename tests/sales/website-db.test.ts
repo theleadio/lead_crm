@@ -11,9 +11,10 @@ import { publishPage } from "../../lib/sales/sites/publish.ts";
 import { pathOn } from "../../lib/sales/sites/stats.ts";
 import type { CrmLeadInput, CrmRegisterInput } from "../../lib/sales/sites/crm-api.ts";
 import { closeDb } from "../../lib/sales/sql.ts";
+import { websiteEmbed } from "../../lib/website/embed.ts";
 import { resolveWebsitePage } from "../../lib/website/pages.ts";
 import { it, newUser } from "./seed.ts";
-import { formPage, orderPage, setDraftTree } from "./sites-fixtures.ts";
+import { el, formPage, orderPage, pageOf, setDraftTree } from "./sites-fixtures.ts";
 
 after(closeDb);
 
@@ -49,9 +50,12 @@ for (const prefix of ["/certifications", "/programmes-events"]) {
     assert.equal(live.pageId, steps[0].id);
     assert.equal(live.funnel.language, "en");
     assert.ok(live.path.startsWith(prefix + "/"));
+    // thelead.io uses a trailing slash everywhere: paths and canonical end with "/".
+    assert.ok(live.path.endsWith("/") && live.steps.every((x) => x.path.endsWith("/")));
     assert.ok(live.steps.some((x) => x.pageId === steps[0].id && x.path === live.path));
+    assert.equal((await resolveWebsitePage(live.path)).kind, "page"); // the slashed path resolves
     assert.match(live.document?.html ?? "", /<title>Hello<\/title>/);
-    assert.match(live.document?.html ?? "", new RegExp(`rel="canonical" href="https://thelead\\.io${prefix}/`));
+    assert.match(live.document?.html ?? "", new RegExp(`rel="canonical" href="https://thelead\\.io${prefix}/[^"]+/"`));
     assert.match(live.document?.headers["content-security-policy"] ?? "", /default-src 'self'/);
   });
 }
@@ -91,8 +95,22 @@ it("an order from thelead.io returns to the thank-you step on thelead.io", async
   assert.equal((await publishPage(m, thanks.id, thanks.version)).kind, "ok");
   const calls: CrmRegisterInput[] = [];
   const crm = async (i: CrmRegisterInput) => { calls.push(i); return { kind: "checkout" as const, url: "https://stripe.test/pay" }; };
-  const r = await submitOrder(raw(pay.id, ORDER_ID), { clientIp: null, crm, host: "thelead.io" });
+  const r = await submitOrder(raw(pay.id, ORDER_ID), { clientIp: null, crm, host: "thelead.io", returnOrigin: "https://thelead.io" });
   assert.deepEqual(r, { kind: "redirect", url: "https://stripe.test/pay" });
-  assert.equal(calls[0].returnUrl, `https://thelead.io${thanks.path}`);
+  assert.equal(calls[0].returnUrl, `https://thelead.io${thanks.path}/`);
   assert.match(calls[0].attribution?.landingUrl ?? "", /^https:\/\/thelead\.io\/certifications\//);
+});
+
+it("an HTML embed on a published page is served for the website, never cached by the CRM", async () => {
+  const { m, steps } = await seed("/certifications");
+  const eid = "emb-1";
+  await setDraftTree(steps[0].id, pageOf(el("embed", { mode: "html", url: "", html: "<p>hi</p>", height: 200, title: "t" }, eid)));
+  assert.equal((await publishPage(m, steps[0].id, steps[0].version)).kind, "ok");
+  const r = await websiteEmbed(steps[0].id, eid);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /<p>hi<\/p>/);
+  assert.match(r.headers.get("content-security-policy") ?? "", /sandbox/);
+  assert.equal(r.headers.get("netlify-cdn-cache-control"), null);
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.equal((await websiteEmbed(steps[0].id, "nope")).status, 404);
 });

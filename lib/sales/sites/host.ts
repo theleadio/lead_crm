@@ -11,6 +11,12 @@ export const WEBSITE_CERT_PREFIX = "/certifications/";
 export const WEBSITE_PAGE_PREFIXES = [WEBSITE_CERT_PREFIX, "/programmes-events/"];
 export const isWebsitePagePath = (path: string): boolean =>
   WEBSITE_PAGE_PREFIXES.some((p) => path.startsWith(p));
+// thelead.io uses a trailing slash on every page (Astro trailingSlash "always"),
+// so every path the website sees from here (page paths, step paths, canonical,
+// the thank-you return URL, redirects) ends with "/". The CRM stores and
+// matches paths without it; normalizePath accepts both on the way in.
+export const websitePath = (path: string): string =>
+  isWebsitePagePath(path) && !path.endsWith("/") ? `${path}/` : path;
 export const isWebsiteHost = (host: string): boolean =>
   WEBSITE_HOSTS.includes(host.toLowerCase().replace(/:\d+$/, ""));
 
