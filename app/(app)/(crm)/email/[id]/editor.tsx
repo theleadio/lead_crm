@@ -34,11 +34,15 @@ const TYPES: BlockType[] = [
 ];
 const SAMPLE_NAME = "Aisyah";
 
-function previewDoc(body: string): string {
-  const html = wrapEmail(body.replace(/\{\{\s*name\s*\}\}/g, SAMPLE_NAME), {
-    ...FOOTER.en,
-    url: "#",
-  });
+function previewDoc(body: string, preheader: string): string {
+  const html = wrapEmail(
+    body.replace(/\{\{\s*name\s*\}\}/g, SAMPLE_NAME),
+    {
+      ...FOOTER.en,
+      url: "#",
+    },
+    preheader.replace(/\{\{\s*name\s*\}\}/g, SAMPLE_NAME),
+  );
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px;background:#ffffff">${html}</body></html>`;
 }
 
@@ -46,10 +50,12 @@ export function EmailEditor({
   initialBlocks,
   initialHtml,
   library,
+  preheaderInit,
 }: {
   initialBlocks: Block[] | null;
   initialHtml: string;
   library: PickerImage[];
+  preheaderInit: string;
 }) {
   const [mode, setMode] = useState<"blocks" | "html">(
     initialBlocks ? "blocks" : initialHtml.trim() ? "html" : "blocks",
@@ -64,6 +70,7 @@ export function EmailEditor({
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [subject, setSubject] = useState("");
+  const [preheader, setPreheader] = useState(preheaderInit);
 
   // The subject is a field of the page's own form; mirror it in the preview.
   useEffect(() => {
@@ -74,7 +81,15 @@ export function EmailEditor({
     const sync = () => setSubject(el.value);
     sync();
     el.addEventListener("input", sync);
-    return () => el.removeEventListener("input", sync);
+    const pre = document.querySelector<HTMLInputElement>(
+      'input[name="preheader"]',
+    );
+    const syncPre = () => setPreheader(pre?.value ?? "");
+    pre?.addEventListener("input", syncPre);
+    return () => {
+      el.removeEventListener("input", sync);
+      pre?.removeEventListener("input", syncPre);
+    };
   }, []);
 
   const body = mode === "blocks" ? renderBlocks(blocks) : html;
@@ -93,7 +108,7 @@ export function EmailEditor({
   useEffect(() => {
     guard.current?.setCustomValidity(problem);
   }, [problem]);
-  const doc = useMemo(() => previewDoc(body), [body]);
+  const doc = useMemo(() => previewDoc(body, preheader), [body, preheader]);
 
   const update = (id: string, patch: Partial<Block>) =>
     setBlocks((bs) =>
@@ -346,6 +361,11 @@ export function EmailEditor({
             <div className="mt-2 font-semibold">
               {subject.trim() || "(no subject yet)"}
             </div>
+            {preheader.trim() && (
+              <div className="text-ink-muted truncate text-xs">
+                {preheader.replace(/\{\{\s*name\s*\}\}/g, SAMPLE_NAME)}
+              </div>
+            )}
           </div>
           <iframe
             title="Email preview"

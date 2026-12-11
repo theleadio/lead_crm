@@ -116,6 +116,16 @@ async function Draft({
             />
           </label>
           <label className="block text-sm">
+            <span className="font-medium">Preheader (optional)</span>
+            <input
+              name="preheader"
+              defaultValue={c.preheader}
+              maxLength={150}
+              placeholder="The grey line inboxes show after the subject"
+              className={`${field} mt-1 w-full`}
+            />
+          </label>
+          <label className="block text-sm">
             <span className="font-medium">Language</span>
             <select
               name="language"
@@ -152,6 +162,7 @@ async function Draft({
         <EmailEditor
           initialBlocks={c.blocks}
           initialHtml={c.bodyHtml}
+          preheaderInit={c.preheader}
           library={media.map((m) => ({ id: m.id, url: m.url, name: m.name }))}
         />
         <div className="flex flex-wrap gap-3">
@@ -166,6 +177,25 @@ async function Draft({
           >
             Save and email me a test
           </button>
+          {c.blocks && (
+            <span className="ml-auto flex items-center gap-2">
+              <input
+                name="templateName"
+                maxLength={80}
+                aria-label="Template name"
+                placeholder="Template name"
+                className={`${field} !py-2`}
+              />
+              <button
+                type="submit"
+                name="then"
+                value="template"
+                className={`${button} !bg-surface-muted !text-ink border-line border`}
+              >
+                Save as my template
+              </button>
+            </span>
+          )}
         </div>
       </form>
 

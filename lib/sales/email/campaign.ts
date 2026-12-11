@@ -116,11 +116,16 @@ export function renderCampaign(opts: {
   name: string | null;
   language: Language;
   unsubscribeUrl: string;
+  preheader?: string | null;
 }): Rendered {
   const name = escapeHtml(opts.name?.trim() || FALLBACK_NAME[opts.language]);
   const body = cleanBody(opts.bodyHtml).replace(/\{\{\s*name\s*\}\}/g, name);
   const f = FOOTER[opts.language];
-  const html = wrapEmail(body, { ...f, url: opts.unsubscribeUrl });
+  const html = wrapEmail(
+    body,
+    { ...f, url: opts.unsubscribeUrl },
+    (opts.preheader ?? "").replace(/\{\{\s*name\s*\}\}/g, name),
+  );
   const text =
     sanitizeHtml(
       body

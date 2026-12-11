@@ -6,6 +6,7 @@ import {
   canEditEmail,
   consentSummary,
   listCampaigns,
+  listUserTemplates,
 } from "@/lib/sales/email/marketing";
 import { EMAIL_TEMPLATES } from "@/lib/sales/email/templates";
 import { RowLink } from "../row-link";
@@ -50,7 +51,11 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
         ? "sent"
         : "all";
   const search = (one(q.q) ?? "").trim().slice(0, 200);
-  const [all, consent] = await Promise.all([listCampaigns(), consentSummary()]);
+  const [all, consent, myTemplates] = await Promise.all([
+    listCampaigns(),
+    consentSummary(),
+    listUserTemplates().catch(() => []),
+  ]);
   const campaigns = all.filter(
     (c) =>
       (show === "all" ||
@@ -87,6 +92,15 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
                   {t.label}
                 </option>
               ))}
+              {myTemplates.length > 0 && (
+                <optgroup label="My templates">
+                  {myTemplates.map((t) => (
+                    <option key={t.id} value={`my:${t.id}`}>
+                      {t.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
             <button type="submit" className={button}>
               <Plus className="size-[18px]" aria-hidden="true" />

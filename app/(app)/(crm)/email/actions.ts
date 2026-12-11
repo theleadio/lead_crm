@@ -9,8 +9,10 @@ import {
   createDraft,
   duplicateCampaign,
   EmailError,
+  deleteUserTemplate,
   mailConfigFromEnv,
   queueCampaign,
+  saveAsTemplate,
   saveCampaign,
   scheduleCampaign,
   sendTest,
@@ -55,6 +57,8 @@ const saveSchema = z.object({
   id: uuid,
   name: z.string(),
   subject: z.string(),
+  preheader: z.string().default(""),
+  templateName: z.string().default(""),
   language: z.enum(["", "en", "zh"]),
   bodyHtml: z.string().default(""),
   // "blocks": the editor's blocks, as JSON, make the email.
@@ -86,13 +90,17 @@ export async function saveCampaignAction(form: FormData) {
       id: p.data.id,
       name: p.data.name,
       subject: p.data.subject,
+      preheader: p.data.preheader,
       language: p.data.language === "" ? null : p.data.language,
       bodyHtml: p.data.bodyHtml,
       blocks,
       tagIds,
     });
     const then = form.get("then");
-    if (then === "test") {
+    if (then === "template") {
+      await saveAsTemplate(a, p.data.id, p.data.templateName);
+      result = "templatesaved";
+    } else if (then === "test") {
       const cfg = mailConfigFromEnv();
       if (!cfg) result = "notconfigured";
       else {
@@ -165,4 +173,16 @@ export async function duplicateAction(form: FormData) {
     redirect(`/email?result=${code(e)}`);
   }
   redirect(`/email/${id}?result=duplicated`);
+}
+
+export async function deleteTemplateAction(form: FormData) {
+  const a = await actor();
+  const p = z.object({ id: uuid }).safeParse(Object.fromEntries(form));
+  if (!p.success) redirect("/settings?tab=templates");
+  try {
+    await deleteUserTemplate(a, p.data.id);
+  } catch (e) {
+    if (!(e instanceof EmailError)) throw e;
+  }
+  redirect("/settings?tab=templates");
 }
