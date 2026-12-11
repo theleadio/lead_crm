@@ -302,12 +302,12 @@ test("nav: sidebar shows only areas the role can read (§9 Shell)", () => {
     "Classes",
     "Courses",
     "Tasks",
-    "Reports",
     "Website",
     // Merged from lead_sales: sales and marketing screens.
     "Email marketing",
     "Social planner",
     "Sites & funnels",
+    "Reports",
   ]);
   const partTime = nav("part_time");
   for (const hidden of ["Deals", "Enrolments", "Reports", "Settings"])
@@ -337,10 +337,9 @@ test("nav: Reports opens for person read that is not assigned-only", () => {
       withReports.includes(role),
       role,
     );
-  // It sits after Tasks and before Website.
+  // It sits in the Marketing menu, after Automations.
   const admin = nav("super_admin");
-  assert.equal(admin[admin.indexOf("Reports") - 1], "Tasks");
-  assert.equal(admin[admin.indexOf("Reports") + 1], "Website");
+  assert.equal(admin[admin.indexOf("Reports") - 1], "Automations");
 });
 
 // The page editors (lib/auth/handoff.ts): no §6 row, so a role list decides.

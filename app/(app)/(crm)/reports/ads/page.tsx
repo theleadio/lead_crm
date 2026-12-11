@@ -311,6 +311,8 @@ export default async function AdsReportPage(props: PageProps<"/reports/ads">) {
           the cards, the class rows and the weeks always agree. */}
       {summary.ok ? (
         <>
+          <WeeklyCards summary={summary.data} />
+          <SignupsByClass summary={summary.data} />
           <AdMatch summary={summary.data} />
           <SignupsPerAd summary={summary.data} />
           <ByWeek summary={summary.data} />
@@ -574,15 +576,10 @@ function Header({ active }: { active: (typeof TABS)[number]["id"] }) {
   return (
     <>
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-semibold">Reports</h1>
+        <h1 className="text-xl font-semibold">Ads</h1>
         <p className="text-ink-muted text-sm">{META_DEFINITION}</p>
       </div>
       <TabStrip tabs={[...TABS]} active={active} label="Report views" />
-      <p className="text-ink-muted text-sm">
-        {active === "weekly"
-          ? "Weekly: who signed up this week, for which class and from where. The week's spend and cost per sign-up are here too."
-          : "Ad details: how the ads and campaigns performed over any date range. Sign-ups per class and the list of people are on Weekly, not repeated here."}
-      </p>
     </>
   );
 }

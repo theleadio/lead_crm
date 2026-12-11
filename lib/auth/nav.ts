@@ -89,16 +89,6 @@ const NAV_ITEMS: {
     team: true,
   },
   { href: "/tasks", label: "Tasks", group: "Main", resource: "task" },
-  // §9.18, reserved: the §6 matrix has no Reports row, so Reports rides on
-  // person read minus part_time's assigned-only kind (O62). It sits after
-  // Tasks because it holds aggregates, not records to work.
-  {
-    href: "/reports/ads",
-    label: "Reports",
-    group: "Account",
-    resource: "person",
-    fullReadOnly: true,
-  },
   // The website and landing-page editors: the roles that may be handed to
   // thelead.io/admin (lib/auth/handoff.ts).
   {
@@ -140,6 +130,16 @@ const NAV_ITEMS: {
     group: "Marketing",
     resource: null,
     roles: ["super_admin", "management", "sales"],
+  },
+  // §9.18, reserved: the §6 matrix has no Reports row, so Reports rides on
+  // person read minus part_time's assigned-only kind (O62). It sits in the
+  // Marketing menu (owner, 11 Dec), last, because it holds aggregates.
+  {
+    href: "/reports/ads",
+    label: "Reports",
+    group: "Marketing",
+    resource: "person",
+    fullReadOnly: true,
   },
   {
     href: "/settings",
