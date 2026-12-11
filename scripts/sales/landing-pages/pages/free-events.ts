@@ -15,6 +15,7 @@ import {
   sec,
   type FunnelSpec,
 } from "../kit.ts";
+import { workshopFormName } from "../../../../lib/sales/sites/workshop-name.ts";
 import { LEAD_LOGO } from "./shared.ts";
 
 type Event = {
@@ -80,6 +81,7 @@ function spec(e: Event): FunnelSpec {
   const form = leadForm(
     {
       type: "workshop",
+      formName: workshopFormName(e.title, e.date),
       workshop: { title: e.title, date: e.date, language: e.lang },
       fields: ["company", "jobTitle"],
       custom: [],
