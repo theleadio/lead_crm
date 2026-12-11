@@ -1,3 +1,4 @@
+import { TagPicker } from "./tag-picker";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -116,6 +117,16 @@ async function Draft({
             />
           </label>
           <label className="block text-sm">
+            <span className="font-medium">Preheader (optional)</span>
+            <input
+              name="preheader"
+              defaultValue={c.preheader}
+              maxLength={150}
+              placeholder="The grey line inboxes show after the subject"
+              className={`${field} mt-1 w-full`}
+            />
+          </label>
+          <label className="block text-sm">
             <span className="font-medium">Language</span>
             <select
               name="language"
@@ -134,24 +145,13 @@ async function Draft({
             <p className="text-ink-muted">
               Leave all unticked to include everyone who agreed.
             </p>
-            <div className="border-line mt-1 grid max-h-48 grid-cols-2 gap-1 overflow-y-auto rounded-lg border p-2">
-              {tags.map((t) => (
-                <label key={t.id} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="tagIds"
-                    value={t.id}
-                    defaultChecked={c.tagIds.includes(t.id)}
-                  />
-                  {t.name}
-                </label>
-              ))}
-            </div>
+            <TagPicker tags={tags} selected={c.tagIds} />
           </fieldset>
         </div>
         <EmailEditor
           initialBlocks={c.blocks}
           initialHtml={c.bodyHtml}
+          preheaderInit={c.preheader}
           library={media.map((m) => ({ id: m.id, url: m.url, name: m.name }))}
         />
         <div className="flex flex-wrap gap-3">
@@ -166,6 +166,25 @@ async function Draft({
           >
             Save and email me a test
           </button>
+          {c.blocks && (
+            <span className="ml-auto flex items-center gap-2">
+              <input
+                name="templateName"
+                maxLength={80}
+                aria-label="Template name"
+                placeholder="Template name"
+                className={`${field} !py-2`}
+              />
+              <button
+                type="submit"
+                name="then"
+                value="template"
+                className={`${button} !bg-surface-muted !text-ink border-line border`}
+              >
+                Save as my template
+              </button>
+            </span>
+          )}
         </div>
       </form>
 

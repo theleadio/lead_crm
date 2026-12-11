@@ -235,9 +235,15 @@ export const FOOTER: Record<"en" | "zh", { why: string; link: string }> = {
 export function wrapEmail(
   bodyHtml: string,
   footer: { why: string; link: string; url: string },
+  preheader = "",
 ): string {
+  // The preheader is hidden text at the very top: inboxes show it after the
+  // subject. Padding stops the start of the body bleeding in after it.
+  const pre = preheader.trim()
+    ? `<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#ffffff">${escapeHtml(preheader.trim())}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>`
+    : "";
   return (
-    `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1d1d1f">${bodyHtml}` +
+    `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1d1d1f">${pre}${bodyHtml}` +
     `<hr style="border:none;border-top:1px solid #e5e5e5;margin:32px 0 16px">` +
     `<p style="font-size:12px;color:#6e6e73">${footer.why} <a href="${escapeHtml(footer.url)}">${footer.link}</a></p></div>`
   );

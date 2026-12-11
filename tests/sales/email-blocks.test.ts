@@ -11,6 +11,7 @@ import {
   renderBlock,
   renderBlocks,
   STARTER_BLOCKS,
+  wrapEmail,
   type Block,
 } from "../../lib/sales/email/blocks.ts";
 import { cleanBody, renderCampaign } from "../../lib/sales/email/campaign.ts";
@@ -214,4 +215,21 @@ test("spacer and text colour render inside what the sender keeps", () => {
   const clean = cleanBody(html);
   assert.match(clean, /color:#2c5674/);
   assert.match(clean, /padding:0 0 32px/);
+});
+
+test("a preheader is hidden text at the top, escaped, and optional", () => {
+  const withPre = wrapEmail(
+    "<p>Hi</p>",
+    { why: "w", link: "u", url: "https://x.y" },
+    "Seats <b> left",
+  );
+  assert.match(withPre, /display:none/);
+  assert.match(withPre, /Seats &lt;b&gt; left/);
+  assert.ok(withPre.indexOf("Seats") < withPre.indexOf("<p>Hi</p>"));
+  const without = wrapEmail("<p>Hi</p>", {
+    why: "w",
+    link: "u",
+    url: "https://x.y",
+  });
+  assert.doesNotMatch(without, /display:none/);
 });

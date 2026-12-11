@@ -6,6 +6,8 @@
 const WATI_URL = "https://app.wati.io/";
 
 import Link from "next/link";
+import { deleteTemplateAction } from "../email/actions";
+import { listUserTemplates } from "@/lib/sales/email/marketing";
 import { EMAIL_TEMPLATES } from "@/lib/sales/email/templates";
 
 const RESEND_URL = "https://resend.com/templates";
@@ -30,7 +32,8 @@ const AUTOMATION_EMAILS = [
   },
 ];
 
-export function TemplatesTab() {
+export async function TemplatesTab() {
+  const mine = await listUserTemplates().catch(() => []);
   return (
     <div className="border-line bg-surface-raised max-w-2xl space-y-4 rounded-md border p-5 text-sm">
       <section className="space-y-1">
@@ -89,6 +92,30 @@ export function TemplatesTab() {
             </li>
           ))}
         </ul>
+        <h3 className="pt-2 font-medium">My templates</h3>
+        {mine.length === 0 ? (
+          <p className="text-ink-muted">
+            None yet. In an email, type a name and press &ldquo;Save as my
+            template&rdquo;.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {mine.map((t) => (
+              <li key={t.id} className="flex items-center gap-3">
+                <span className="font-medium">{t.name}</span>
+                <form action={deleteTemplateAction}>
+                  <input type="hidden" name="id" value={t.id} />
+                  <button
+                    type="submit"
+                    className="text-danger cursor-pointer text-xs underline"
+                  >
+                    Delete
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
         <Link href="/email" className="text-blue-ink inline-block underline">
           Open Email
         </Link>
