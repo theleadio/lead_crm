@@ -54,6 +54,8 @@ export const blockSchema = z.discriminatedUnion("type", [
       ),
     alt: z.string().max(300),
     href: z.union([z.literal(""), linkOrMail]),
+    // Optional display width in pixels (the logo is small). Unset = full width.
+    width: z.number().int().min(16).max(1200).optional(),
   }),
   z.object({
     id,
@@ -163,7 +165,7 @@ export function renderBlock(b: Block): string {
         .join("");
     case "image": {
       if (!b.url) return "";
-      const img = `<img src="${escapeHtml(b.url)}" alt="${escapeHtml(b.alt)}" style="display:block;max-width:100%;height:auto;border-radius:8px" />`;
+      const img = `<img src="${escapeHtml(b.url)}" alt="${escapeHtml(b.alt)}" ${b.width ? `width="${b.width}" ` : ""}style="display:block;max-width:100%;height:auto;border-radius:8px" />`;
       return `<div style="margin:0 0 16px">${b.href ? `<a href="${escapeHtml(b.href)}">${img}</a>` : img}</div>`;
     }
     case "button": {
