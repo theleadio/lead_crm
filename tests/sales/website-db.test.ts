@@ -55,6 +55,8 @@ for (const prefix of ["/certifications", "/programmes-events"]) {
     assert.ok(live.steps.some((x) => x.pageId === steps[0].id && x.path === live.path));
     assert.equal((await resolveWebsitePage(live.path)).kind, "page"); // the slashed path resolves
     assert.match(live.document?.html ?? "", /<title>Hello<\/title>/);
+    assert.match(live.document?.html ?? "", /<div id="lead-site-header" data-variant="full"><\/div>/);
+    assert.match(live.document?.html ?? "", /<div id="lead-site-footer"><\/div><\/body>/);
     assert.match(live.document?.html ?? "", new RegExp(`rel="canonical" href="https://thelead\\.io${prefix}/[^"]+/"`));
     assert.match(live.document?.headers["content-security-policy"] ?? "", /default-src 'self'/);
   });
