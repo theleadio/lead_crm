@@ -21,7 +21,7 @@ import {
   type Post,
   type PostChannel,
 } from "@/lib/sales/social/social";
-import { button, field, myt } from "../../ui";
+import { field, myt } from "../../ui";
 import {
   deletePostAction,
   duplicatePostAction,
@@ -30,7 +30,6 @@ import {
   savePostAction,
 } from "../actions";
 import { Composer } from "../composer";
-import { MediaPicker } from "../media-picker";
 import { HandKit, ResultNote, StateBadge } from "../shared";
 import { SubmitButton } from "../submit-button";
 
@@ -75,12 +74,15 @@ export default async function PostPage({
     : "/social";
 
   return (
-    <section className="max-w-3xl">
-      <Link href={back} className="text-ink-muted text-sm underline">
-        Social planner
-      </Link>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">
+    <section className={editable ? "w-full" : "max-w-3xl"}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Link href={back} className="text-ink-muted text-sm underline">
+          Social planner
+        </Link>
+        <span className="text-ink-subtle" aria-hidden>
+          /
+        </span>
+        <h1 className="text-base font-semibold">
           {p.id === "new"
             ? "New post"
             : p.status === "draft"
@@ -88,12 +90,12 @@ export default async function PostPage({
               : "Scheduled post"}
         </h1>
         <StateBadge state={p.state} />
+        <span className="text-ink-muted text-sm">
+          {p.scheduledAt
+            ? `Goes out ${myt(p.scheduledAt)} (Malaysia time)`
+            : "No time yet"}
+        </span>
       </div>
-      <p className="text-ink-muted mt-1 text-sm">
-        {p.scheduledAt
-          ? `Goes out ${myt(p.scheduledAt)} (Malaysia time)`
-          : "No time yet"}
-      </p>
       <ResultNote code={one(q.result)} why={one(q.why)} />
 
       {p.status === "scheduled" && <Channels p={p} />}
@@ -107,7 +109,7 @@ async function Editor({ p }: { p: Post }) {
   const chosen = new Set(p.channels.map((c) => c.channel));
   return (
     <>
-      <form action={savePostAction} className="mt-6 space-y-5">
+      <form action={savePostAction} className="mt-4">
         <input type="hidden" name="id" value={p.id} />
         <Composer
           channels={CHANNELS.map((c) => ({
@@ -120,41 +122,15 @@ async function Editor({ p }: { p: Post }) {
           initialChannels={[...chosen]}
           initialWhen={p.scheduledAt ? toMytInput(p.scheduledAt) : ""}
           maxBody={MAX_BODY}
-          firstImage={p.media[0]?.url ?? null}
-          inputClass={field}
+          library={library.map((m) => ({ id: m.id, url: m.url, name: m.name }))}
+          selectedMedia={p.media.map((m) => ({
+            id: m.id,
+            url: m.url,
+            name: library.find((l) => l.id === m.id)?.name ?? "",
+          }))}
+          maxImages={MAX_IMAGES}
+          scheduled={p.status === "scheduled"}
         />
-        <fieldset className="text-sm">
-          <legend className="font-medium">Images (optional)</legend>
-          <div className="mt-1">
-            <MediaPicker
-              library={library.map((m) => ({
-                id: m.id,
-                url: m.url,
-                name: m.name,
-              }))}
-              selected={p.media.map((m) => ({
-                id: m.id,
-                url: m.url,
-                name: library.find((l) => l.id === m.id)?.name ?? "",
-              }))}
-              max={MAX_IMAGES}
-            />
-          </div>
-        </fieldset>
-        <div className="flex flex-wrap gap-3">
-          <SubmitButton name="intent" value="schedule" className={button}>
-            {p.status === "scheduled" ? "Save and keep scheduled" : "Schedule"}
-          </SubmitButton>
-          <SubmitButton
-            name="intent"
-            value="draft"
-            className={`${button} !bg-surface-muted !text-ink border-line border`}
-          >
-            {p.status === "scheduled"
-              ? "Unschedule (back to draft)"
-              : "Save draft"}
-          </SubmitButton>
-        </div>
       </form>
 
       {p.id !== "new" && (
