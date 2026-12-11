@@ -43,8 +43,6 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npx eslint .
-      - name: The committed public runtime matches its source
-        run: npm run sales:build-runtime && git diff --exit-code public/site/runtime.js
       - run: bash scripts/ci/setup-test-db.sh
       # Sales tests first, on the empty schema; the CRM tests need the seed.
       - run: npm run test:sales

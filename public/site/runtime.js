@@ -430,34 +430,22 @@ onerror: () => ok(),
 document.head.append(s);
 })));
 const loadScript = (src) => new Promise((ok, bad) => {
-document.head.append(el("script", {
-src,
-async: true,
-onload: () => ok(),
-onerror: () => bad(new Error("script")),
-}));
+document.head.append(el("script", { src, async: true, onload: () => ok(), onerror: () => bad(new Error("script")) }));
 });
 async function mountCard(host, lang, o) {
 const holder = el("div", { className: "lead-card" }, el("div", { role: "status" }, t(lang, "cardLoading")));
 host.replaceChildren(holder);
 try {
 const embedded = o.uiMode === "embedded_page";
-await loadScript(embedded
-? "https://js.stripe.com/endive/stripe.js"
-: "https://js.stripe.com/v3");
-const make = window
-.Stripe;
+await loadScript(embedded ? "https://js.stripe.com/endive/stripe.js" : "https://js.stripe.com/v3");
+const make = window.Stripe;
 if (!make)
 throw new Error("no stripe");
 const stripe = make(o.publishableKey);
-const create = embedded
-? stripe.createEmbeddedCheckoutPage
-: stripe.initEmbeddedCheckout;
+const create = embedded ? stripe.createEmbeddedCheckoutPage : stripe.initEmbeddedCheckout;
 if (!create)
 throw new Error("no embedded checkout");
-const checkout = await create.call(stripe, {
-fetchClientSecret: async () => o.clientSecret,
-});
+const checkout = await create.call(stripe, { fetchClientSecret: async () => o.clientSecret });
 holder.replaceChildren();
 checkout.mount(holder);
 }
@@ -477,9 +465,7 @@ const siteKey = host.dataset.turnstile || document.documentElement.dataset.turns
 const inputs = {};
 const errs = {};
 const table = kind === "order" && !!s.table;
-const form = el("div", {
-className: table ? "lead-form lead-order" : "lead-form",
-});
+const form = el("div", { className: table ? "lead-form lead-order" : "lead-form" });
 const classInfo = (code, into, label) => {
 fetch("/api/site/class/" + encodeURIComponent(code))
 .then((r) => (r.ok ? r.json() : null))
@@ -610,11 +596,7 @@ if (s.fields.includes("message"))
 field("message", "", true);
 s.custom.forEach(custom);
 if (table) {
-const money = (n) => "RM" +
-n.toLocaleString("en-MY", {
-minimumFractionDigits: 2,
-maximumFractionDigits: 2,
-});
+const money = (n) => "RM" + n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rows = s.classCodes.map((code, i) => {
 var _a, _b;
 return ({
@@ -648,13 +630,7 @@ const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== voi
 const p = r === null || r === void 0 ? void 0 : r.price;
 const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
 const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
-sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null
-? ""
-: money(Math.round((p - ex) * 100) / 100)), ...(applied && p != null
-? [
-line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p))),
-]
-: []), line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true));
+sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)), ...(applied && p != null ? [line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p)))] : []), line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true));
 };
 const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !== null && _c !== void 0 ? _c : t(lang, "ticket"), t(lang, "qty"), (_d = s.feeLabel) !== null && _d !== void 0 ? _d : t(lang, "fee")));
 rows.forEach((r) => {
@@ -694,12 +670,7 @@ const err = el("div", { role: "alert" });
 errs.classCode = err;
 form.append(el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))), box, err, sum);
 if (s.coupon) {
-const code = el("input", {
-type: "text",
-placeholder: t(lang, "coupon"),
-maxLength: 40,
-autocomplete: "off",
-});
+const code = el("input", { type: "text", placeholder: t(lang, "coupon"), maxLength: 40, autocomplete: "off" });
 const apply = el("button", { type: "button" }, t(lang, "apply"));
 const msg = el("div", { role: "status" });
 const run = async () => {
@@ -717,13 +688,8 @@ const b = await r.json().catch(() => ({}));
 if (r.ok && b && typeof b === "object") {
 const pct = typeof b.percentOff === "number" ? b.percentOff : null;
 const amt = typeof b.amountOffSen === "number" ? b.amountOffSen : null;
-applied =
-pct !== null || amt !== null
-? { code: v, percentOff: pct, amountOffSen: amt }
-: null;
-msg.textContent = applied
-? t(lang, "coupon_ok")
-: t(lang, "coupon_invalid");
+applied = pct !== null || amt !== null ? { code: v, percentOff: pct, amountOffSen: amt } : null;
+msg.textContent = applied ? t(lang, "coupon_ok") : t(lang, "coupon_invalid");
 }
 else {
 applied = null;
@@ -837,11 +803,7 @@ referrer: document.referrer,
 answers,
 classCode: pickedClass,
 couponCode: couponGet(),
-companion: {
-fullName: (_a = v.companionFullName) !== null && _a !== void 0 ? _a : "",
-email: (_b = v.companionEmail) !== null && _b !== void 0 ? _b : "",
-phone: (_c = v.companionPhone) !== null && _c !== void 0 ? _c : "",
-},
+companion: { fullName: (_a = v.companionFullName) !== null && _a !== void 0 ? _a : "", email: (_b = v.companionEmail) !== null && _b !== void 0 ? _b : "", phone: (_c = v.companionPhone) !== null && _c !== void 0 ? _c : "" },
 });
 let out;
 try {
