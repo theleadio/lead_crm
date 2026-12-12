@@ -227,6 +227,18 @@ const yes = (v: string) => /^(yes|ya|y|true|1|是)\b/i.test(v.trim());
 const language = (v: string) =>
   /chinese|mandarin|中文|华语|zh/i.test(v) ? "zh" : "en";
 
+// Meta's "Lead Ads Testing Tool" leads carry dummy answers like
+// "<test lead: dummy data for full_name>" and test@meta.com. They are never
+// real people, so they are not saved (12 Dec 2026).
+export function isMetaTestLead(lead: MetaLead): boolean {
+  return (lead.field_data ?? []).some((f) =>
+    (f.values ?? []).some((v) => {
+      const x = String(v).trim().toLowerCase();
+      return x.startsWith("<test lead") || x === "test@meta.com";
+    }),
+  );
+}
+
 export function mapLead(lead: MetaLead, form: FormMap | null): MetaLeadInput {
   const answers = new Map<string, string>();
   for (const f of lead.field_data ?? []) {
@@ -284,7 +296,13 @@ async function formMap(formId: string | null): Promise<FormMap | null> {
 // ---- Processing --------------------------------------------------------------
 
 export type ProcessResult =
-  | { kind: "saved"; personId: string; dealId: string; replayed: boolean }
+  | {
+      kind: "saved";
+      personId: string;
+      dealId: string | null;
+      replayed: boolean;
+    }
+  | { kind: "skipped"; reason: "test_lead" }
   | { kind: "busy" }
   | { kind: "failed"; final: boolean; error: string };
 
@@ -316,6 +334,15 @@ export async function processLead(
   const sql = db();
   try {
     const lead = await fetchLead(leadgenId, deps);
+    if (isMetaTestLead(lead)) {
+      await sql`
+        UPDATE integration_event
+        SET status = 'processed', processed_at = now(),
+            error = 'Meta test lead, not saved',
+            attempts = attempts + 1, updated_at = now()
+        WHERE id = ${row.id}`;
+      return { kind: "skipped", reason: "test_lead" };
+    }
     let input: MetaLeadInput;
     try {
       input = mapLead(
