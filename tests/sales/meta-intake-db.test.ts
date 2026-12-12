@@ -5,7 +5,10 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { captureLead } from "../../lib/sales/crm/leads.ts";
-import { captureMetaLead, metaLeadSchema } from "../../lib/sales/meta/intake.ts";
+import {
+  captureMetaLead,
+  metaLeadSchema,
+} from "../../lib/sales/meta/intake.ts";
 import { closeDb, db } from "../../lib/sales/sql.ts";
 import { leadSchema } from "../../lib/sales/crm/lead-schema.ts";
 import { it } from "./seed.ts";
@@ -105,4 +108,27 @@ it("website leads are unchanged: still web_form, with no ad ids", async () => {
   assert.equal(t.channel, "web_form");
   assert.equal(t.utm_campaign_id, null);
   assert.equal(t.utm_ad_id, null);
+});
+
+it("a free-workshop Meta lead is a person and a touchpoint only: no deal, no LeadCaptured", async () => {
+  const input = metaLead({
+    formName: "LEAD - GPT-6.3 Astra Webinar - 12 Dec 2026",
+    consentMarketing: false,
+  });
+  const r = await captureMetaLead(input);
+  assert.equal(r.dealId, null);
+  const [t] = await db()`
+    SELECT channel, form_name FROM touchpoint WHERE person_id = ${r.personId}`;
+  assert.equal(t.channel, "lead_form");
+  const [{ n: deals }] = await db()`
+    SELECT count(*)::int AS n FROM deal WHERE person_id = ${r.personId}`;
+  assert.equal(deals, 0);
+  const [{ n: events }] = await db()`
+    SELECT count(*)::int AS n FROM event_outbox
+    WHERE type = 'LeadCaptured' AND aggregate_id = ${r.personId}`;
+  assert.equal(events, 0);
+  // A repeat is a replay, and still has no deal.
+  const again = await captureMetaLead(input);
+  assert.equal(again.replayed, true);
+  assert.equal(again.dealId, null);
 });

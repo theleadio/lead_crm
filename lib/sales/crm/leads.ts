@@ -10,12 +10,13 @@ import { raiseDuplicateTask } from "./people.ts";
 import { dedupeCandidates, normaliseCompanyName } from "./people.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { LeadInput } from "./lead-schema.ts";
+import { parseWorkshopForm } from "../../import/ghl-forms.ts";
 
 // Spec §8.2 server behaviour, steps 2-7 (steps 1 and 8 are the route's).
 // One transaction: either the person, touchpoint, consent, deal and the
 // LeadCaptured row all exist, or none of them do.
 
-export type LeadResult = { personId: string; dealId: string };
+export type LeadResult = { personId: string; dealId: string | null };
 export type LeadContext = {
   // No ip: audit_log is append-only, so a public write must not put the
   // visitor's address there (PDPA; guard.ts keeps it out of the rate-limit
@@ -88,7 +89,9 @@ export async function findReplay(
     WHERE type = 'LeadCaptured' AND aggregate_id = ${t.person_id}
       AND payload->>'touchpointId' = ${t.id}
     LIMIT 1`;
-  return e ? { personId: t.person_id, dealId: e.deal_id } : null;
+  // A free-workshop lead has neither a deal nor a LeadCaptured row: the
+  // touchpoint alone says the first call finished.
+  return { personId: t.person_id, dealId: e?.deal_id ?? null };
 }
 
 const isReplayRace = (err: unknown) =>
@@ -124,6 +127,12 @@ async function insertLead(
   const emailNorm = input.email ? normalizeEmail(input.email) : null;
   const phoneE164 = input.phone ? normalizePhoneE164(input.phone) : null;
   const a = input.attribution;
+  // A sign-up for a free workshop or webinar (form named like "LEAD - <title> -
+  // 12 Dec 2026", Shawn 11 Dec) is leads only: person, touchpoint and consent,
+  // but no deal and no LeadCaptured. Same rule as lib/public/leads.ts.
+  const workshop = input.formName
+    ? parseWorkshopForm(input.formName) !== null
+    : false;
 
   return withTransaction(async () => {
     const sql = db();
@@ -282,14 +291,15 @@ async function insertLead(
     // same course. Class code wins over course interest; unknown codes, and
     // classes the public schedule does not show (private, draft, cancelled,
     // completed), are ignored: the lead is still worth capturing.
-    const [cls] = input.classCode
-      ? await sql`
+    const [cls] =
+      !workshop && input.classCode
+        ? await sql`
           SELECT id, course_id FROM class
           WHERE lower(code) = lower(${input.classCode})
             AND is_public AND status IN ('open', 'few_seats', 'full')`
-      : [];
+        : [];
     const [crs] =
-      !cls && input.courseInterest
+      !workshop && !cls && input.courseInterest
         ? await sql`
             SELECT id FROM course WHERE lower(code) = lower(${input.courseInterest})`
         : [];
@@ -300,14 +310,18 @@ async function insertLead(
     // until commit, so the second waits there and then sees the first's deal.
     // (tests/public-api-db.test.ts fails if that UPDATE is removed.) If that
     // UPDATE ever moves after this lookup, lock the row here with FOR UPDATE.
-    const [open] = await sql`
+    const [open] = workshop
+      ? []
+      : await sql`
       SELECT id FROM deal
       WHERE person_id = ${personId} AND deleted_at IS NULL
         AND stage NOT IN ('won', 'lost')
         AND course_id IS NOT DISTINCT FROM ${courseId}::uuid
       ORDER BY created_at DESC LIMIT 1`;
-    let dealId: string;
-    if (open) {
+    let dealId: string | null = null;
+    if (workshop) {
+      // leads only: no deal
+    } else if (open) {
       dealId = open.id;
     } else {
       const [d] = await sql`
@@ -327,7 +341,8 @@ async function insertLead(
       });
     }
 
-    // 7. LeadCaptured, in this transaction (§11.1).
+    // 7. LeadCaptured, in this transaction (§11.1). Not for a workshop lead.
+    if (workshop || !dealId) return { personId, dealId };
     await raiseEvent(
       "LeadCaptured",
       personId,

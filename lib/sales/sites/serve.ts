@@ -38,6 +38,7 @@ export type Resolved =
       values?: Map<string, string>;
       code?: string | null;
       path?: string;
+      pageKind?: string;
     }
   | { kind: "redirect"; to: string }
   | { kind: "holding"; language: "en" | "zh"; status: 200 | 404 };
@@ -73,7 +74,7 @@ export async function resolve(
   if (r?.redirect_to) return { kind: "redirect", to: r.redirect_to };
   if (r?.page_id) {
     const [p] = await sql`
-      SELECT v.project, v.html, v.css, s.id, s.domain, s.language, s.settings
+      SELECT p.kind AS page_kind, v.project, v.html, v.css, s.id, s.domain, s.language, s.settings
       FROM sales.site_page p
       JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
       JOIN sales.site s ON s.id = p.site_id
@@ -88,6 +89,7 @@ export async function resolve(
         values: await loadValues(`${p.html}${p.css ?? ""}`),
         code: fullPageCode(p.project),
         path,
+        pageKind: p.page_kind as string,
       };
   }
   // Unpublished (route kept, no page): holding page. Unknown path: holding + 404.
@@ -149,8 +151,17 @@ function pixels(p: SiteSettings["pixels"], nonce: string): string {
   return out.join("");
 }
 
+// Payment and thank-you steps are never worth indexing (they share the funnel's title and
+// description with the landing page, and the thank-you page is a conversion page).
+const hiddenKind = (k?: string) => k === "checkout" || k === "thank_you";
+
 function headTags(
-  page: { pageId?: string; path?: string; values?: Map<string, string> },
+  page: {
+    pageId?: string;
+    path?: string;
+    pageKind?: string;
+    values?: Map<string, string>;
+  },
   site: Pick<SiteRow, "settings">,
   alternates: { lang: string; url: string }[] = [],
 ): string {
@@ -166,7 +177,15 @@ function headTags(
     seo.description &&
       `<meta property="og:description" content="${sub(esc(seo.description))}">`,
     seo.image && `<meta property="og:image" content="${esc(seo.image)}">`,
-    seo.noindex && `<meta name="robots" content="noindex">`,
+    (seo.noindex || hiddenKind(page.pageKind)) &&
+      `<meta name="robots" content="noindex">`,
+    `<meta property="og:type" content="website"><meta property="og:site_name" content="LEAD">`,
+    seo.image
+      ? `<meta name="twitter:card" content="summary_large_image">`
+      : `<meta name="twitter:card" content="summary">`,
+    page.path &&
+      isWebsitePagePath(page.path) &&
+      `<meta property="og:url" content="${esc(`https://${WEBSITE_HOSTS[0]}${websitePath(page.path)}`)}">`,
     // Pages under /certifications/ and /programmes-events/ are also served by the website, whose
     // URL is the canonical one.
     page.path &&
@@ -190,6 +209,7 @@ export function codeResponse(
     code: string;
     pageId?: string;
     path?: string;
+    pageKind?: string;
     values?: Map<string, string>;
   },
   site: Pick<SiteRow, "language" | "settings">,
@@ -217,6 +237,7 @@ export function renderDocument(
     css: string;
     pageId?: string;
     path?: string;
+    pageKind?: string;
     values?: Map<string, string>;
   },
   site: Pick<SiteRow, "language" | "settings">,
@@ -247,7 +268,9 @@ export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
       "Netlify-CDN-Cache-Control":
         "public, s-maxage=31536000, stale-while-revalidate=60",
       "Netlify-Cache-Tag": `page:${r.pageId}`,
-      ...(r.site.settings.seo.noindex ? { "X-Robots-Tag": "noindex" } : {}),
+      ...(r.site.settings.seo.noindex || hiddenKind(r.pageKind)
+        ? { "X-Robots-Tag": "noindex" }
+        : {}),
     });
   }
   const nonce = newNonce();
@@ -259,7 +282,8 @@ export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
     "Netlify-Cache-Tag": `page:${r.pageId}`,
     "Content-Security-Policy": csp(nonce),
   });
-  if (r.site.settings.seo.noindex) h.set("X-Robots-Tag", "noindex");
+  if (r.site.settings.seo.noindex || hiddenKind(r.pageKind))
+    h.set("X-Robots-Tag", "noindex");
   return new Response(renderDocument(r, r.site, nonce), { headers: h });
 }
 

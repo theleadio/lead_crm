@@ -136,7 +136,9 @@ it("backfill dates the entry by its class and flags it approximate", async () =>
   );
 });
 
-it("the report counts a sheet signup, and not one the CRM already holds a seat for", async () => {
+// The participant sheet was retired on 11 Dec (lib/reports/weekly.ts): its rows
+// were imported as enrolments, so the report counts CRM seats only.
+it("the report counts the CRM seat and no longer reads the retired sheet", async () => {
   const date = day(10);
   const cls = await newClass(date);
   const only = row({ classes: labelFor(date), latestClassDate: date });
@@ -152,9 +154,8 @@ it("the report counts a sheet signup, and not one the CRM already holds a seat f
     VALUES (${`${crypto.randomUUID()}@lead.test`}, 'Sheet reader', 'marketing') RETURNING id`;
   const s = await weeklySummary({ id: u.id, role: "marketing" }, RANGE);
   const klass = s.classes.find((c) => c.key === cls);
-  // One signup is the confirmed seat, one is the sheet-only person.
-  assert.equal(klass?.signups, 2);
-  assert.equal(s.sources.sheet >= 1, true);
+  assert.equal(klass?.signups, 1);
+  assert.equal(s.sources.sheet, 0);
 });
 
 it("a label with no class is listed, then counted once someone maps it", async () => {
