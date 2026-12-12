@@ -321,3 +321,27 @@ it("after the last try a failing lead stops and gets a task", async () => {
     SELECT 1 FROM task WHERE source_key = ${`meta-lead:${id}:lost`}`;
   assert.equal(tasks.length, 1);
 });
+
+test("Meta's test leads (dummy answers) are recognised", async () => {
+  const { isMetaTestLead } = await import("../../lib/sales/meta/webhook.ts");
+  assert.equal(
+    isMetaTestLead({
+      id: "1",
+      field_data: [
+        {
+          name: "full_name",
+          values: ["<test lead: dummy data for full_name>"],
+        },
+        { name: "email", values: ["test@meta.com"] },
+      ],
+    }),
+    true,
+  );
+  assert.equal(
+    isMetaTestLead({
+      id: "2",
+      field_data: [{ name: "email", values: ["ah.kow@example.com"] }],
+    }),
+    false,
+  );
+});
