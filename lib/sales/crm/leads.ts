@@ -342,7 +342,7 @@ async function insertLead(
     }
 
     // 7. LeadCaptured, in this transaction (§11.1). Not for a workshop lead.
-    if (workshop) return { personId, dealId };
+    if (workshop || !dealId) return { personId, dealId };
     await raiseEvent(
       "LeadCaptured",
       personId,
