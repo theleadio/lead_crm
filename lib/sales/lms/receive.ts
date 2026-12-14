@@ -17,7 +17,13 @@ import { signLmsBody } from "./send.ts";
 //   enrolment.attended   onboarded → attended
 //   enrolment.no_show    onboarded → no_show
 //   enrolment.completed  attended  → completed, with completed_at and
-//                        certificate_no
+//                        certificate_no. On an ONLINE class (self-paced) it
+//                        may also come straight from confirmed or onboarded,
+//                        since the LMS has no attendance step there.
+//   enrolment.progress   data.progressPct 0-100 → enrolment.progress_pct.
+//                        Never changes status, never goes down (a late or
+//                        repeated notice can't undo newer progress). Lead_crm
+//                        migration 034.
 //
 // A notice that would skip a step answers 409, so the LMS retries it after
 // the earlier one. A repeat of a step already done is a duplicate (200).
@@ -48,6 +54,8 @@ export const LMS_INBOUND_TYPES = {
   "enrolment.no_show": "no_show",
   "enrolment.completed": "completed",
 } as const;
+
+export const LMS_PROGRESS_TYPE = "enrolment.progress";
 type InboundType = keyof typeof LMS_INBOUND_TYPES;
 
 export type LmsInboundEvent = {
@@ -122,7 +130,29 @@ export async function processLmsEvent(
   }
 }
 
+async function applyProgress(e: LmsInboundEvent): Promise<LmsInboundResult> {
+  const enrolmentId = e.data.enrolmentId;
+  if (typeof enrolmentId !== "string" || !isUuid(enrolmentId))
+    return { kind: "invalid", reason: "data.enrolmentId must be a uuid" };
+  const pct = e.data.progressPct;
+  if (typeof pct !== "number" || !Number.isInteger(pct) || pct < 0 || pct > 100)
+    return { kind: "invalid", reason: "data.progressPct must be 0 to 100" };
+  const sql = db();
+  const [row] = await sql`
+    UPDATE enrolment
+    SET progress_pct = ${pct}, progress_updated_at = now()
+    WHERE id = ${enrolmentId}
+      AND (progress_pct IS NULL OR progress_pct < ${pct})
+    RETURNING id, status`;
+  if (row)
+    return { kind: "applied", enrolmentId, status: row.status as string };
+  const [exists] =
+    await sql`SELECT status FROM enrolment WHERE id = ${enrolmentId}`;
+  return exists ? { kind: "duplicate" } : { kind: "not_found" };
+}
+
 async function apply(e: LmsInboundEvent): Promise<LmsInboundResult> {
+  if (e.type === LMS_PROGRESS_TYPE) return applyProgress(e);
   if (!(e.type in LMS_INBOUND_TYPES))
     return { kind: "ignored", reason: `not handled: ${e.type}` };
   const to = LMS_INBOUND_TYPES[e.type as InboundType];
@@ -150,12 +180,21 @@ async function apply(e: LmsInboundEvent): Promise<LmsInboundResult> {
   return withTransaction(async (): Promise<LmsInboundResult> => {
     const sql = db();
     const [before] = await sql`
-      SELECT id, status, certificate_no FROM enrolment
-      WHERE id = ${enrolmentId} FOR UPDATE`;
+      SELECT e.id, e.status, e.certificate_no, c.mode AS class_mode
+      FROM enrolment e JOIN class c ON c.id = e.class_id
+      WHERE e.id = ${enrolmentId} FOR UPDATE OF e`;
     if (!before) return { kind: "not_found" };
     const from = before.status as string;
     if (from === to) return { kind: "duplicate" };
-    if (!canChangeTo(from, to)) return { kind: "out_of_order", from, to };
+    // Self-paced online course: the LMS has no attendance step, so a
+    // completion may skip onboarded/attended. In-person and hybrid classes
+    // still go step by step.
+    const selfPaced =
+      to === "completed" &&
+      before.class_mode === "online" &&
+      (from === "confirmed" || from === "onboarded");
+    if (!selfPaced && !canChangeTo(from, to))
+      return { kind: "out_of_order", from, to };
 
     if (certificateNo) {
       const [taken] = await sql`
@@ -171,6 +210,8 @@ async function apply(e: LmsInboundEvent): Promise<LmsInboundResult> {
     await sql`
       UPDATE enrolment SET
         status = ${to},
+        progress_pct = ${to === "completed" ? 100 : sql`progress_pct`},
+        progress_updated_at = ${to === "completed" ? sql`now()` : sql`progress_updated_at`},
         completed_at = ${to === "completed" ? completedAt : sql`completed_at`},
         certificate_no = ${certificateNo ?? sql`certificate_no`}
       WHERE id = ${enrolmentId}`;

@@ -5,12 +5,30 @@
 // gesture); chips, selects and toggles commit immediately.
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { R } from "@/lib/sales/sites/elements";
-import { clamp, hex6, imageUrlError, isSetR, makeDebouncer, moveItem, readR, registerFlusher, resetR, validHex, writeR, type Dev } from "@/lib/sales/sites/editor-settings";
+import {
+  clamp,
+  hex6,
+  imageUrlError,
+  isSetR,
+  makeDebouncer,
+  moveItem,
+  readR,
+  registerFlusher,
+  resetR,
+  validHex,
+  writeR,
+  type Dev,
+} from "@/lib/sales/sites/editor-settings";
 
 export const DEBOUNCE_MS = 400;
 
 /** Local draft + debounced commit. While the control has focus its draft is authoritative. */
-export function useDraft<T>(value: T, commit: (v: T) => void, ms = DEBOUNCE_MS, scope = "") {
+export function useDraft<T>(
+  value: T,
+  commit: (v: T) => void,
+  ms = DEBOUNCE_MS,
+  scope = "",
+) {
   const commitCaptured = commit;
   const key = JSON.stringify(value);
   const [draft, setDraft] = useState<T>(value);
@@ -42,7 +60,15 @@ export function useDraft<T>(value: T, commit: (v: T) => void, ms = DEBOUNCE_MS, 
   };
 }
 
-export function Group({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
+export function Group({
+  title,
+  children,
+  open = true,
+}: {
+  title: string;
+  children: ReactNode;
+  open?: boolean;
+}) {
   return (
     <details className="grp" open={open}>
       <summary>{title}</summary>
@@ -54,12 +80,21 @@ export function Group({ title, children, open = true }: { title: string; childre
 const DEV_TAG: Record<Dev, string> = { d: "Desktop", t: "Tablet", m: "Phone" };
 const DEV_ICON: Record<Dev, string> = { d: "🖥", t: "Tablet", m: "📱" };
 export const DevTag = ({ dev }: { dev: Dev }) => (
-  <span className="dev" title={`This value is for ${DEV_TAG[dev].toLowerCase()}`}>
+  <span
+    className="dev"
+    title={`This value is for ${DEV_TAG[dev].toLowerCase()}`}
+  >
     {DEV_ICON[dev]}
   </span>
 );
 
-export const ErrText = ({ id, msg }: { id?: string; msg: string | null | undefined }) =>
+export const ErrText = ({
+  id,
+  msg,
+}: {
+  id?: string;
+  msg: string | null | undefined;
+}) =>
   msg ? (
     <span className="err" id={id} role="alert">
       {msg}
@@ -67,7 +102,16 @@ export const ErrText = ({ id, msg }: { id?: string; msg: string | null | undefin
   ) : null;
 
 export function TextField({
-  label, value, onCommit, validate, hint, multiline, rows = 4, type = "text", placeholder, mono,
+  label,
+  value,
+  onCommit,
+  validate,
+  hint,
+  multiline,
+  rows = 4,
+  type = "text",
+  placeholder,
+  mono,
 }: {
   label: string;
   value: string;
@@ -101,9 +145,17 @@ export function TextField({
         <span>{label}</span>
       </label>
       {multiline ? (
-        <textarea {...common} rows={rows} onChange={(e) => set(e.target.value)} />
+        <textarea
+          {...common}
+          rows={rows}
+          onChange={(e) => set(e.target.value)}
+        />
       ) : (
-        <input {...common} type={type} onChange={(e) => set(e.target.value, type !== "text")} />
+        <input
+          {...common}
+          type={type}
+          onChange={(e) => set(e.target.value, type !== "text")}
+        />
       )}
       <ErrText id={eid + "e"} msg={err} />
       {hint && <span className="note">{hint}</span>}
@@ -112,7 +164,10 @@ export function TextField({
 }
 
 export function SelectField<T extends string>({
-  label, value, options, onPick,
+  label,
+  value,
+  options,
+  onPick,
 }: {
   label: string;
   value: T;
@@ -125,7 +180,12 @@ export function SelectField<T extends string>({
       <label htmlFor={id}>
         <span>{label}</span>
       </label>
-      <select id={id} className="inp2" value={value} onChange={(e) => onPick(e.target.value as T)}>
+      <select
+        id={id}
+        className="inp2"
+        value={value}
+        onChange={(e) => onPick(e.target.value as T)}
+      >
         {options.map(([k, v]) => (
           <option key={k} value={k}>
             {v}
@@ -137,7 +197,10 @@ export function SelectField<T extends string>({
 }
 
 export function Chips<T extends string>({
-  label, value, options, onPick,
+  label,
+  value,
+  options,
+  onPick,
 }: {
   label: string;
   value: T;
@@ -149,7 +212,12 @@ export function Chips<T extends string>({
       <span>{label}</span>
       <div className="chips">
         {options.map(([k, v]) => (
-          <button key={k} type="button" aria-pressed={value === k} onClick={() => onPick(k)}>
+          <button
+            key={k}
+            type="button"
+            aria-pressed={value === k}
+            onClick={() => onPick(k)}
+          >
             {v}
           </button>
         ))}
@@ -158,18 +226,46 @@ export function Chips<T extends string>({
   );
 }
 
-export function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+export function Toggle({
+  label,
+  on,
+  onChange,
+}: {
+  label: string;
+  on: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <label className="chk">
-      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => onChange(e.target.checked)}
+      />
       <span>{label}</span>
     </label>
   );
 }
 
 /** Number box that lets you clear and retype: the typed text is kept until blur. */
-export function NumInput({ value, min, max, onValue, label, onFocus, onBlur, step = 1 }: {
-  value: number; min: number; max: number; onValue: (n: number) => void; label: string; onFocus?: () => void; onBlur?: () => void; step?: number;
+export function NumInput({
+  value,
+  min,
+  max,
+  onValue,
+  label,
+  onFocus,
+  onBlur,
+  step = 1,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onValue: (n: number) => void;
+  label: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  step?: number;
 }) {
   const [text, setText] = useState<string | null>(null);
   return (
@@ -181,11 +277,15 @@ export function NumInput({ value, min, max, onValue, label, onFocus, onBlur, ste
       value={text ?? String(value)}
       aria-label={label}
       onFocus={onFocus}
-      onBlur={() => { setText(null); onBlur?.(); }}
+      onBlur={() => {
+        setText(null);
+        onBlur?.();
+      }}
       onChange={(e) => {
         setText(e.target.value);
         const n = Number(e.target.value);
-        if (e.target.value !== "" && Number.isFinite(n)) onValue(clamp(n, min, max));
+        if (e.target.value !== "" && Number.isFinite(n))
+          onValue(clamp(n, min, max));
       }}
     />
   );
@@ -193,7 +293,17 @@ export function NumInput({ value, min, max, onValue, label, onFocus, onBlur, ste
 
 /** Slider + number + unit for a plain number. */
 export function SliderField({
-  label, value, min, max, unit, onCommit, tag, dim, onReset, step = 1, scope,
+  label,
+  value,
+  min,
+  max,
+  unit,
+  onCommit,
+  tag,
+  dim,
+  onReset,
+  step = 1,
+  scope,
 }: {
   scope?: string;
   label: string;
@@ -214,15 +324,38 @@ export function SliderField({
         {label}
         {tag}
         {onReset && (
-          <button type="button" className="rst" aria-label={`Reset ${label} to desktop value`} title="Reset to desktop" onClick={onReset}>
+          <button
+            type="button"
+            className="rst"
+            aria-label={`Reset ${label} to desktop value`}
+            title="Reset to desktop"
+            onClick={onReset}
+          >
             ×
           </button>
         )}
       </span>
       <div className="slider">
-        <input type="range" min={min} max={max} step={step} value={draft} aria-label={label} {...focus} onChange={(e) => set(Number(e.target.value))} />
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={draft}
+          aria-label={label}
+          {...focus}
+          onChange={(e) => set(Number(e.target.value))}
+        />
         <div className="unit">
-          <NumInput value={draft} min={min} max={max} step={step} label={`${label} value`} onValue={(n) => set(n)} {...focus} />
+          <NumInput
+            value={draft}
+            min={min}
+            max={max}
+            step={step}
+            label={`${label} value`}
+            onValue={(n) => set(n)}
+            {...focus}
+          />
           <em>{unit}</em>
         </div>
       </div>
@@ -232,7 +365,13 @@ export function SliderField({
 
 /** Slider for a responsive value R: edits the current device, shows the inherited value dimmed on tablet/phone. */
 export function RSlider({
-  label, r, dev, min, max, unit, onChange,
+  label,
+  r,
+  dev,
+  min,
+  max,
+  unit,
+  onChange,
 }: {
   label: string;
   r: R;
@@ -259,9 +398,25 @@ export function RSlider({
   );
 }
 
+/** "rgb(0, 0, 0)" (as imported pages often store colours) as hex; anything else unchanged. */
+export function rgbToHex(v: string): string {
+  const m =
+    /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(1|1\.0+)\s*)?\)$/i.exec(
+      v.trim(),
+    );
+  if (!m) return v;
+  const n = m.slice(1, 4).map(Number);
+  if (n.some((x) => x > 255)) return v;
+  return "#" + n.map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 /** Colour swatch + hex text. Invalid hex is shown but never committed. "" = inherit. */
 export function ColorField({
-  label, value, onCommit, fallback = "#111827", clearable = true,
+  label,
+  value,
+  onCommit,
+  fallback = "#111827",
+  clearable = true,
 }: {
   label: string;
   value: string;
@@ -270,7 +425,7 @@ export function ColorField({
   clearable?: boolean;
 }) {
   const id = useId();
-  const { draft, set, focus } = useDraft(value, (v) => {
+  const { draft, set, focus } = useDraft(rgbToHex(value), (v) => {
     if (v === "" || validHex(v)) onCommit(v);
   });
   const bad = draft !== "" && !validHex(draft);
@@ -280,7 +435,12 @@ export function ColorField({
         <span>{label}</span>
       </label>
       <div className="sw">
-        <input type="color" aria-label={`${label} picker`} value={hex6(draft, fallback)} onChange={(e) => set(e.target.value)} />
+        <input
+          type="color"
+          aria-label={`${label} picker`}
+          value={hex6(draft, fallback)}
+          onChange={(e) => set(e.target.value)}
+        />
         <input
           id={id}
           className={"inp2" + (bad ? " bad" : "")}
@@ -293,22 +453,53 @@ export function ColorField({
           {...focus}
         />
         {clearable && draft !== "" && (
-          <button type="button" className="rst" aria-label={`Clear ${label}`} title="Clear" onClick={() => set("", true)}>
+          <button
+            type="button"
+            className="rst"
+            aria-label={`Clear ${label}`}
+            title="Clear"
+            onClick={() => set("", true)}
+          >
             ×
           </button>
         )}
       </div>
-      <ErrText id={id + "e"} msg={bad ? "Use a hex colour such as #1a2b3c" : null} />
+      <ErrText
+        id={id + "e"}
+        msg={bad ? "Use a hex colour such as #1a2b3c" : null}
+      />
     </div>
   );
 }
 
-type Sp = { mt?: number; mb?: number; pt: number; pr: number; pb: number; pl: number };
+type Sp = {
+  mt?: number;
+  mb?: number;
+  pt: number;
+  pr: number;
+  pb: number;
+  pl: number;
+};
 /** Visual margin/padding box. Outer = margin (when given), inner = padding. */
-export function SpacingBox({ value, margin, onCommit }: { value: Sp; margin: boolean; onCommit: (v: Sp) => void }) {
+export function SpacingBox({
+  value,
+  margin,
+  onCommit,
+}: {
+  value: Sp;
+  margin: boolean;
+  onCommit: (v: Sp) => void;
+}) {
   const { draft, set, focus } = useDraft(value, onCommit);
   const inp = (k: keyof Sp, aria: string) => (
-    <NumInput value={draft[k] ?? 0} min={0} max={400} label={aria} onValue={(n) => set({ ...draft, [k]: n })} {...focus} />
+    <NumInput
+      value={draft[k] ?? 0}
+      min={0}
+      max={400}
+      label={aria}
+      onValue={(n) => set({ ...draft, [k]: n })}
+      {...focus}
+    />
   );
   return (
     <div>
@@ -334,14 +525,25 @@ export function SpacingBox({ value, margin, onCommit }: { value: Sp; margin: boo
         {margin ? inp("mb", "Margin bottom") : <span />}
         <span />
       </div>
-      <p className="note">{margin ? "Inner box is padding, outer is margin (px)." : "Padding inside the column (px)."}</p>
+      <p className="note">
+        {margin
+          ? "Inner box is padding, outer is margin (px)."
+          : "Padding inside the column (px)."}
+      </p>
     </div>
   );
 }
 
 /** Add / remove / reorder rows of a list (FAQ, links, images). */
 export function ListEditor<T>({
-  label, items, onChange, blank, addLabel, max, row, itemLabel,
+  label,
+  items,
+  onChange,
+  blank,
+  addLabel,
+  max,
+  row,
+  itemLabel,
 }: {
   label: string;
   items: T[];
@@ -361,20 +563,39 @@ export function ListEditor<T>({
               {itemLabel} {i + 1}
             </b>
             <span className="grow" />
-            <button type="button" aria-label={`Move ${itemLabel} ${i + 1} up`} disabled={i === 0} onClick={() => onChange(moveItem(items, i, i - 1))}>
+            <button
+              type="button"
+              aria-label={`Move ${itemLabel} ${i + 1} up`}
+              disabled={i === 0}
+              onClick={() => onChange(moveItem(items, i, i - 1))}
+            >
               ↑
             </button>
-            <button type="button" aria-label={`Move ${itemLabel} ${i + 1} down`} disabled={i === items.length - 1} onClick={() => onChange(moveItem(items, i, i + 1))}>
+            <button
+              type="button"
+              aria-label={`Move ${itemLabel} ${i + 1} down`}
+              disabled={i === items.length - 1}
+              onClick={() => onChange(moveItem(items, i, i + 1))}
+            >
               ↓
             </button>
-            <button type="button" aria-label={`Remove ${itemLabel} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+            <button
+              type="button"
+              aria-label={`Remove ${itemLabel} ${i + 1}`}
+              onClick={() => onChange(items.filter((_, j) => j !== i))}
+            >
               ×
             </button>
           </div>
           {row(it, i, (v) => onChange(items.map((x, j) => (j === i ? v : x))))}
         </div>
       ))}
-      <button className="btn" type="button" disabled={items.length >= max} onClick={() => onChange([...items, blank()])}>
+      <button
+        className="btn"
+        type="button"
+        disabled={items.length >= max}
+        onClick={() => onChange([...items, blank()])}
+      >
         {addLabel}
       </button>
     </div>
@@ -383,7 +604,13 @@ export function ListEditor<T>({
 
 /** Controlled input: the parent owns the draft (used where several fields commit as one object). */
 export function InputField({
-  label, value, onChange, error, type = "text", onFocus, onBlur,
+  label,
+  value,
+  onChange,
+  error,
+  type = "text",
+  onFocus,
+  onBlur,
 }: {
   label: string;
   value: string;
@@ -416,8 +643,18 @@ export function InputField({
 }
 
 /** Image address with an Upload button (POST /api/site/image: same role check and limits as the old editor). */
-export function ImageField({ label, value, onCommit, validate = imageUrlError, placeholder = "https://… or /path" }: {
-  label: string; value: string; onCommit: (v: string) => void; validate?: (v: string) => string | null; placeholder?: string;
+export function ImageField({
+  label,
+  value,
+  onCommit,
+  validate = imageUrlError,
+  placeholder = "https://… or /path",
+}: {
+  label: string;
+  value: string;
+  onCommit: (v: string) => void;
+  validate?: (v: string) => string | null;
+  placeholder?: string;
 }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
@@ -429,7 +666,10 @@ export function ImageField({ label, value, onCommit, validate = imageUrlError, p
       const fd = new FormData();
       fd.append("file", file);
       const r = await fetch("/api/site/image", { method: "POST", body: fd });
-      const body = (await r.json().catch(() => null)) as { url?: string; error?: { message?: string } } | null;
+      const body = (await r.json().catch(() => null)) as {
+        url?: string;
+        error?: { message?: string };
+      } | null;
       if (r.ok && body?.url) onCommit(body.url);
       else setErr(body?.error?.message ?? "The upload failed. Try again.");
     } catch {
@@ -440,7 +680,13 @@ export function ImageField({ label, value, onCommit, validate = imageUrlError, p
   }
   return (
     <div className="f">
-      <TextField label={label} value={value} onCommit={onCommit} validate={validate} placeholder={placeholder} />
+      <TextField
+        label={label}
+        value={value}
+        onCommit={onCommit}
+        validate={validate}
+        placeholder={placeholder}
+      />
       <label className="btn upl" aria-disabled={busy}>
         <input
           type="file"
@@ -459,7 +705,9 @@ export function ImageField({ label, value, onCommit, validate = imageUrlError, p
       <span aria-live="polite">
         <ErrText msg={err} />
       </span>
-      <span id={id} className="sr">{busy ? "Uploading" : ""}</span>
+      <span id={id} className="sr">
+        {busy ? "Uploading" : ""}
+      </span>
     </div>
   );
 }

@@ -187,6 +187,14 @@ export default async function EnrolmentDetailPage(
             <span className="text-ink-muted">Certificate number</span>
             <span>{value(enrolment.certificateNo)}</span>
           </Row>
+          <Row>
+            <span className="text-ink-muted">Course progress (from LMS)</span>
+            <span>
+              {enrolment.progressPct === null
+                ? NOT_SET
+                : `${enrolment.progressPct}%`}
+            </span>
+          </Row>
           {enrolment.status === "reserved" && (
             <Row>
               <span className="text-ink-muted">Seat held until</span>

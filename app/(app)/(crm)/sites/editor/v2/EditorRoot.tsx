@@ -1,7 +1,7 @@
 "use client";
 
 // Editor state, autosave, lock heartbeat, keyboard and the layout that wires
-// TopBar / Rail / Flyout / Canvas / RightPanel / Breadcrumb together.
+// TopBar / Flyout (left panel) / Canvas / RightPanel together.
 import "./editor.css";
 import { useRouter } from "next/navigation";
 import {
@@ -40,7 +40,7 @@ import {
   deleteValueAction,
 } from "../actions";
 import { type AddCat } from "./AddFlyout";
-import Breadcrumb from "./Breadcrumb";
+import { Globe } from "lucide-react";
 import Canvas from "./Canvas";
 import Flyout, { type FlyActions } from "./Flyout";
 import {
@@ -62,7 +62,6 @@ import {
 import { beginDrag, type DragSource } from "./DragDrop";
 import InsertMenu, { type MenuState } from "./InsertMenu";
 import { PREBUILT, type Prebuilt } from "./prebuilt";
-import Rail from "./Rail";
 import RightPanel from "./RightPanel";
 import TopBar from "./TopBar";
 import type { ChromeActions } from "./SelectionChrome";
@@ -112,7 +111,11 @@ export default function EditorRoot(props: EditorProps) {
   );
 
   const [dev, setDev] = useState<Dev>("d");
-  const [fly, setFly] = useState<FlyName | null>(null);
+  // The editor only renders in the browser (see editor-loader). On a small
+  // screen the panel would cover the page, so it starts hidden there.
+  const [fly, setFly] = useState<FlyName | null>(() =>
+    window.matchMedia("(max-width: 900px)").matches ? null : "add",
+  );
   const [addCat, setAddCat] = useState<AddCat>("Quick add");
   const [libCat, setLibCat] = useState<string | null>(null);
   const [popupRaw, setPopupId] = useState<string | null>(null);
@@ -825,6 +828,7 @@ export default function EditorRoot(props: EditorProps) {
     <div className="ev2">
       <link rel="stylesheet" href={FONTS_URL} precedence="default" />
       <TopBar
+        siteName={props.siteName}
         status={status}
         readOnly={readOnly}
         steps={steps}
@@ -842,15 +846,6 @@ export default function EditorRoot(props: EditorProps) {
         onPreview={() => void preview()}
         onPublish={() => void publish()}
       />
-      <div className="urlbar">
-        <span>
-          {props.domain}
-          {props.path === "/" ? "" : props.path}
-        </span>
-        <span className={`live${current?.livePath ? "" : "draft"}`}>
-          {current?.livePath ? "Live" : "Draft"}
-        </span>
-      </div>
       <div>
         {readOnly && (
           <p className="banner warn">
@@ -899,10 +894,9 @@ export default function EditorRoot(props: EditorProps) {
         )}
       </div>
       <div className="main" onPointerDown={onTileDown}>
-        <Rail fly={fly} onFly={setFly} />
         <Flyout
           fly={fly}
-          onClose={() => setFly(null)}
+          onFly={setFly}
           readOnly={readOnly}
           page={state.page}
           popupId={popupId}
@@ -926,6 +920,16 @@ export default function EditorRoot(props: EditorProps) {
           id="stage"
           onClick={(e) => e.target === e.currentTarget && select(null)}
         >
+          <div className="addr">
+            <span>
+              <Globe aria-hidden="true" />
+              {props.domain}
+              {props.path === "/" ? "/" : props.path}
+              <b className={`live${current?.livePath ? "" : "draft"}`}>
+                {current?.livePath ? "Live" : "Draft"}
+              </b>
+            </span>
+          </div>
           <Canvas
             page={state.page}
             popupId={popupId}
@@ -980,14 +984,16 @@ export default function EditorRoot(props: EditorProps) {
           readOnly={readOnly}
           open={panelOpen}
           onClose={() => setPanelOpen(false)}
+          popupName={popup?.name ?? null}
+          onSelect={(id) => select(id, true)}
+          page={{
+            name: props.pageName,
+            address: `${props.domain}${props.path === "/" ? "/" : props.path}`,
+            live: !!current?.livePath,
+          }}
+          onFly={setFly}
         />
       </div>
-      <Breadcrumb
-        page={state.page}
-        sel={state.sel}
-        popupName={popup?.name ?? null}
-        onSelect={(id) => select(id, true)}
-      />
       {menu && (
         <InsertMenu
           menu={menu}

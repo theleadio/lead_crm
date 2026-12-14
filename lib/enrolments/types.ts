@@ -51,6 +51,7 @@ export type EnrolmentDetail = {
   pricePaidMyr: string | null;
   onboardingStep: number;
   certificateNo: string | null;
+  progressPct: number | null;
   seatReservedUntil: string | null;
   cancelledReason: string | null;
   completedAt: string | null;
