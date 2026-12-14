@@ -41,7 +41,7 @@ export async function getEnrolment(
   const [r] = await sql`
     SELECT e.id, e.version, e.status, e.payer_type, e.person_id, e.deal_id,
            e.booker_person_id, e.price_paid_myr, e.onboarding_step,
-           e.certificate_no, e.seat_reserved_until, e.cancelled_reason,
+           e.certificate_no, e.progress_pct, e.seat_reserved_until, e.cancelled_reason,
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
            e.hrdc_submitted, e.signed_up_at, e.signup_source,
            st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
@@ -114,6 +114,7 @@ export async function getEnrolment(
     pricePaidMyr: r.price_paid_myr === null ? null : String(r.price_paid_myr),
     onboardingStep: r.onboarding_step as number,
     certificateNo: r.certificate_no as string | null,
+    progressPct: r.progress_pct as number | null,
     seatReservedUntil: iso(r.seat_reserved_until),
     cancelledReason: r.cancelled_reason as string | null,
     completedAt: iso(r.completed_at),

@@ -2,7 +2,10 @@
 // against the database. Each test is rolled back.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { processLmsEvent, verifyLmsSignature } from "../../lib/sales/lms/receive.ts";
+import {
+  processLmsEvent,
+  verifyLmsSignature,
+} from "../../lib/sales/lms/receive.ts";
 import { signLmsBody } from "../../lib/sales/lms/send.ts";
 import { closeDb, db } from "../../lib/sales/sql.ts";
 import { enrol, it, newClass, newCourse } from "./seed.ts";
@@ -156,4 +159,75 @@ it("bad data: unknown enrolment, a non-uuid, an unknown type, a certificate alre
   );
   assert.equal(r.kind, "invalid");
   assert.equal((await statusOf(b)).status, "attended");
+});
+
+async function onlineStudent(status = "confirmed") {
+  const classId = await newClass({ courseId: await newCourse() });
+  await db()`UPDATE class SET mode = 'online', online_url = 'https://class.example.test' WHERE id = ${classId}`;
+  return enrol(classId, status);
+}
+const progressOf = async (id: string) =>
+  (
+    await db()`SELECT progress_pct, progress_updated_at, status FROM enrolment WHERE id = ${id}`
+  )[0];
+
+it("progress: stored, only goes up, never changes status", async () => {
+  const id = await confirmedStudent();
+  const send = (p: unknown) =>
+    processLmsEvent(
+      msg("enrolment.progress", { enrolmentId: id, progressPct: p }),
+    );
+  assert.equal((await send(40)).kind, "applied");
+  assert.equal((await progressOf(id)).progress_pct, 40);
+  assert.equal((await send(25)).kind, "duplicate"); // late notice, ignored
+  assert.equal((await progressOf(id)).progress_pct, 40);
+  assert.equal((await send(75)).kind, "applied");
+  const e = await progressOf(id);
+  assert.equal(e.progress_pct, 75);
+  assert.equal(e.status, "confirmed");
+  assert.ok(e.progress_updated_at);
+});
+
+it("progress: rejects bad values and unknown enrolments", async () => {
+  const id = await confirmedStudent();
+  for (const p of [-1, 101, 50.5, "50", null])
+    assert.equal(
+      (
+        await processLmsEvent(
+          msg("enrolment.progress", { enrolmentId: id, progressPct: p }),
+        )
+      ).kind,
+      "invalid",
+    );
+  assert.equal(
+    (
+      await processLmsEvent(
+        msg("enrolment.progress", {
+          enrolmentId: crypto.randomUUID(),
+          progressPct: 10,
+        }),
+      )
+    ).kind,
+    "not_found",
+  );
+});
+
+it("completed on an online class applies straight from confirmed, progress 100", async () => {
+  const id = await onlineStudent();
+  const r = await processLmsEvent(
+    msg("enrolment.completed", { enrolmentId: id }),
+  );
+  assert.equal(r.kind, "applied");
+  const e = await statusOf(id);
+  assert.equal(e.status, "completed");
+  assert.ok(e.completed_at);
+  assert.equal((await progressOf(id)).progress_pct, 100);
+});
+
+it("completed on an in-person class still needs the earlier steps (409)", async () => {
+  const id = await confirmedStudent();
+  const r = await processLmsEvent(
+    msg("enrolment.completed", { enrolmentId: id }),
+  );
+  assert.equal(r.kind, "out_of_order");
 });
