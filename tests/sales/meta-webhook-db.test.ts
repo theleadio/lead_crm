@@ -14,6 +14,7 @@ import {
   MAX_ATTEMPTS,
   leadNotices,
   mapLead,
+  pollMetaForms,
   processLead,
   recordNotices,
   runMetaQueue,
@@ -344,4 +345,38 @@ test("Meta's test leads (dummy answers) are recognised", async () => {
     }),
     false,
   );
+});
+
+it("polling records only recent leads of registered forms, once", async () => {
+  await db()`
+    INSERT INTO sales.meta_form (form_id, name, fields)
+    VALUES ('9100', 'LEAD - Poll Test - 20 Dec 2026', '{}')
+    ON CONFLICT (form_id) DO UPDATE SET name = EXCLUDED.name`;
+  const urls: string[] = [];
+  const fetchImpl = (async (u: URL | string) => {
+    const url = new URL(String(u));
+    urls.push(url.pathname);
+    const recent = new Date(Date.now() - 3_600_000).toISOString();
+    return Response.json({
+      data: [
+        { id: "910000000001", created_time: recent, ad_id: "555" },
+        { id: "910000000002", created_time: "2020-01-01T00:00:00+0000" },
+      ],
+    });
+  }) as unknown as typeof fetch;
+  const deps: MetaDeps = { accessToken: "t", fetchImpl };
+  const since = new Date(Date.now() - 48 * 3_600_000);
+  const r = await pollMetaForms(deps, since);
+  assert.ok(urls.some((p) => p.endsWith("/9100/leads")));
+  assert.ok(r.recorded >= 1);
+  const rows = await db()`
+    SELECT external_event_id FROM integration_event
+    WHERE source = 'meta_leadgen' AND external_event_id LIKE '91000000000%'`;
+  assert.deepEqual(
+    rows.map((x) => x.external_event_id),
+    ["910000000001"],
+    "the 2020 lead is older than the window",
+  );
+  const again = await pollMetaForms(deps, since);
+  assert.equal(again.recorded, 0, "a repeat poll adds nothing");
 });
