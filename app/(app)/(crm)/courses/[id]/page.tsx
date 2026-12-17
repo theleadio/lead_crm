@@ -15,7 +15,11 @@ import {
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canWriteCourse, permissionFor } from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
-import { classStatusBadge, type ClassListItem } from "@/lib/classes/types";
+import {
+  classStatusBadge,
+  classTitle,
+  type ClassListItem,
+} from "@/lib/classes/types";
 import { getCourse } from "@/lib/courses/service";
 import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
@@ -99,10 +103,7 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
           </span>
         }
         meta={
-          <>
-            <span>{course.code}</span>
-            {course.nameZh && <span lang="zh-Hans">{course.nameZh}</span>}
-          </>
+          course.nameZh ? <span lang="zh-Hans">{course.nameZh}</span> : null
         }
         actions={canWriteCourse(user) ? <EditCourse course={course} /> : null}
       />
@@ -186,7 +187,7 @@ function ClassTable({
                         href={`/classes/${c.id}`}
                         className="hover:text-blue-ink"
                       >
-                        {c.code}
+                        {classTitle(c.code, c.courseName)}
                       </Link>
                     </TableCell>
                     <TableCell>

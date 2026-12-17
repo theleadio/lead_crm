@@ -251,10 +251,7 @@ export function ClassForm({
                 onChange={(v) => set("courseId", v)}
                 options={[
                   ["", "Pick a course"],
-                  ...courses.map(
-                    (c) =>
-                      [c.id, `${c.code} — ${c.nameEn}`] as [string, string],
-                  ),
+                  ...courses.map((c) => [c.id, c.nameEn] as [string, string]),
                 ]}
               />
             )}
