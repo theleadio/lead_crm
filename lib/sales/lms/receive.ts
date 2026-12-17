@@ -1,4 +1,19 @@
 import { timingSafeEqual } from "node:crypto";
+import type { Row } from "postgres";
+import {
+  classIdForCohort,
+  lmsClassRow,
+  lmsDay,
+  lmsLanguage,
+  SKIPPED_LMS_COURSES,
+  type Cohort,
+  type ImportClass,
+} from "../../import/lms-adopt.ts";
+import {
+  IMPORT_CLASS_NOTE,
+  SYNC_LOCK_KEY,
+} from "../../import/salesprocess-enrolments.ts";
+import { lmsCohortsOfCourse } from "../../lms/read.ts";
 import { writeAudit } from "../audit.ts";
 import { isUuid } from "../crm/people.ts";
 import { canChangeTo } from "../crm/status-rules.ts";
@@ -24,6 +39,14 @@ import { signLmsBody } from "./send.ts";
 //                        Never changes status, never goes down (a late or
 //                        repeated notice can't undo newer progress). Lead_crm
 //                        migration 034.
+//   class.created        data.classId (LMS cohort id), data.courseId: the LMS
+//                        made a class (JM, 16 Dec). Links or creates the CRM
+//                        class the way scripts/sync-lms.ts does for that one
+//                        cohort and saves lms_cohort_id, so seats held for it
+//                        go out on the next lms-run. Sent once, no retry: the
+//                        03:00 sync stays the fallback, so anything this skips
+//                        (ended class, course not in the CRM yet, free course)
+//                        is answered "ignored" and left to the sync.
 //
 // A notice that would skip a step answers 409, so the LMS retries it after
 // the earlier one. A repeat of a step already done is a duplicate (200).
@@ -64,8 +87,11 @@ export type LmsInboundEvent = {
   data: Record<string, unknown>;
 };
 
+export const LMS_CLASS_CREATED_TYPE = "class.created";
+
 export type LmsInboundResult =
   | { kind: "applied"; enrolmentId: string; status: string }
+  | { kind: "applied"; classId: string }
   | { kind: "duplicate" }
   | { kind: "ignored"; reason: string }
   | { kind: "not_found" }
@@ -100,12 +126,19 @@ async function settle(
     WHERE source = 'lms' AND external_event_id = ${e.messageId}`;
 }
 
+// The LMS cohorts of one course; a parameter so tests need no LMS database.
+export type ReadCohorts = (courseId: string) => Promise<Row[]>;
+
 export async function processLmsEvent(
   e: LmsInboundEvent,
+  readCohorts: ReadCohorts = lmsCohortsOfCourse,
 ): Promise<LmsInboundResult> {
   if (!(await claim(e))) return { kind: "duplicate" };
   try {
-    const result = await apply(e);
+    const result =
+      e.type === LMS_CLASS_CREATED_TYPE
+        ? await applyClassCreated(e, readCohorts)
+        : await apply(e);
     // Out of order: leave it claimable, so the LMS's retry runs it again.
     if (result.kind === "out_of_order")
       await settle(
@@ -128,6 +161,111 @@ export async function processLmsEvent(
     await settle(e, "failed", err instanceof Error ? err.message : String(err));
     throw err;
   }
+}
+
+// class.created. The class itself is read from the LMS (the notice only names
+// it), so the CRM gets the same row the nightly sync would make. Under the
+// sync's advisory lock, so the two never make the class twice.
+async function applyClassCreated(
+  e: LmsInboundEvent,
+  readCohorts: ReadCohorts,
+): Promise<LmsInboundResult> {
+  const { classId, courseId } = e.data;
+  if (
+    typeof classId !== "string" ||
+    !isUuid(classId) ||
+    typeof courseId !== "string" ||
+    !isUuid(courseId)
+  )
+    return {
+      kind: "invalid",
+      reason: "data.classId and data.courseId must be uuids",
+    };
+  if (SKIPPED_LMS_COURSES.includes(courseId))
+    return { kind: "ignored", reason: "free course, not synced" };
+  const rows = await readCohorts(courseId);
+  const k = rows.find((r) => r.id === classId);
+  if (!k) return { kind: "ignored", reason: "class not found in the LMS" };
+
+  return withTransaction(async (): Promise<LmsInboundResult> => {
+    const sql = db();
+    await sql`SELECT pg_advisory_xact_lock(${SYNC_LOCK_KEY})`;
+    const [{ today }] = await sql`
+      SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS today`;
+    if (lmsDay(k.end_date) < today)
+      return { kind: "ignored", reason: "class already ended" };
+    const [course] = await sql`SELECT 1 FROM course WHERE id = ${courseId}`;
+    if (!course)
+      return { kind: "ignored", reason: "course not in the CRM yet" };
+    const [linkedAlready] = await sql`
+      SELECT 1 FROM class WHERE id = ${classId} OR lms_cohort_id = ${classId}`;
+    if (linkedAlready) return { kind: "duplicate" };
+
+    // The same inputs the sync gives classIdForCohort, for this course only.
+    const cohortIds = rows.map((r) => r.id as string);
+    const importClasses = await sql<ImportClass[]>`
+      SELECT id, code, course_id, start_date::text AS start_date, language, status,
+             coalesce(notes LIKE ${IMPORT_CLASS_NOTE + "%"}, false) AS guessed_language
+      FROM class
+      WHERE course_id = ${courseId}
+        AND id <> ALL(${cohortIds})
+        AND (lms_cohort_id IS NULL OR lms_cohort_id = ANY(${cohortIds}))`;
+    const linked = new Map(
+      (
+        await sql`SELECT id, lms_cohort_id FROM class WHERE lms_cohort_id IS NOT NULL`
+      ).map((r) => [r.lms_cohort_id as string, r.id as string]),
+    );
+    const cohorts: Cohort[] = rows.map((r) => ({
+      id: r.id,
+      slug: r.slug,
+      course_id: r.course_id,
+      start_date: lmsDay(r.start_date),
+      language: lmsLanguage(r.language),
+    }));
+    const warnings: string[] = [];
+    const id = classIdForCohort(
+      cohorts.find((c) => c.id === classId)!,
+      new Set(), // the class isn't in the CRM under its LMS id: checked above
+      importClasses,
+      cohorts,
+      warnings,
+      linked,
+    );
+    for (const w of warnings) console.warn(`lms class.created: ${w}`);
+
+    const adopted = importClasses.find((c) => c.id === id);
+    // Staff cancelled it: the sync leaves such a class and its seats alone.
+    if (adopted?.status === "cancelled")
+      return { kind: "ignored", reason: "class cancelled in the CRM" };
+    if (adopted)
+      // A class the CRM made keeps its code (/register finds classes by it).
+      await sql`
+        UPDATE class SET start_date = ${lmsDay(k.start_date)},
+                         end_date = ${lmsDay(k.end_date)},
+                         language = ${lmsLanguage(k.language)},
+                         lms_cohort_id = ${classId}
+        WHERE id = ${id}`;
+    else
+      await sql`INSERT INTO class ${sql({
+        ...lmsClassRow(k, {
+          id,
+          code: k.slug,
+          seats: 1, // just made: no seats yet
+          completed: false,
+          status: null,
+        }),
+        lms_cohort_id: classId,
+      } as never)}`;
+    await writeAudit({
+      userId: null,
+      action: adopted ? "update" : "create",
+      entity: "class",
+      entityId: id,
+      before: null,
+      after: { lms_cohort_id: classId, source: "lms", by: "class.created" },
+    });
+    return { kind: "applied", classId: id };
+  });
 }
 
 async function applyProgress(e: LmsInboundEvent): Promise<LmsInboundResult> {
