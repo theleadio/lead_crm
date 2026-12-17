@@ -44,9 +44,9 @@ function ai365Config(): { base: string; secret: string } | null {
 
 // Keeps where the user was going (e.g. a hand-off to the website admin), so a
 // retry from the sign-in page goes back there, not to the default page.
-const toSignIn = (request: Request, error: string, next = "/people") => {
+const toSignIn = (request: Request, error: string, next = "/dashboard") => {
   const url = new URL(`/sign-in?error=${error}`, request.url);
-  if (next !== "/people") url.searchParams.set("next", next);
+  if (next !== "/dashboard") url.searchParams.set("next", next);
   return url;
 };
 

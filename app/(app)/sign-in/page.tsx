@@ -19,7 +19,7 @@ const BUTTON =
   "bg-lead-blue hover:bg-lead-blue-hover focus-visible:outline-focus-ring text-on-blue block w-full cursor-pointer rounded-full py-2.5 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export default async function SignInPage(props: PageProps<"/sign-in">) {
-  if (await getCurrentUser()) redirect("/people");
+  if (await getCurrentUser()) redirect("/dashboard");
   const { next, error } = await props.searchParams;
   const message = typeof error === "string" ? ERRORS[error] : undefined;
   const start =
