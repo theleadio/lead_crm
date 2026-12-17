@@ -94,3 +94,17 @@ export async function readObject(key: string): Promise<Uint8Array | null> {
   if (error || !data) return null;
   return new Uint8Array(await data.arrayBuffer());
 }
+
+// A file from the public support form (a receipt, an HRDC letter). The server
+// stores the bytes it was given, after verifyProof read their type, under
+// `support/<uuid>`: unlike a payment proof there is no enrolment to prefix it
+// with. Staff read it back with signRead, as for proofs.
+export async function putSupportFile(bytes: Uint8Array): Promise<string> {
+  const key = `support/${crypto.randomUUID()}`;
+  const { error } = await bucket().upload(key, bytes, {
+    contentType: "application/octet-stream",
+    upsert: false,
+  });
+  if (error) throw error;
+  return key;
+}

@@ -173,6 +173,60 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
             )}
           </Panel>
 
+          {detail.studentRecord && (
+            <Panel title="Student record">
+              <Row>
+                <span className="text-ink-muted">Class</span>
+                <span>{detail.studentRecord.classLabel}</span>
+              </Row>
+              {detail.studentRecord.enrolment ? (
+                <>
+                  <Row>
+                    <span className="text-ink-muted">Enrolment</span>
+                    <span>
+                      {enquiryLabel(detail.studentRecord.enrolment.status)}
+                    </span>
+                  </Row>
+                  <Row>
+                    <span className="text-ink-muted">Completed</span>
+                    <span>
+                      {detail.studentRecord.enrolment.completedAt
+                        ? formatDateTime(
+                            detail.studentRecord.enrolment.completedAt,
+                          )
+                        : detail.studentRecord.enrolment.progressPct !== null
+                          ? `No (${detail.studentRecord.enrolment.progressPct}% progress)`
+                          : "No"}
+                    </span>
+                  </Row>
+                  <Row>
+                    <span className="text-ink-muted">Certificate no.</span>
+                    <span>
+                      {detail.studentRecord.enrolment.certificateNo ?? DASH}
+                    </span>
+                  </Row>
+                  <Row>
+                    <span className="text-ink-muted">Open</span>
+                    <Link
+                      href={`/people/${detail.person.id}`}
+                      className="text-blue-ink hover:underline"
+                    >
+                      Student profile
+                    </Link>
+                  </Row>
+                </>
+              ) : (
+                <Row>
+                  <span className="text-ink-muted">Enrolment</span>
+                  <span>
+                    No match for this email or phone. Check the class list by
+                    hand.
+                  </span>
+                </Row>
+              )}
+            </Panel>
+          )}
+
           <Panel title="Contact">
             <Row>
               <span className="text-ink-muted">Phone</span>
