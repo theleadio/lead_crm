@@ -56,10 +56,6 @@ export function DetailsTab({
           <span>{cls.courseName}</span>
         </Row>
         <Row>
-          <span className="text-ink-muted">Class code</span>
-          <span>{cls.code}</span>
-        </Row>
-        <Row>
           <span className="text-ink-muted">Starts</span>
           <span>{formatDate(`${cls.startDate}T00:00:00Z`)}</span>
         </Row>

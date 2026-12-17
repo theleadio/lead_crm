@@ -34,7 +34,7 @@ const LIMIT = 25;
 // Code, name (English over Chinese), track (over duration), list price (over
 // HRDC), status. No edit column: the row opens the course's page, and Edit
 // lives there, as on every other record.
-const COLUMNS = 5;
+const COLUMNS = 4;
 
 type State =
   | { status: "loading" }
@@ -175,26 +175,19 @@ export function CoursesList({
               1280px with the sidebar open. Shares, not pixels, so spare width on a
               wide screen spreads across every column instead of all landing
               in Name; under the min-width the table scrolls. */}
-          <Table className="min-w-[796px] table-fixed">
+          <Table className="min-w-[600px] table-fixed">
             <TableHeader>
               <TableRow>
-                <SortableHead
-                  label="Code"
-                  column="code"
-                  sort={sort}
-                  onSort={onSort}
-                  className="w-[26%]"
-                />
                 <SortableHead
                   label="Name"
                   column="name"
                   sort={sort}
                   onSort={onSort}
-                  className="w-[34%]"
+                  className="w-[46%]"
                 />
-                <TableHead className="w-[14%]">Track</TableHead>
-                <TableHead className="w-[14%]">List price</TableHead>
-                <TableHead className="w-[12%]">Status</TableHead>
+                <TableHead className="w-[18%]">Track</TableHead>
+                <TableHead className="w-[20%]">List price</TableHead>
+                <TableHead className="w-[16%]">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -263,11 +256,6 @@ function CourseRow({ course: c }: { course: CourseListItem }) {
   const href = `/courses/${c.id}`;
   return (
     <LinkRow href={href} className={c.isActive ? undefined : "text-ink-muted"}>
-      {/* Codes are long hyphenated slugs: they wrap at the hyphens rather
-          than hide their endings, which is where codes differ. */}
-      <TableCell className="font-medium break-words whitespace-normal">
-        {c.code}
-      </TableCell>
       <TableCell>
         <Link
           href={href}
