@@ -5,6 +5,7 @@ import { requestIp } from "../../../../lib/public/guard.ts";
 import {
   helpFormSchema,
   isHelpFormConfigured,
+  MAX_SUPPORT_FILE_BYTES,
   submitHelpForm,
 } from "../../../../lib/public/help.ts";
 
@@ -28,6 +29,8 @@ const KEPT = [
   "phone",
   "message",
   "preferredLanguage",
+  "classId",
+  "certificateName",
 ];
 
 export async function submitHelpAction(
@@ -35,7 +38,20 @@ export async function submitHelpAction(
   form: FormData,
 ): Promise<HelpState> {
   const env = process.env as Record<string, string | undefined>;
-  const raw = Object.fromEntries(form);
+  const raw = Object.fromEntries(
+    [...form.entries()].filter(([, v]) => typeof v === "string"),
+  );
+  const upload = form.get("file");
+  let file: { bytes: Uint8Array } | null = null;
+  if (upload instanceof File && upload.size > 0) {
+    if (upload.size > MAX_SUPPORT_FILE_BYTES)
+      return {
+        error: "That file is over 5MB. Try a photo instead of a scan.",
+        fields: { file: "Up to 5MB" },
+        values: {},
+      };
+    file = { bytes: new Uint8Array(await upload.arrayBuffer()) };
+  }
   const values = Object.fromEntries(
     KEPT.map((k) => [
       k,
@@ -65,6 +81,7 @@ export async function submitHelpAction(
     const r = await submitHelpForm(parsed.data, {
       ip: requestIp(await headers()),
       env,
+      file,
     });
     switch (r.kind) {
       case "created":
@@ -76,6 +93,14 @@ export async function submitHelpAction(
         };
       case "captcha_failed":
         return { error: "Please complete the check and try again.", values };
+      case "bad_file":
+        return { error: r.message, fields: { file: r.message }, values };
+      case "unknown_class":
+        return {
+          error: "Please pick your class again.",
+          fields: { classId: "Pick your class" },
+          values,
+        };
       case "unknown_category":
         return {
           error: "Please choose a topic.",

@@ -7,6 +7,9 @@ import { findDuplicate } from "../people/dedupe.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
 import { dedupeCandidates } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
+import { putSupportFile } from "../uploads/signer.ts";
+import { verifyProof } from "../uploads/verify.ts";
+import { sendTicketReceipt } from "./support-email.ts";
 import {
   ipLimited,
   rateLimitSecret,
@@ -38,6 +41,16 @@ import {
 // marketing. Logs never hold the message, name, email, phone or IP.
 
 export type { Env };
+
+// The two student-support topics (migration 035). They need the PDPA consent
+// tick and an email, and a certificate request needs the class and the name.
+export const SUPPORT_CATEGORIES = ["certificate_request", "login_access"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// One optional file (a receipt or an HRDC letter): images or PDF, up to 5MB,
+// its type read from the bytes, never from the name the browser declares.
+export const MAX_SUPPORT_FILE_BYTES = 5 * 1024 * 1024;
+export type SupportFile = { bytes: Uint8Array };
 
 const text = (max: number) =>
   z
@@ -80,8 +93,50 @@ export const helpFormSchema = z
       .nullish()
       .transform((v) => v || null),
     captchaToken: z.string().max(4096).nullish(),
+    // Student support (certificate request, login or access): the class the
+    // student means, the name to print on the certificate, and the PDPA
+    // consent line. Other topics ignore them.
+    classId: z
+      .string()
+      .trim()
+      .regex(UUID, "Pick your class")
+      .nullish()
+      .transform((v) => v || null),
+    certificateName: text(200),
+    consent: z
+      .union([z.boolean(), z.enum(["true", "on", "1", "false", "0", ""])])
+      .nullish()
+      .transform((v) => v === true || v === "true" || v === "on" || v === "1"),
   })
   .superRefine((v, ctx) => {
+    if (SUPPORT_CATEGORIES.includes(v.category)) {
+      if (!v.consent)
+        ctx.addIssue({
+          code: "custom",
+          path: ["consent"],
+          message: "Please tick the box to continue",
+        });
+      if (!v.email)
+        ctx.addIssue({
+          code: "custom",
+          path: ["email"],
+          message: "Enter your email so we can send your ticket number",
+        });
+    }
+    if (v.category === "certificate_request") {
+      if (!v.classId)
+        ctx.addIssue({
+          code: "custom",
+          path: ["classId"],
+          message: "Pick your course and class date",
+        });
+      if (!v.certificateName)
+        ctx.addIssue({
+          code: "custom",
+          path: ["certificateName"],
+          message: "Enter your name as it should appear on the certificate",
+        });
+    }
     if (!v.email && !v.phone)
       ctx.addIssue({
         code: "custom",
@@ -95,7 +150,9 @@ export type HelpResult =
   | { kind: "created"; reference: string; replayed: boolean }
   | { kind: "rate_limited" }
   | { kind: "captcha_failed" }
-  | { kind: "unknown_category" };
+  | { kind: "unknown_category" }
+  | { kind: "bad_file"; message: string }
+  | { kind: "unknown_class" };
 
 // ---- Abuse protection ---------------------------------------------------------
 
@@ -183,7 +240,14 @@ async function findOrCreatePerson(input: HelpFormInput): Promise<string> {
 
 export async function submitHelpForm(
   input: HelpFormInput,
-  ctx: { ip: string | null; env: Env; captcha?: CaptchaVerifier | null },
+  ctx: {
+    ip: string | null;
+    env: Env;
+    captcha?: CaptchaVerifier | null;
+    file?: SupportFile | null;
+    // Tests pass a fake; production sends through Resend.
+    mail?: typeof sendTicketReceipt;
+  },
 ): Promise<HelpResult> {
   const captcha =
     ctx.captcha === undefined ? helpCaptcha(ctx.env) : ctx.captcha;
@@ -208,11 +272,45 @@ export async function submitHelpForm(
     WHERE code = ${input.category} AND active`;
   if (!cat) return { kind: "unknown_category" };
 
+  let stored: string | null = null;
+  if (ctx.file) {
+    const check = verifyProof(ctx.file.bytes);
+    if (!check.ok || ctx.file.bytes.length > MAX_SUPPORT_FILE_BYTES)
+      return {
+        kind: "bad_file",
+        message:
+          check.ok || check.reason === "too_large"
+            ? "That file is over 5MB. Try a photo instead of a scan."
+            : check.reason === "empty"
+              ? "That file is empty."
+              : "Attach a photo (JPG, PNG, WebP) or a PDF.",
+      };
+  }
+  if (input.classId) {
+    const [c] = await db()`SELECT 1 FROM class WHERE id = ${input.classId}`;
+    if (!c) return { kind: "unknown_class" };
+  }
   try {
-    return await save(
+    if (ctx.file) stored = await putSupportFile(ctx.file.bytes);
+    const result = await save(
       input,
       cat as unknown as { code: string; label_en: string },
+      stored,
     );
+    if (result.kind === "created" && !result.replayed && input.email)
+      // Best effort: a failed email never loses the ticket.
+      await (ctx.mail ?? sendTicketReceipt)({
+        to: input.email,
+        name: input.fullName,
+        number: result.reference,
+        language: input.preferredLanguage,
+      }).catch((e) =>
+        console.error(
+          "ticket receipt email failed:",
+          e instanceof Error ? e.message : String(e),
+        ),
+      );
+    return result;
   } catch (e) {
     // The same key submitted twice at once: the loser's insert of the key
     // fails and rolls back whole; answer with the winner's enquiry.
@@ -228,6 +326,7 @@ export async function submitHelpForm(
 async function save(
   input: HelpFormInput,
   cat: { code: string; label_en: string },
+  filePath: string | null,
 ): Promise<HelpResult> {
   return withTransaction(async () => {
     const sql = db();
@@ -245,14 +344,41 @@ async function save(
                                       last_message_at, last_inbound_at)
       VALUES (${personId}, 'web_form', ${submissionId}, now(), now())
       RETURNING id`;
+    // The class the student means, and their enrolment in it when the email
+    // or phone they gave is the one on file (else staff check by hand).
+    const [cls] = input.classId
+      ? await sql`
+          SELECT cl.code, cl.start_date::text AS start_date, co.name_en
+          FROM class cl JOIN course co ON co.id = cl.course_id
+          WHERE cl.id = ${input.classId}`
+      : [];
+    const [enrol] = input.classId
+      ? await sql`
+          SELECT id FROM enrolment
+          WHERE person_id = ${personId} AND class_id = ${input.classId}
+            AND status NOT IN ('cancelled','refunded','transferred')
+          ORDER BY created_at DESC LIMIT 1`
+      : [];
+    const details = [
+      input.certificateName
+        ? `Name on certificate: ${input.certificateName}`
+        : null,
+      cls ? `Class: ${cls.name_en} · ${cls.code} · ${cls.start_date}` : null,
+    ].filter(Boolean);
+    const body = details.length
+      ? `${details.join("\n")}\n\n${input.message}`
+      : input.message;
     await sql`
       INSERT INTO conversation_message (conversation_id, person_id, channel, direction,
-                                 external_message_id, body, status)
+                                 external_message_id, body, status, attachment_paths)
       VALUES (${conv.id}, ${personId}, 'web_form', 'in', ${submissionId},
-              ${input.message}, 'received')`;
+              ${body}, 'received', ${filePath ? [filePath] : []})`;
     const firstLine = input.message.split(/\r?\n/)[0].trim();
-    const subject =
-      firstLine.length > 3
+    const subject = SUPPORT_CATEGORIES.includes(cat.code)
+      ? cls
+        ? `${cat.label_en}: ${cls.code}`.slice(0, 200)
+        : cat.label_en
+      : firstLine.length > 3
         ? firstLine.length > 80
           ? `${firstLine.slice(0, 77)}…`
           : firstLine
@@ -270,6 +396,11 @@ async function save(
     // The category was checked active above, in this request; a change in
     // Settings between the two reads is the only way here.
     if (made.kind !== "ok") throw new Error(`help form: ${made.kind}`);
+    if (input.classId)
+      await sql`
+        UPDATE enquiry SET class_id = ${input.classId},
+                           enrolment_id = ${enrol?.id ?? null}
+        WHERE id = ${made.enquiry.id}`;
     await sql`
       UPDATE integration_event
       SET payload = payload || ${sql.json({ reference: made.enquiry.number } as never)}
@@ -298,4 +429,46 @@ export async function helpCategories(lang: "en" | "zh" = "en") {
     code: r.code as string,
     label: ((lang === "zh" && r.label_zh) || r.label_en) as string,
   }));
+}
+
+// Courses and their classes for the support form's pickers: classes that
+// started in the last 24 months or are still to come, newest first. Only what
+// the public schedule already shows (names, code, dates, language).
+export async function supportClassOptions() {
+  const rows = await db()`
+    SELECT cl.id, cl.code, cl.language, cl.start_date::text AS start_date,
+           co.id AS course_id, co.name_en, co.name_zh
+    FROM class cl JOIN course co ON co.id = cl.course_id
+    WHERE cl.status NOT IN ('draft','cancelled')
+      AND cl.start_date > (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+                          - interval '24 months'
+    ORDER BY co.name_en, cl.start_date DESC`;
+  const courses = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      classes: {
+        id: string;
+        code: string;
+        startDate: string;
+        language: string;
+      }[];
+    }
+  >();
+  for (const r of rows) {
+    const c = courses.get(r.course_id) ?? {
+      id: r.course_id as string,
+      name: r.name_en as string,
+      classes: [],
+    };
+    c.classes.push({
+      id: r.id as string,
+      code: r.code as string,
+      startDate: r.start_date as string,
+      language: r.language as string,
+    });
+    courses.set(r.course_id, c);
+  }
+  return [...courses.values()];
 }
