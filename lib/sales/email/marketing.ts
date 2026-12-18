@@ -220,6 +220,55 @@ const WITH_COUNTS = (sql: ReturnType<typeof db>) => sql`
   FROM sales.email_campaign c
   LEFT JOIN sales.email_send s ON s.campaign_id = c.id`;
 
+// What Resend reported for a campaign's emails: people, not events (one
+// person opening twice counts once). Zero everywhere for emails sent before
+// migration 013 or while tracking is off.
+export type Engagement = {
+  tracked: number; // emails with a Resend id
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+  complained: number;
+  links: { url: string; people: number; clicks: number }[];
+};
+
+export async function campaignEngagement(id: string): Promise<Engagement> {
+  const empty: Engagement = {
+    tracked: 0,
+    delivered: 0,
+    opened: 0,
+    clicked: 0,
+    bounced: 0,
+    complained: 0,
+    links: [],
+  };
+  if (!isUuid(id)) return empty;
+  const sql = db();
+  const [t] = await sql`
+    SELECT count(*) FILTER (WHERE s.resend_id IS NOT NULL)::int AS tracked,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'delivered')::int AS delivered,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'opened')::int AS opened,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'clicked')::int AS clicked,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'bounced')::int AS bounced,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'complained')::int AS complained
+    FROM sales.email_send s
+    LEFT JOIN sales.email_event e ON e.send_id = s.id
+    WHERE s.campaign_id = ${id}`;
+  const links = await sql`
+    SELECT e.link AS url, count(DISTINCT e.send_id)::int AS people,
+           count(*)::int AS clicks
+    FROM sales.email_event e
+    JOIN sales.email_send s ON s.id = e.send_id
+    WHERE s.campaign_id = ${id} AND e.type = 'clicked' AND e.link IS NOT NULL
+    GROUP BY e.link ORDER BY people DESC, clicks DESC LIMIT 10`;
+  return {
+    ...empty,
+    ...(t as Omit<Engagement, "links">),
+    links: links as unknown as Engagement["links"],
+  };
+}
+
 export async function listCampaigns(): Promise<CampaignRow[]> {
   const sql = db();
   const rows = await sql`
@@ -703,9 +752,17 @@ export async function processEmailQueue(
         fetchImpl: cfg.fetchImpl,
       });
       if (r.ok) {
-        await sql`
-          UPDATE sales.email_send SET status = 'sent', sent_at = now(), error = NULL
-          WHERE id = ANY(${ids}::bigint[])`;
+        if (r.ids.length === ids.length)
+          // Keep Resend's id per email: its delivery events find the row by it.
+          await sql`
+            UPDATE sales.email_send s
+            SET status = 'sent', sent_at = now(), error = NULL, resend_id = v.rid
+            FROM unnest(${ids}::bigint[], ${r.ids}::text[]) AS v(id, rid)
+            WHERE s.id = v.id`;
+        else
+          await sql`
+            UPDATE sales.email_send SET status = 'sent', sent_at = now(), error = NULL
+            WHERE id = ANY(${ids}::bigint[])`;
         out.sent += go.length;
       } else {
         const again = go.filter(

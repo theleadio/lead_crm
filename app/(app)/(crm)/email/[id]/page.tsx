@@ -6,6 +6,7 @@ import { cleanBody } from "@/lib/sales/email/campaign";
 import {
   audienceSample,
   audienceSize,
+  campaignEngagement,
   canEditEmail,
   getCampaign,
   listTags,
@@ -246,12 +247,18 @@ async function Scheduled({
   );
 }
 
-function Sent({
+const pct = (part: number, whole: number) =>
+  whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
+
+async function Sent({
   c,
 }: {
   c: NonNullable<Awaited<ReturnType<typeof getCampaign>>>;
 }) {
   const n = c.counts;
+  const e = await campaignEngagement(c.id);
+  // Open and click tracking only covers emails sent after it was switched on.
+  const opensTracked = e.opened > 0 || e.clicked > 0;
   return (
     <>
       <p className="text-ink-muted mt-2 text-sm">
@@ -276,6 +283,63 @@ function Sent({
           </div>
         ))}
       </div>
+      <h2 className="mt-8 font-medium">What happened to it</h2>
+      {e.tracked === 0 ? (
+        <p className="text-ink-muted mt-2 text-sm">
+          No delivery details for this campaign. They are kept for emails sent
+          after email stats were added.
+        </p>
+      ) : (
+        <>
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {(
+              [
+                ["Delivered", e.delivered, pct(e.delivered, n.sent)],
+                ["Opened", e.opened, pct(e.opened, e.delivered)],
+                ["Clicked a link", e.clicked, pct(e.clicked, e.delivered)],
+                ["Bounced", e.bounced, pct(e.bounced, n.sent)],
+              ] as const
+            ).map(([label, v, share]) => (
+              <div key={label} className="border-line rounded-2xl border p-4">
+                <p className="text-ink-muted text-sm">{label}</p>
+                <p className="mt-1 text-2xl font-semibold">
+                  {v.toLocaleString("en-MY")}
+                  <span className="text-ink-muted ml-2 text-sm font-normal">
+                    {share}
+                  </span>
+                </p>
+              </div>
+            ))}
+          </div>
+          <p className="text-ink-muted mt-2 text-sm">
+            People, not events: someone who opens twice counts once.
+            {e.complained > 0 ? ` ${e.complained} marked it as spam.` : ""}
+            {!opensTracked
+              ? " No opens or clicks yet. Mail apps that hide opens (Apple Mail privacy) also never report them, so the real number is higher."
+              : ""}
+          </p>
+          {e.links.length > 0 && (
+            <table className="mt-4 w-full text-left text-sm">
+              <thead className="text-ink-muted">
+                <tr>
+                  <th className="py-1 font-normal">Link</th>
+                  <th className="py-1 text-right font-normal">People</th>
+                  <th className="py-1 text-right font-normal">Clicks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {e.links.map((l) => (
+                  <tr key={l.url} className="border-line border-t">
+                    <td className="max-w-md truncate py-1.5">{l.url}</td>
+                    <td className="py-1.5 text-right">{l.people}</td>
+                    <td className="py-1.5 text-right">{l.clicks}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
       <h2 className="mt-8 font-medium">The email</h2>
       {/* Sanitised again on the way out: stored HTML is never trusted raw. */}
       <div
