@@ -162,7 +162,7 @@ export default async function EnrolmentDetailPage(
           <Row>
             <span className="text-ink-muted">Price paid (MYR)</span>
             {/* §12.7: the snapshot taken at purchase, not the class's price. */}
-            <span className="flex items-center gap-2">
+            <span className="flex items-center justify-end gap-2">
               {enrolment.pricePaidMyr
                 ? formatMoneyMyr(enrolment.pricePaidMyr)
                 : "Not recorded"}

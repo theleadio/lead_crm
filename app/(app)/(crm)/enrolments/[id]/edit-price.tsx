@@ -53,7 +53,12 @@ export function EditPrice({
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={openDialog}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="-my-1"
+        onClick={openDialog}
+      >
         Edit
       </Button>
       <ConfirmDialog
