@@ -162,10 +162,8 @@ export default async function EnrolmentDetailPage(
           <Row>
             <span className="text-ink-muted">Price paid (MYR)</span>
             {/* §12.7: the snapshot taken at purchase, not the class's price. */}
+            {/* Edit sits before the amount so it lines up with the other values. */}
             <span className="flex items-center justify-end gap-2">
-              {enrolment.pricePaidMyr
-                ? formatMoneyMyr(enrolment.pricePaidMyr)
-                : "Not recorded"}
               {canEditEnrolmentPrice(user, enrolment.dealOwnerId) && (
                 <EditPrice
                   id={enrolment.id}
@@ -173,6 +171,9 @@ export default async function EnrolmentDetailPage(
                   pricePaidMyr={enrolment.pricePaidMyr}
                 />
               )}
+              {enrolment.pricePaidMyr
+                ? formatMoneyMyr(enrolment.pricePaidMyr)
+                : "Not recorded"}
             </span>
           </Row>
           {enrolment.payments && (
