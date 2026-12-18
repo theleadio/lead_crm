@@ -178,19 +178,10 @@ export function canWriteEnrolment(viewer: Viewer): boolean {
 }
 
 // Price paid on an enrolment, for special discounts (18 Dec 2026): whoever
-// writes enrolments, plus sales on an enrolment whose deal they own — the same
-// "own deals only" limit §6 footnote ² puts on their payment access. Sales get
-// no other enrolment write.
-export function canEditEnrolmentPrice(
-  viewer: Viewer,
-  dealOwnerId: string | null,
-): boolean {
-  return (
-    canWriteEnrolment(viewer) ||
-    (viewer.role === "sales" &&
-      dealOwnerId !== null &&
-      dealOwnerId === viewer.id)
-  );
+// writes enrolments, plus sales on any enrolment, with or without a deal
+// (Zixuan, 18 Dec). Sales get no other enrolment write.
+export function canEditEnrolmentPrice(viewer: Viewer): boolean {
+  return canWriteEnrolment(viewer) || viewer.role === "sales";
 }
 
 // Spec 6 deal row: super_admin, sales and support move and edit deals;

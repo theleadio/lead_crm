@@ -394,17 +394,14 @@ test("five roles read an enrolment, two have none", () => {
     );
 });
 
-test("enrolment price: super_admin and operations any, sales only on their own deal", () => {
-  for (const role of ["super_admin", "operations"] as const)
-    assert.equal(canEditEnrolmentPrice(as(role), null), true);
-  assert.equal(canEditEnrolmentPrice(as("sales"), "me"), true);
-  assert.equal(canEditEnrolmentPrice(as("sales"), "someone-else"), false);
-  assert.equal(canEditEnrolmentPrice(as("sales"), null), false);
+test("enrolment price: super_admin, operations and sales; no one else", () => {
+  for (const role of ["super_admin", "operations", "sales"] as const)
+    assert.equal(canEditEnrolmentPrice(as(role)), true);
   for (const role of [
     "management",
     "marketing",
     "support",
     "part_time",
   ] as const)
-    assert.equal(canEditEnrolmentPrice(as(role), "me"), false);
+    assert.equal(canEditEnrolmentPrice(as(role)), false);
 });

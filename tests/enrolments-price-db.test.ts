@@ -14,20 +14,6 @@ const priceOf = async (id: string) => {
   return r;
 };
 
-// An enrolment on a deal owned by `ownerId`.
-async function enrolOnDeal(ownerId: string): Promise<string> {
-  const classId = await newClass();
-  const id = await enrol(classId, "payment_pending", { pricePaid: "3200" });
-  await db()`
-    WITH d AS (
-      INSERT INTO deal (pipeline, stage, person_id, course_id, owner_user_id)
-      SELECT 'individual', 'engaged', e.person_id, c.course_id, ${ownerId}
-      FROM enrolment e JOIN class c ON c.id = e.class_id WHERE e.id = ${id}
-      RETURNING id)
-    UPDATE enrolment SET deal_id = (SELECT id FROM d) WHERE id = ${id}`;
-  return id;
-}
-
 const body = { pricePaidMyr: "2800.00", reason: "Early-bird discount" };
 
 it("operations changes the price and the audit row keeps old, new and why", async () => {
@@ -47,33 +33,24 @@ it("operations changes the price and the audit row keeps old, new and why", asyn
   assert.equal(audit.after.reason, "Early-bird discount");
 });
 
-it("sales changes the price on an enrolment whose deal they own", async () => {
+it("sales changes the price on a confirmed enrolment with no deal", async () => {
   const sales = await newUser("sales");
-  const id = await enrolOnDeal(sales.id);
+  const id = await enrol(await newClass(), "confirmed", {
+    pricePaid: "734.40",
+  });
   const { version } = await priceOf(id);
 
-  const result = await setPricePaid(id, body, Number(version), sales);
+  const result = await setPricePaid(
+    id,
+    { pricePaidMyr: "100", reason: "Employee price" },
+    Number(version),
+    sales,
+  );
   assert.equal(result.kind, "ok");
-  assert.equal((await priceOf(id)).price, "2800.00");
+  assert.equal((await priceOf(id)).price, "100.00");
 });
 
-it("refuses sales on someone else's deal, and on an enrolment with no deal", async () => {
-  const sales = await newUser("sales");
-  const other = await newUser("sales");
-  const theirs = await enrolOnDeal(other.id);
-  const noDeal = await enrol(await newClass(), "reserved", {
-    pricePaid: "3200",
-  });
-
-  for (const id of [theirs, noDeal]) {
-    const { version } = await priceOf(id);
-    const result = await setPricePaid(id, body, Number(version), sales);
-    assert.equal(result.kind, "forbidden");
-    assert.equal((await priceOf(id)).price, "3200.00");
-  }
-});
-
-it("refuses roles without enrolment write, and a stale version", async () => {
+it("refuses management and support, and a stale version", async () => {
   const id = await enrol(await newClass(), "payment_pending", {
     pricePaid: "3200",
   });

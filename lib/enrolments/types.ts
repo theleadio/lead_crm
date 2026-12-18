@@ -35,8 +35,6 @@ export type EnrolmentDetail = {
   bookerPersonId: string | null;
   bookerName: string | null;
   dealId: string | null;
-  // Decides whether a sales user may edit the price (canEditEnrolmentPrice).
-  dealOwnerId: string | null;
   classId: string;
   classCode: string;
   courseName: string;

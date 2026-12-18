@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteEnrolment } from "@/lib/auth/permissions";
+import { canEditEnrolmentPrice } from "@/lib/auth/permissions";
 import {
   apiError,
   forbidden,
@@ -12,15 +12,14 @@ import { enrolmentWriteResponse } from "@/lib/enrolments/write-response";
 import { enrolmentPriceSchema } from "@/lib/validation/enrolment";
 
 // POST /api/enrolments/:id/price — edit the price paid, for special discounts
-// (18 Dec 2026). super_admin and operations on any enrolment; sales only where
-// they own the deal, which the service checks against the row.
+// (18 Dec 2026). super_admin, operations and sales, on any enrolment.
 export async function POST(
   request: NextRequest,
   ctx: RouteContext<"/api/enrolments/[id]/price">,
 ) {
   const viewer = await getCurrentUser();
   if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
-  if (!canWriteEnrolment(viewer) && viewer.role !== "sales")
+  if (!canEditEnrolmentPrice(viewer))
     return forbidden(viewer, request, {
       what: "this enrolment's price",
       resource: "enrolment",

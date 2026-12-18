@@ -164,7 +164,7 @@ export default async function EnrolmentDetailPage(
             {/* §12.7: the snapshot taken at purchase, not the class's price. */}
             {/* Edit sits before the amount so it lines up with the other values. */}
             <span className="flex items-center justify-end gap-2">
-              {canEditEnrolmentPrice(user, enrolment.dealOwnerId) && (
+              {canEditEnrolmentPrice(user) && (
                 <EditPrice
                   id={enrolment.id}
                   version={enrolment.version}
