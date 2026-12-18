@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { classCancelSchema } from "../lib/validation/class-cancel.ts";
 import {
   enrolmentCreateSchema,
+  enrolmentPriceSchema,
   enrolmentStatusSchema,
   enrolmentTransferSchema,
 } from "../lib/validation/enrolment.ts";
@@ -166,4 +167,16 @@ test("reviewDismissSchema takes no note, and refuses one over 2000", () => {
     reviewDismissSchema.safeParse({ note: "x".repeat(2001) }).success,
     false,
   );
+});
+
+test("enrolmentPriceSchema: zero allowed, two decimals at most, reason required", () => {
+  const ok = (pricePaidMyr: string, reason = "Discount") =>
+    enrolmentPriceSchema.safeParse({ pricePaidMyr, reason }).success;
+  assert.equal(ok("2800"), true);
+  assert.equal(ok("2800.50"), true);
+  assert.equal(ok("0"), true);
+  assert.equal(ok("-1"), false);
+  assert.equal(ok("12.345"), false);
+  assert.equal(ok("abc"), false);
+  assert.equal(ok("2800", "   "), false);
 });

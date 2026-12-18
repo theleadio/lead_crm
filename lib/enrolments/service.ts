@@ -1,5 +1,6 @@
 import { writeAudit } from "../audit.ts";
 import {
+  canEditEnrolmentPrice,
   canWriteEnrolment,
   permissionFor,
   requirePermission,
@@ -12,6 +13,7 @@ import { displayName } from "../people/types.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
   EnrolmentCreate,
+  EnrolmentPriceBody,
   EnrolmentStatusBody,
   EnrolmentTransferBody,
 } from "../validation/enrolment.ts";
@@ -44,6 +46,7 @@ export async function getEnrolment(
            e.certificate_no, e.progress_pct, e.seat_reserved_until, e.cancelled_reason,
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
            e.hrdc_submitted, e.signed_up_at, e.signup_source,
+           d.owner_user_id AS deal_owner_id,
            st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
            st.channel AS touch_channel, st.form_name AS touch_form,
            -- Phones are read only to stand in for a missing name (§11.2);
@@ -95,6 +98,7 @@ export async function getEnrolment(
             r.booker_phone as string | null,
           ),
     dealId: r.deal_id as string | null,
+    dealOwnerId: r.deal_owner_id as string | null,
     classId: r.class_id as string,
     classCode: r.class_code as string,
     courseName: r.course_name as string,
@@ -447,6 +451,46 @@ export async function setHrdcSubmitted(
       entityId: id,
       before: { hrdcSubmitted: before.hrdc_submitted as boolean },
       after: { hrdcSubmitted },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
+}
+
+// Price paid edit, for special discounts (18 Dec 2026). Overrides the §12.7
+// "snapshot at purchase" rule on purpose; the audit row keeps the old price,
+// the new one and why. Nothing else reads the price to decide anything: the
+// payment rule doesn't (O16 not built), reports use payments, and the LMS is
+// never sent it.
+export async function setPricePaid(
+  id: string,
+  body: EnrolmentPriceBody,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!isUuid(id)) return { kind: "not_found" };
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT e.version, e.price_paid_myr::text AS price,
+             d.owner_user_id AS deal_owner_id
+      FROM enrolment e LEFT JOIN deal d ON d.id = e.deal_id
+      WHERE e.id = ${id} FOR UPDATE OF e`;
+    if (!before) return { kind: "not_found" };
+    if (!canEditEnrolmentPrice(viewer, before.deal_owner_id as string | null))
+      return { kind: "forbidden" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET price_paid_myr = ${body.pricePaidMyr}
+      WHERE id = ${id} AND version = ${ifMatch}
+      RETURNING version, price_paid_myr::text AS price`;
+    if (!updated) return { kind: "stale" };
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: { pricePaidMyr: before.price as string | null },
+      after: { pricePaidMyr: updated.price as string, reason: body.reason },
     });
     return { kind: "ok", id, version: Number(updated.version) };
   });

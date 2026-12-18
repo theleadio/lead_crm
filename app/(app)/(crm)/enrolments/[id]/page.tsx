@@ -5,7 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteEnrolment, permissionFor } from "@/lib/auth/permissions";
+import {
+  canEditEnrolmentPrice,
+  canWriteEnrolment,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { classLabel, enumLabel } from "@/lib/classes/types";
 import { getEnrolment } from "@/lib/enrolments/service";
 import {
@@ -17,6 +21,7 @@ import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
 import { canRecordPayment } from "@/lib/payments/service";
 import { AddTask } from "../../tasks/task-dialog";
 import { CancelEnrolment } from "./cancel-enrolment";
+import { EditPrice } from "./edit-price";
 import { HrdcTick } from "./hrdc-tick";
 import { RecordPayment } from "./record-payment";
 import { StatusControl } from "./status-control";
@@ -157,10 +162,17 @@ export default async function EnrolmentDetailPage(
           <Row>
             <span className="text-ink-muted">Price paid (MYR)</span>
             {/* §12.7: the snapshot taken at purchase, not the class's price. */}
-            <span>
+            <span className="flex items-center gap-2">
               {enrolment.pricePaidMyr
                 ? formatMoneyMyr(enrolment.pricePaidMyr)
                 : "Not recorded"}
+              {canEditEnrolmentPrice(user, enrolment.dealOwnerId) && (
+                <EditPrice
+                  id={enrolment.id}
+                  version={enrolment.version}
+                  pricePaidMyr={enrolment.pricePaidMyr}
+                />
+              )}
             </span>
           </Row>
           {enrolment.payments && (
