@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -53,13 +54,9 @@ export function EditPrice({
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        className="-my-1"
-        onClick={openDialog}
-      >
-        Edit
+      <Button size="sm" className="-my-1" onClick={openDialog}>
+        <Pencil data-icon="inline-start" aria-hidden="true" />
+        Edit price
       </Button>
       <ConfirmDialog
         open={open}
