@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { SeatBar } from "@/components/seat-bar";
 import { classStatusBadge, classTitle } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
-import type { HomeClass } from "@/lib/home/types";
+import { HOME_WINDOW_DAYS, type HomeClass } from "@/lib/home/types";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,7 +25,7 @@ export function startsLabel(days: number): string {
   return `Starts in ${days} days`;
 }
 
-// Spec §9.0 Home. One card per class starting in the next 14 days, built
+// Spec §9.0 Home. One card per class starting in the next HOME_WINDOW_DAYS, built
 // like the deals stage cards: seats sold is the headline number, so sales
 // can see at a glance which class still needs selling.
 export function ClassesPanel({
@@ -46,7 +46,7 @@ export function ClassesPanel({
             {classes.length}
           </span>
           <span className="text-ink-muted text-[13px]">
-            Next 14 days · {windowLabel}
+            Next {HOME_WINDOW_DAYS} days · {windowLabel}
           </span>
         </div>
         <Link
@@ -60,7 +60,9 @@ export function ClassesPanel({
 
       {classes.length === 0 ? (
         <div className="border-line bg-surface-raised text-ink-muted rounded-md border px-5 py-6 text-sm">
-          <p className="text-ink font-medium">No class starts in 14 days.</p>
+          <p className="text-ink font-medium">
+            No class starts in {HOME_WINDOW_DAYS} days.
+          </p>
           <p className="mt-1">
             Scheduled classes appear here as their start date comes up.{" "}
             <Link href="/classes" className="text-blue-ink font-semibold">

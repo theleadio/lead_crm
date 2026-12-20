@@ -1,10 +1,10 @@
 import { kualaLumpurDay } from "@/lib/validation/report";
 import { formatDate } from "@/lib/format/date";
-import type { HomeWorkshop } from "@/lib/home/types";
+import { HOME_WINDOW_DAYS, type HomeWorkshop } from "@/lib/home/types";
 import { daysUntil, startsLabel } from "./classes-panel";
 import { WorkshopGoal } from "./workshop-goal";
 
-// Home, 12 Nov 2026: free workshops in the next 14 days with how many people
+// Home, 12 Nov 2026: free workshops in the next HOME_WINDOW_DAYS with how many people
 // registered on their GHL sign-up form. Free workshops are not CRM classes yet,
 // so a card has nowhere to link to.
 export function WorkshopsPanel({
@@ -27,14 +27,14 @@ export function WorkshopsPanel({
           {workshops.length}
         </span>
         <span className="text-ink-muted text-[13px]">
-          Next 14 days · {windowLabel}
+          Next {HOME_WINDOW_DAYS} days · {windowLabel}
         </span>
       </header>
 
       {workshops.length === 0 ? (
         <div className="border-line bg-surface-raised text-ink-muted rounded-md border px-5 py-6 text-sm">
           <p className="text-ink font-medium">
-            No free workshop in the next 14 days.
+            No free workshop in the next {HOME_WINDOW_DAYS} days.
           </p>
           <p className="mt-1">
             A workshop appears here once people register on its sign-up form.

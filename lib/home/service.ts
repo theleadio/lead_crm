@@ -25,6 +25,7 @@ import type {
   HomeTask,
   HomeTasks,
 } from "./types.ts";
+import { HOME_WINDOW_DAYS } from "./types.ts";
 
 // Service layer for the §9.0 Home work page. Four independent reads, each
 // permission-checked on its own so the page can render the panels a role
@@ -145,7 +146,7 @@ export function openStageTotals(
   };
 }
 
-// Spec §9.0: the next 14 days in Kuala Lumpur days (§4), cancelled classes
+// Spec §9.0: the next HOME_WINDOW_DAYS in Kuala Lumpur days (§4), cancelled classes
 // excluded, seats taken per §12.1.
 export async function upcomingClasses(viewer: Viewer): Promise<HomeClass[]> {
   requirePermission(viewer, "class", "read");
@@ -164,7 +165,7 @@ export async function upcomingClasses(viewer: Viewer): Promise<HomeClass[]> {
     JOIN course co ON co.id = c.course_id
     WHERE c.status <> 'cancelled'
       AND c.start_date >= (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
-      AND c.start_date <= (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + 14
+      AND c.start_date <= (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + ${HOME_WINDOW_DAYS}::int
     ORDER BY c.start_date, c.code`;
 
   const optins = canSeeLeadCounts(viewer)

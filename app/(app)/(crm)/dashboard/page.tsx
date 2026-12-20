@@ -9,6 +9,7 @@ import {
   needsAttention,
   upcomingClasses,
 } from "@/lib/home/service";
+import { HOME_WINDOW_DAYS } from "@/lib/home/types";
 import { canSetWorkshopGoal, upcomingWorkshops } from "@/lib/home/workshops";
 import { ClassesPanel } from "./classes-panel";
 import { DealsPanel } from "./deals-panel";
@@ -109,7 +110,7 @@ export default async function DashboardPage() {
         (classes.ok ? (
           <ClassesPanel
             classes={classes.data}
-            windowLabel={`${formatDate(now)} – ${formatDate(new Date(now.getTime() + 14 * DAY))}`}
+            windowLabel={`${formatDate(now)} – ${formatDate(new Date(now.getTime() + HOME_WINDOW_DAYS * DAY))}`}
           />
         ) : (
           <PanelError what="upcoming classes" />
@@ -120,7 +121,7 @@ export default async function DashboardPage() {
           <WorkshopsPanel
             workshops={workshops.data}
             canSetGoal={canSetWorkshopGoal(user)}
-            windowLabel={`${formatDate(now)} – ${formatDate(new Date(now.getTime() + 14 * DAY))}`}
+            windowLabel={`${formatDate(now)} – ${formatDate(new Date(now.getTime() + HOME_WINDOW_DAYS * DAY))}`}
           />
         ) : (
           <PanelError what="free workshops" />
