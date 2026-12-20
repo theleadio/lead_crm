@@ -126,7 +126,10 @@ test("start: an unsafe next is replaced with the default", () => {
         `https://crm.test/auth/ai365/start?next=${encodeURIComponent(bad)}`,
       ),
     );
-    assert.match(setCookies(res)[1], new RegExp(`^${NEXT_COOKIE}=%2Fpeople;`));
+    assert.match(
+      setCookies(res)[1],
+      new RegExp(`^${NEXT_COOKIE}=%2Fdashboard;`),
+    );
   }
 });
 
@@ -264,7 +267,7 @@ it("callback: active staff (any case) gets a session and goes to next", async ()
   assert.equal(row.ip, "198.51.100.7");
 });
 
-it("callback: an unsafe stored next falls back to /people", async () => {
+it("callback: an unsafe stored next falls back to /dashboard", async () => {
   await newStaff("next@lead.test");
   for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "%E0"]) {
     const res = await finishSignIn(
@@ -274,7 +277,11 @@ it("callback: an unsafe stored next falls back to /people", async () => {
       }),
       fakeAi365(200, { email: "next@lead.test" }).fetchFn,
     );
-    assert.equal(res.headers.get("location"), "https://crm.test/people", bad);
+    assert.equal(
+      res.headers.get("location"),
+      "https://crm.test/dashboard",
+      bad,
+    );
   }
 });
 

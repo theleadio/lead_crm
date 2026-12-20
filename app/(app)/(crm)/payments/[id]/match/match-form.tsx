@@ -7,7 +7,7 @@ import { flash } from "@/components/flash-toast";
 import { Panel } from "@/components/detail-kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { ClassListItem } from "@/lib/classes/types";
+import { classLabel, type ClassListItem } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
 import type { ListResponse, PersonListItem } from "@/lib/people/types";
@@ -87,7 +87,9 @@ export function MatchForm({
       (c) =>
         !term ||
         c.code.toLowerCase().includes(term) ||
-        c.courseName.toLowerCase().includes(term),
+        classLabel(c.code, c.courseName, c.language)
+          .toLowerCase()
+          .includes(term),
     );
   }, [classes, classQ]);
   const chosen = classes?.find((c) => c.id === classId) ?? null;
@@ -109,9 +111,8 @@ export function MatchForm({
           (await res.json().catch(() => null))?.error?.message ??
           "Couldn't match this payment."
         );
-      const body = await res.json().catch(() => null);
       flash(
-        `${formatMoneyMyr(amountMyr)} matched: ${person.fullName} is confirmed in ${body?.classCode ?? chosen?.code ?? "the class"}.`,
+        `${formatMoneyMyr(amountMyr)} matched: ${person.fullName} is confirmed in ${chosen ? classLabel(chosen.code, chosen.courseName, chosen.language) : "the class"}.`,
       );
       router.push("/tasks");
     } catch {
@@ -178,8 +179,8 @@ export function MatchForm({
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">2. Which class it pays for</h3>
           <Input
-            aria-label="Filter classes by code or course"
-            placeholder="Filter by class code or course…"
+            aria-label="Filter classes by name"
+            placeholder="Filter by class name…"
             value={classQ}
             onChange={(e) => setClassQ(e.target.value)}
           />
@@ -202,8 +203,9 @@ export function MatchForm({
                   checked={classId === c.id}
                   onChange={() => setClassId(c.id)}
                 />
-                <span className="font-semibold">{c.code}</span>
-                <span className="text-ink-muted">{c.courseName}</span>
+                <span className="font-semibold">
+                  {classLabel(c.code, c.courseName, c.language)}
+                </span>
                 <span className="text-ink-muted">
                   {formatDateRange(c.startDate, c.endDate)}
                 </span>
@@ -239,10 +241,13 @@ export function MatchForm({
           <p>
             {formatMoneyMyr(amountMyr)} goes to{" "}
             <span className="font-semibold">{person?.fullName}</span> for{" "}
-            <span className="font-semibold">{chosen?.code}</span>, and their
-            place in that class becomes confirmed. There&apos;s no undo: a
-            mistake is fixed by moving or cancelling the place and refunding in
-            Stripe.
+            <span className="font-semibold">
+              {chosen &&
+                classLabel(chosen.code, chosen.courseName, chosen.language)}
+            </span>
+            , and their place in that class becomes confirmed. There&apos;s no
+            undo: a mistake is fixed by moving or cancelling the place and
+            refunding in Stripe.
           </p>
         }
         confirmLabel="Match payment"

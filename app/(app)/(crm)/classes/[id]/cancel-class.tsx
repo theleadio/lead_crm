@@ -14,14 +14,14 @@ import { versionHeaders } from "@/lib/api/version-headers";
 // the number here is wording, never what gets written (design 11).
 export function CancelClass({
   id,
-  code,
+  name,
   version,
   seatHolders,
   alreadyCancelled,
   started,
 }: {
   id: string;
-  code: string;
+  name: string;
   version: number;
   seatHolders: number;
   alreadyCancelled: boolean;
@@ -53,7 +53,7 @@ export function CancelClass({
     const body = await res.json().catch(() => null);
     const count = body?.enrolmentCount ?? 0;
     flash(
-      `Cancelled ${code}. ${count} ${count === 1 ? "enrolment" : "enrolments"} cancelled.`,
+      `Cancelled ${name}. ${count} ${count === 1 ? "enrolment" : "enrolments"} cancelled.`,
     );
     router.push("/classes");
   }
@@ -84,7 +84,7 @@ export function CancelClass({
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={`Cancel ${code}?`}
+        title={`Cancel ${name}?`}
         body={
           <>
             <p>

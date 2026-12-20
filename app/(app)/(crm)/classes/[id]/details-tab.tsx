@@ -1,7 +1,7 @@
 import { Panel, Row } from "@/components/detail-kit";
 import { formatMoneyMyr } from "@/lib/format/money";
 import type { ClassRecord } from "@/lib/classes/service";
-import { enumLabel } from "@/lib/classes/types";
+import { classLabel, enumLabel } from "@/lib/classes/types";
 import { formatDate } from "@/lib/format/date";
 import type { CampaignChoice, LinkedCampaign } from "@/lib/classes/campaigns";
 import { CancelClass } from "./cancel-class";
@@ -54,10 +54,6 @@ export function DetailsTab({
         <Row>
           <span className="text-ink-muted">Course</span>
           <span>{cls.courseName}</span>
-        </Row>
-        <Row>
-          <span className="text-ink-muted">Class code</span>
-          <span>{cls.code}</span>
         </Row>
         <Row>
           <span className="text-ink-muted">Starts</span>
@@ -151,7 +147,7 @@ export function DetailsTab({
           </p>
           <CancelClass
             id={cls.id}
-            code={cls.code}
+            name={classLabel(cls.code, cls.courseName, cls.language)}
             version={cls.version}
             seatHolders={seatHolders}
             alreadyCancelled={cls.status === "cancelled"}
