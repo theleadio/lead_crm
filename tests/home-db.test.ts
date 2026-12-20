@@ -201,12 +201,12 @@ it("a colleague's deal is not in my totals", async () => {
 
 // --- classes ---------------------------------------------------------------
 
-it("the window is today to 14 days, cancelled and started excluded", async () => {
+it("the window is today to 30 days, cancelled and started excluded", async () => {
   const user = await newUser("operations");
   const course = await newCourse();
   const today = await newClass(course, 0);
-  const edge = await newClass(course, 14);
-  await newClass(course, 15);
+  const edge = await newClass(course, 30);
+  await newClass(course, 31);
   await newClass(course, -7, { endDays: 7 });
   await newClass(course, 3, { status: "cancelled" });
 
@@ -524,15 +524,15 @@ it("a lead campaign without a registration no longer counts", async () => {
   assert.equal(titles.includes(title), false);
 });
 
-it("skips interest forms, deleted people and workshops past 14 days", async () => {
+it("skips interest forms, deleted people and workshops past 30 days", async () => {
   const user = await newUser("marketing");
   const paid = uniqueTitle();
   const far = uniqueTitle();
   const near = uniqueTitle();
   await signUp(`.03 LEAD - EN - ${paid} Interest Form`, await newPerson());
-  await signUp(workshopForm(far, 15), await newPerson());
-  await signUp(workshopForm(near, 14), await newPerson({ deleted: true }));
-  await signUp(workshopForm(near, 14), await newPerson());
+  await signUp(workshopForm(far, 31), await newPerson());
+  await signUp(workshopForm(near, 30), await newPerson({ deleted: true }));
+  await signUp(workshopForm(near, 30), await newPerson());
 
   const titles = (await upcomingWorkshops(user)).map((w) => w.title);
   assert.equal(titles.includes(paid), false);
