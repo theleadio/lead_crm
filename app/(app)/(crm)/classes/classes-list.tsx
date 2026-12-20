@@ -313,9 +313,9 @@ export function ClassesList({
                   ) : (
                     <>
                       No class is scheduled. This screen lists the scheduled
-                      runs of a course — each one takes enrolments and appears
-                      on the website when it is public. Classes are created in
-                      the LMS and arrive here on the nightly sync.
+                      runs of a course — each one takes enrolments, and people
+                      can sign up and pay online when it is public. Classes are
+                      created in the LMS and arrive here on the nightly sync.
                     </>
                   )}
                 </EmptyRow>
@@ -409,7 +409,7 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
           ) : (
             <EyeOff aria-hidden="true" className="text-ink-subtle size-3.5" />
           )}
-          {cls.isPublic ? "On website" : "Hidden"}
+          {cls.isPublic ? "Public sign-up" : "Hidden"}
         </span>
       </TableCell>
     </LinkRow>

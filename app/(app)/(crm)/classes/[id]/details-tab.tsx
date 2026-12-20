@@ -125,7 +125,7 @@ export function DetailsTab({
           <span>{cls.hrdcClaimable ? "Yes" : "No"}</span>
         </Row>
         <Row>
-          <span className="text-ink-muted">On the website</span>
+          <span className="text-ink-muted">Public sign-up</span>
           <span>{cls.isPublic ? "Yes" : "No"}</span>
         </Row>
       </Panel>
