@@ -160,7 +160,9 @@ export type OutgoingEmail = {
 };
 
 export type BatchResult =
-  | { ok: true }
+  // `ids`: Resend's id for each email, in the order sent (empty if the answer
+  // could not be read: the emails still went).
+  | { ok: true; ids: string[] }
   // `retry`: worth another attempt later (Resend busy or unreachable).
   | { ok: false; error: string; retry: boolean };
 
@@ -198,7 +200,21 @@ export async function sendBatch(opts: {
   } catch {
     return { ok: false, error: "Resend unreachable", retry: true };
   }
-  if (res.ok) return { ok: true };
+  if (res.ok) {
+    let ids: string[] = [];
+    try {
+      const body = (await res.json()) as { data?: { id?: unknown }[] };
+      if (
+        Array.isArray(body.data) &&
+        body.data.length === opts.emails.length &&
+        body.data.every((d) => typeof d?.id === "string")
+      )
+        ids = body.data.map((d) => d.id as string);
+    } catch {
+      // Sent, but no ids to keep: stats for this batch stay empty.
+    }
+    return { ok: true, ids };
+  }
   // Status only: Resend's error body can echo an address.
   return {
     ok: false,
