@@ -467,7 +467,7 @@ export function ClassForm({
 
         {!existing && (
           <p className="text-ink-muted text-sm">
-            A new class is saved as a draft and stays off the website until you
+            A new class is saved as a draft and takes no public sign-ups until you
             publish it.
           </p>
         )}

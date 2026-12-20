@@ -104,7 +104,7 @@ export async function classWriteResponse(
       return apiError(
         422,
         "class_not_open",
-        "Open this class for booking before changing whether the website shows it.",
+        "Open this class for booking before changing public sign-up.",
       );
     case "notice_required":
       // §7.1: not an error the user has to fix — the 9.9 dialog answers it

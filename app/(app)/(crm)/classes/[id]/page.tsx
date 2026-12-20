@@ -149,7 +149,7 @@ function ClassHeader({
           <span title={cls.code}>{title}</span>
           <Badge variant={badge.variant}>{badge.label}</Badge>
           <Badge variant={cls.isPublic ? "default" : "secondary"}>
-            {cls.isPublic ? "Public" : "Hidden"}
+            {cls.isPublic ? "Public sign-up" : "Hidden"}
           </Badge>
         </span>
       }
