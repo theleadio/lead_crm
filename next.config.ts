@@ -34,6 +34,9 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // The help form's optional receipt or HRDC letter goes up with the form: up
+  // to 5MB (lib/public/help.ts), so the action's body limit is a little more.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

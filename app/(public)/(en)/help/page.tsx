@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { helpCategories } from "../../../../lib/public/help.ts";
+import {
+  helpCategories,
+  supportClassOptions,
+} from "../../../../lib/public/help.ts";
 import { HelpForm } from "./help-form";
 
 // /help — the public help form (moved from lead_sales with migration 019).
@@ -12,7 +15,8 @@ import { HelpForm } from "./help-form";
 
 export const metadata: Metadata = {
   title: "Get help · LEAD",
-  description: "Ask LEAD about receipts, e-invoices, vouchers and more.",
+  description:
+    "Ask LEAD about certificates, logins, receipts, e-invoices and more.",
   // No Chinese page yet, so no hreflang pair: only the canonical.
   alternates: { canonical: "/help" },
 };
@@ -20,7 +24,10 @@ export const metadata: Metadata = {
 export default async function HelpPage() {
   // Read at request time: the categories can change in Settings.
   await connection();
-  const categories = await helpCategories("en");
+  const [categories, courses] = await Promise.all([
+    helpCategories("en"),
+    supportClassOptions(),
+  ]);
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6">
       <h1 className="text-ink mb-2 text-2xl font-semibold sm:text-3xl">
@@ -29,7 +36,7 @@ export default async function HelpPage() {
       <p className="text-ink-muted mb-6 text-sm">
         Tell us what you need and we&apos;ll reply by the next working day.
       </p>
-      <HelpForm categories={categories} />
+      <HelpForm categories={categories} courses={courses} />
     </main>
   );
 }

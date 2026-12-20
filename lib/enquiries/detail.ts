@@ -25,6 +25,20 @@ export type EnquiryDetail = {
   conversationId: string | null;
   previous: { id: string; number: string } | null;
   followUps: { id: string; number: string }[];
+  // Migration 035: the class a student support ticket is about and, when the
+  // student's email or phone matched one, their enrolment in it. Null on
+  // enquiries that name no class.
+  studentRecord: {
+    classId: string;
+    classLabel: string;
+    enrolment: {
+      id: string;
+      status: string;
+      completedAt: string | null;
+      certificateNo: string | null;
+      progressPct: number | null;
+    } | null;
+  } | null;
   events: {
     id: string;
     at: string;
@@ -53,6 +67,7 @@ export async function enquiryDetail(
   const [e] = await sql`
     SELECT e.id, e.summary, e.resolution, e.conversation_id,
            e.previous_enquiry_id, prev.number AS previous_number,
+           e.class_id, e.enrolment_id,
            p.id AS person_id, p.full_name, p.email, p.phone_e164, p.phone
     FROM enquiry e
     JOIN person p ON p.id = e.person_id
@@ -71,6 +86,16 @@ export async function enquiryDetail(
       });
     return null;
   }
+  const [rec] = e.class_id
+    ? await sql`
+        SELECT cl.code, cl.start_date::text AS start_date, co.name_en,
+               en.id AS enrolment_id, en.status, en.completed_at,
+               en.certificate_no, en.progress_pct
+        FROM class cl
+        JOIN course co ON co.id = cl.course_id
+        LEFT JOIN enrolment en ON en.id = ${e.enrolment_id}
+        WHERE cl.id = ${e.class_id}`
+    : [];
   const [row, events, messages, followUps] = await Promise.all([
     enquiryRow(id),
     sql`
@@ -109,6 +134,24 @@ export async function enquiryDetail(
       ? {
           id: e.previous_enquiry_id as string,
           number: e.previous_number as string,
+        }
+      : null,
+    studentRecord: rec
+      ? {
+          classId: e.class_id as string,
+          classLabel: `${rec.name_en} · ${rec.code} · ${rec.start_date}`,
+          enrolment: rec.enrolment_id
+            ? {
+                id: rec.enrolment_id as string,
+                status: rec.status as string,
+                completedAt: rec.completed_at ? iso(rec.completed_at) : null,
+                certificateNo: (rec.certificate_no as string | null) ?? null,
+                progressPct:
+                  rec.progress_pct === null || rec.progress_pct === undefined
+                    ? null
+                    : Number(rec.progress_pct),
+              }
+            : null,
         }
       : null,
     followUps: followUps.map((f) => ({
