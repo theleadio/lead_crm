@@ -108,10 +108,7 @@ export default async function DashboardPage() {
           each morning (user, 4 Nov 2026). */}
       {classes &&
         (classes.ok ? (
-          <ClassesPanel
-            classes={classes.data}
-            windowLabel={`${formatDate(now)} – ${formatDate(new Date(now.getTime() + HOME_WINDOW_DAYS * DAY))}`}
-          />
+          <ClassesPanel classes={classes.data} />
         ) : (
           <PanelError what="upcoming classes" />
         ))}

@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { SeatBar } from "@/components/seat-bar";
 import { classStatusBadge, classTitle } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
-import { HOME_WINDOW_DAYS, type HomeClass } from "@/lib/home/types";
+import type { HomeClass } from "@/lib/home/types";
+import { CardPager } from "./card-pager";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,60 +26,58 @@ export function startsLabel(days: number): string {
   return `Starts in ${days} days`;
 }
 
-// Spec §9.0 Home. One card per class starting in the next HOME_WINDOW_DAYS, built
-// like the deals stage cards: seats sold is the headline number, so sales
-// can see at a glance which class still needs selling.
-export function ClassesPanel({
-  classes,
-  windowLabel,
-}: {
-  classes: HomeClass[];
-  windowLabel: string;
-}) {
+// Spec §9.0 Home. One card per upcoming class, six at a time, built like the
+// deals stage cards: seats sold is the headline number, so sales can see at a
+// glance which class still needs selling. Every upcoming class since 21 Dec
+// 2026 (Zixuan); before that only the next 30 days.
+export function ClassesPanel({ classes }: { classes: HomeClass[] }) {
   const today = kualaLumpurDay();
+  const heading = (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <h2 className="text-lg font-bold">Upcoming classes</h2>
+      <span className="bg-surface-sunken text-ink-muted rounded-full px-2 py-0.5 text-xs font-semibold">
+        {classes.length}
+      </span>
+    </div>
+  );
+  const allClasses = (
+    <Link
+      href="/classes"
+      className="text-blue-ink flex items-center gap-1 text-[13px] font-semibold"
+    >
+      All classes
+      <ChevronRight aria-hidden="true" className="size-3.5" />
+    </Link>
+  );
 
   return (
     <section className="flex flex-col gap-3.5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-lg font-bold">Upcoming classes</h2>
-          <span className="bg-surface-sunken text-ink-muted rounded-full px-2 py-0.5 text-xs font-semibold">
-            {classes.length}
-          </span>
-          <span className="text-ink-muted text-[13px]">
-            Next {HOME_WINDOW_DAYS} days · {windowLabel}
-          </span>
-        </div>
-        <Link
-          href="/classes"
-          className="text-blue-ink flex items-center gap-1 text-[13px] font-semibold"
-        >
-          All classes
-          <ChevronRight aria-hidden="true" className="size-3.5" />
-        </Link>
-      </header>
-
       {classes.length === 0 ? (
-        <div className="border-line bg-surface-raised text-ink-muted rounded-md border px-5 py-6 text-sm">
-          <p className="text-ink font-medium">
-            No class starts in {HOME_WINDOW_DAYS} days.
-          </p>
-          <p className="mt-1">
-            Scheduled classes appear here as their start date comes up.{" "}
-            <Link href="/classes" className="text-blue-ink font-semibold">
-              Open Classes
-            </Link>
-            .
-          </p>
-        </div>
+        <>
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            {heading}
+            {allClasses}
+          </header>
+          <div className="border-line bg-surface-raised text-ink-muted rounded-md border px-5 py-6 text-sm">
+            <p className="text-ink font-medium">No upcoming class.</p>
+            <p className="mt-1">
+              Classes appear here once they are scheduled.{" "}
+              <Link href="/classes" className="text-blue-ink font-semibold">
+                Open Classes
+              </Link>
+              .
+            </p>
+          </div>
+        </>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {classes.map((c) => (
-            <li key={c.id}>
-              <SeatCard cls={c} days={daysUntil(c.startDate, today)} />
-            </li>
+        <CardPager
+          heading={heading}
+          link={allClasses}
+          what="classes"
+          cards={classes.map((c) => (
+            <SeatCard key={c.id} cls={c} days={daysUntil(c.startDate, today)} />
           ))}
-        </ul>
+        />
       )}
     </section>
   );

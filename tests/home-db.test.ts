@@ -201,12 +201,12 @@ it("a colleague's deal is not in my totals", async () => {
 
 // --- classes ---------------------------------------------------------------
 
-it("the window is today to 30 days, cancelled and started excluded", async () => {
+it("every class from today on, cancelled and started excluded", async () => {
   const user = await newUser("operations");
   const course = await newCourse();
   const today = await newClass(course, 0);
   const edge = await newClass(course, 30);
-  await newClass(course, 31);
+  const far = await newClass(course, 200);
   await newClass(course, -7, { endDays: 7 });
   await newClass(course, 3, { status: "cancelled" });
 
@@ -215,7 +215,7 @@ it("the window is today to 30 days, cancelled and started excluded", async () =>
   );
   assert.deepEqual(
     found.map((c) => c.id),
-    [today, edge],
+    [today, edge, far],
   );
 });
 

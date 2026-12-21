@@ -1,6 +1,6 @@
 import type { Pipeline, Stage } from "../deals/types.ts";
 
-// How far ahead Upcoming classes and Free workshops look, in Kuala Lumpur
+// How far ahead Free workshops look, in Kuala Lumpur
 // days. 14 until 20 Dec 2026; widened to 30 (Zixuan).
 export const HOME_WINDOW_DAYS = 30;
 
