@@ -21,6 +21,9 @@ export function CardPager({
   what: string;
 }) {
   const [page, setPage] = useState(0);
+  // Which way the last arrow went, so the new page slides in from that side.
+  // Null until an arrow is clicked: Home itself loads without motion.
+  const [slide, setSlide] = useState<"left" | "right" | null>(null);
   const pages = Math.max(1, Math.ceil(cards.length / CARDS_PER_PAGE));
   // A shorter list after a refresh must not leave us past the end.
   const at = Math.min(page, pages - 1);
@@ -42,7 +45,10 @@ export function CardPager({
                 size="icon-sm"
                 aria-label={`Earlier ${what}`}
                 disabled={at === 0}
-                onClick={() => setPage(at - 1)}
+                onClick={() => {
+                  setSlide("left");
+                  setPage(at - 1);
+                }}
               >
                 <ChevronLeft aria-hidden="true" />
               </Button>
@@ -51,7 +57,10 @@ export function CardPager({
                 size="icon-sm"
                 aria-label={`Later ${what}`}
                 disabled={at === pages - 1}
-                onClick={() => setPage(at + 1)}
+                onClick={() => {
+                  setSlide("right");
+                  setPage(at + 1);
+                }}
               >
                 <ChevronRight aria-hidden="true" />
               </Button>
@@ -60,9 +69,25 @@ export function CardPager({
           {link}
         </div>
       </header>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {/* Keyed by page so each page change remounts the cards and replays
+          the entrance: a short slide from the arrow's side, card by card. */}
+      <ul key={at} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((card, i) => (
-          <li key={first + i}>{card}</li>
+          <li
+            key={first + i}
+            className={
+              slide
+                ? `animate-in fade-in-0 fill-mode-both duration-300 ease-out motion-reduce:animate-none ${
+                    slide === "right"
+                      ? "slide-in-from-right-6"
+                      : "slide-in-from-left-6"
+                  }`
+                : undefined
+            }
+            style={slide ? { animationDelay: `${i * 40}ms` } : undefined}
+          >
+            {card}
+          </li>
         ))}
       </ul>
     </>
