@@ -126,6 +126,9 @@ export function echoShape(e: WatiEvent): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(e)) {
     if (NOT_KEPT.has(k)) continue;
+    // A field we don't know that may name or reach the customer.
+    if (!k.startsWith("operator") && /name|contact|phone|email|wa_?id/i.test(k))
+      continue;
     if (v === null || typeof v === "boolean" || typeof v === "number")
       out[k] = v;
     else if (typeof v !== "string")

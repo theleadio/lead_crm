@@ -1000,10 +1000,12 @@ test("an echo's kept shape has its fields but none of the customer's data", () =
     operatorEmail: "drlau@thelead.io",
     sourceType: "API",
     ticketId: "6a7e7a831c1f5fa233c21903",
-    phoneLike: "+60 12-345 6789",
+    ref: "+60 12-345 6789",
     other: "someone@example.com",
     messageContact: { name: "Lim" },
     extra: { nested: "x" },
+    contactName: "Lim Wei Jie",
+    customerPhone: "0123",
   });
   assert.deepEqual(shape, {
     eventType: "sessionMessageSent",
@@ -1012,7 +1014,7 @@ test("an echo's kept shape has its fields but none of the customer's data", () =
     operatorEmail: "drlau@thelead.io",
     sourceType: "API",
     ticketId: "6a7e7a831c1f5fa233c21903",
-    phoneLike: "<string>",
+    ref: "<string>",
     other: "<string>",
     extra: "<object>",
   });
