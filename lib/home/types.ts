@@ -1,8 +1,13 @@
 import type { Pipeline, Stage } from "../deals/types.ts";
 
-// How far ahead Upcoming classes and Free workshops look, in Kuala Lumpur
+// How far ahead Free workshops look, in Kuala Lumpur
 // days. 14 until 20 Dec 2026; widened to 30 (Zixuan).
 export const HOME_WINDOW_DAYS = 30;
+
+// Upcoming classes has no end date, so Home reads at most this many (six
+// pages); the rest are on Classes. Keeps Home's load flat as the calendar
+// fills (review, 21 Dec 2026).
+export const HOME_CLASSES_MAX = 36;
 
 // Shapes for the §9.0 Home panels. Read-only: nothing on Home writes, so
 // there is no `version` on any of these (§7 concurrency).
