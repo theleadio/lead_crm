@@ -1,0 +1,618 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE occasion: a course landing page, calm Apple-style product page, as the designer set it
+   IDEA the designer's draft 1 theme, re-ordered and re-written for conversion and SEO
+   PICTURE hero agent demo: one trigger, seven tasks ticking off across real tools
+   COLOUR designer tokens: white, #f5f5f7 bands, #0a0a0a ink, #6e6e73 grey, #e5e5ea lines, #fbe33b marker, #a1bace HRDC card
+   TYPE Inter 600 headings, 400/500 body, as the draft
+   LAYOUT centred hero with wide demo card; bands alternate white and grey; stacks under 734px with a sticky reserve bar */
+:root{color-scheme:light;--ink:#0a0a0a;--ink2:#3d3d3d;--mute:#6e6e73;--panel:#f5f5f7;--line:#e5e5ea;--soft:#c7c7cc;--hi:#fbe33b;--hrdc:#a1bace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.47 Inter,'Noto Sans SC',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:var(--ink)}
+::selection{background:var(--hi);color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.mk{background:linear-gradient(transparent 58%,var(--hi) 58%,var(--hi) 92%,transparent 92%);padding:0 .04em}
+.sec{padding:clamp(80px,10vw,144px) clamp(16px,5vw,90px)}
+.grey{background:var(--panel)}
+.in{max-width:1260px;margin:0 auto}
+.c{text-align:center}
+.h2{margin:0;font-size:clamp(36px,4.5vw,65px);line-height:1.05;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+.h2s{margin:0;font-size:clamp(36px,4.5vw,65px);line-height:1.07;font-weight:600;letter-spacing:-.005em;text-wrap:balance}
+.lead{margin:20px auto 0;max-width:660px;font-size:clamp(19px,1.7vw,21px);line-height:1.4;font-weight:500;color:var(--mute)}
+.eyebrow{margin:0 0 16px;font-size:17px;font-weight:600;color:var(--mute)}
+.g2,.g3{display:grid;gap:20px}
+.tp{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;background:#fff;border-radius:28px;padding:16px;align-items:start;text-align:left}
+.tp img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:18px;background:#1d1d1f}
+.tp ul{list-style:none;margin:0;padding:8px 0;display:flex;flex-direction:column;gap:8px}
+.tp button{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:16px 20px;border-radius:18px;transition:background .2s}
+.tp button b{display:block;font-size:17px}
+.tp button span{display:block;font-size:15px;color:var(--mute);margin-top:2px}
+.tp button em{display:none;font-style:normal;font-size:15px;color:var(--mute);margin-top:10px}
+.tp button{position:relative;padding-right:52px!important;box-shadow:inset 0 0 0 1px var(--line)}
+.tp button::after{content:"›";position:absolute;right:20px;top:14px;font-size:24px;line-height:1;color:var(--mute)}
+.tp button:hover{background:var(--panel)}
+.tp button[aria-selected=true]{background:var(--hrdc);box-shadow:none}
+.tp button[aria-selected=true] b{display:inline;background:var(--hi);padding:1px 6px;margin-left:-6px;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.tp button[aria-selected=true] span{margin-top:8px}
+.tp button[aria-selected=true]::after{color:var(--ink)}
+.tp button[aria-selected=true] em{color:var(--ink)}
+.tp button[aria-selected=true] span{color:var(--ink)}
+.tp button[aria-selected=true] em{display:block}
+.tp button:focus-visible{outline:2px solid var(--ink)}
+@media(max-width:800px){.tp{grid-template-columns:minmax(0,1fr)}}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.top{margin-top:clamp(48px,5vw,72px)}
+.btn{display:inline-flex;align-items:center;height:48px;padding:0 24px;border-radius:980px;background:var(--ink);color:#fff;font:500 17px/1 Inter,sans-serif;letter-spacing:-.01em;text-decoration:none;border:0;cursor:pointer;white-space:nowrap;transition:background-color .1s linear,color .1s linear}
+.btn:hover{background:var(--ink2);color:#fff}
+.btn.line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.btn.line:hover{background:var(--ink);color:#fff}
+.card{background:#fff;border-radius:28px;padding:clamp(32px,3.4vw,48px)}
+.grey .card{background:#fff}
+.card.p{background:var(--panel)}
+.muted{color:var(--mute)}
+.slot{border-radius:28px;background:var(--panel);display:grid;place-items:center;text-align:center;padding:24px;font-size:14px;color:var(--mute);border:1px dashed var(--soft)}
+.grey .slot{background:#fff}
+.tbc{display:inline-block;font-size:11px;font-weight:600;background:var(--hi);color:var(--ink);padding:1px 8px;border-radius:980px;vertical-align:2px;margin-left:6px;white-space:nowrap}
+/* nav */
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.8);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
+header nav{max-width:1080px;margin:0 auto;height:52px;padding:0 clamp(16px,3vw,22px);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{height:18px;width:auto}
+.brand span{font-size:clamp(15px,1.6vw,19px);font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.nr{display:flex;align-items:center;gap:24px}
+.sub-links{display:flex;gap:22px;font-size:12px}
+.sub-links a{text-decoration:none;color:var(--ink2);white-space:nowrap}
+.sub-links a:hover{color:var(--ink)}
+.navbtn{font-size:12px;font-weight:500;text-decoration:none;background:var(--ink);color:#fff;padding:0 14px;height:28px;display:inline-flex;align-items:center;border-radius:980px;white-space:nowrap}
+/* hero */
+.hero{text-align:center;padding:clamp(48px,5vw,72px) clamp(16px,5vw,90px) clamp(56px,6vw,80px)}
+.hero .banner{display:block;width:100%;max-width:1080px;height:auto;margin:clamp(32px,4vw,48px) auto 0;border-radius:24px;border:1px solid var(--line)}
+.hero h1{margin:0 0 14px;font-size:clamp(15px,1.5vw,19px);line-height:1.3;font-weight:600}
+.hero .big{margin:0 auto;max-width:1000px;font-size:clamp(46px,6.4vw,92px);line-height:1.02;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+.hero .lead{max-width:760px;margin-top:24px}
+.platter{margin:28px auto 0;width:max-content;max-width:100%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 20px;padding:6px 6px 6px 24px;border-radius:980px;background:var(--panel);font-size:14px;font-weight:500}
+.htop{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-areas:"tx ban" "cta ban";column-gap:clamp(32px,4vw,64px);align-items:center;align-content:center;max-width:1260px;margin:0 auto;text-align:left}
+.htx{grid-area:tx;align-self:end}.htop .banner{grid-area:ban;margin:0;max-width:none}.htop .platter{grid-area:cta;align-self:start;margin:28px 0 0;width:auto;background:none;padding:0;border-radius:0;justify-content:flex-start;gap:14px 20px}
+.htop .big{font-size:clamp(40px,4vw,60px);max-width:none}.htop .lead{margin-left:0;font-size:clamp(17px,1.4vw,19px)}
+@media(max-width:960px){.htop{grid-template-columns:minmax(0,1fr);grid-template-areas:"tx" "ban" "cta";text-align:center}.htop .lead{margin-left:auto}.htop .banner{margin-top:32px}.htop .platter{margin:24px auto 0;justify-self:center;justify-content:center}}
+.grey .bt,.grey .card.p{background:#fff}
+.platter .btn{height:44px;font-size:15px;font-weight:600;padding:0 18px}
+.hero .dl{display:inline-block;margin-top:14px;font-size:15px;text-underline-offset:3px}
+/* demo */
+.demo{margin:clamp(40px,4vw,56px) auto 0;max-width:1080px;background:var(--panel);border-radius:28px;padding:clamp(18px,2.6vw,32px);display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(16px,2.4vw,28px);text-align:left}
+.dl-col{display:flex;flex-direction:column;gap:12px}
+.dtabs{display:flex;gap:6px;flex-wrap:wrap}
+.dtabs button{font:600 13px/1 Inter,sans-serif;padding:9px 14px;border-radius:980px;border:0;background:transparent;color:var(--mute);cursor:pointer;box-shadow:inset 0 0 0 1px var(--soft)}
+.dtabs button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+.trig{background:#fff;border-radius:18px;padding:16px 18px;font-size:16px;line-height:1.4}
+.trig small{display:block;color:var(--mute);font-size:12px;font-weight:600;margin-bottom:4px}
+.agent{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:#fff;border-radius:980px;padding:12px 20px;font-size:14px;font-weight:600}
+.agent .clock{font-variant-numeric:tabular-nums;opacity:.7;font-weight:500;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--hi);display:inline-block;margin-right:8px;vertical-align:1px}
+.fin{margin-top:auto;min-height:64px;display:flex;flex-direction:column;justify-content:flex-end}
+.fin b{font-size:clamp(24px,2.6vw,34px);line-height:1.1;letter-spacing:-.015em;font-weight:600}
+.fin span{font-size:14px;color:var(--mute);margin-top:4px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px;align-content:start}
+.steps li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 16px;border-radius:14px;background:#fff;font-size:15px;line-height:1.3;opacity:.35;transition:opacity .25s}
+.steps li.done{opacity:1}
+.ck{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--soft);display:grid;place-items:center;font-size:12px;font-weight:700;color:transparent}
+.steps li.done .ck{background:var(--hi);color:var(--ink);box-shadow:none}
+.tool{font-size:12px;color:var(--mute);white-space:nowrap}
+/* nodes */
+.chain{display:flex;flex-direction:column;align-items:center;padding:8px 0 32px}
+.chain i{width:2px;height:18px;background:var(--soft)}
+.node{padding:10px 18px;border-radius:980px;background:#fff;font-size:14px;font-weight:600;text-align:center;max-width:100%;box-shadow:0 0 0 1px var(--line)}
+.node.ai{background:var(--ink);color:#fff;box-shadow:none}
+.flow h3{margin:0;font-size:clamp(22px,2vw,28px);line-height:1.143;font-weight:600}
+.flow p{margin:12px 0 0;color:var(--mute)}
+/* picker */
+.ptabs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:clamp(40px,4vw,56px)}
+.ptabs button{font:500 15px/1 Inter,sans-serif;height:40px;padding:0 18px;border-radius:980px;border:0;cursor:pointer;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.ptabs button[aria-selected=true]{background:var(--ink);color:#fff;box-shadow:none}
+.pane{margin-top:20px;background:#fff;border-radius:28px;padding:clamp(32px,3.4vw,48px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px 56px;align-items:center}
+.pane h3{margin:0;font-size:clamp(26px,2.4vw,32px);line-height:1.125;font-weight:600}
+.pane p{margin:12px 0 0;color:var(--mute)}
+.pane .chain{padding:0;background:var(--panel);border-radius:22px;padding:28px 16px}
+/* rundown */
+.day{border:1px solid var(--line);border-radius:28px;padding:clamp(32px,3.4vw,48px);display:flex;flex-direction:column}
+@supports (grid-template-rows:subgrid){#days .day{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;align-content:start}#days .out{align-self:stretch;margin-top:0}}
+.day .lbl{margin:0;font-size:14px;font-weight:600;color:var(--mute)}
+.day h3{margin:10px 0 0;font-size:clamp(26px,2.4vw,32px);line-height:1.125;font-weight:600}
+.day ul{margin:24px 0 28px;padding:0 0 0 20px;display:flex;flex-direction:column;gap:8px}
+.out{margin-top:auto;padding:20px 24px;background:var(--panel);border-radius:18px}
+.out b{font-size:14px}
+.out p{margin:6px 0 0;color:var(--ink2)}
+.times{margin-top:28px;border-top:1px solid var(--line)}
+.times div{display:flex;gap:20px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4}
+.times span:first-child{flex:0 0 104px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.times .br{color:var(--mute)}
+.linkbtn{font:inherit;font-size:17px;background:none;border:0;padding:12px;cursor:pointer;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+/* which course */
+.lad .card{border:1px solid var(--line)}
+.lad .here{background:var(--ink);color:#fff;border-color:var(--ink)}
+.lad .here .muted{color:#b8b8bd}
+.lvl{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:980px;background:var(--panel);color:var(--mute)}
+.here .lvl{background:var(--hi);color:var(--ink)}
+.lk{text-decoration:none;color:inherit;transition:box-shadow .15s,transform .15s}
+.lk:hover{box-shadow:0 0 0 1px var(--ink);transform:translateY(-2px)}
+.lk .ar{font-weight:400;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.lk{transition:none}.lk:hover{transform:none}}
+.lad h3{margin:14px 0 0;font-size:clamp(22px,2vw,26px);line-height:1.15;font-weight:600}
+.lad p{margin:10px 0 0}
+/* trainers */
+.tr{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.tr img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center top}
+.tr div{padding:8px clamp(32px,3.4vw,48px) clamp(32px,3.4vw,48px)}
+.tr h3{margin:0;font-size:clamp(28px,2.6vw,36px);line-height:1.1;font-weight:600}
+.tr .role{margin:8px 0 0;font-size:19px;font-weight:500}
+.tr p{margin:16px 0 0;color:var(--mute)}
+/* after class */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px}
+.tiles div{background:var(--panel);border-radius:18px;padding:18px}
+.tiles b{display:block;font-size:24px;line-height:1.1;font-weight:600;letter-spacing:-.01em}
+.tiles span{display:block;margin-top:6px;font-size:15px;color:var(--mute);line-height:1.35}
+/* proof */
+.stat{margin:0;font-size:clamp(48px,5vw,72px);line-height:1;font-weight:600;letter-spacing:-.015em}
+.quote{display:flex;flex-direction:column;gap:14px;text-align:left}
+.quote .q{font-size:clamp(19px,1.7vw,21px);line-height:1.4;font-weight:500;margin:0}
+.who{display:flex;align-items:center;gap:12px;font-size:15px}
+.who i{width:44px;height:44px;border-radius:50%;background:var(--panel);flex:none;border:1px dashed var(--soft)}
+/* fees */
+.price{margin:28px 0 0;font-size:clamp(36px,3.4vw,48px);line-height:1;font-weight:600;letter-spacing:-.01em}
+dl.facts{margin:24px 0 0;display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px 16px}
+dl.facts dt{color:var(--mute)}
+dl.facts dd{margin:0}
+.grey .card.hrdc,.card.hrdc{background:var(--hrdc);color:var(--ink);display:flex;flex-direction:column}
+.hrdc dl{margin:24px 0 0;display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px 16px;font-size:15px;line-height:1.4}
+.hrdc dd{margin:0;font-weight:600}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.form{margin-top:20px;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:24px 56px}
+.form h3{margin:0;font-size:clamp(26px,2.4vw,32px);line-height:1.125;font-weight:600}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fields label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.fields input,.fields select{font:400 16px/1.2 Inter,sans-serif;height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--soft);background:#fff;color:var(--ink)}
+.fields .full{grid-column:1/-1}
+.ok{display:none;background:var(--panel);border-radius:18px;padding:18px 20px}
+/* bento: what you'll build */
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;grid-template-areas:"dash dash dash dash tg tg" "rec rec rec todo todo todo" "cards cards cards hr hr hr"}
+.b-dash{grid-area:dash}.b-tg{grid-area:tg}.b-rec{grid-area:rec}.b-todo{grid-area:todo}.b-cards{grid-area:cards}.b-hr{grid-area:hr}
+.bt{background:var(--panel);border-radius:28px;padding:clamp(20px,2.4vw,32px);display:flex;flex-direction:column;gap:24px;overflow:hidden}
+.bt .mock{flex:1;display:flex;flex-direction:column;justify-content:center}
+.bt h3{margin:0;font-size:clamp(22px,2vw,26px);line-height:1.15;font-weight:600}
+.bt .tx p{margin:8px 0 0;color:var(--mute);font-size:16px}
+.dash{background:#fff;border-radius:20px;padding:20px;box-shadow:0 0 0 1px var(--line)}
+.dh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.dh b{font-size:17px}.dh span{font-size:12px;color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.kpis div{background:var(--panel);border-radius:14px;padding:12px 14px}
+.kpis span{display:block;font-size:12px;color:var(--mute)}
+.kpis b{display:block;font-size:clamp(20px,2vw,28px);line-height:1.15;letter-spacing:-.01em;white-space:nowrap}
+.kpis em{font-style:normal;font-size:12px;font-weight:600}
+.bars{display:flex;align-items:flex-end;gap:8px;height:96px;margin-top:16px;padding:0 4px;border-bottom:1px solid var(--line)}
+.bars i{flex:1;background:var(--soft);border-radius:6px 6px 0 0}
+.bars i.hl{background:var(--hi)}
+.sum{margin:14px 0 0;font-size:14px;color:var(--ink2);line-height:1.45}
+.chat{background:#fff;border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 0 0 1px var(--line)}
+.ch{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ch i{width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:14px}
+.ch b{font-size:14px;display:block}.ch small{font-size:12px;color:var(--mute)}
+.msg{max-width:88%;padding:9px 13px;border-radius:16px;font-size:14px;line-height:1.4}
+.msg.me{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:6px}
+.msg.bot{align-self:flex-start;background:var(--panel);border-bottom-left-radius:6px}
+.voice{display:flex;align-items:center;gap:10px}
+.wave{display:flex;align-items:center;gap:3px;height:20px}
+.wave i{width:3px;border-radius:2px;background:#fff;height:40%}
+.wave i:nth-child(3n){height:90%}.wave i:nth-child(3n+1){height:60%}.wave i:nth-child(4n){height:100%}
+.voice small{font-size:12px;opacity:.75}
+.src{display:block;margin-top:6px;font-size:12px;color:var(--mute)}
+.rs{display:flex;align-items:center;gap:14px}
+.receipt{flex:none;width:118px;background:#fff;padding:14px 12px 18px;font:12px/1.5 ui-monospace,Menlo,monospace;display:flex;flex-direction:column;transform:rotate(-4deg);box-shadow:0 0 0 1px var(--line),0 6px 14px rgba(0,0,0,.06);border-radius:4px}
+.receipt b{font-weight:700}
+.arrow{font-size:22px;color:var(--mute);flex:none}
+.sheet{flex:1;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line);font-size:13px}
+.sheet th,.sheet td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.sheet th{font-size:12px;color:var(--mute);font-weight:600;background:var(--panel)}
+.sheet .n{text-align:right;font-variant-numeric:tabular-nums}
+.sheet tr.new td{background:var(--hi);font-weight:600;border-bottom:0}
+.todo{background:#fff;border-radius:20px;padding:18px 20px;box-shadow:0 0 0 1px var(--line)}
+.th{margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.th b{font-size:16px}.th span{font-size:12px;color:var(--mute)}
+.todo ul{list-style:none;margin:0;padding:0}
+.todo li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.todo li i{width:16px;height:16px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--soft)}
+.todo li.d i{background:var(--hi);box-shadow:none}
+.todo li.d span{color:var(--mute);text-decoration:line-through}
+.todo em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
+.fan{position:relative;height:300px;display:flex;justify-content:center;align-items:center}
+.gc{position:absolute;width:min(36%,170px);aspect-ratio:2/3;border-radius:16px;overflow:hidden;box-shadow:0 8px 20px rgba(0,0,0,.12)}
+.gc img{display:block;width:100%;height:100%;object-fit:cover}
+.gc small{font-size:11px;font-weight:600;opacity:.8}
+.gc b{font-size:20px;line-height:1.1;letter-spacing:-.01em;margin-top:2px}
+.gc span{font-size:11px;opacity:.75;margin-top:4px}
+.gc1{transform:translateX(-74%) rotate(-8deg)}
+.gc2{z-index:2;transform:translateY(-6px)}
+.gc3{transform:translateX(74%) rotate(8deg)}
+/* Client strip, as on thelead.io/corporate-training: two rows of names, yellow dot after each, sliding opposite ways; each row is the list twice so sliding by half loops without a seam. */
+.mq{display:grid;gap:20px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.mq-row{overflow:hidden}
+.mq-track{display:flex;align-items:center;width:max-content;margin:0;padding:0;list-style:none;animation:mq var(--dur) linear infinite}
+.mq-back .mq-track{animation-direction:reverse}
+.mq-row:hover .mq-track{animation-play-state:paused}
+.mq li{position:relative;flex:none;padding:0 24px;font-size:clamp(19px,2vw,24px);font-weight:600;letter-spacing:-.01em;white-space:nowrap;color:var(--ink)}
+.mq li::after{content:"";position:absolute;right:-4px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--hi)}
+@keyframes mq{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.mq{-webkit-mask-image:none;mask-image:none}.mq-track{animation:none;width:auto;flex-wrap:wrap;justify-content:center;row-gap:16px}.mq-copy{display:none}}
+.cnt{margin:20px 0 0;text-align:center;font-size:14px;color:var(--mute)}
+.cnt b{color:var(--ink)}
+@media(max-width:1068px){.bento{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"dash dash" "tg rec" "tg todo" "cards hr"}}
+@media(max-width:734px){.bento{grid-template-columns:minmax(0,1fr);grid-template-areas:"dash" "tg" "rec" "todo" "cards" "hr"}.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kpis div:last-child{grid-column:1/-1}.rs{flex-direction:column;align-items:stretch}.receipt{align-self:center}.arrow{align-self:center;transform:rotate(90deg)}}
+/* faq */
+.faq{border-top:1px solid var(--line);padding:22px 0}
+.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;font-size:21px;font-weight:600;line-height:1.3}
+.faq summary::-webkit-details-marker{display:none}
+.pl{font-weight:400;font-size:28px;line-height:1;transition:transform .2s}
+.faq[open] .pl{transform:rotate(45deg)}
+.faq p{margin:14px 0 0;color:var(--mute)}
+footer{padding:32px clamp(16px,5vw,90px);font-size:12px;color:var(--mute)}
+footer div{max-width:1080px;margin:0 auto;display:flex;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
+footer a{color:var(--mute);text-underline-offset:3px}
+.sticky{display:none}
+@media(max-width:1068px){.g3{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.demo,.pane,.form{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:734px){.g2,.fields{grid-template-columns:minmax(0,1fr)}.sub-links{display:none}.steps li{grid-template-columns:22px minmax(0,1fr)}.tool{display:none}.platter{padding:16px;border-radius:24px}
+.sticky{display:flex;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 20px;border-radius:980px;background:rgba(255,255,255,.85);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 0 0 1px var(--line),0 8px 24px rgba(0,0,0,.08);font-size:14px;font-weight:600}
+.sticky .btn{height:40px;font-size:15px;padding:0 18px}
+footer{padding-bottom:96px}
+dl.facts,.hrdc dl{grid-template-columns:minmax(0,1fr);gap:2px 0}dl.facts dd,.hrdc dd{margin-bottom:10px}}
+@media(prefers-reduced-motion:reduce){.steps li,.pl{transition:none}}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"Course","name":"AI Agentic Automation Certification","description":"2-day hands-on n8n and AI agent course in Malaysia. Build AI automations with Gemini and OpenAI.","provider":{"@type":"Organization","name":"LEAD","sameAs":"https://thelead.io"},"educationalCredentialAwarded":"Professional Certificate","hasCourseInstance":{"@type":"CourseInstance","courseMode":"onsite","startDate":"2027-02-25","endDate":"2027-02-26","location":{"@type":"Place","name":"AI365 Hub","address":"G-2, Oval Damansara, 685 Jalan Damansara, TTDI, 60000 Kuala Lumpur"},"offers":{"@type":"Offer","price":"3480","priceCurrency":"MYR"}}},
+{"@type":"FAQPage","mainEntity":[]}
+]}
+</script>
+
+
+<header>
+<nav aria-label="Course">
+<div class="brand"><a href="#top" aria-label="LEAD home"><img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/lead-logo.png" alt="LEAD"></a><span>AI Agentic Automation</span></div>
+<div class="nr">
+<div class="sub-links"><a href="#build">What you'll build</a><a href="#rundown">Rundown</a><a href="#trainer">Trainers</a><a href="#fees">Fees &amp; HRDC</a></div>
+<a class="navbtn" href="#fees">Sign Up Now</a>
+</div>
+</nav>
+</header>
+
+<!-- 1. Hero -->
+<section class="hero" id="top">
+<div class="htop">
+<div class="htx">
+<h1>AI Agentic Automation Certification: n8n &amp; AI Agent Course in Malaysia</h1>
+<p class="big">Build AI agents that <span class="mk">run your operations</span>.</p>
+<p class="lead">A 2-day, hands-on n8n course for business owners, managers and burnt-out executives tired of work that keeps them busy but not growing. Connect AI to Gmail, Sheets, Telegram and the tools you already use, and leave with two automations working for you.</p>
+</div>
+<img class="banner" src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/course-banner.webp" width="1600" height="900" fetchpriority="high" alt="AI Agentic Automation Certification. No coding required. Let AI agents run your repetitive work: copy and paste work, follow-up tasks, reporting, approvals and admin tasks, with n8n, OpenAI and Gemini.">
+<div class="platter"><span>Next class 25–26 Feb 2027 · From RM3,480 incl. SST · HRDC claimable</span><a class="btn" href="#fees">Reserve a seat</a></div>
+</div>
+
+<div class="demo" id="demo" aria-label="Example: an AI agent built in n8n finishing a chain of tasks">
+<div class="dl-col">
+<div class="dtabs" role="group" aria-label="Pick an example" id="dtabs"></div>
+<div class="trig" id="trig"></div>
+<div class="agent"><span><i class="dot"></i>Your AI agent is working</span><span class="clock" id="clock">0.0s</span></div>
+<div class="fin" id="fin"></div>
+</div>
+<ol class="steps" id="steps"></ol>
+</div>
+</section>
+
+<!-- 3. What you'll build -->
+<section class="sec grey" id="build">
+<div class="in">
+<div class="c">
+<h2 class="h2">What you'll build in this AI automation course.</h2>
+<p class="lead">You build 15 workflows hands-on in n8n during class, and keep every one. Here are six of them and what each hands back to you.</p>
+</div>
+<div class="bento top">
+
+<article class="bt b-dash">
+<div class="mock">
+<div class="dash">
+<div class="dh"><b>Q3 financial report</b><span>Generated from Q3-report.pdf</span></div>
+<div class="kpis">
+<div><span>Gross margin</span><b>38.2%</b><em>+2.1 pts</em></div>
+<div><span>Current ratio</span><b>1.64</b><em>Healthy</em></div>
+<div><span>Net profit</span><b>RM1.2m</b><em>+12% QoQ</em></div>
+</div>
+<div class="bars" aria-hidden="true"><i style="height:42%"></i><i style="height:55%"></i><i style="height:48%"></i><i style="height:63%"></i><i style="height:58%"></i><i style="height:71%"></i><i class="hl" style="height:86%"></i></div>
+<p class="sum"><b>AI summary:</b> Margin improved on lower freight costs. Receivables rose 18%; follow up on 3 overdue accounts.</p>
+</div>
+</div>
+<div class="tx"><h3>Financial report analyser</h3><p>Upload a PDF report. Get back a summary, key ratios and a dashboard you can download.</p></div>
+</article>
+
+<article class="bt b-tg">
+<div class="mock">
+<div class="chat">
+<div class="ch"><i>A</i><span><b>Ops Assistant</b><small>bot</small></span></div>
+<div class="msg me voice"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><small>0:12</small></div>
+<div class="msg bot">Done. Added "Follow up with Mega Supplies" to Thursday and let Aina know.</div>
+<div class="msg me">What's still pending this week?</div>
+<div class="msg bot">3 items:<br>1. Approve PO-1182<br>2. Send revised quote to Kinta Foods<br>3. Renew the n8n hosting plan</div>
+</div>
+</div>
+<div class="tx"><h3>Telegram assistant</h3><p>Talk or type on Telegram. It understands voice notes, decides what to do and gets it done.</p></div>
+</article>
+
+<article class="bt b-rec">
+<div class="mock">
+<div class="rs">
+<div class="receipt" aria-hidden="true"><b>KOPI SATU</b><span>12/11/2026</span><span>Nasi lemak x2</span><span>Teh tarik x2</span><span>SST 6%</span><b>TOTAL 38.90</b></div>
+<span class="arrow" aria-hidden="true">→</span>
+<table class="sheet"><thead><tr><th>Date</th><th>Vendor</th><th class="n">Total</th></tr></thead><tbody><tr><td>10/11</td><td>Grab</td><td class="n">24.50</td></tr><tr><td>11/11</td><td>Petronas</td><td class="n">80.00</td></tr><tr class="new"><td>12/11</td><td>Kopi Satu</td><td class="n">38.90</td></tr></tbody></table>
+</div>
+</div>
+<div class="tx"><h3>Receipt to Google Sheets</h3><p>Snap a receipt. It is read, logged and summarised by email for claims.</p></div>
+</article>
+
+<article class="bt b-todo">
+<div class="mock">
+<div class="todo">
+<p class="th"><b>Weekly ops meeting</b><span>From a 42-min recording</span></p>
+<ul>
+<li><i></i><span>Send revised quote to client</span><em>Aina · Fri</em></li>
+<li><i></i><span>Fix timesheet rules for night shift</span><em>Raj · Mon</em></li>
+<li class="d"><i></i><span>Book venue for Feb training</span><em>Mei · Done</em></li>
+<li><i></i><span>Share Q3 numbers with sales</span><em>Hafiz · Wed</em></li>
+</ul>
+</div>
+</div>
+<div class="tx"><h3>Meeting to to-do list</h3><p>Drop in a recording. Get action items with owners and dates, straight into Sheets.</p></div>
+</article>
+
+<article class="bt b-cards">
+<div class="mock">
+<div class="fan" aria-hidden="true">
+<div class="gc gc1"><img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/card-1.webp" alt="" loading="lazy"></div>
+<div class="gc gc2"><img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/card-2.webp" alt="" loading="lazy"></div>
+<div class="gc gc3"><img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/card-3.webp" alt="" loading="lazy"></div>
+</div>
+<p class="cnt"><b>248</b> cards made in one run</p>
+</div>
+<div class="tx"><h3>Personalised images at scale</h3><p>One spreadsheet of customers in, a personalised visual for every single one out.</p></div>
+</article>
+
+<article class="bt b-hr">
+<div class="mock">
+<div class="chat light">
+<div class="msg me">How many days of annual leave do I have left?</div>
+<div class="msg bot">You get 16 days a year and have used 7, so <b>9 days</b> are left.<small class="src">Source: Employee Handbook, section 4.2</small></div>
+<div class="msg me">Can I carry them forward?</div>
+<div class="msg bot">Yes, up to 5 days, used by 31 March.</div>
+</div>
+</div>
+<div class="tx"><h3>HR policy chat agent</h3><p>Staff ask in plain words. The agent answers from your handbook and shows where it found it.</p></div>
+</article>
+
+</div>
+<p class="c muted" style="margin:24px 0 0;font-size:14px">Sample outputs, shown with example data.</p>
+<p class="c muted" style="margin:8px 0 0">Built with n8n, OpenAI, Gemini, Telegram, Google Sheets and more.</p>
+<img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/n8n-class.webp" alt="Participant building an n8n AI agent workflow during LEAD's AI automation course in Malaysia" style="margin-top:clamp(48px,5vw,72px);width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:28px" loading="lazy">
+</div>
+</section>
+
+<!-- 4. Rundown -->
+<section class="sec" id="rundown">
+<div class="in">
+<div class="c">
+<h2 class="h2">Two days. From first workflow to working agent.</h2>
+<p class="lead">Hands-on n8n training in Malaysia: two full days, 9am to 5pm, mostly building. Day 1 builds the foundation, day 2 turns it into an agent.</p>
+</div>
+<div class="g2 top" id="days"></div>
+</div>
+</section>
+
+<!-- 5. Results -->
+<section class="sec grey" id="results">
+<div class="in">
+<div class="c">
+<h2 class="h2">What past participants built.</h2>
+<p class="lead">Real n8n projects, and what they changed at work. Pick one to watch it run.</p>
+</div>
+<div class="tp top"><img id="pjImg" alt=""><ul role="tablist" id="pjTabs" aria-label="Past projects"></ul></div>
+</div>
+</section>
+
+
+<!-- 7. Trainers -->
+<section class="sec" id="trainer">
+<div class="in">
+<h2 class="h2 c">Your trainers.</h2>
+<p class="lead c">Learn from people who build this for clients.</p>
+<div class="g2 top">
+<article class="card p tr"><img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/dr-lau.webp" alt="Dr Lau Cher Han, AI automation trainer and founder of LEAD, teaching a class" style="object-position:center 37%" loading="lazy"><div><h3>Dr Lau Cher Han</h3><p class="role">Founder &amp; CEO, LEAD</p><p>PhD in Machine Learning from Queensland University of Technology, Australia. An AI engineer and chief data scientist who turns advanced AI capabilities into real-world business results.</p><p>He founded LEAD in 2015 to bridge academia and industry through hands-on AI training, and leads the development of AI solutions that help organisations become AI-native through consulting, system design and implementation.</p><p>In 2026 he founded AI365, a platform bringing practical AI knowledge to everyday professionals, with the AI365 Hub in Kuala Lumpur. His expertise spans AI agents and agentic workflows, data-driven products and internal AI capability building.</p></div></article>
+<article class="card p tr"><img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/choon-yee-sheng.webp" alt="Choon Yee Sheng, n8n and AI automation trainer at LEAD, teaching a class" style="object-position:center 35%" loading="lazy"><div><h3>Choon Yee Sheng</h3><p class="role">Forward Deployed Engineer (FDE), LEAD</p><p>Yee Sheng is a forward deployed engineer (FDE), a Certified Financial Planner (CFP®), and a Financial Adviser Representative approved by Bank Negara Malaysia. As an FDE, he works directly with organisations to design, build and roll out AI systems that fit how their teams already work.</p><p>His focus is on taking complex, regulation-heavy workflows and turning them into clear, automated systems. At LEAD, he teaches practical AI automation: how to set up AI agents that read information, make decisions and trigger actions, with people kept in the loop at the right points.</p><p>Coming from financial services, he builds automations that are efficient, easy to audit and compliant. That makes his approach a good fit for industries where trust and accuracy matter.</p></div></article>
+</div>
+</div>
+</section>
+
+<!-- 8. After class -->
+<section class="sec grey">
+<div class="in g2" style="gap:40px 64px;align-items:center">
+<img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/trainer-help.webp" alt="LEAD trainer helping a participant with an n8n workflow" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:28px" loading="lazy">
+<div>
+<p class="eyebrow">After class</p>
+<h2 class="h2s">Three months of support, so it runs at work.</h2>
+<p class="lead" style="margin-left:0">Help refining your workflows, adapting them to your organisation and fixing integration problems, with real implementations from other industries to learn from.</p>
+<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+<div style="background:#fff"><b>3 months</b><span>help in the class WhatsApp group</span></div>
+<div style="background:#fff"><b>3 months</b><span>of n8n hosting</span></div>
+<div style="background:#fff"><b>US$100</b><span>in premium AI model credits</span></div>
+</div>
+<p class="muted" style="margin:16px 0 0">Want a refresher? Rejoin a class within one year for a small admin fee.</p>
+</div>
+</div>
+</section>
+
+<!-- 9. Trusted since 2015 -->
+<section class="sec">
+<div class="in c">
+<h2 class="h2">Trusted since 2015.</h2>
+<div class="g3" style="margin:clamp(40px,4vw,56px) auto 0;max-width:900px;gap:32px">
+<div><p class="stat">19,000+</p><p class="muted" style="margin:10px 0 0">professionals trained</p></div>
+<div><p class="stat">720+</p><p class="muted" style="margin:10px 0 0">organisations worked with</p></div>
+<div><p class="stat">11 years</p><p class="muted" style="margin:10px 0 0">of hands-on tech training</p></div>
+</div>
+<div class="mq" style="margin:clamp(48px,5vw,64px) auto 0"><div class="mq-row" style="--dur:81s"><ul class="mq-track"><li>Mesiniaga</li><li>Tealive</li><li>J&amp;C Pacific</li><li>SiteGiant</li><li>RytBank</li><li>CTOS</li><li>Allianz</li><li>Tune Talk</li><li>Star Media Group</li><li>Nanyang Siang Pau</li><li>Kwong Wah Yit Poh</li><li>MoneyMatch</li><li>PLUS</li><li>Petronas</li><li>Intel</li><li>CIMB</li><li>JCorp</li><li>Jaya Grocer</li><li>Signature Market</li><li>myNEWS</li><li>Ekuinas</li><li>Pemandu Associates</li><li>MRANTI</li><li>Department of Statistics Malaysia</li><li>Daikin</li><li>Samsung</li><li>MR.DIY</li><li aria-hidden="true" class="mq-copy">Mesiniaga</li><li aria-hidden="true" class="mq-copy">Tealive</li><li aria-hidden="true" class="mq-copy">J&amp;C Pacific</li><li aria-hidden="true" class="mq-copy">SiteGiant</li><li aria-hidden="true" class="mq-copy">RytBank</li><li aria-hidden="true" class="mq-copy">CTOS</li><li aria-hidden="true" class="mq-copy">Allianz</li><li aria-hidden="true" class="mq-copy">Tune Talk</li><li aria-hidden="true" class="mq-copy">Star Media Group</li><li aria-hidden="true" class="mq-copy">Nanyang Siang Pau</li><li aria-hidden="true" class="mq-copy">Kwong Wah Yit Poh</li><li aria-hidden="true" class="mq-copy">MoneyMatch</li><li aria-hidden="true" class="mq-copy">PLUS</li><li aria-hidden="true" class="mq-copy">Petronas</li><li aria-hidden="true" class="mq-copy">Intel</li><li aria-hidden="true" class="mq-copy">CIMB</li><li aria-hidden="true" class="mq-copy">JCorp</li><li aria-hidden="true" class="mq-copy">Jaya Grocer</li><li aria-hidden="true" class="mq-copy">Signature Market</li><li aria-hidden="true" class="mq-copy">myNEWS</li><li aria-hidden="true" class="mq-copy">Ekuinas</li><li aria-hidden="true" class="mq-copy">Pemandu Associates</li><li aria-hidden="true" class="mq-copy">MRANTI</li><li aria-hidden="true" class="mq-copy">Department of Statistics Malaysia</li><li aria-hidden="true" class="mq-copy">Daikin</li><li aria-hidden="true" class="mq-copy">Samsung</li><li aria-hidden="true" class="mq-copy">MR.DIY</li></ul></div><div class="mq-row mq-back" style="--dur:78s"><ul class="mq-track"><li>EcoWorld</li><li>iProperty</li><li>Hartamas</li><li>Purple Cane</li><li>Elken</li><li>Far Capital</li><li>IKEA</li><li>Carro</li><li>Merchantrade</li><li>commerce.asia</li><li>Ninso</li><li>ZUS Coffee</li><li>UNICEF</li><li>KLK</li><li>Mydin</li><li>Touch &#x27;n Go</li><li>Great Eastern</li><li>Kenanga</li><li>MDEC</li><li>IQI</li><li>TSH Resources</li><li>Sime Darby Property</li><li>Dell</li><li>StyleKorean</li><li>Apex Healthcare</li><li>Lam Soon</li><li aria-hidden="true" class="mq-copy">EcoWorld</li><li aria-hidden="true" class="mq-copy">iProperty</li><li aria-hidden="true" class="mq-copy">Hartamas</li><li aria-hidden="true" class="mq-copy">Purple Cane</li><li aria-hidden="true" class="mq-copy">Elken</li><li aria-hidden="true" class="mq-copy">Far Capital</li><li aria-hidden="true" class="mq-copy">IKEA</li><li aria-hidden="true" class="mq-copy">Carro</li><li aria-hidden="true" class="mq-copy">Merchantrade</li><li aria-hidden="true" class="mq-copy">commerce.asia</li><li aria-hidden="true" class="mq-copy">Ninso</li><li aria-hidden="true" class="mq-copy">ZUS Coffee</li><li aria-hidden="true" class="mq-copy">UNICEF</li><li aria-hidden="true" class="mq-copy">KLK</li><li aria-hidden="true" class="mq-copy">Mydin</li><li aria-hidden="true" class="mq-copy">Touch &#x27;n Go</li><li aria-hidden="true" class="mq-copy">Great Eastern</li><li aria-hidden="true" class="mq-copy">Kenanga</li><li aria-hidden="true" class="mq-copy">MDEC</li><li aria-hidden="true" class="mq-copy">IQI</li><li aria-hidden="true" class="mq-copy">TSH Resources</li><li aria-hidden="true" class="mq-copy">Sime Darby Property</li><li aria-hidden="true" class="mq-copy">Dell</li><li aria-hidden="true" class="mq-copy">StyleKorean</li><li aria-hidden="true" class="mq-copy">Apex Healthcare</li><li aria-hidden="true" class="mq-copy">Lam Soon</li></ul></div></div>
+</div>
+</section>
+
+<!-- 10. Fees -->
+<section class="sec grey" id="fees">
+<div class="in">
+<h2 class="h2 c">Join the next class.</h2>
+<div class="g2" style="margin-top:clamp(48px,5vw,64px)">
+<div class="card" style="display:flex;flex-direction:column">
+<p class="lbl muted" style="margin:0;font-size:14px;font-weight:600">Next class · English · In person</p>
+<h3 style="margin:10px 0 0;font-size:clamp(28px,2.6vw,36px);line-height:1.1;font-weight:600">25–26 Feb 2027</h3>
+<dl class="facts">
+<dt>Time</dt><dd>9am to 5pm, both days</dd>
+<dt>Venue</dt><dd>AI365 Hub, G-2, Oval Damansara, 685 Jalan Damansara, TTDI, 60000 Kuala Lumpur</dd>
+<dt>Certificate</dt><dd>Professional Certificate</dd>
+<dt>Fee</dt><dd>RM3,480 self-paid · RM3,780 with HRDC claim · both include SST</dd>
+</dl>
+<p class="price">RM3,480</p>
+<p class="muted" style="margin:8px 0 0;font-size:14px">Self-paid, including SST</p>
+<div class="row" style="margin-top:auto;padding-top:28px"><a class="btn" data-pay href="/certifications/ai-agentic-automation-certification-payment/">Sign Up Now</a></div>
+</div>
+<div class="card hrdc">
+<img src="https://raw.githubusercontent.com/theleadio/lead_crm/1845f7baf2821b56e8e67621b035e9876e66cd8e/public/lp/ai-agentic-automation/hrdc.png" alt="HRD Corp claimable AI course" style="width:88px;height:88px;object-fit:contain">
+<h3 style="margin:24px 0 0;font-size:clamp(28px,2.6vw,36px);line-height:1.1;font-weight:600">An HRD Corp claimable AI course.</h3>
+<p style="margin:12px 0 0">Registered under HRD Corp's SBL Khas scheme, so your company's training levy can cover the full fee.</p>
+<p class="price">RM3,780</p>
+<p style="margin:8px 0 0;font-size:14px">With HRDC claim, including SST</p>
+<dl>
+<dt>Course title</dt><dd>Professional AI Engineering</dd>
+<dt>Course code</dt><dd>10001478271</dd>
+<dt>Training provider</dt><dd>UCAN Technologies Sdn Bhd (1207802-V)</dd>
+<dt>Focus area</dt><dd>Industry 4.0 · 16 hours</dd>
+</dl>
+<div class="row" style="margin-top:auto;padding-top:28px"><a class="btn" href="https://wa.me/60182777989?text=Hi%20LEAD%20team%2C%20I%E2%80%99d%20like%20to%20apply%20for%20the%20AI%20Agentic%20Automation%20Certification%20with%20HRDC.%20Could%20you%20share%20the%20steps%3F" target="_blank" rel="noopener">Apply with HRDC</a></div>
+</div>
+</div>
+
+</div>
+</section>
+
+<!-- 11. FAQ -->
+<section class="sec">
+<div style="max-width:840px;margin:0 auto">
+<h2 class="h2s" style="margin:0 0 32px">Questions about the AI automation course.</h2>
+<div id="faqs"></div>
+</div>
+</section>
+
+<!-- 12. Closing -->
+<section class="sec grey c">
+<h2 class="h2s">Your first AI agent is two days away.</h2>
+<p class="lead">Next class 25–26 Feb 2027 at AI365 Hub, Kuala Lumpur. Bringing a team? We also run this programme in-house for companies.</p>
+<div class="row" style="margin-top:32px;justify-content:center"><a class="btn" href="#fees">Reserve a seat</a><a class="btn line" href="mailto:daphne@thelead.io">Talk to us about in-house training</a></div>
+</section>
+
+<footer><div><span>© 2026 LEAD by UCAN Technologies Sdn Bhd (1207802-V)</span><span><a href="https://thelead.io">thelead.io</a> · hi@thelead.io</span></div></footer>
+
+<div class="sticky" aria-label="Quick register"><span>25–26 Feb · From RM3,480</span><a class="btn" href="#fees">Reserve</a></div>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const still=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* hero demo */
+const scen=[
+{tab:'IT and tech',h:'Fewer tickets, faster answers.',from:'New helpdesk ticket',msg:'"My laptop can\'t connect to the VPN since this morning."',steps:[['Read the ticket and set the priority','Helpdesk'],['Searched the IT knowledge base','Google Docs'],['Found 6 similar tickets today','Google Sheets'],['Flagged a likely VPN outage','AI model'],['Replied to the user with a workaround','Gmail'],['Opened one incident for the network team','Helpdesk'],['Alerted the on-call engineer','Telegram']]},
+{tab:'Manufacturing',h:'Admin that checks itself.',from:'Meeting recording uploaded',msg:'"Weekly ops meeting, 42 minutes (audio file)."',steps:[['Transcribed the audio','AI model'],['Wrote a short summary of the meeting','AI model'],['Pulled out 9 action items','AI model'],['Matched each to an owner and a due date','AI model'],['Added them to Google Sheets','Google Sheets'],['Sent each owner their list','Telegram'],['Set a reminder a day before each due date','Schedule']]},
+{tab:'Retail and e-commerce',h:'Personal, at scale.',from:'New campaign in Google Sheets',msg:'"Year-end promo for 248 customers. Make each one personal."',steps:[['Read the customer list and past orders','Google Sheets'],['Picked a product for each customer','AI model'],['Wrote a personal message for each','AI model'],['Made a personalised visual for each','Image model'],['Saved all 248 for review','Drive'],['Sent the approved ones','Gmail'],['Logged who received what','Google Sheets']]},
+{tab:'F&B',h:'Orders that take themselves.',from:'New message from a customer',msg:'"What\'s good for 4 people? One of us is vegetarian."',steps:[['Read the message and the group size','Telegram'],['Checked today\'s live menu','Google Sheets'],['Picked dishes that suit a vegetarian','AI model'],['Suggested a set for 4, with the price','AI model'],['Replied in the customer\'s language','Telegram'],['Took the order','Google Sheets'],['Sent it to the kitchen','Telegram']]},
+{tab:'Logistics and trading',h:'No more retyping documents.',from:'Supplier invoice arrives',msg:'"Invoice INV-2207 from Mega Supplies, RM8,450.00 (PDF)."',steps:[['Read the invoice, every line item','AI vision'],['Matched it to the purchase order','Google Sheets'],['Flagged one price that does not match','AI model'],['Logged it in the accounts sheet','Google Sheets'],['Asked the manager to approve','Telegram'],['Filed the PDF in the right folder','Drive'],['Scheduled the payment reminder','Calendar']]},
+{tab:'Everyone else',h:'Bring your own process.',from:'Bring your own process',msg:'"If it runs on email, spreadsheets or chat, you can automate it."',steps:[['Your trigger fires: an email, a form or a chat message','Trigger'],['Read it and worked out what is needed','AI agent'],['Looked up the data it needs','Google Sheets'],['Decided what to do next','AI agent'],['Your tools act: reply, update, create or file','Your tools'],['Work done, you get notified','Telegram']]}
+];
+const tabs=document.getElementById('dtabs'),trig=document.getElementById('trig'),steps=document.getElementById('steps'),fin=document.getElementById('fin'),clock=document.getElementById('clock');
+let cur=0,timer=null,tick=null,auto=true,t0=0;
+tabs.innerHTML=scen.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(s.tab)}</button>`).join('');
+function run(i){
+cur=i;clearTimeout(timer);clearInterval(tick);
+const s=scen[i],FIN=`<b>${s.steps.length} tasks done. Zero clicks.</b><span>Built in n8n, in class.</span>`;
+[...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i?'true':'false'));
+trig.innerHTML=`<small>${esc(s.from)}</small>${esc(s.msg)}`;
+steps.innerHTML=s.steps.map(([a,t])=>`<li><span class="ck">✓</span><span>${esc(a)}</span><span class="tool">${esc(t)}</span></li>`).join('');
+fin.innerHTML='';
+const lis=[...steps.children];
+if(still){lis.forEach(l=>l.classList.add('done'));clock.textContent='9.6s';fin.innerHTML=FIN;return}
+t0=performance.now();clock.textContent='0.0s';
+tick=setInterval(()=>{clock.textContent=((performance.now()-t0)/1000*1.6).toFixed(1)+'s'},100);
+let k=0;
+const next=()=>{
+if(k<lis.length){lis[k].classList.add('done');k++;timer=setTimeout(next,850);return}
+clearInterval(tick);fin.innerHTML=FIN;
+if(auto)timer=setTimeout(()=>run((cur+1)%scen.length),3200);
+};
+timer=setTimeout(next,900);
+}
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;auto=false;run(+b.dataset.i)});
+run(0);
+
+
+
+/* rundown */
+const row=(t,w,br)=>({t,w,br});
+const days=[
+{l:'Day 1',t:'Foundations of agentic workflows',f:'Designing systems that connect data, logic and execution.',tp:['AI agents and agentic workflows in business','How large language models work inside automations','Triggers, actions and decision logic','Choosing models and tools for each use case','Orchestration with n8n','Single-flow automations across tools'],o:'Design and build an end-to-end workflow that automates a real business process.',tm:[row('9:00–9:30','Introduction & setup'),row('9:30–10:30','AI agents and agentic workflows in business'),row('10:30–10:45','Morning break',1),row('10:45–12:00','How LLMs work inside automation systems'),row('12:00–1:00','Lunch',1),row('1:00–2:00','Triggers, actions and decision logic'),row('2:00–2:45','Choosing models and tools for each use case'),row('2:45–3:00','Afternoon break',1),row('3:00–4:00','Introduction to orchestration with n8n'),row('4:00–4:45','Hands-on: single-flow automations across tools'),row('4:45–5:00','Wrap-up and Q&A')]},
+{l:'Day 2',t:'Building and deploying AI agents',f:'Expanding workflows into autonomous, multi-step systems.',tp:['Multi-step and event-driven workflows','Configuring agent behaviour and task orchestration','Adding knowledge with RAG','Connecting external systems, APIs and data','Managing cost, performance and scale','Structuring agent systems across departments'],o:'Deploy a complete AI agent system that runs tasks across multiple tools and functions.',tm:[row('9:00–9:30','Welcome & day 1 recap'),row('9:30–10:45','Hands-on: multi-step, event-driven workflows'),row('10:45–11:00','Morning break',1),row('11:00–12:00','Hands-on: agent behaviour and task orchestration'),row('12:00–1:00','Lunch',1),row('1:00–2:15','Hands-on: knowledge integration with RAG'),row('2:15–2:30','Afternoon break',1),row('2:30–3:45','Hands-on: connecting external systems, APIs and data'),row('3:45–4:30','Managing cost, performance and scalability'),row('4:30–5:00','Project presentations & wrap-up')]}
+];
+document.getElementById('days').innerHTML=days.map(d=>`<article class="day" style="background:#fff"><p class="lbl">${esc(d.l)}</p><h3>${esc(d.t)}</h3><p class="muted" style="margin:10px 0 0">${esc(d.f)}</p><ul>${d.tp.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="out"><b>Hands-on outcome</b><p>${esc(d.o)}</p></div></article>`).join('');
+
+/* FAQ */
+const faqs=[
+['Do I need to know how to code?','No. n8n is a visual, drag-and-drop tool. If you are comfortable with everyday business software like email and spreadsheets, you can follow along and build.'],
+['Is this n8n course suitable for beginners?','Yes. Day 1 starts with triggers, nodes and workflow logic before moving to AI agents, memory and tools. Some exposure to ChatGPT or a similar tool helps, but is not required.'],
+['What will it cost to run n8n and the AI after class?','Day 2 covers this: subscriptions versus pay-per-use APIs, how to estimate token costs, local models, and managed versus self-hosted n8n. You leave knowing what a workflow will cost to run before you deploy it.'],
+['What do I need to bring?','Bring your laptop, a light jacket and a water bottle. We have a water dispenser on site, and lunch is provided. If you\'re using a company laptop, ask your IT team to whitelist n8n and the AI tools before class.'],
+['Is this course HRDC claimable?','Yes. It is HRD Corp claimable under the SBL Khas scheme, so your company\'s training levy can cover the full fee. HRDC was formerly known as HRDF. We provide the documents your HR team needs.'],
+['Do I get a certificate?','Yes. You receive a Professional Certificate on completion, based on class participation and your final project presentation.'],
+['How is this different from AI Agents Foundation?','AI Agents Foundation builds a personal team of AI agents across four capabilities, for solopreneurs and lean teams. This course goes deep on n8n, building workflows that run a team\'s process across tools on their own.'],
+['Which language is the class taught in?','This class is in English. We also run AI automation classes in Mandarin; ask us for the next date.'],
+['What support do I get after the course?','Three months of help in the class WhatsApp group, plus a refresher class within one year for a small admin fee.'],
+['Can you run this in-house for my team?','Yes. LEAD runs corporate upskilling and AI implementation consulting. Contact us at hi@thelead.io.']
+];
+document.getElementById('faqs').innerHTML=faqs.map(([q,a])=>`<details class="faq"><summary>${esc(q)}<span class="pl" aria-hidden="true">+</span></summary><p>${esc(a)}</p></details>`).join('');
+try{const ld=document.querySelector('script[type="application/ld+json"]');const j=JSON.parse(ld.textContent);j['@graph'][1].mainEntity=faqs.map(([q,a])=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}));ld.textContent=JSON.stringify(j)}catch(e){}
+
+}
+
+{
+const GIFS=["https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a5a1d238a5f1469bffd3c3.gif", "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a5a1d287d8670790a4cc2f.gif", "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a5a1d2e07e3612eff83b66.gif", "https://assets.cdn.filesafe.space/szVYTdKpbjBJvbLHEDmm/media/69a5a1d2b617a73bf4869f8f.gif"];
+const P=[
+{t:'Internal Knowledge Base Chatbot',d:'AI now handles about 70% of routine customer questions, so the support team can focus on the ones that actually need a human.',m:'70% of routine queries automated'},
+{t:'Content Marketing Automation',d:'From drafting articles to pushing posts live on social. The whole content flow now runs automatically, with output roughly doubled and performance fully trackable.',m:'2× content output, zero manual effort'},
+{t:'Invoice Archiving + Report Generation',d:'Invoices are auto-filed and monthly reports generated without manual work, saving around 40 hours every month and greatly reducing data errors.',m:'40 hours saved every month'},
+{t:'Customer Onboarding Automation',d:'New leads now move smoothly from CRM to calendar booking to email follow-ups, helping increase conversion by about 30%.',m:'~30% increase in conversion rate'}];
+const tabs=document.getElementById('pjTabs'),img=document.getElementById('pjImg');
+tabs.innerHTML=P.map((p,i)=>`<li><button role="tab" aria-selected="${i==0}" data-i="${i}"><b>${p.t}</b><span>${p.m}</span><em>${p.d}</em></button></li>`).join('');
+const pick=i=>{tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.i==i));img.src=GIFS[i];img.alt=`Screen recording of the ${P[i].t} workflow in n8n`};
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i)});
+// load the first recording only when the section is near, so the page opens fast
+const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){pick(0);io.disconnect()}},{rootMargin:'600px'});io.observe(tabs);
+tabs.querySelector('button').setAttribute('aria-selected','true');
+}
+</script>
+<script>
+{const q=location.search;if(q)document.querySelectorAll('a[data-pay]').forEach(a=>{a.href=a.getAttribute('href')+q})}
+</script>
