@@ -7,7 +7,6 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_ATTEMPTS,
-  echoShape,
   eventKey,
   isReaction,
   processWatiEvent,
@@ -938,7 +937,7 @@ it("a send found by our local id keeps it and takes WATI's id, so later events w
   }
 });
 
-it("a message sent from WATI names its sender: the CRM user by operator email, else Bot", async () => {
+it("a message sent from WATI names its sender: the CRM user by operator email, else Bot when it has no operator name", async () => {
   const wa = phone();
   await handle(inbound(wa));
   // Signs in to WATI on another domain than the CRM, as Dr Lau does.
@@ -961,21 +960,28 @@ it("a message sent from WATI names its sender: the CRM user by operator email, e
                  WHERE external_message_id = ${wamid}`
     )[0];
 
-  const byStaff = echo({ operatorEmail: `${login.toUpperCase()}@wati.test` });
+  const byStaff = echo({
+    operatorEmail: `${login.toUpperCase()}@wati.test`,
+    operatorName: "Daphne Test",
+  });
   await handle(byStaff);
   assert.deepEqual(await row(byStaff.whatsappMessageId as string), {
     sent_by_user_id: u.id,
     automated: false,
   });
 
-  const byBot = echo({});
+  // The AI bot sends on a staff login, with no operator name.
+  const byBot = echo({
+    operatorEmail: `${login}@wati.test`,
+    operatorName: null,
+  });
   await handle(byBot);
   assert.deepEqual(await row(byBot.whatsappMessageId as string), {
     sent_by_user_id: null,
     automated: true,
   });
 
-  // A read event that names the operator fills in a sender still missing.
+  // A read event naming the login does not make the bot's reply theirs.
   await handle({
     eventType: "sentMessageREAD",
     id: `rec-${rnd()}`,
@@ -985,37 +991,6 @@ it("a message sent from WATI names its sender: the CRM user by operator email, e
   });
   assert.equal(
     (await row(byBot.whatsappMessageId as string)).sent_by_user_id,
-    u.id,
+    null,
   );
-});
-
-test("an echo's kept shape has its fields but none of the customer's data", () => {
-  const shape = echoShape({
-    eventType: "sessionMessageSent",
-    text: "Hi Lim, your seat is confirmed",
-    waId: "60123456789",
-    senderName: "Lim Wei Jie",
-    owner: true,
-    statusString: "SENT",
-    operatorEmail: "drlau@thelead.io",
-    sourceType: "API",
-    ticketId: "6a7e7a831c1f5fa233c21903",
-    ref: "+60 12-345 6789",
-    other: "someone@example.com",
-    messageContact: { name: "Lim" },
-    extra: { nested: "x" },
-    contactName: "Lim Wei Jie",
-    customerPhone: "0123",
-  });
-  assert.deepEqual(shape, {
-    eventType: "sessionMessageSent",
-    owner: true,
-    statusString: "SENT",
-    operatorEmail: "drlau@thelead.io",
-    sourceType: "API",
-    ticketId: "6a7e7a831c1f5fa233c21903",
-    ref: "<string>",
-    other: "<string>",
-    extra: "<object>",
-  });
 });
