@@ -7,6 +7,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_ATTEMPTS,
+  echoShape,
   eventKey,
   isReaction,
   processWatiEvent,
@@ -986,4 +987,33 @@ it("a message sent from WATI names its sender: the CRM user by operator email, e
     (await row(byBot.whatsappMessageId as string)).sent_by_user_id,
     u.id,
   );
+});
+
+test("an echo's kept shape has its fields but none of the customer's data", () => {
+  const shape = echoShape({
+    eventType: "sessionMessageSent",
+    text: "Hi Lim, your seat is confirmed",
+    waId: "60123456789",
+    senderName: "Lim Wei Jie",
+    owner: true,
+    statusString: "SENT",
+    operatorEmail: "drlau@thelead.io",
+    sourceType: "API",
+    ticketId: "6a7e7a831c1f5fa233c21903",
+    phoneLike: "+60 12-345 6789",
+    other: "someone@example.com",
+    messageContact: { name: "Lim" },
+    extra: { nested: "x" },
+  });
+  assert.deepEqual(shape, {
+    eventType: "sessionMessageSent",
+    owner: true,
+    statusString: "SENT",
+    operatorEmail: "drlau@thelead.io",
+    sourceType: "API",
+    ticketId: "6a7e7a831c1f5fa233c21903",
+    phoneLike: "<string>",
+    other: "<string>",
+    extra: "<object>",
+  });
 });

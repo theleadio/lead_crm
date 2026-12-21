@@ -105,6 +105,38 @@ export function eventKey(e: WatiEvent): string | null {
   return type && id ? `${type}:${id}` : null;
 }
 
+// The fields of a sent echo, never the customer's: their text, number, name
+// and anything nested are dropped, and a value that looks like a phone number
+// or another email is replaced by its kind. Kept to find what tells a
+// reply WATI's API sent (the AI bot, on Dr Lau's login) from one he typed in
+// the WATI app.
+// shortcut: temporary (21 Dec), remove once the bot/person field is known.
+const NOT_KEPT = new Set([
+  "text",
+  "waId",
+  "senderName",
+  "messageContact",
+  "avatarUrl",
+  "data",
+  "listReply",
+  "buttonReply",
+  "interactiveButtonReply",
+]);
+export function echoShape(e: WatiEvent): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(e)) {
+    if (NOT_KEPT.has(k)) continue;
+    if (v === null || typeof v === "boolean" || typeof v === "number")
+      out[k] = v;
+    else if (typeof v !== "string")
+      out[k] = Array.isArray(v) ? "<list>" : "<object>";
+    else if (k === "operatorEmail" || k === "operatorName") out[k] = v;
+    else if (v.length > 60 || /\d{7,}|\+\d|@/.test(v)) out[k] = "<string>";
+    else out[k] = v;
+  }
+  return out;
+}
+
 // What stays in integration_event once an event is done.
 function kept(e: WatiEvent): Record<string, unknown> {
   return {
@@ -117,6 +149,7 @@ function kept(e: WatiEvent): Record<string, unknown> {
     operatorEmail: str(e.operatorEmail),
     // The ad, for tracing an opt-in back to its event (an id, not text).
     adId: referralOf(e)?.adId ?? null,
+    ...(ECHO.has(str(e.eventType) ?? "") ? { shape: echoShape(e) } : {}),
   };
 }
 
