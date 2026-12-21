@@ -105,41 +105,6 @@ export function eventKey(e: WatiEvent): string | null {
   return type && id ? `${type}:${id}` : null;
 }
 
-// The fields of a sent echo, never the customer's: their text, number, name
-// and anything nested are dropped, and a value that looks like a phone number
-// or another email is replaced by its kind. Kept to find what tells a
-// reply WATI's API sent (the AI bot, on Dr Lau's login) from one he typed in
-// the WATI app.
-// shortcut: temporary (21 Dec), remove once the bot/person field is known.
-const NOT_KEPT = new Set([
-  "text",
-  "waId",
-  "senderName",
-  "messageContact",
-  "avatarUrl",
-  "data",
-  "listReply",
-  "buttonReply",
-  "interactiveButtonReply",
-]);
-export function echoShape(e: WatiEvent): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(e)) {
-    if (NOT_KEPT.has(k)) continue;
-    // A field we don't know that may name or reach the customer.
-    if (!k.startsWith("operator") && /name|contact|phone|email|wa_?id/i.test(k))
-      continue;
-    if (v === null || typeof v === "boolean" || typeof v === "number")
-      out[k] = v;
-    else if (typeof v !== "string")
-      out[k] = Array.isArray(v) ? "<list>" : "<object>";
-    else if (k === "operatorEmail" || k === "operatorName") out[k] = v;
-    else if (v.length > 60 || /\d{7,}|\+\d|@/.test(v)) out[k] = "<string>";
-    else out[k] = v;
-  }
-  return out;
-}
-
 // What stays in integration_event once an event is done.
 function kept(e: WatiEvent): Record<string, unknown> {
   return {
@@ -150,9 +115,9 @@ function kept(e: WatiEvent): Record<string, unknown> {
     failedDetail: str(e.failedDetail),
     // Staff's WATI login, not the customer's data.
     operatorEmail: str(e.operatorEmail),
+    operatorName: str(e.operatorName),
     // The ad, for tracing an opt-in back to its event (an id, not text).
     adId: referralOf(e)?.adId ?? null,
-    ...(ECHO.has(str(e.eventType) ?? "") ? { shape: echoShape(e) } : {}),
   };
 }
 
@@ -263,8 +228,8 @@ function bodyOf(e: WatiEvent): string {
 }
 
 // Who in the WATI app sent a message: WATI puts their login in
-// `operatorEmail`: seen on real delivered/read events (21 Dec), and WATI's
-// docs put it on the sent echo too (kept below, to confirm). Their CRM user by that email, else by the
+// `operatorEmail`, on the sent echo and on delivered/read events (21 Dec).
+// Their CRM user by that email, else by the
 // part before the @: Dr Lau's WATI login is drlau@thelead.io, his CRM one
 // drlau@ucan.my. No CRM user: null, and the inbox shows "LEAD".
 async function operatorUserId(e: WatiEvent): Promise<string | null> {
@@ -306,10 +271,12 @@ async function saveMessage(
       SET last_message_at = greatest(conversation.last_message_at, ${at}),
           last_inbound_at = greatest(conversation.last_inbound_at, ${inboundAt})
     RETURNING id`;
-  // Sent from WATI with no operator: its bot, an automation or a broadcast.
-  // `automated`, so the inbox shows "Bot".
-  const sentBy = direction === "out" ? await operatorUserId(e) : null;
-  const bot = direction === "out" && !str(e.operatorEmail);
+  // Sent from WATI with no operator name: its bot, an automation or a
+  // broadcast. `automated`, so the inbox shows "Bot". The AI bot sends
+  // through WATI's API on Dr Lau's login: its echo has his operatorEmail but
+  // no operatorName; a reply typed in the WATI app has both (21 Dec).
+  const bot = direction === "out" && !str(e.operatorName);
+  const sentBy = direction === "out" && !bot ? await operatorUserId(e) : null;
   const [added] = await sql`
     INSERT INTO conversation_message (conversation_id, person_id, channel, direction,
                                external_message_id, body, sent_at, status,
@@ -486,12 +453,14 @@ async function moveStatus(
   // (migration 022), so events that carry only WATI's id find it later.
   // The operator too, if the message has none yet: delivered and read
   // events name them, so a reply whose echo didn't still gets its sender.
+  // Never on the bot's: its events carry Dr Lau's login too.
   const sentBy = await operatorUserId(e);
   const found = await sql`
     UPDATE conversation_message
     SET provider_message_id = coalesce(provider_message_id,
       CASE WHEN external_message_id <> ${wamid} THEN ${wamid} END),
-        sent_by_user_id = coalesce(sent_by_user_id, ${sentBy}::uuid)
+        sent_by_user_id = CASE WHEN automated THEN sent_by_user_id
+          ELSE coalesce(sent_by_user_id, ${sentBy}::uuid) END
     WHERE channel = 'whatsapp' AND direction = 'out'
       AND (external_message_id = ANY(${ids})
            OR provider_message_id = ANY(${ids}))
