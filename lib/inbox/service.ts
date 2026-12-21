@@ -178,22 +178,14 @@ export type InboxItem = {
   openEnquiries: number;
 };
 
-export async function listConversations(
-  viewer: Viewer,
-  f: InboxFilter = {},
-): Promise<InboxItem[]> {
+// The list's rows: the viewer's threads that match the filter. Shared by the
+// list and the "Needs reply" count, so the number matches what the list shows.
+function inboxFrom(viewer: Viewer, f: InboxFilter) {
   const sql = db();
   const channel = f.channel && f.channel !== "all" ? f.channel : null;
   const status = f.status ?? "open";
   const who = f.who ?? "all";
-  const limit = Math.min(Math.max(f.limit ?? 100, 1), 300);
-  const rows = await sql`
-    SELECT c.id, c.channel, c.status, c.last_message_at,
-           p.full_name AS person_name, u.full_name AS assignee_name,
-           last.direction AS last_direction, left(last.body, 140) AS preview,
-           (SELECT count(*)::int FROM enquiry e
-            WHERE e.conversation_id = c.id
-              AND e.status IN ('open','waiting_customer')) AS open_enquiries
+  return sql`
     FROM conversation c
     JOIN person p ON p.id = c.person_id
     LEFT JOIN app_user u ON u.id = c.assigned_user_id
@@ -211,7 +203,34 @@ export async function listConversations(
       ${status !== "all" ? sql`AND c.status = ${status}` : sql``}
       ${who === "mine" ? sql`AND c.assigned_user_id = ${viewer.id}` : sql``}
       ${who === "unassigned" ? sql`AND c.assigned_user_id IS NULL` : sql``}
-      ${f.needsReply ? sql`AND last.direction = 'in'` : sql``}
+      ${f.needsReply ? sql`AND last.direction = 'in'` : sql``}`;
+}
+
+// Threads whose last message is the customer's: the "Needs reply" number on
+// the inbox filter.
+export async function needsReplyCount(
+  viewer: Viewer,
+  f: InboxFilter = {},
+): Promise<number> {
+  const [r] = await db()`
+    SELECT count(*)::int AS n ${inboxFrom(viewer, { ...f, needsReply: true })}`;
+  return r.n as number;
+}
+
+export async function listConversations(
+  viewer: Viewer,
+  f: InboxFilter = {},
+): Promise<InboxItem[]> {
+  const sql = db();
+  const limit = Math.min(Math.max(f.limit ?? 100, 1), 300);
+  const rows = await sql`
+    SELECT c.id, c.channel, c.status, c.last_message_at,
+           p.full_name AS person_name, u.full_name AS assignee_name,
+           last.direction AS last_direction, left(last.body, 140) AS preview,
+           (SELECT count(*)::int FROM enquiry e
+            WHERE e.conversation_id = c.id
+              AND e.status IN ('open','waiting_customer')) AS open_enquiries
+    ${inboxFrom(viewer, f)}
     ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC
     LIMIT ${limit}`;
   return rows.map((r) => ({
@@ -252,6 +271,8 @@ export type ConversationDetail = {
     sentAt: Date;
     status: string;
     senderName: string | null;
+    // Sent by the system or a WATI bot or broadcast, not a person.
+    automated: boolean;
     attachments: number;
   }[];
   // Every enquiry on the conversation, so no one makes a second one. Those the
@@ -304,7 +325,7 @@ export async function conversationDetail(
   }
   const [messages, enquiries] = await Promise.all([
     sql`
-      SELECT m.id, m.direction, m.body, m.sent_at, m.status,
+      SELECT m.id, m.direction, m.body, m.sent_at, m.status, m.automated,
              cardinality(m.attachment_paths) AS attachments,
              u.full_name AS sender_name
       FROM conversation_message m
@@ -343,6 +364,7 @@ export async function conversationDetail(
       sentAt: m.sent_at,
       status: m.status,
       senderName: m.sender_name,
+      automated: m.automated,
       attachments: Number(m.attachments ?? 0),
     })),
     enquiries: enquiries.map((e) => ({

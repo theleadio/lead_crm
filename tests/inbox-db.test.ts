@@ -8,6 +8,7 @@ import {
   assignConversation,
   conversationDetail,
   listConversations,
+  needsReplyCount,
   replyWindow,
   enquiryFromConversation,
   openPersonWhatsapp,
@@ -313,4 +314,18 @@ it("consent warning: first contact without a WhatsApp grant warns; a grant or an
     false,
     "they wrote to us first",
   );
+});
+
+it("the Needs reply number counts the threads the Needs reply filter lists", async () => {
+  const viewer = await newUser("super_admin");
+  for (const f of [
+    {},
+    { who: "unassigned" as const },
+    { status: "all" as const },
+  ])
+    assert.equal(
+      await needsReplyCount(viewer, f),
+      (await listConversations(viewer, { ...f, needsReply: true, limit: 300 }))
+        .length,
+    );
 });
