@@ -9,6 +9,7 @@ import {
   needsAttention,
   upcomingClasses,
 } from "../lib/home/service.ts";
+import { HOME_CLASSES_MAX } from "../lib/home/types.ts";
 import { setWorkshopGoal, upcomingWorkshops } from "../lib/home/workshops.ts";
 import { parseWorkshopForm } from "../lib/import/ghl-forms.ts";
 import { listClasses } from "../lib/classes/service.ts";
@@ -217,6 +218,13 @@ it("every class from today on, cancelled and started excluded", async () => {
     found.map((c) => c.id),
     [today, edge, far],
   );
+});
+
+it("reads at most one class past the cap, however many are upcoming", async () => {
+  const user = await newUser("operations");
+  const course = await newCourse();
+  for (let i = 0; i < HOME_CLASSES_MAX + 2; i++) await newClass(course, 1);
+  assert.equal((await upcomingClasses(user)).length, HOME_CLASSES_MAX + 1);
 });
 
 // Since the seat bar (11 Dec, #179) "sold" is paid seats only; a live hold is

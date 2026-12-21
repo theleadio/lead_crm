@@ -17,6 +17,7 @@ import { listDeals } from "../deals/service.ts";
 import { PIPELINES, type Pipeline, type Stage } from "../deals/types.ts";
 import { sumMyr } from "../format/money.ts";
 import { db, withTransaction } from "../sql.ts";
+import { HOME_CLASSES_MAX } from "./types.ts";
 import { dealListQuerySchema } from "../validation/deal.ts";
 import type {
   HomeClass,
@@ -147,7 +148,8 @@ export function openStageTotals(
 
 // Spec §9.0: every class starting today or later in Kuala Lumpur days (§4),
 // cancelled classes excluded, seats taken per §12.1. No end date since 21 Dec
-// 2026: Home pages through them six at a time.
+// 2026: Home pages through them six at a time. One row past HOME_CLASSES_MAX
+// tells the panel there are more.
 export async function upcomingClasses(viewer: Viewer): Promise<HomeClass[]> {
   requirePermission(viewer, "class", "read");
   const sql = db();
@@ -165,7 +167,8 @@ export async function upcomingClasses(viewer: Viewer): Promise<HomeClass[]> {
     JOIN course co ON co.id = c.course_id
     WHERE c.status <> 'cancelled'
       AND c.start_date >= (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
-    ORDER BY c.start_date, c.code`;
+    ORDER BY c.start_date, c.code
+    LIMIT ${HOME_CLASSES_MAX + 1}`;
 
   const optins = canSeeLeadCounts(viewer)
     ? await optinsOrNull(() =>

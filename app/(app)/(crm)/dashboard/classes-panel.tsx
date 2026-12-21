@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { SeatBar } from "@/components/seat-bar";
 import { classStatusBadge, classTitle } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
-import type { HomeClass } from "@/lib/home/types";
+import { HOME_CLASSES_MAX, type HomeClass } from "@/lib/home/types";
 import { CardPager } from "./card-pager";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,11 +32,14 @@ export function startsLabel(days: number): string {
 // 2026 (Zixuan); before that only the next 30 days.
 export function ClassesPanel({ classes }: { classes: HomeClass[] }) {
   const today = kualaLumpurDay();
+  // The query reads one past the cap: that row only says "there are more".
+  const more = classes.length > HOME_CLASSES_MAX;
+  const shown = classes.slice(0, HOME_CLASSES_MAX);
   const heading = (
     <div className="flex flex-wrap items-center gap-2.5">
       <h2 className="text-lg font-bold">Upcoming classes</h2>
       <span className="bg-surface-sunken text-ink-muted rounded-full px-2 py-0.5 text-xs font-semibold">
-        {classes.length}
+        {more ? `${HOME_CLASSES_MAX}+` : shown.length}
       </span>
     </div>
   );
@@ -74,7 +77,7 @@ export function ClassesPanel({ classes }: { classes: HomeClass[] }) {
           heading={heading}
           link={allClasses}
           what="classes"
-          cards={classes.map((c) => (
+          cards={shown.map((c) => (
             <SeatCard key={c.id} cls={c} days={daysUntil(c.startDate, today)} />
           ))}
         />
