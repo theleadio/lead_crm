@@ -88,7 +88,7 @@ export default async function DashboardPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[28px] leading-tight font-bold">
-            {greeting(now)}, {user.fullName.split(" ")[0]}
+            {greeting(now)}, {user.fullName}
           </h1>
           <p className="text-ink-muted text-sm">
             {weekday(now)}, {formatDate(now)} · {dueLine}

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canAddPersonStandalone,
+  canEditEnrolmentPrice,
   canWriteDeal,
   canWriteEnrolment,
   ROLES,
@@ -391,4 +392,16 @@ test("five roles read an enrolment, two have none", () => {
       readers.includes(role),
       role,
     );
+});
+
+test("enrolment price: super_admin, operations and sales; no one else", () => {
+  for (const role of ["super_admin", "operations", "sales"] as const)
+    assert.equal(canEditEnrolmentPrice(as(role)), true);
+  for (const role of [
+    "management",
+    "marketing",
+    "support",
+    "part_time",
+  ] as const)
+    assert.equal(canEditEnrolmentPrice(as(role)), false);
 });

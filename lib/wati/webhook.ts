@@ -113,6 +113,8 @@ function kept(e: WatiEvent): Record<string, unknown> {
     whatsappMessageId: str(e.whatsappMessageId),
     failedCode: str(e.failedCode),
     failedDetail: str(e.failedDetail),
+    // Staff's WATI login, not the customer's data.
+    operatorEmail: str(e.operatorEmail),
     // The ad, for tracing an opt-in back to its event (an id, not text).
     adId: referralOf(e)?.adId ?? null,
   };
@@ -224,6 +226,23 @@ function bodyOf(e: WatiEvent): string {
   return `[${type ?? "message"}]`;
 }
 
+// Who in the WATI app sent a message: WATI puts their login in
+// `operatorEmail`: seen on real delivered/read events (21 Dec), and WATI's
+// docs put it on the sent echo too (kept below, to confirm). Their CRM user by that email, else by the
+// part before the @: Dr Lau's WATI login is drlau@thelead.io, his CRM one
+// drlau@ucan.my. No CRM user: null, and the inbox shows "LEAD".
+async function operatorUserId(e: WatiEvent): Promise<string | null> {
+  const email = str(e.operatorEmail)?.toLowerCase();
+  if (!email) return null;
+  const [u] = await db()`
+    SELECT id FROM app_user
+    WHERE lower(email) = ${email}
+       OR split_part(lower(email), '@', 1) = ${email.split("@")[0]}
+    ORDER BY lower(email) = ${email} DESC, created_at
+    LIMIT 1`;
+  return (u?.id as string | undefined) ?? null;
+}
+
 // One WhatsApp thread per customer: their WhatsApp number is the thread id.
 async function saveMessage(
   e: WatiEvent,
@@ -251,12 +270,17 @@ async function saveMessage(
       SET last_message_at = greatest(conversation.last_message_at, ${at}),
           last_inbound_at = greatest(conversation.last_inbound_at, ${inboundAt})
     RETURNING id`;
+  // Sent from WATI with no operator: its bot, an automation or a broadcast.
+  // `automated`, so the inbox shows "Bot".
+  const sentBy = direction === "out" ? await operatorUserId(e) : null;
+  const bot = direction === "out" && !str(e.operatorEmail);
   const [added] = await sql`
     INSERT INTO conversation_message (conversation_id, person_id, channel, direction,
-                               external_message_id, body, sent_at, status)
+                               external_message_id, body, sent_at, status,
+                               sent_by_user_id, automated)
     VALUES (${conv.id}, ${personId}, 'whatsapp', ${direction},
             ${str(e.whatsappMessageId) ?? str(e.id)}, ${bodyOf(e)}, ${at},
-            ${direction === "in" ? "received" : "sent"})
+            ${direction === "in" ? "received" : "sent"}, ${sentBy}, ${bot})
     ON CONFLICT (channel, external_message_id) DO NOTHING
     RETURNING id`;
   if (direction === "in") {
@@ -424,10 +448,14 @@ async function moveStatus(
   const wamid = str(e.whatsappMessageId);
   // Found by our own id (local_message_id): keep WATI's id beside it
   // (migration 022), so events that carry only WATI's id find it later.
+  // The operator too, if the message has none yet: delivered and read
+  // events name them, so a reply whose echo didn't still gets its sender.
+  const sentBy = await operatorUserId(e);
   const found = await sql`
     UPDATE conversation_message
     SET provider_message_id = coalesce(provider_message_id,
-      CASE WHEN external_message_id <> ${wamid} THEN ${wamid} END)
+      CASE WHEN external_message_id <> ${wamid} THEN ${wamid} END),
+        sent_by_user_id = coalesce(sent_by_user_id, ${sentBy}::uuid)
     WHERE channel = 'whatsapp' AND direction = 'out'
       AND (external_message_id = ANY(${ids})
            OR provider_message_id = ANY(${ids}))

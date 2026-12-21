@@ -49,19 +49,22 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
       <label className="sr-only" htmlFor="reply">
         Reply on WhatsApp
       </label>
-      <textarea
-        id="reply"
-        required
-        maxLength={4000}
-        rows={3}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Reply on WhatsApp"
-        className="border-line-strong bg-surface-sunken focus-visible:outline-focus-ring w-full rounded-sm border p-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-      />
-      <Button type="submit" disabled={busy || !text.trim()}>
-        {busy ? "Sending…" : "Send"}
-      </Button>
+      {/* Text box and Send on one row, as in WATI. */}
+      <div className="flex items-end gap-2">
+        <textarea
+          id="reply"
+          required
+          maxLength={4000}
+          rows={2}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Reply on WhatsApp"
+          className="border-line-strong bg-surface-sunken focus-visible:outline-focus-ring min-w-0 flex-1 resize-y rounded-sm border p-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+        />
+        <Button type="submit" disabled={busy || !text.trim()}>
+          {busy ? "Sending…" : "Send"}
+        </Button>
+      </div>
     </form>
   );
 }

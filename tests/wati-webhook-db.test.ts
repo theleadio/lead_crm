@@ -936,3 +936,54 @@ it("a send found by our local id keeps it and takes WATI's id, so later events w
     );
   }
 });
+
+it("a message sent from WATI names its sender: the CRM user by operator email, else Bot", async () => {
+  const wa = phone();
+  await handle(inbound(wa));
+  // Signs in to WATI on another domain than the CRM, as Dr Lau does.
+  const login = `op${rnd()}`;
+  const [u] = await db()`
+    INSERT INTO app_user (email, full_name, role_code)
+    VALUES (${`${login}@crm.test`}, 'Daphne Test', 'sales') RETURNING id`;
+  const echo = (over: Partial<WatiEvent>): WatiEvent => ({
+    eventType: "sessionMessageSent_v2",
+    id: `rec-${rnd()}`,
+    whatsappMessageId: `wamid.${rnd()}`,
+    waId: wa,
+    text: `reply ${rnd()}`,
+    timestamp: "1767225660",
+    ...over,
+  });
+  const row = async (wamid: string) =>
+    (
+      await db()`SELECT sent_by_user_id, automated FROM conversation_message
+                 WHERE external_message_id = ${wamid}`
+    )[0];
+
+  const byStaff = echo({ operatorEmail: `${login.toUpperCase()}@wati.test` });
+  await handle(byStaff);
+  assert.deepEqual(await row(byStaff.whatsappMessageId as string), {
+    sent_by_user_id: u.id,
+    automated: false,
+  });
+
+  const byBot = echo({});
+  await handle(byBot);
+  assert.deepEqual(await row(byBot.whatsappMessageId as string), {
+    sent_by_user_id: null,
+    automated: true,
+  });
+
+  // A read event that names the operator fills in a sender still missing.
+  await handle({
+    eventType: "sentMessageREAD",
+    id: `rec-${rnd()}`,
+    whatsappMessageId: byBot.whatsappMessageId,
+    waId: wa,
+    operatorEmail: `${login}@crm.test`,
+  });
+  assert.equal(
+    (await row(byBot.whatsappMessageId as string)).sent_by_user_id,
+    u.id,
+  );
+});

@@ -14,6 +14,7 @@ import {
   inboxAgents,
   listConversations,
   mayUseInbox,
+  needsReplyCount,
   seesWholeInbox,
   type ConversationChannel,
   type ConversationDetail,
@@ -24,7 +25,7 @@ import { recentTemplateNames, watiFromEnv } from "@/lib/wati/send";
 import { enquiryLabel } from "../enquiries/queue-view";
 import { ReplyBox } from "./reply-box";
 import { TemplateBox } from "./template-box";
-import { ThreadActions } from "./thread-actions";
+import { MakeEnquiry, ThreadControls } from "./thread-actions";
 
 // The inbox (migration 019, moved from lead_sales): conversations on the left,
 // the open one on the right with the customer, its enquiries and "Make
@@ -59,9 +60,10 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
   const filter: InboxFilter = { channel, who, status, needsReply };
 
   const selectedId = one(q.c);
-  const [items, selected] = await Promise.all([
+  const [items, selected, waiting] = await Promise.all([
     listConversations(user, filter),
     selectedId ? conversationDetail(user, selectedId) : Promise.resolve(null),
+    needsReplyCount(user, { channel, who, status }),
   ]);
 
   const params = (over: Record<string, string>) => {
@@ -78,7 +80,11 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
   };
 
   return (
-    <div className="space-y-4">
+    // As WATI lays it out: the list and the chat side by side, filling the
+    // screen below the top bar, each scrolling on its own; the reply box
+    // stays at the bottom of the chat. 7rem = the shell's padding, top bar
+    // and gap (app/(app)/(crm)/layout.tsx).
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-7rem)]">
       <h1 className="text-xl font-semibold">Inbox</h1>
       {!seesWholeInbox(user.role) && (
         <p className="text-ink-muted text-sm">
@@ -98,6 +104,12 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
           on={needsReply}
         >
           Needs reply
+          {waiting > 0 && (
+            <span className="bg-danger ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] leading-5 font-semibold text-white">
+              <span aria-hidden="true">{waiting > 99 ? "99+" : waiting}</span>
+              <span className="sr-only">{waiting} waiting for a reply</span>
+            </span>
+          )}
         </Chip>
         <span className="border-line mx-1 border-l" />
         {(["open", "closed", "all"] as const).map((s) => (
@@ -120,9 +132,7 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
         ))}
       </nav>
 
-      {/* items-start: the chat panel keeps its own height, so a long list
-          doesn't push the reply box to the bottom of the page. */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(260px,360px)_1fr] lg:items-start">
+      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_1fr]">
         <ConversationList
           items={items}
           selectedId={selectedId}
@@ -131,7 +141,7 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
         {selected ? (
           <Thread c={selected} />
         ) : (
-          <div className="border-line bg-surface-raised hidden rounded-md border p-10 text-center lg:block">
+          <div className="border-line bg-surface-raised hidden rounded-md border p-10 text-center lg:flex lg:flex-col lg:justify-center">
             <p className="font-medium">
               {selectedId
                 ? "That conversation isn't available."
@@ -161,7 +171,7 @@ function Chip({
     <Link
       href={href}
       aria-current={on ? "page" : undefined}
-      className={`rounded-full px-3 py-1 ${on ? "bg-blue-soft font-medium" : "hover:bg-surface-sunken"}`}
+      className={`inline-flex items-center rounded-full px-3 py-1 ${on ? "bg-blue-soft font-medium" : "hover:bg-surface-sunken"}`}
     >
       {children}
     </Link>
@@ -185,7 +195,7 @@ function ConversationList({
       </div>
     );
   return (
-    <ul className="border-line divide-line bg-surface-raised flex flex-col divide-y overflow-y-auto rounded-md border lg:max-h-[calc(100dvh-14rem)]">
+    <ul className="border-line divide-line bg-surface-raised flex max-h-[60vh] flex-col divide-y overflow-y-auto rounded-md border lg:max-h-none lg:min-h-0">
       {items.map((i) => (
         <li key={i.id}>
           <Link
@@ -199,20 +209,21 @@ function ConversationList({
                 {i.lastMessageAt ? formatDateTime(i.lastMessageAt) : ""}
               </span>
             </span>
-            <span className="text-ink-muted mt-0.5 flex items-center gap-2 text-xs">
-              <span>{CHANNEL_LABEL[i.channel]}</span>
+            {/* One line: the labels never wrap, the assignee gives way. */}
+            <span className="text-ink-muted mt-1 flex items-center gap-2 text-xs whitespace-nowrap">
+              <span className="shrink-0">{CHANNEL_LABEL[i.channel]}</span>
               {i.lastDirection === "in" && (
-                <span className="bg-yellow-soft text-yellow-ink rounded-full px-1.5">
-                  needs reply
+                <span className="bg-yellow-soft text-yellow-ink shrink-0 rounded-full px-2 py-0.5 leading-none font-medium">
+                  Needs reply
                 </span>
               )}
               {i.openEnquiries > 0 && (
-                <span>
+                <span className="shrink-0">
                   {i.openEnquiries} open enquir
                   {i.openEnquiries > 1 ? "ies" : "y"}
                 </span>
               )}
-              <span className="ml-auto truncate">
+              <span className="ml-auto min-w-0 truncate">
                 {i.assigneeName ?? "Unassigned"}
               </span>
             </span>
@@ -238,8 +249,8 @@ async function Thread({ c }: { c: ConversationDetail }) {
   const lastIn = [...c.messages].reverse().find((m) => m.direction === "in");
   const firstLine = (lastIn?.body ?? "").split(/\r?\n/)[0].trim().slice(0, 200);
   return (
-    <div className="border-line bg-surface-raised flex min-w-0 flex-col rounded-md border">
-      <header className="border-line flex flex-wrap items-center gap-3 border-b px-4 py-3">
+    <div className="border-line bg-surface-raised flex min-w-0 flex-col rounded-md border lg:min-h-0">
+      <header className="border-line flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
           <Link
             href={`/people/${c.person.id}`}
@@ -254,11 +265,65 @@ async function Thread({ c }: { c: ConversationDetail }) {
             {c.person.needsReview && " · flagged as a possible duplicate"}
           </p>
         </div>
+        <ThreadControls
+          conversationId={c.id}
+          status={c.status}
+          assignedUserId={c.assignedUserId}
+          agents={agents}
+        />
       </header>
+
+      {/* The thread's enquiries, and "Make enquiry" folded away until
+          wanted, so the chat keeps the room. */}
+      <div className="border-line max-h-40 shrink-0 overflow-y-auto border-b px-4 py-2 text-sm">
+        {c.enquiries.length > 0 && (
+          <ul className="flex flex-col gap-1">
+            {c.enquiries.map((e) => (
+              <li key={e.id} className="flex min-w-0 items-center gap-2">
+                {e.canOpen ? (
+                  <Link
+                    href={`/enquiries/${e.id}`}
+                    className="text-blue-ink shrink-0 font-medium hover:underline"
+                  >
+                    {e.number}
+                  </Link>
+                ) : (
+                  <span className="shrink-0 font-medium">{e.number}</span>
+                )}
+                <span className="min-w-0 truncate">
+                  {e.subject ?? "(another team's enquiry)"}
+                </span>
+                <span className="text-ink-muted shrink-0 text-xs">
+                  {e.teamName}
+                </span>
+                <Badge
+                  variant={
+                    ENQUIRY_STATUS_BADGE[e.status as EnquiryStatus] ??
+                    "secondary"
+                  }
+                >
+                  {enquiryLabel(e.status)}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+        <details className={c.enquiries.length > 0 ? "mt-1" : ""}>
+          <summary className="text-blue-ink cursor-pointer text-sm font-medium">
+            Make enquiry
+          </summary>
+          <MakeEnquiry
+            conversationId={c.id}
+            categories={categories.filter((cat) => cat.active)}
+            suggestedCategory={c.suggestedCategory}
+            defaultSubject={firstLine}
+          />
+        </details>
+      </div>
 
       {/* Newest first in the markup + column-reverse: shows oldest at top
           but opens scrolled to the latest message, with no script. */}
-      <ol className="flex max-h-[60vh] flex-col-reverse gap-3 overflow-y-auto p-4">
+      <ol className="flex max-h-[60vh] flex-col-reverse gap-3 overflow-y-auto p-4 lg:max-h-none lg:min-h-0 lg:flex-1">
         {[...c.messages].reverse().map((m) => (
           <li
             key={m.id}
@@ -268,7 +333,11 @@ async function Thread({ c }: { c: ConversationDetail }) {
               {m.body ?? <em className="text-ink-muted">Removed</em>}
             </p>
             <p className="text-ink-muted mt-1 text-xs">
-              {m.direction === "out" ? `${m.senderName ?? "LEAD"} · ` : ""}
+              {/* Who sent it: a CRM user (here or in WATI), else WATI's bot
+                  or a broadcast, else (older messages) just "LEAD". */}
+              {m.direction === "out"
+                ? `${m.senderName ?? (m.automated ? "Bot" : "LEAD")} · `
+                : ""}
               {formatDateTime(m.sentAt)}
               {m.attachments > 0 &&
                 ` · ${m.attachments} attachment${m.attachments > 1 ? "s" : ""}`}
@@ -277,51 +346,7 @@ async function Thread({ c }: { c: ConversationDetail }) {
         ))}
       </ol>
 
-      <div className="border-line mt-auto space-y-4 border-t p-4">
-        {c.enquiries.length > 0 && (
-          <div>
-            <h2 className="text-sm font-semibold">Enquiries</h2>
-            <ul className="mt-1 flex flex-col gap-1 text-sm">
-              {c.enquiries.map((e) => (
-                <li key={e.id} className="flex items-center gap-2">
-                  {e.canOpen ? (
-                    <Link
-                      href={`/enquiries/${e.id}`}
-                      className="text-blue-ink font-medium hover:underline"
-                    >
-                      {e.number}
-                    </Link>
-                  ) : (
-                    <span className="font-medium">{e.number}</span>
-                  )}
-                  <span className="truncate">
-                    {e.subject ?? "(another team's enquiry)"}
-                  </span>
-                  <span className="text-ink-muted text-xs">{e.teamName}</span>
-                  <Badge
-                    variant={
-                      ENQUIRY_STATUS_BADGE[e.status as EnquiryStatus] ??
-                      "secondary"
-                    }
-                  >
-                    {enquiryLabel(e.status)}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <ThreadActions
-          conversationId={c.id}
-          status={c.status}
-          assignedUserId={c.assignedUserId}
-          agents={agents}
-          categories={categories.filter((cat) => cat.active)}
-          suggestedCategory={c.suggestedCategory}
-          defaultSubject={firstLine}
-        />
-
+      <div className="border-line max-h-[50%] shrink-0 space-y-3 overflow-y-auto border-t p-4">
         {wati && c.replyWindow === "open" && <ReplyBox conversationId={c.id} />}
         {/* Any time on WhatsApp; the way to reply once the window has
             closed. A name that is only the number greets as "there". */}
