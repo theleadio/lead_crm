@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canAddPersonStandalone,
+  canReviewFlagged,
+  canWriteCompany,
   canEditEnrolmentPrice,
   canWriteDeal,
   canWriteEnrolment,
@@ -411,19 +413,22 @@ test("enrolment price: super_admin, operations and sales; no one else", () => {
 
 // Finance role (22 Dec 2026): reads everything, writes payments and
 // enrolments, edits tasks; no export, merge, settings or audit log.
-test("finance: reads all, writes payments and enrolments, nothing admin", () => {
+test("finance: edits people, payments and enrolments, nothing admin", () => {
   const fin = as("finance");
-  for (const r of ["person", "deal", "enquiry", "class", "consent"] as const) {
+  for (const r of ["deal", "enquiry", "class", "consent"] as const) {
     assert.equal(permissionFor(fin, r, "read").allowed, true, r);
     assert.equal(permissionFor(fin, r, "write").allowed, false, r);
   }
-  for (const r of ["payment", "enrolment", "task"] as const) {
+  for (const r of ["person", "payment", "enrolment", "task"] as const) {
     assert.equal(permissionFor(fin, r, "write").allowed, true, r);
     assert.equal(permissionFor(fin, r, "delete").allowed, false, r);
   }
   assert.equal(canWriteEnrolment(fin), true);
   assert.equal(canEditEnrolmentPrice(fin), true);
   assert.equal(canWriteDeal(fin), false);
+  assert.equal(canAddPersonStandalone(fin), true);
+  assert.equal(canWriteCompany(fin), true);
+  assert.equal(canReviewFlagged(fin), true);
   assert.equal(canExportPeople("finance"), false);
   assert.equal(canExportClassLists(fin), false);
   assert.equal(mergeAccess("finance"), "none");
