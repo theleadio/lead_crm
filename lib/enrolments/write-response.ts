@@ -76,6 +76,20 @@ export async function enrolmentWriteResponse(
         "deal_course_mismatch",
         "That class runs a different course than this deal. Change the deal's course, or pick a class that runs it.",
       );
+    case "bad_booker":
+      return apiError(
+        422,
+        "bad_booker",
+        result.reason === "self"
+          ? "Booked by is for someone else who booked the seat. If the student booked it themselves, remove it."
+          : "The person in Booked by was deleted or merged. Pick someone else.",
+      );
+    case "booker_locked":
+      return apiError(
+        409,
+        "booker_locked",
+        "Booked by can't change while the seat is reserved, because the booker's payment confirms it. Change it after the seat is confirmed.",
+      );
     case "same_class":
       return apiError(
         422,

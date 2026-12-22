@@ -4,7 +4,11 @@
 import { after } from "node:test";
 import assert from "node:assert/strict";
 import { listRoster } from "../lib/classes/roster.ts";
-import { getEnrolment, setRemark } from "../lib/enrolments/service.ts";
+import {
+  getEnrolment,
+  setRemark,
+  updateEnrolmentDetails,
+} from "../lib/enrolments/service.ts";
 import { erasePerson } from "../lib/people/delete-service.ts";
 import { getPersonDetail, updatePerson } from "../lib/people/detail-service.ts";
 import { mergePeople } from "../lib/people/merge-service.ts";
@@ -104,4 +108,108 @@ it("erase clears the IC number and the remarks", async () => {
   assert.equal(await icOf(personId), null);
   const [e] = await db()`SELECT remark FROM enrolment WHERE id = ${id}`;
   assert.equal(e.remark, null);
+});
+
+it("Edit saves every field together, or none of them", async () => {
+  const admin = await newUser("super_admin");
+  const id = await enrol(await newClass(), "confirmed", { pricePaid: "3200" });
+  const booker = await newPerson("HR Officer");
+  const before = (await getEnrolment(id, admin))!;
+  const body = {
+    ic: { icNumber: IC, personVersion: before.personVersion },
+    bookerPersonId: booker,
+    price: { pricePaidMyr: "2800", reason: "Early bird" },
+    remark: "Vegetarian",
+  };
+
+  // The IC number is saved last, so a stale person undoes the other three.
+  const refused = await updateEnrolmentDetails(
+    id,
+    { ...body, ic: { ...body.ic, personVersion: before.personVersion + 1 } },
+    before.version,
+    admin,
+  );
+  assert.equal(refused.kind, "stale");
+  assert.deepEqual(
+    { ...(await getEnrolment(id, admin)), payments: null },
+    { ...before, payments: null },
+  );
+
+  assert.equal(
+    (await updateEnrolmentDetails(id, body, before.version, admin)).kind,
+    "ok",
+  );
+  const after = (await getEnrolment(id, admin))!;
+  assert.deepEqual(
+    [after.icNumber, after.bookerName, after.pricePaidMyr, after.remark],
+    [IC, "HR Officer", "2800.00", "Vegetarian"],
+  );
+});
+
+it("Edit keeps each role to its own fields", async () => {
+  const id = await enrol(await newClass(), "confirmed", { pricePaid: "3200" });
+  const booker = await newPerson("Booker");
+  const attempt = async (
+    role: "sales" | "operations" | "support" | "management",
+    part: "ic" | "bookerPersonId" | "price" | "remark",
+  ) => {
+    const viewer = await newUser(role);
+    const now = (await getEnrolment(id, viewer))!;
+    const all = {
+      ic: { icNumber: IC, personVersion: now.personVersion },
+      bookerPersonId: booker,
+      price: { pricePaidMyr: "100", reason: "x" },
+      remark: "x",
+    };
+    return (
+      await updateEnrolmentDetails(
+        id,
+        { [part]: all[part] },
+        now.version,
+        viewer,
+      )
+    ).kind;
+  };
+  const parts = ["ic", "bookerPersonId", "price", "remark"] as const;
+  const allowed = {
+    sales: ["ic", "price"],
+    operations: ["bookerPersonId", "price", "remark"],
+    support: ["ic"],
+    management: [],
+  } as Record<string, string[]>;
+  for (const role of ["sales", "operations", "support", "management"] as const)
+    for (const part of parts)
+      assert.equal(
+        await attempt(role, part),
+        allowed[role].includes(part) ? "ok" : "forbidden",
+        `${role} ${part}`,
+      );
+});
+
+it("Booked by refuses the student, a deleted person and a held ticket seat", async () => {
+  const ops = await newUser("operations");
+  const classId = await newClass();
+  const student = await newPerson("Student");
+  const gone = await newPerson("Gone");
+  await db()`UPDATE person SET deleted_at = now() WHERE id = ${gone}`;
+  const set = async (id: string, bookerPersonId: string | null) =>
+    (
+      await updateEnrolmentDetails(
+        id,
+        { bookerPersonId },
+        (await getEnrolment(id, ops))!.version,
+        ops,
+      )
+    ).kind;
+
+  const id = await enrol(classId, "confirmed", { personId: student });
+  assert.equal(await set(id, student), "bad_booker");
+  assert.equal(await set(id, gone), "bad_booker");
+
+  // The buyer's payment finds the second seat by its booker.
+  const held = await enrol(classId, "reserved", { bookerName: "Buyer" });
+  assert.equal(await set(held, null), "booker_locked");
+  // Once confirmed it can change.
+  const confirmed = await enrol(classId, "confirmed", { bookerName: "HR" });
+  assert.equal(await set(confirmed, null), "ok");
 });
