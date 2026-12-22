@@ -5,7 +5,11 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { versionHeaders } from "@/lib/api/version-headers";
-import { sortPasted, type PastedPerson } from "@/lib/deals/hrdc-paste";
+import {
+  sameName,
+  sortPasted,
+  type PastedPerson,
+} from "@/lib/deals/hrdc-paste";
 import type { DealDetail } from "@/lib/deals/types";
 import type { TransferTarget } from "@/lib/enrolments/types";
 import { formatDateRange } from "@/lib/format/date";
@@ -38,9 +42,10 @@ const messageOf = async (res: Response, fallback: string): Promise<string> => {
 
 // Text pasted while creating a deal, carried to that deal's page. In memory
 // only: IC numbers don't belong in the address bar or the browser's storage.
-let carried: { dealId: string; text: string } | null = null;
-export function carryPaste(dealId: string, text: string) {
-  carried = { dealId, text };
+// With a class, the people are saved as soon as the page opens.
+let carried: { dealId: string; text: string; classId: string } | null = null;
+export function carryPaste(dealId: string, text: string, classId: string) {
+  carried = { dealId, text, classId };
 }
 
 const digits = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-8);
@@ -75,17 +80,17 @@ export function PasteDetails({
   onSaved: (message: string) => void;
 }) {
   const [start] = useState(() =>
-    carried?.dealId === deal.id ? carried.text : "",
+    carried?.dealId === deal.id ? carried : { text: "", classId: "" },
   );
-  const [text, setText] = useState(start);
-  const [grantId, setGrantId] = useState(() => sortPasted(start).grantId);
+  const [text, setText] = useState(start.text);
+  const [grantId, setGrantId] = useState(() => sortPasted(start.text).grantId);
   const [rows, setRows] = useState<Row[] | null>(() => {
-    const { people } = sortPasted(start);
+    const { people } = sortPasted(start.text);
     return people.length ? toRows(people, deal) : null;
   });
   const box = useRef<HTMLDivElement>(null);
   const [classes, setClasses] = useState<TransferTarget[]>([]);
-  const [classId, setClassId] = useState("");
+  const [classId, setClassId] = useState(start.classId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,7 +102,13 @@ export function PasteDetails({
     );
 
   useEffect(() => {
-    if (start) box.current?.scrollIntoView({ block: "center" });
+    if (!start.text) return;
+    box.current?.scrollIntoView({ block: "center" });
+    // Cleared first, so a second run of this effect can't save them twice.
+    if (carried !== start || !start.classId) return;
+    carried = null;
+    void save();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
   }, [start]);
 
   const hasPeople = Boolean(rows?.length);
@@ -172,6 +183,9 @@ export function PasteDetails({
             .json()
             .catch(() => null)
         )?.error?.existing;
+        // The same name too: it is them, so nobody has to be asked.
+        if (existing && sameName(existing.fullName, row.fullName))
+          return addRow({ ...row, personId: existing.id, existing });
         return existing
           ? {
               existing,

@@ -99,6 +99,11 @@ const labelOf = (part: string) => {
   return null;
 };
 
+export const sameName = (a: string | null, b: string) => {
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return plain(b) !== "" && plain(a ?? "") === plain(b);
+};
+
 export function sortPasted(text: string): {
   grantId: string;
   company: string;

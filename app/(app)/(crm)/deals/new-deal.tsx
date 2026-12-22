@@ -15,7 +15,9 @@ import { Input } from "@/components/ui/input";
 import type { CompanyListItem } from "@/lib/companies/types";
 import type { CourseListItem } from "@/lib/courses/service";
 import { suggestDealValue } from "@/lib/deals/format";
-import { sortPasted } from "@/lib/deals/hrdc-paste";
+import { sameName, sortPasted } from "@/lib/deals/hrdc-paste";
+import type { TransferTarget } from "@/lib/enrolments/types";
+import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
 import type { ListResponse } from "@/lib/people/types";
 import { carryPaste } from "./[id]/paste-details";
@@ -66,6 +68,12 @@ export function NewDeal({
   const [amount, setAmount] = useState("");
   const [headcount, setHeadcount] = useState("");
   const [pasted, setPasted] = useState<Pasted | null>(null);
+  // Kept with their course, so another course's classes are never offered.
+  const [classes, setClasses] = useState<{
+    courseId: string;
+    items: TransferTarget[];
+  } | null>(null);
+  const [classId, setClassId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,6 +84,30 @@ export function NewDeal({
       .then((b: ListResponse<CourseListItem>) => setCourses(b.data))
       .catch(() => setError("Couldn't load the course list."));
   }, [open]);
+
+  // The pasted people get their seats in this class.
+  const needsClass = canPaste && open && courseId !== "";
+  const upcoming = classes?.courseId === courseId ? classes.items : null;
+  useEffect(() => {
+    if (!needsClass) return;
+    let ignore = false;
+    fetch(
+      `/api/classes?when=upcoming&filter[courseId]=${encodeURIComponent(courseId)}&limit=100`,
+    )
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        const items = (await res.json()).data as TransferTarget[];
+        if (ignore) return;
+        setClasses({ courseId, items });
+        if (items.length === 1) setClassId(items[0].id);
+      })
+      .catch(() => {
+        if (!ignore) setError("Couldn't load the classes.");
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [needsClass, courseId]);
 
   // §12.7: a number to start from, not the money. The same offer the §9.6
   // Value field makes.
@@ -108,6 +140,7 @@ export function NewDeal({
     const e = body.error;
     if (e?.existing) {
       setChosen(e.existing);
+      if (sameName(e.existing.fullName, fullName)) return e.existing.id;
       setError(
         `${e.existing.fullName || "Someone"} already has this email or phone. Press Create deal again to use their record as the contact, or press Change to pick someone else.`,
       );
@@ -172,7 +205,7 @@ export function NewDeal({
         setError(body?.error?.message ?? "Couldn't create this deal.");
         return;
       }
-      if (pasted) carryPaste(body.id, pasted.text);
+      if (pasted) carryPaste(body.id, pasted.text, classId);
       // Straight to the new deal: company, funding type and the HRDC fields
       // are edited there, and a board column would hide it below the fold.
       router.push(`/deals/${body.id}`);
@@ -191,11 +224,34 @@ export function NewDeal({
     setOpen(false);
     setChosen(person ?? null);
     setCourseId("");
+    setClassId("");
     setAmount("");
     setHeadcount("");
     setPasted(null);
     setError(null);
   }
+
+  // First where a message can be pasted: the class decides what happens to it.
+  const courseField = (
+    <label className="text-sm">
+      Course
+      <select
+        className={SELECT}
+        value={courseId}
+        onChange={(e) => {
+          setCourseId(e.target.value);
+          setClassId("");
+        }}
+      >
+        <option value="">Not decided yet</option>
+        {courses.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.code} — {c.nameEn}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
     <>
@@ -210,6 +266,42 @@ export function NewDeal({
               New {pipeline === "corporate" ? "HRDC" : "individual"} deal
             </DialogTitle>
           </DialogHeader>
+
+          {canPaste && (
+            <>
+              {courseField}
+              <label className="text-sm">
+                Class
+                <select
+                  className={SELECT}
+                  value={classId}
+                  disabled={!upcoming?.length}
+                  onChange={(e) => setClassId(e.target.value)}
+                >
+                  <option value="">
+                    {!courseId
+                      ? "Pick the course first"
+                      : !upcoming
+                        ? "Loading…"
+                        : upcoming.length
+                          ? "Not decided yet"
+                          : "This course has no upcoming class"}
+                  </option>
+                  {upcoming?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code}, {formatDateRange(c.startDate, c.endDate)} (
+                      {c.seatsAvailable} seats left)
+                    </option>
+                  ))}
+                </select>
+                <span className="text-ink-muted mt-1 block text-xs">
+                  {classId
+                    ? "Create deal adds everyone found in the message as a participant in this class."
+                    : "Without a class, the people in the message are not added as participants yet."}
+                </span>
+              </label>
+            </>
+          )}
 
           {canPaste && (
             <PasteStart
@@ -265,21 +357,7 @@ export function NewDeal({
             <PersonSearch onPick={setChosen} />
           )}
 
-          <label className="text-sm">
-            Course
-            <select
-              className={SELECT}
-              value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
-            >
-              <option value="">Not decided yet</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} — {c.nameEn}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!canPaste && courseField}
 
           {pipeline === "corporate" && (
             <label className="text-sm">
@@ -343,8 +421,8 @@ export function NewDeal({
   );
 }
 
-// The company's own message, sorted into the fields below. The participants are
-// checked and saved on the deal's page, which opens next.
+// The company's own message, sorted into the fields below. With a class
+// picked, the participants are saved as the deal's page opens.
 function PasteStart({
   pasted,
   onChange,
@@ -422,9 +500,23 @@ function PasteStart({
         <>
           <p role="status" className="text-ink-muted">
             Found {pasted.people.length}{" "}
-            {pasted.people.length === 1 ? "person" : "people"}. You check their
-            details on the next page.
+            {pasted.people.length === 1 ? "person" : "people"}. If anything is
+            wrong, correct the text above and sort it again.
           </p>
+          {pasted.people.length > 0 && (
+            <ul className="border-line divide-line divide-y rounded-md border">
+              {pasted.people.map((p, i) => (
+                <li key={i} className="px-3 py-2 break-words">
+                  {p.fullName || <span className="text-danger">No name</span>}
+                  <span className="text-ink-muted block text-xs">
+                    {[p.icNumber || "No IC", p.phone, p.email]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           {pasted.company && (
             <label className="block">
               Company

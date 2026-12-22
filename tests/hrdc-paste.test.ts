@@ -1,7 +1,7 @@
 // The paste box on an HRDC deal: a customer's reply sorted into people.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sortPasted } from "../lib/deals/hrdc-paste.ts";
+import { sameName, sortPasted } from "../lib/deals/hrdc-paste.ts";
 
 const mei = {
   fullName: "Tan Mei Ling",
@@ -204,4 +204,12 @@ test("an address stops at the next label, even without a blank line", () => {
   );
   assert.equal(r.address, "5, Jalan Satu, 50000 KL");
   assert.deepEqual(r.people, [person("Tan Mei Ling", "012-345 6789")]);
+});
+
+test("the same name, whatever its capitals and spaces", () => {
+  assert.equal(sameName("TAN  Mei-Ling", "Tan Mei Ling"), true);
+  assert.equal(sameName("Tan Mei Ling", "Tan Mei Lin"), false);
+  // A name the viewer may not see, or none at all, matches nobody.
+  assert.equal(sameName(null, "Tan Mei Ling"), false);
+  assert.equal(sameName("", ""), false);
 });
