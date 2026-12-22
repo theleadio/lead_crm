@@ -4,7 +4,7 @@
 
 **Goal:** Finance follows each HRDC case on its own board, from the website form to money in, and staff send the grant email and WhatsApp from the deal.
 
-**Architecture:** The existing `corporate` pipeline gets real HRDC stages (migration 037) and is labelled HRDC. Stage rules stay in `lib/deals/stage-rules.ts`, and stage moves stay in `moveDealStage()`. Email wording and the submit-by date are pure functions, so the preview and the sent email share one source.
+**Architecture:** The existing `corporate` pipeline gets real HRDC stages (migration 039) and is labelled HRDC. Stage rules stay in `lib/deals/stage-rules.ts`, and stage moves stay in `moveDealStage()`. Email wording and the submit-by date are pure functions, so the preview and the sent email share one source.
 
 **Tech Stack:** Next.js 16, postgres.js, zod, node:test, Supabase storage, Resend, WATI v3.
 
@@ -19,8 +19,10 @@
 - No developer jargon on screen: no field names, § numbers or raw stage values.
 - No new dependency.
 - Stages, in order: `new, submitted, approved, claim, won, lost`. Labels on the HRDC board: New, Submitted, Approved, Claim, **Money in** (stored as `won`), Lost. The word "Won" never shows on an HRDC deal; the Individual board keeps it.
-- IC numbers are never stored.
-- Migration 037 is run on production by Zixuan after Shawn's OK, just before the deploy.
+- IC numbers come from `person.ic_number` (migration 038, branch `feat/roster-remark-ic`). Never copy one into another table, an email, a WhatsApp message, a log or an audit row.
+- 039 is used by `claude/no-proof-payments` and 038 by `feat/roster-remark-ic`. This plan uses 039; check the number is still free before creating the file.
+- `feat/roster-remark-ic` merges before Task 3 starts. Merge main into this branch then.
+- Migration 039 is run on production by Zixuan after Shawn's OK, just before the deploy.
 
 ## Review Focus
 1. **Two staff click Send at once, or one double-clicks:** the customer gets one email. (Task 7)
@@ -32,7 +34,7 @@
 ## File map
 | File | Responsibility |
 |---|---|
-| `lib/db/migrations/037_hrdc_board.sql` | stage CHECKs, new columns, moves the open HRDC deal |
+| `lib/db/migrations/039_hrdc_board.sql` | stage CHECKs, new columns, moves the open HRDC deal |
 | `lib/deals/types.ts`, `stage-rules.ts`, `stage-service.ts`, `hrdc-task.ts` | stages, gates, moves, deadline task |
 | `lib/deals/hrdc-ticks.ts` | JD14 and claim ticks |
 | `lib/deals/hrdc-submit-by.ts` | submit-by date |
@@ -46,10 +48,10 @@
 
 ## PR 1: board, ticks, access
 
-### Task 1: Migration 037
+### Task 1: Migration 039
 
 **Files:**
-- Create: `lib/db/migrations/037_hrdc_board.sql`, `lib/db/tests/037_hrdc_board_tests.sql`
+- Create: `lib/db/migrations/039_hrdc_board.sql`, `lib/db/tests/039_hrdc_board_tests.sql`
 - Modify: `lib/db/README.md`, `scripts/seed-dev.ts:300-400`
 
 **Interfaces:**
@@ -65,7 +67,7 @@
   - individual still accepts `engaged` and refuses `submitted`
 - [ ] **Step 2: Run it and see it fail**
 
-Run: `node --env-file=.env.test.local scripts/run-sql.ts lib/db/tests/037_hrdc_board_tests.sql`
+Run: `node --env-file=.env.test.local scripts/run-sql.ts lib/db/tests/039_hrdc_board_tests.sql`
 Expected: FAIL lines for the new stages.
 
 - [ ] **Step 3: Write the migration** in one transaction, safe to run twice. The two old CHECKs have no names of their own, so find them by content:
@@ -86,7 +88,7 @@ UPDATE deal SET pipeline = 'corporate'
   Then add `deal_stage_pipeline_check` and `deal_hrdc_fields_check` (drop-if-exists first) with the stage lists above. The second requires company, headcount and funding type for a corporate deal outside `new` and `lost`. Then add the columns with `ADD COLUMN IF NOT EXISTS`.
 - [ ] **Step 4: Apply it to the test DB twice, then rerun the test.** Expected: all PASS, 0 failed. Note it in `Desktop/learn/task-list.md`, because the test DB is shared.
 - [ ] **Step 5: Update the seed.** Map `discovery` to `new`, `proposal_sent` and `funding` to `submitted`. Update the matching README lines.
-- [ ] **Step 6: Commit** `feat(db): HRDC stages and fields (037)`
+- [ ] **Step 6: Commit** `feat(db): HRDC stages and fields (039)`
 
 ### Task 2: Stages, gates and Finance access
 
@@ -102,6 +104,7 @@ UPDATE deal SET pipeline = 'corporate'
   - `canConfirmHrdcMoney(viewer: Viewer): boolean`: super_admin, finance
   - `DealForMove` gains `jd14At: string | null; claimedAt: string | null`
   - `MoveCode` gains `"finance_only"`
+  - `switchBoard(dealId: string, to: Pipeline, viewer: Viewer): Promise<void>` in `stage-service.ts`, called inside `updateDeal`'s transaction
 
 - [ ] **Step 1: Write the failing rule tests**, plus `stageLabel("corporate", "won") === "Money in"` and `stageLabel("individual", "won") === "Won"`
 
@@ -140,8 +143,17 @@ test("hrdc: each stage names what is missing, earlier stages included", () => {
   - `createDeal` with `pipeline: "corporate"` and no funding type stores `hrdc`.
 - [ ] **Step 5: Implement.** `moveDealStage` and `updateDeal` check `canWriteDealIn` after loading the deal row. `createDeal` and the two routes check it with the body's pipeline or leave it to the service. Text for `finance_only`: "Only Finance can mark the money as received."
 - [ ] **Step 6: Change the deadline task.** Add `pipeline` to `DealForHrdcTask`. The task is open while a corporate HRDC deal in `new` has a deadline date. Export `completeHrdcDeadlineTask(dealId: string, viewer: Viewer): Promise<void>`, which sets `done_at` and `done_by` and leaves `is_cancelled` false. `moveDealStage` calls it on leaving `new`, and calls `raiseHrdcDeadlineTask` on entering `new`. Test: with a date, new → submitted completes the task, and back to new opens a second one.
-- [ ] **Step 7: Move the other listed tests to the new stage names, then run all of them.** Expected: PASS. `npx tsc --noEmit` is clean.
-- [ ] **Step 8: Commit** `feat(deals): HRDC stages, gates and Finance access`
+- [ ] **Step 7: Switch boards when the funding changes.** Write the failing DB tests first:
+  - an Individual deal in `engaged`, funding set to `hrdc`: pipeline `corporate`, stage `new`, headcount 1, one history row and one audit row
+  - an Individual deal with headcount 3 keeps 3
+  - an Individual deal in `won` or `lost`: funding changes, the board does not
+  - an Individual deal with a live payment: `invalid` on `fundingType`, "This deal already has a payment. Refund or cancel it first."
+  - an HRDC deal in `new`, funding set to `self`: back to Individual `new`, and the HRDC fields are cleared as today
+  - an HRDC deal in `submitted`, funding set to `self`: `invalid`, "Move the deal back to New first."
+
+  The edit needs `canWriteDealIn` for the board the deal is on. Reuse `hasLivePayment`.
+- [ ] **Step 8: Move the other listed tests to the new stage names, then run all of them.** Expected: PASS. `npx tsc --noEmit` is clean.
+- [ ] **Step 9: Commit** `feat(deals): HRDC stages, gates and Finance access`
 
 ### Task 3: Ticks, participants and screens
 
@@ -156,7 +168,7 @@ test("hrdc: each stage names what is missing, earlier stages included", () => {
   - `POST /api/deals/:id/hrdc`, body `{ tick, on }`, If-Match required, answers like PATCH
   - `hrdcSeatLabel(status: string, stage: Stage): string` in `format.ts`
   - `DealDetail.hrdc: { jd14: Tick | null; claimed: Tick | null; hasQuotation: boolean; emailSentAt: string | null }`, with `Tick = { at: string; by: string | null }`
-  - `DealEnrolment` gains `personId` and `personName`
+  - `DealEnrolment` gains `personId`, `personName` and `icNumber: string | null`
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -179,13 +191,13 @@ test("seat label", () => {
   - unticking a tick that the current stage needs is `invalid`, with the message "Move the deal back a stage first."
   - won → claim keeps both ticks and clears `won_at`
 
-  DB tests for seats: a corporate deal takes an enrolment for a second person, and an individual deal still refuses one.
+  DB tests for seats: a corporate deal takes an enrolment for a second person, and an individual deal still refuses one. The detail read returns the participant's IC number, or null.
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement the service and route.** In `createEnrolment`, the deal must belong to the same person unless its pipeline is corporate.
 - [ ] **Step 4: Build the screens.**
   - `HrdcPanel` shows on corporate deals: three checkboxes with "22 Dec 2026, by <name>". Money in is checked when the stage is `won`, and ticking it posts `{ toStage: "won" }` to the stage route. A tick the user may not change is disabled.
   - "Create enrolment" on a corporate deal reads "Add participant" and starts with a person search. Move the search out of `new-deal.tsx` into a shared `person-search.tsx`, and use it in both.
-  - The participants panel shows name, class and `hrdcSeatLabel`.
+  - The participants panel shows name (linked to the person page), class, IC number or "IC missing", and `hrdcSeatLabel`. IC access follows the roster's rule on `feat/roster-remark-ic`; do not widen it.
   - Pages pass `canWriteDealIn` per pipeline instead of one `canWrite`. Every visible "Corporate" for a deal becomes `pipelineLabel`.
   - The header badge, stage history and the "This deal is won with no enrolment yet" hint use "Money in" on HRDC deals.
   - The deadline field on corporate deals is labelled "Submit by". The old "deal in Funding" hint is replaced.
@@ -345,8 +357,8 @@ test("too close: under 3 days before the class", () => {
 ---
 
 ## Release order
-1. Shawn OKs migration 037 and the landing-page change.
-2. Zixuan runs 037 on production, then PR 1 is deployed straight after. In between, only moves on the Corporate board fail, and it has 0 deals.
+1. Shawn OKs migration 039 and the landing-page change.
+2. Zixuan runs 039 on production, then PR 1 is deployed straight after. In between, only moves on the Corporate board fail, and it has 0 deals.
 3. PR 2, PR 3, PR 4 in order.
 4. Staff fill in the HRD Corp course code and brochure for each HRDC course before using the email.
 5. Shawn updates spec §6, §8.2, §12.5 and §12.6.

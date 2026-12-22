@@ -20,6 +20,8 @@ The Corporate tab is shown as **HRDC**. Columns: New, Submitted, Approved, Claim
 | Lost | a lost reason |
 
 - Every HRDC request goes here: the website HRDC form, and a landing page where the person picks HRDC, even for one seat.
+- **Changing to HRDC later:** setting Funding type to HRDC on an open Individual deal moves it to New on the HRDC board, with headcount 1 if empty. Changing the funding away from HRDC while the deal is in New moves it back. After New, staff must move it back to New first.
+- A company is always required before Submitted, even for one person (Zixuan, 22 Dec).
 - A company paying by invoice without HRDC stays on the Individual board with the company filled in.
 
 ### Ticks on the deal
@@ -35,7 +37,7 @@ Finance can edit deals on the HRDC board only. Individual deals stay read-only f
 - An HRDC deal can hold seats for several people, not only the contact.
 - Each seat shows Confirmed, Attended or Claim. Attendance is marked by hand for now.
 - "Class finished" is shown for `completed`, because that status comes from the class sync and does not prove attendance. **(call)**
-- IC numbers are not stored in the CRM.
+- Each participant shows their IC number from the person page (`person.ic_number`, branch `feat/roster-remark-ic`, migration 038), or "IC missing". It is typed on the person page only. It never goes into an email, a WhatsApp message or the audit log.
 
 ### Grant email
 - Wording is fixed. Staff change the fields: name, programme, course code, submit-by date, participants, and whether the Claude Pro paragraph is included. They see a preview before sending.
@@ -84,7 +86,7 @@ Subject: `HRD Corp grant application: <programme>` **(call)**
 - **A third pipeline**: keeps Corporate for invoice payers, but costs more for a board with 0 deals.
 
 ## Not in this version
-Bukku connection, HRD Corp portal, storing IC numbers, automatic customer reminders, attendance import, automatic revenue from "Money in".
+Bukku connection, HRD Corp portal, automatic customer reminders, attendance import, automatic revenue from "Money in".
 
 ## Needs Shawn
-Migration 037 (after the 27 Nov freeze), the landing-page routing change, spec §6, §8.2, §12.5 and §12.6.
+Migration 039 (after the 27 Nov freeze), the landing-page routing change, spec §6, §8.2, §12.5 and §12.6.
