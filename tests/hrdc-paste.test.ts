@@ -213,3 +213,70 @@ test("the same name, whatever its capitals and spaces", () => {
   assert.equal(sameName(null, "Tan Mei Ling"), false);
   assert.equal(sameName("", ""), false);
 });
+
+const goh = {
+  ...person("Ms. Goh", "07-000 1234", "admin@example.com"),
+  pic: true,
+};
+const list = `Participants:
+1) Tan Mei Ling
+IC: 900101-14-5678
+Phone: 012-345 6789
+Email: mei@example.com
+2) Lim Ah Beng
+IC: 880303-08-4321
+Phone: 013-456 7890
+Email: lim@example.com`;
+for (const [name, text] of Object.entries({
+  "one line": `PIC: Ms. Goh, 07-000 1234, admin@example.com\n\n${list}`,
+  "own labels": `PIC Name: Ms. Goh\nPIC Contact No: 07-000 1234\nPIC Email: admin@example.com\n${list}`,
+  "a heading": `Person in charge:\nName: Ms. Goh\nPhone: 07-000 1234\nEmail: admin@example.com\n\n${list}`,
+  "a heading, plain name": `Contact Person\nMs. Goh\nPhone: 07-000 1234\nEmail: admin@example.com\n\n${list}`,
+}))
+  test(`the PIC is marked, the participants are not: ${name}`, () => {
+    assert.deepEqual(sortPasted(text).people, [goh, ...two]);
+  });
+
+test("a PIC named after the participants; a PIC alone is the participant", () => {
+  assert.deepEqual(
+    sortPasted(
+      `${list}\n\nPIC: Ms. Goh\nPhone: 07-000 1234\nEmail: admin@example.com`,
+    ).people,
+    [...two, goh],
+  );
+  assert.deepEqual(
+    sortPasted("Contact person: Tan Mei Ling\nPhone: 012-345 6789").people,
+    [person("Tan Mei Ling", "012-345 6789")],
+  );
+});
+
+test("an IC with dashes or spaces, even with a mistyped date", () => {
+  const ic = (written: string) =>
+    sortPasted(`Abu ${written} abu@example.com`).people;
+  for (const written of [
+    "900101-14-5678",
+    "900101 14 5678",
+    "900101 - 14 - 5678",
+    "999998-10-1012",
+  ])
+    assert.deepEqual(ic(written), [
+      person("Abu", "", "abu@example.com", written),
+    ]);
+});
+
+test("an address without a label never becomes the next person's name", () => {
+  assert.deepEqual(
+    sortPasted(
+      "12,jln123,999,kl\n\nabu fff@example.com 999998-10-1012\nsiti s@example.com 020201101013\n0123654798",
+    ).people,
+    [
+      person("abu", "", "fff@example.com", "999998-10-1012"),
+      person("siti", "0123654798", "s@example.com", "020201101013"),
+    ],
+  );
+  // A number nobody can read leaves the name empty, not someone else's.
+  assert.equal(
+    sortPasted("5, jln satu, kl\nabu fff@example.com 99-1").people[0].fullName,
+    "abu",
+  );
+});

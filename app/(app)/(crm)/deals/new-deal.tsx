@@ -37,12 +37,17 @@ const SELECT =
 type CompanyOption = Pick<CompanyListItem, "id" | "legalName">;
 type Pasted = ReturnType<typeof sortPasted> & {
   text: string;
-  // Which of the people is the deal's contact.
+  // Which of the people is the deal's contact; -1 is somebody else.
   contact: number;
+  // Whether each of the people attends. A PIC may not.
+  attending: boolean[];
   // Companies already here by that name; "" adds the pasted one as new.
   companies: CompanyOption[];
   companyId: string;
 };
+
+const headcountOf = (p: Pasted) =>
+  String(p.attending.filter(Boolean).length || "");
 
 export function NewDeal({
   pipeline,
@@ -205,7 +210,12 @@ export function NewDeal({
         setError(body?.error?.message ?? "Couldn't create this deal.");
         return;
       }
-      if (pasted) carryPaste(body.id, pasted.text, classId);
+      if (pasted)
+        carryPaste(body.id, {
+          text: pasted.text,
+          people: pasted.people.filter((_, i) => pasted.attending[i]),
+          classId,
+        });
       // Straight to the new deal: company, funding type and the HRDC fields
       // are edited there, and a board column would hide it below the fold.
       router.push(`/deals/${body.id}`);
@@ -296,7 +306,7 @@ export function NewDeal({
                 </select>
                 <span className="text-ink-muted mt-1 block text-xs">
                   {classId
-                    ? "Create deal adds everyone found in the message as a participant in this class."
+                    ? "Create deal adds everyone ticked as Participant to this class."
                     : "Without a class, the people in the message are not added as participants yet."}
                 </span>
               </label>
@@ -308,21 +318,22 @@ export function NewDeal({
               pasted={pasted}
               onChange={(next) => {
                 setPasted(next);
+                if (next.attending !== pasted?.attending)
+                  setHeadcount(headcountOf(next));
                 setError(null);
               }}
               onSorted={(next) => {
                 setPasted(next);
                 setChosen(person ?? null);
                 setError(null);
-                if (next.people.length)
-                  setHeadcount(String(next.people.length));
+                if (next.people.length) setHeadcount(headcountOf(next));
               }}
             />
           )}
 
           {!chosen && pasted && pasted.people.length > 0 ? (
             <label className="text-sm">
-              Contact
+              Contact (PIC)
               <select
                 className={SELECT}
                 value={pasted.contact}
@@ -335,7 +346,12 @@ export function NewDeal({
                     {p.fullName || p.email || p.phone || `Person ${i + 1}`}
                   </option>
                 ))}
+                <option value={-1}>Someone else…</option>
               </select>
+              <span className="text-ink-muted mt-1 block text-xs">
+                The first person in the list is the PIC, unless the message
+                names one. Change it here if it is someone else.
+              </span>
             </label>
           ) : chosen ? (
             <p className="text-sm">
@@ -355,6 +371,12 @@ export function NewDeal({
             </p>
           ) : (
             <PersonSearch onPick={setChosen} />
+          )}
+          {!chosen && pasted?.contact === -1 && pasted.people.length > 0 && (
+            <PersonSearch
+              onPick={setChosen}
+              emptyText='Nobody found. Add a line such as "PIC: name, phone, email" to the message and sort it again.'
+            />
           )}
 
           {!canPaste && courseField}
@@ -410,7 +432,11 @@ export function NewDeal({
             </Button>
             <Button
               onClick={save}
-              disabled={(!chosen && !pasted?.people.length) || saving}
+              disabled={
+                (!chosen &&
+                  (!pasted?.people.length || pasted.contact === -1)) ||
+                saving
+              }
             >
               {saving ? "Creating…" : "Create deal"}
             </Button>
@@ -462,7 +488,12 @@ function PasteStart({
     onSorted({
       ...sorted,
       text,
-      contact: 0,
+      // The PIC if the message names one, else the first person.
+      contact: Math.max(
+        0,
+        sorted.people.findIndex((p) => p.pic),
+      ),
+      attending: sorted.people.map((p) => !p.pic),
       companies,
       // The list holds only the same name, give or take "Sdn Bhd".
       companyId: companies[0]?.id ?? "",
@@ -501,18 +532,39 @@ function PasteStart({
           <p role="status" className="text-ink-muted">
             Found {pasted.people.length}{" "}
             {pasted.people.length === 1 ? "person" : "people"}. If anything is
-            wrong, correct the text above and sort it again.
+            wrong, correct the text above and sort it again. Untick a PIC who is
+            not attending.
           </p>
           {pasted.people.length > 0 && (
             <ul className="border-line divide-line divide-y rounded-md border">
               {pasted.people.map((p, i) => (
-                <li key={i} className="px-3 py-2 break-words">
-                  {p.fullName || <span className="text-danger">No name</span>}
-                  <span className="text-ink-muted block text-xs">
-                    {[p.icNumber || "No IC", p.phone, p.email]
-                      .filter(Boolean)
-                      .join(" · ")}
+                <li
+                  key={i}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <span className="min-w-0 break-words">
+                    {p.fullName || <span className="text-danger">No name</span>}
+                    <span className="text-ink-muted block text-xs">
+                      {[p.icNumber || "No IC", p.phone, p.email]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
                   </span>
+                  <label className="flex shrink-0 items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={pasted.attending[i]}
+                      onChange={(e) =>
+                        onChange({
+                          ...pasted,
+                          attending: pasted.attending.map((was, j) =>
+                            j === i ? e.target.checked : was,
+                          ),
+                        })
+                      }
+                    />
+                    Participant
+                  </label>
                 </li>
               ))}
             </ul>

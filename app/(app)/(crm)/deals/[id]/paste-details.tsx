@@ -43,9 +43,15 @@ const messageOf = async (res: Response, fallback: string): Promise<string> => {
 // Text pasted while creating a deal, carried to that deal's page. In memory
 // only: IC numbers don't belong in the address bar or the browser's storage.
 // With a class, the people are saved as soon as the page opens.
-let carried: { dealId: string; text: string; classId: string } | null = null;
-export function carryPaste(dealId: string, text: string, classId: string) {
-  carried = { dealId, text, classId };
+type Carried = {
+  text: string;
+  // Those attending: the PIC may have been left out.
+  people: PastedPerson[];
+  classId: string;
+};
+let carried: (Carried & { dealId: string }) | null = null;
+export function carryPaste(dealId: string, paste: Carried) {
+  carried = { dealId, ...paste };
 }
 
 const digits = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-8);
@@ -79,15 +85,16 @@ export function PasteDetails({
   deal: DealDetail;
   onSaved: (message: string) => void;
 }) {
-  const [start] = useState(() =>
-    carried?.dealId === deal.id ? carried : { text: "", classId: "" },
+  const [start] = useState<Carried>(() =>
+    carried?.dealId === deal.id
+      ? carried
+      : { text: "", people: [], classId: "" },
   );
   const [text, setText] = useState(start.text);
   const [grantId, setGrantId] = useState(() => sortPasted(start.text).grantId);
-  const [rows, setRows] = useState<Row[] | null>(() => {
-    const { people } = sortPasted(start.text);
-    return people.length ? toRows(people, deal) : null;
-  });
+  const [rows, setRows] = useState<Row[] | null>(() =>
+    start.people.length ? toRows(start.people, deal) : null,
+  );
   const box = useRef<HTMLDivElement>(null);
   const [classes, setClasses] = useState<TransferTarget[]>([]);
   const [classId, setClassId] = useState(start.classId);
@@ -102,7 +109,7 @@ export function PasteDetails({
     );
 
   useEffect(() => {
-    if (!start.text) return;
+    if (!start.people.length) return;
     box.current?.scrollIntoView({ block: "center" });
     // Cleared first, so a second run of this effect can't save them twice.
     if (carried !== start || !start.classId) return;
@@ -151,7 +158,13 @@ export function PasteDetails({
       return;
     }
     setGrantId(sorted.grantId);
-    setRows(toRows(sorted.people, deal));
+    // The PIC is not a participant, unless they are in the list as well.
+    setRows(
+      toRows(
+        sorted.people.filter((p) => !p.pic),
+        deal,
+      ),
+    );
   }
 
   function close() {

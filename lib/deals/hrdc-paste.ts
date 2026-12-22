@@ -7,8 +7,11 @@ export type PastedPerson = {
   icNumber: string;
   phone: string;
   email: string;
+  // Named as the company's contact, so they may not be attending themselves.
+  pic?: true;
 };
-type Field = keyof PastedPerson | "grantId" | "company" | "address" | "ignore";
+type Detail = Exclude<keyof PastedPerson, "pic">;
+type Field = Detail | "grantId" | "company" | "address" | "ignore";
 
 // The first that matches wins, so "company name" is never a person's name.
 const LABELS: [Field, string][] = [
@@ -31,12 +34,15 @@ const LABELS: [Field, string][] = [
   ],
   [
     "phone",
-    "(?:contact|phone|mobile|tel|telephone|handphone|hand phone|hp|h/p|whatsapp)(?: (?:phone|no|number))*|(?:联络|联系)?(?:电话|手机|号码)(?:号码|号)?",
+    "(?:(?:pic|hr|contact person|person in charge)(?:['’]?s)? )?(?:contact|phone|mobile|tel|telephone|handphone|hand phone|hp|h/p|whatsapp)(?: (?:phone|no|number))*|(?:联络|联系)?(?:电话|手机|号码)(?:号码|号)?",
   ],
-  ["email", "e-?mail(?: (?:address|add|id))?|电邮|邮箱|电子邮件"],
+  [
+    "email",
+    "(?:(?:pic|hr|contact person|person in charge)(?:['’]?s)? )?e-?mail(?: (?:address|add|id))?|电邮|邮箱|电子邮件",
+  ],
   [
     "fullName",
-    "(?:(?:full|participants?|attendees?|employees?|staff|trainees?)(?:['’]?s)? )?names?|nama(?: penuh)?|(?:participant|attendee|trainee)s?|contact person|person in charge|pic|姓名|名字",
+    "(?:(?:full|participants?|attendees?|employees?|staff|trainees?)(?:['’]?s)? )?names?|nama(?: penuh)?|(?:participant|attendee|trainee)s?|(?:contact person|person in charge|pic|hr)(?:['’]?s)?(?: (?:name|details?))?|负责人|联系人|姓名|名字",
   ],
 ];
 // Without the "No" of a table's first column: "IC No:" is one label.
@@ -54,14 +60,17 @@ const LABEL = LABELS.map(
 // A label in the middle of a line starts a new part. Not after a word that
 // belongs to the label itself ("Full Name:", "Contact Number:").
 const INNER_LABEL = new RegExp(
-  `(?<!\\b(?:full|company|company['’]?s|participants?|participant['’]?s|attendees?|employees?|staff|trainees?|contact|training|course|programme|program|class|e-?mail|billing|office|hand|person in|job|date of|name of|name of the))\\s+(?=(?:${ANY_LABEL})${AFTER}\\s*[:：=])`,
+  `(?<!\\b(?:full|company|company['’]?s|participants?|participant['’]?s|attendees?|employees?|staff|trainees?|contact|training|course|programme|program|class|e-?mail|billing|office|hand|person in|job|date of|name of|name of the|pic|hr|person|charge))\\s+(?=(?:${ANY_LABEL})${AFTER}\\s*[:：=])`,
   "gi",
 );
+const PIC = /^(?:pic|hr|contact person|person in charge)\b|^(?:负责人|联系人)/i;
 const COMPANY = /\b(?:sdn\.?\s*bhd|berhad|plt|pte\.?\s*ltd)\b/i;
 
 const EMAIL = /[^\s<>(),;:]+@[^\s<>(),;:]+\.[a-z]{2,}/i;
+// Written 6-2-4 it is an IC even with a mistyped date: staff see it and fix it.
+// Without the gaps, only a real date tells it from another long number.
 const IC =
-  /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])-?\d{2}-?\d{4}(?!\d)/;
+  /(?<!\d)(?:\d{6}\s?[-– ]\s?\d{2}\s?[-– ]\s?\d{4}|\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])-?\d{2}-?\d{4})(?!\d)/;
 const PHONE = /(?<![\d+])(?:\+\d|60|0)[\d\s().-]{7,16}\d(?!\d)/;
 // Letters of any script, with the marks names use: A/L, D'Cruz, Jr.
 const NAME = /^\p{L}[\p{L}\p{M}\s.'’/@-]{1,80}$/u;
@@ -76,7 +85,7 @@ const blank = (): PastedPerson => ({
 // Takes the email, IC and phone out of a part; what is left may be a name.
 function pick(part: string, found: Partial<PastedPerson>): string {
   let rest = part;
-  const take = (field: keyof PastedPerson, pattern: RegExp) => {
+  const take = (field: Detail, pattern: RegExp) => {
     const m = rest.match(pattern);
     if (!m || found[field]) return;
     found[field] = m[0].trim();
@@ -121,6 +130,8 @@ export function sortPasted(text: string): {
   let waiting: Field | null = null;
   // An address runs on until a blank line, a label or someone's details.
   let inAddress = false;
+  // "PIC:" on its own line: the next person is the PIC.
+  let picNext = false;
 
   for (const raw of text.split(/\r?\n/)) {
     // WhatsApp's *bold* marks say nothing.
@@ -158,13 +169,17 @@ export function sortPasted(text: string): {
 
     const found: Partial<PastedPerson> = {};
     let loose = "";
+    let beside = "";
+    let pic = parts.some((part, i) => labels[i] && PIC.test(part));
     parts.forEach((part, i) => {
       const label = labels[i];
       const field = label ? label.field : waiting;
       const value = label ? label.value : part;
       waiting = null;
-      if (label && !value) waiting = field;
-      else if (field === "ignore" || field === "address") return;
+      if (label && !value) {
+        waiting = field;
+        if (field === "fullName") picNext = pic;
+      } else if (field === "ignore" || field === "address") return;
       else if (field === "grantId") grantId ||= value;
       else if (field === "company" || (!field && COMPANY.test(value)))
         company ||= value;
@@ -174,27 +189,39 @@ export function sortPasted(text: string): {
         const rest = pick(value, found);
         if (field === "fullName" && rest) found.fullName ??= rest;
         else if (!field && !loose && NAME.test(rest)) loose = rest;
+        // "abu 99-1": the name is still beside a number nobody can read.
+        else if (!field && !beside) {
+          const words = rest.replace(/[\s\d-]+$/, "");
+          if (NAME.test(words)) beside = words;
+        }
       }
     });
 
-    const details = Object.keys(found) as (keyof PastedPerson)[];
+    const details = Object.keys(found) as Detail[];
     if (!details.length) {
-      if (loose) maybeName = loose;
+      // A line with numbers is more likely an address than a name.
+      if (loose && !/\d/.test(line)) maybeName = loose;
       continue;
     }
-    const name = found.fullName ?? (loose || maybeName);
+    const name = found.fullName ?? (loose || beside || maybeName);
     const here: PastedPerson | null = current;
     if (
       !here ||
       details.some((f) => here[f]) ||
       // Someone else's name came first.
       (name && here.fullName)
-    )
+    ) {
       people.push((current = blank()));
+      pic ||= picNext;
+      picNext = false;
+    }
     Object.assign(current!, found);
+    if (pic) current!.pic = true;
     if (name && !current!.fullName) current!.fullName = name;
     maybeName = "";
   }
+  // Only a PIC and nobody else: they are the one attending.
+  if (people.every((p) => p.pic)) people.forEach((p) => delete p.pic);
   return {
     grantId,
     company,
