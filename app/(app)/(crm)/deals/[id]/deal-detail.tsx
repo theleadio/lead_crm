@@ -90,11 +90,13 @@ type LoadState =
 export function DealDetailView({
   id,
   access,
+  whatsappReady,
   taskAccess,
 }: {
   id: string;
   // Finance writes HRDC deals only, so which one applies waits for the deal.
   access: { individual: boolean; corporate: boolean; confirmMoney: boolean };
+  whatsappReady: boolean;
   // §9.14: who may add a task here, or null for no Add task (§6 task row).
   taskAccess: { viewerId: string; assignedOnly: boolean } | null;
 }) {
@@ -283,6 +285,7 @@ export function DealDetailView({
               deal={d}
               canWrite={canWrite}
               canConfirmMoney={access.confirmMoney}
+              whatsappReady={whatsappReady}
               onChanged={refresh}
               onNotice={setToast}
             />

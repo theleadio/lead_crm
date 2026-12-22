@@ -3,9 +3,12 @@
 import { useState } from "react";
 import { PdfUpload } from "@/components/pdf-upload";
 import { Panel } from "@/components/detail-kit";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Button } from "@/components/ui/button";
 import { versionHeaders } from "@/lib/api/version-headers";
 import type { DealDetail, HrdcTickState } from "@/lib/deals/types";
 import { formatDate } from "@/lib/format/date";
+import { HrdcEmailDialog } from "./hrdc-email-dialog";
 
 // The paperwork on an HRDC deal, in the order it happens. "Money in" is the
 // deal's last stage, so ticking it is a stage move and is not stored twice.
@@ -13,6 +16,7 @@ export function HrdcPanel({
   deal,
   canWrite,
   canConfirmMoney,
+  whatsappReady,
   onChanged,
   onNotice,
 }: {
@@ -20,12 +24,17 @@ export function HrdcPanel({
   canWrite: boolean;
   // Finance and super admin: the claim and the money are theirs to confirm.
   canConfirmMoney: boolean;
+  // WhatsApp sending is set up on this site.
+  whatsappReady: boolean;
   onChanged: () => void;
   onNotice: (message: React.ReactNode) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"email" | "whatsapp" | null>(null);
   const moneyIn = deal.stage === "won";
+  const closed = moneyIn || deal.stage === "lost";
+  const emailedAt = deal.hrdc.emailSentAt;
 
   async function post(
     path: string,
@@ -83,6 +92,39 @@ export function HrdcPanel({
             onChanged();
           }}
         />
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span>
+            {emailedAt
+              ? `Grant email sent ${formatDate(emailedAt)}`
+              : "Grant email not sent"}
+          </span>
+          {canWrite && !closed && (
+            <span className="ml-auto flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDialog("email")}
+              >
+                {emailedAt ? "Send again" : "Send email"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!emailedAt || !whatsappReady}
+                title={
+                  !whatsappReady
+                    ? "WhatsApp sending isn't set up"
+                    : !emailedAt
+                      ? "Send the grant email first"
+                      : undefined
+                }
+                onClick={() => setDialog("whatsapp")}
+              >
+                WhatsApp reminder
+              </Button>
+            </span>
+          )}
+        </div>
         <Tick
           label="JD14 received"
           state={deal.hrdc.jd14}
@@ -121,6 +163,45 @@ export function HrdcPanel({
           {error}
         </p>
       )}
+      {dialog === "email" && (
+        <HrdcEmailDialog
+          dealId={deal.id}
+          version={deal.version}
+          onClose={() => setDialog(null)}
+          onSent={() => {
+            setDialog(null);
+            onNotice("Grant email sent.");
+            onChanged();
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={dialog === "whatsapp"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        title={`WhatsApp ${deal.person.name}?`}
+        body={
+          <p>
+            It says the brochure and quotation for {deal.course?.name} are in
+            their email, to submit by{" "}
+            {deal.hrdcDeadlineDate ? formatDate(deal.hrdcDeadlineDate) : "—"},
+            and asks for the Grant ID.
+          </p>
+        }
+        confirmLabel="Send WhatsApp"
+        tone="primary"
+        onConfirm={async () => {
+          const res = await fetch(`/api/deals/${deal.id}/hrdc-whatsapp`, {
+            method: "POST",
+          });
+          if (!res.ok)
+            return (
+              (await res.json().catch(() => null))?.error?.message ??
+              "Couldn't send the WhatsApp message."
+            );
+          setDialog(null);
+          onNotice("WhatsApp reminder sent.");
+        }}
+      />
     </Panel>
   );
 }

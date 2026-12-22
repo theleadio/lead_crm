@@ -4,6 +4,7 @@ import {
   canWriteDealIn,
   permissionFor,
 } from "@/lib/auth/permissions";
+import { watiFromEnv } from "@/lib/wati/send";
 import { DealDetailView } from "./deal-detail";
 
 // Spec §9.6. Hiding the form is UX only — GET and PATCH re-check (§6).
@@ -35,6 +36,7 @@ export default async function DealPage(props: PageProps<"/deals/[id]">) {
         corporate: canWriteDealIn(user, "corporate"),
         confirmMoney: canConfirmHrdcMoney(user),
       }}
+      whatsappReady={Boolean(watiFromEnv())}
       taskAccess={
         taskWrite.allowed
           ? { viewerId: user.id, assignedOnly: taskWrite.assignedOnly }
