@@ -162,7 +162,12 @@ async function readPlan(): Promise<Op[]> {
     );
     if (hit)
       return JSON.parse(
-        decrypt(hit.body.slice(`PLAN ${run} `.length).trim(), privateKey),
+        // Only the first word: the harness that posts the comment may append a
+        // footer line after the blob.
+        decrypt(
+          hit.body.slice(`PLAN ${run} `.length).trim().split(/\s+/)[0],
+          privateKey,
+        ),
       ) as Op[];
   }
   throw new Error("No plan arrived in time");
