@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -50,7 +51,8 @@ export default async function ClassDetailPage(
   const user = await getCurrentUser();
   // Every signed-in role reads a class (§6 course/class row); no session or no
   // class read is a 404 rather than a screen that says what exists.
-  if (!user || !permissionFor(user, "class", "read").allowed) notFound();
+  if (!user) notFound();
+  if (!permissionFor(user, "class", "read").allowed) return <NoAccess />;
 
   const { id } = await props.params;
   const cls = await getClass(id, user);

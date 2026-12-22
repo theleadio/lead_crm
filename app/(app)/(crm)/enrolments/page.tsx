@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { permissionFor } from "@/lib/auth/permissions";
@@ -20,7 +21,8 @@ export default async function EnrolmentsPage(props: PageProps<"/enrolments">) {
   const user = await getCurrentUser();
   // §6 enrolment row: marketing and part_time have no access at all, and the
   // sidebar already hides the link for them.
-  if (!user || !permissionFor(user, "enrolment", "read").allowed) notFound();
+  if (!user) notFound();
+  if (!permissionFor(user, "enrolment", "read").allowed) return <NoAccess />;
 
   // The URL is the query: a filtered view can be linked, and a reload restores
   // it because the server reads it too (§7).

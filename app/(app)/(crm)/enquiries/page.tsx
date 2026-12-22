@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canWriteDeal, permissionFor } from "@/lib/auth/permissions";
@@ -20,7 +21,8 @@ export default async function EnquiriesPage(props: PageProps<"/enquiries">) {
   // §6 enquiry row, or a team (lib/enquiries/access.ts): marketing outside a
   // team has no access, and the sidebar already hides the link for them.
   // GET /api/enquiries audits its own 403.
-  if (!user || !(await mayUseEnquiries(user, "read"))) notFound();
+  if (!user) notFound();
+  if (!(await mayUseEnquiries(user, "read"))) return <NoAccess />;
 
   // The URL is the query: a filtered view can be linked, and a reload restores
   // it because the server reads it too (§7).

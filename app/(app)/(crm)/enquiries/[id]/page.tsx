@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
@@ -26,7 +27,8 @@ import { EnquiryActions } from "./enquiry-actions";
 export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
   const { id } = await props.params;
   const user = await getCurrentUser();
-  if (!user || !(await mayUseEnquiries(user, "read"))) notFound();
+  if (!user) notFound();
+  if (!(await mayUseEnquiries(user, "read"))) return <NoAccess />;
   const detail = await enquiryDetail(user, id);
   if (!detail) notFound();
 
