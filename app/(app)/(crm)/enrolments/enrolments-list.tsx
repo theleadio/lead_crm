@@ -32,6 +32,7 @@ import {
   ENROLMENT_STATUS_BADGE,
   type EnrolmentListItem,
 } from "@/lib/enrolments/types";
+import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
 import { ENROLMENT_STATUSES } from "@/lib/enrolments/status-rules";
 import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
 import type { ListResponse } from "@/lib/people/types";
@@ -39,7 +40,7 @@ import type { EnrolmentListQuery } from "@/lib/validation/enrolment-query";
 
 const LIMIT = 25;
 // Person, class, dates, status, seat, payer, price, enrolled.
-const COLUMNS = 8;
+const COLUMNS = 9;
 
 type State =
   | { status: "loading" }
@@ -366,7 +367,8 @@ export function EnrolmentsList({
               />
               <TableHead>Seat</TableHead>
               <TableHead>Payer</TableHead>
-              <TableHead>Price paid</TableHead>
+              <TableHead>Price</TableHead>
+              <TableHead>Payment</TableHead>
               <SortableHead
                 label="Enrolled"
                 column="enrolled"
@@ -473,6 +475,11 @@ export function EnrolmentsList({
                 </TableCell>
                 <TableCell className="text-ink-muted">
                   {row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—"}
+                </TableCell>
+                <TableCell className="text-ink-muted">
+                  {row.paymentStatus
+                    ? PAYMENT_STATUS_LABEL[row.paymentStatus]
+                    : "—"}
                 </TableCell>
                 <TableCell className="text-ink-muted">
                   {formatDate(row.signedUpAt)}

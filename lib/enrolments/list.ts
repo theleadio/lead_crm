@@ -3,6 +3,11 @@ import { requirePermission, type Viewer } from "../auth/permissions.ts";
 import { classWhenSql, seatTakenSql } from "../classes/seats.ts";
 import { likeEscape, parsePersonQuery } from "../people/search.ts";
 import { displayName } from "../people/types.ts";
+import {
+  mayReadPaymentStatus,
+  paymentStatusSql,
+  type PaymentStatus,
+} from "./payment-status.ts";
 import type { ListResponse } from "../people/types.ts";
 import { db } from "../sql.ts";
 import type { EnrolmentListQuery } from "../validation/enrolment-query.ts";
@@ -101,6 +106,7 @@ export async function listEnrolments(
   requirePermission(viewer, "enrolment", "read");
   const sql = db();
   const where = whereSql(sql, q);
+  const showPayment = mayReadPaymentStatus(viewer);
 
   const [[{ total }], rows] = await Promise.all([
     sql`SELECT count(*)::int AS total
@@ -119,7 +125,8 @@ export async function listEnrolments(
                c.language AS class_language,
                to_char(c.start_date, 'YYYY-MM-DD') AS class_start_date,
                to_char(c.end_date, 'YYYY-MM-DD') AS class_end_date,
-               ${seatTakenSql(sql)} AS holds_seat
+               ${seatTakenSql(sql)} AS holds_seat,
+               ${showPayment ? paymentStatusSql(sql) : sql`NULL`} AS payment_status
         FROM enrolment e
         JOIN person p ON p.id = e.person_id
         JOIN class c ON c.id = e.class_id
@@ -142,6 +149,7 @@ export async function listEnrolments(
       classEndDate: r.class_end_date as string,
       status: r.status as EnrolmentStatus,
       holdsSeat: r.holds_seat as boolean,
+      paymentStatus: r.payment_status as PaymentStatus | null,
       payerType: r.payer_type as string,
       // §4: money as a decimal string, never a float. §12.7: the snapshot.
       pricePaidMyr: r.price_paid_myr === null ? null : String(r.price_paid_myr),

@@ -1,0 +1,29 @@
+import type postgres from "postgres";
+import { permissionFor, type Viewer } from "../auth/permissions.ts";
+export type { PaymentStatus } from "./payment-status-label.ts";
+
+// Money is read-gated (§6 payment row; sales only on deals they own), and a
+// list has no deal to check, so those viewers get no status here.
+export function mayReadPaymentStatus(viewer: Viewer): boolean {
+  return (
+    viewer.role !== "sales" && permissionFor(viewer, "payment", "read").allowed
+  );
+}
+
+// SQL over an `enrolment` aliased as `e`.
+export function paymentStatusSql(sql: postgres.Sql) {
+  return sql`CASE
+    WHEN EXISTS (SELECT 1 FROM payment pay
+                 WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded') THEN 'paid'
+    WHEN EXISTS (SELECT 1 FROM payment pay
+                 WHERE pay.enrolment_id = e.id AND pay.status = 'pending') THEN 'pending'
+    WHEN EXISTS (SELECT 1 FROM payment pay
+                 WHERE pay.enrolment_id = e.id AND pay.status LIKE '%refunded%') THEN 'refunded'
+    WHEN e.booker_person_id IS NOT NULL AND EXISTS (
+           SELECT 1 FROM enrolment be
+           JOIN payment pay ON pay.enrolment_id = be.id AND pay.status = 'succeeded'
+           WHERE be.person_id = e.booker_person_id AND be.class_id = e.class_id
+             AND be.id <> e.id) THEN 'covered'
+    WHEN e.sheet_payment IS NOT NULL THEN 'sheet_' || e.sheet_payment
+    ELSE 'unpaid' END`;
+}

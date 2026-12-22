@@ -21,6 +21,8 @@ export const CLASS_RULES: [RegExp, RegExp][] = [
   [/AI Full-Stack Building Certification/, /full-stack/],
   [/Professional AI Engineering Certification/, /professional-ai-engineering/],
   [/AI Agentic Automation Certification/, /agentic-automation/],
+  // 16 Jan 2027 Johor Bahru workshop, RM240 (RM380 for the 2-pax ticket).
+  [/AI Agents 实作课\s*（新山）/, /^ai-agent-workshop-2027-01-16/],
 ];
 
 export type SpCharge = {

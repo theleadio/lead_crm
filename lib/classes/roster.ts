@@ -3,6 +3,11 @@ import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { lmsLeadersClubEnrollmentIds } from "../lms/read.ts";
 import { db } from "../sql.ts";
+import {
+  mayReadPaymentStatus,
+  paymentStatusSql,
+  type PaymentStatus,
+} from "../enrolments/payment-status.ts";
 import { seatTakenSql } from "./seats.ts";
 import type { RosterRow } from "./types.ts";
 
@@ -32,6 +37,7 @@ export async function listRoster(
            -- never reported: displayName() below decides what leaves here.
            p.full_name, p.phone, b.full_name AS booker_full_name, b.phone AS booker_phone,
            ${seatTakenSql(sql)} AS holds_seat,
+           ${mayReadPaymentStatus(viewer) ? paymentStatusSql(sql) : sql`NULL`} AS payment_status,
            prior.any_track, prior.mastery, prior.certification,
            ARRAY(SELECT x.id FROM enrolment x
                  WHERE x.person_id = e.person_id) AS person_seat_ids
@@ -79,6 +85,7 @@ export async function listRoster(
         : new Date(r.seat_reserved_until as string).toISOString(),
     createdAt: new Date(r.created_at as string).toISOString(),
     holdsSeat: r.holds_seat as boolean,
+    paymentStatus: r.payment_status as PaymentStatus | null,
     firstTimer: !(r.any_track as boolean),
     priorMastery: r.mastery as boolean,
     priorCertification: r.certification as boolean,
