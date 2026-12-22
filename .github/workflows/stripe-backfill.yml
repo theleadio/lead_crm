@@ -39,6 +39,9 @@ on:
         description: "Read-only: list the Stripe webhook endpoints and their events"
         type: boolean
         default: false
+      signups_pubkey:
+        description: "Read-only: dump open sign-ups, encrypted with this base64 public key"
+        default: ""
       apply:
         description: "Write the payments (off = list only)"
         type: boolean
@@ -66,6 +69,7 @@ jobs:
       ONLY: ${{ github.event.inputs.only }}
       PUBKEY2: ${{ github.event.inputs.pubkey2 }}
       PUBKEY: ${{ github.event.inputs.pubkey }}
+      SUPK: ${{ github.event.inputs.signups_pubkey }}
       # One connection is enough here.
       DB_POOL_MAX: "1"
     steps:
@@ -73,8 +77,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci --omit=dev --ignore-scripts
+      - name: Dump sign-ups (encrypted)
+        if: env.SUPK != ''
+        run: node --import=./scripts/ci-errors.mjs scripts/crm-signups-dump.ts "$SUPK"
       - name: List only
-        if: env.APPLY != 'true' && env.CHARGES != 'true' && env.MATCH != 'true' && env.ENDPOINTS != 'true'
+        if: env.SUPK == '' && env.APPLY != 'true' && env.CHARGES != 'true' && env.MATCH != 'true' && env.ENDPOINTS != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS" --list
       - name: Record payments
         if: env.APPLY == 'true' && env.MATCH != 'true'
