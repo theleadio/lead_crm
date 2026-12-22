@@ -13,3 +13,21 @@ test("a serverless function on the transaction pooler may overlap queries", () =
 test("a long-running server keeps its pool of five", () => {
   assert.equal(poolSize("postgres://u@h.example:5432/db", false), 5);
 });
+
+test("DB_POOL_MAX lowers a job's pool, and bad values are ignored", () => {
+  const url = "postgres://u@h.example:5432/db";
+  const before = process.env.DB_POOL_MAX;
+  try {
+    process.env.DB_POOL_MAX = "1";
+    assert.equal(poolSize(url, false), 1);
+    for (const bad of ["0", "-2", "2.5", "abc", ""]) {
+      process.env.DB_POOL_MAX = bad;
+      assert.equal(poolSize(url, false), 5, bad);
+    }
+    process.env.DB_POOL_MAX = "1";
+    assert.equal(poolSize(url, true), 1);
+  } finally {
+    if (before === undefined) delete process.env.DB_POOL_MAX;
+    else process.env.DB_POOL_MAX = before;
+  }
+});
