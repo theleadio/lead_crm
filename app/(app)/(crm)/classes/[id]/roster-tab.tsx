@@ -75,7 +75,7 @@ export function RosterTab({
               </>
             )}
           </p>
-          <LevelMixLine rows={rows} />
+          {!pendingOnly && <LevelMixLine rows={rows} />}
         </div>
         <span className="flex flex-wrap gap-2">
           {canWriteEnrolment && <AddEnrolment classId={classId} />}
@@ -98,20 +98,24 @@ export function RosterTab({
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead>Status</TableHead>
-              {!pendingOnly && <TableHead>Seat</TableHead>}
-              <TableHead>Level</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Payment</TableHead>
-              {!pendingOnly && <TableHead>Reserved until</TableHead>}
-              <TableHead>Enrolled</TableHead>
+              {!pendingOnly && (
+                <>
+                  <TableHead>Status</TableHead>
+                  {!pendingOnly && <TableHead>Seat</TableHead>}
+                  <TableHead>Level</TableHead>
+                  <TableHead>Price</TableHead>
+                  <TableHead>Payment</TableHead>
+                  {!pendingOnly && <TableHead>Reserved until</TableHead>}
+                  <TableHead>Enrolled</TableHead>
+                </>
+              )}
               <TableHead>Remark</TableHead>
               {pendingOnly && <TableHead>Follow up</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyRow columns={pendingOnly ? 8 : 9}>
+              <EmptyRow columns={pendingOnly ? 3 : 9}>
                 {pendingOnly
                   ? "Nobody is waiting to pay."
                   : "Nobody is enrolled in this class yet."}
@@ -129,52 +133,60 @@ export function RosterTab({
                     {row.personName}
                   </Link>
                 </TableCell>
-                <TableCell>{enumLabel(row.status)}</TableCell>
                 {!pendingOnly && (
-                  <TableCell>
-                    {/* §12.1: whether this row is holding a seat, decided by the
+                  <>
+                    <TableCell>{enumLabel(row.status)}</TableCell>
+                    {!pendingOnly && (
+                      <TableCell>
+                        {/* §12.1: whether this row is holding a seat, decided by the
                       same predicate as the header's counts. */}
-                    <Badge variant={row.holdsSeat ? "success" : "secondary"}>
-                      {row.holdsSeat ? "Holding" : "No seat"}
-                    </Badge>
-                  </TableCell>
-                )}
-                <TableCell>
-                  {/* Level badges are labels, not a state, so no dot. */}
-                  <span className="flex flex-wrap gap-1 [&>[data-slot=badge]]:before:hidden">
-                    {row.firstTimer && <Badge>First-timer</Badge>}
-                    {row.priorMastery && (
-                      <Badge variant="secondary">Mastery</Badge>
+                        <Badge
+                          variant={row.holdsSeat ? "success" : "secondary"}
+                        >
+                          {row.holdsSeat ? "Holding" : "No seat"}
+                        </Badge>
+                      </TableCell>
                     )}
-                    {row.priorCertification && (
-                      <Badge variant="secondary">Certification</Badge>
+                    <TableCell>
+                      {/* Level badges are labels, not a state, so no dot. */}
+                      <span className="flex flex-wrap gap-1 [&>[data-slot=badge]]:before:hidden">
+                        {row.firstTimer && <Badge>First-timer</Badge>}
+                        {row.priorMastery && (
+                          <Badge variant="secondary">Mastery</Badge>
+                        )}
+                        {row.priorCertification && (
+                          <Badge variant="secondary">Certification</Badge>
+                        )}
+                        {row.leadersClub && <Badge variant="success">LC</Badge>}
+                        {!row.firstTimer &&
+                          !row.priorMastery &&
+                          !row.priorCertification && (
+                            <Badge variant="secondary">Returning</Badge>
+                          )}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-ink-muted">
+                      {row.pricePaidMyr
+                        ? formatMoneyMyr(row.pricePaidMyr)
+                        : "—"}
+                    </TableCell>
+                    <TableCell className="text-ink-muted">
+                      {row.paymentStatus
+                        ? PAYMENT_STATUS_LABEL[row.paymentStatus]
+                        : "—"}
+                    </TableCell>
+                    {!pendingOnly && (
+                      <TableCell className="text-ink-muted">
+                        {row.seatReservedUntil
+                          ? formatDateTime(row.seatReservedUntil)
+                          : "—"}
+                      </TableCell>
                     )}
-                    {row.leadersClub && <Badge variant="success">LC</Badge>}
-                    {!row.firstTimer &&
-                      !row.priorMastery &&
-                      !row.priorCertification && (
-                        <Badge variant="secondary">Returning</Badge>
-                      )}
-                  </span>
-                </TableCell>
-                <TableCell className="text-ink-muted">
-                  {row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—"}
-                </TableCell>
-                <TableCell className="text-ink-muted">
-                  {row.paymentStatus
-                    ? PAYMENT_STATUS_LABEL[row.paymentStatus]
-                    : "—"}
-                </TableCell>
-                {!pendingOnly && (
-                  <TableCell className="text-ink-muted">
-                    {row.seatReservedUntil
-                      ? formatDateTime(row.seatReservedUntil)
-                      : "—"}
-                  </TableCell>
+                    <TableCell className="text-ink-muted">
+                      {formatDate(row.createdAt)}
+                    </TableCell>
+                  </>
                 )}
-                <TableCell className="text-ink-muted">
-                  {formatDate(row.createdAt)}
-                </TableCell>
                 <TableCell>
                   <RemarkCell
                     id={row.id}
