@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PdfUpload } from "@/components/pdf-upload";
 import { Panel } from "@/components/detail-kit";
 import { versionHeaders } from "@/lib/api/version-headers";
 import type { DealDetail, HrdcTickState } from "@/lib/deals/types";
@@ -72,6 +73,16 @@ export function HrdcPanel({
   return (
     <Panel title="HRDC checklist">
       <div className="space-y-2">
+        <PdfUpload
+          label="Quotation"
+          endpoint={`/api/deals/${deal.id}/quotation`}
+          hasFile={deal.hrdc.hasQuotation}
+          canWrite={canWrite}
+          onSaved={() => {
+            onNotice("Quotation saved.");
+            onChanged();
+          }}
+        />
         <Tick
           label="JD14 received"
           state={deal.hrdc.jd14}

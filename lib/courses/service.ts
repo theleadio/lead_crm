@@ -3,7 +3,10 @@ import { writeAudit } from "../audit.ts";
 import { canWriteCourse, type Viewer } from "../auth/permissions.ts";
 import { isUuid } from "../people/service.ts";
 import type { ListResponse } from "../people/types.ts";
+import type { FileSaveResult } from "../deals/hrdc-files.ts";
 import { db, withTransaction } from "../sql.ts";
+import { checkPdf } from "../uploads/pdf.ts";
+import type { readObject } from "../uploads/signer.ts";
 import type {
   CourseCreate,
   CourseListQuery,
@@ -24,6 +27,9 @@ export type CourseListItem = {
   // numeric(12,2) as text (spec §4).
   listPriceMyr: string | null;
   hrdcClaimable: boolean;
+  // The course's code at HRD Corp, named in the grant email.
+  hrdcProgrammeCode: string | null;
+  hasBrochure: boolean;
   isActive: boolean;
   // Integer row version (migration 005); sent back as If-Match (§7 v1.7).
   version: number;
@@ -71,7 +77,8 @@ export async function listCourses(
   const [[{ total }], rows] = await Promise.all([
     sql`SELECT count(*)::int AS total FROM course WHERE ${where}`,
     sql`SELECT id, code, name_en, name_zh, track, duration_days, list_price_myr,
-               hrdc_claimable, is_active, version
+               hrdc_claimable, is_active, version,
+           hrdc_programme_code, hrdc_brochure_key IS NOT NULL AS has_brochure
         FROM course WHERE ${where}
         ORDER BY ${orderSql(sql, q.sort)}
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`,
@@ -89,7 +96,8 @@ export async function getCourse(id: string): Promise<CourseListItem | null> {
   const sql = db();
   const [r] = await sql`
     SELECT id, code, name_en, name_zh, track, duration_days, list_price_myr,
-           hrdc_claimable, is_active, version
+           hrdc_claimable, is_active, version,
+           hrdc_programme_code, hrdc_brochure_key IS NOT NULL AS has_brochure
     FROM course WHERE id = ${id}`;
   return r ? toItem(r) : null;
 }
@@ -104,6 +112,8 @@ function toItem(r: Record<string, unknown>): CourseListItem {
     durationDays: r.duration_days as number,
     listPriceMyr: r.list_price_myr as string | null,
     hrdcClaimable: r.hrdc_claimable as boolean,
+    hrdcProgrammeCode: r.hrdc_programme_code as string | null,
+    hasBrochure: r.has_brochure as boolean,
     isActive: r.is_active as boolean,
     // bigint comes back as a string from postgres.js.
     version: Number(r.version),
@@ -143,6 +153,7 @@ export async function createCourse(
       duration_days: input.durationDays,
       list_price_myr: priceOrNull(input.listPriceMyr),
       hrdc_claimable: input.hrdcClaimable,
+      hrdc_programme_code: input.hrdcProgrammeCode || null,
       is_active: input.isActive,
       created_by: viewer.id,
     };
@@ -203,6 +214,8 @@ export async function updateCourse(
       set.list_price_myr = priceOrNull(patch.listPriceMyr);
     if (patch.hrdcClaimable !== undefined)
       set.hrdc_claimable = patch.hrdcClaimable;
+    if (patch.hrdcProgrammeCode !== undefined)
+      set.hrdc_programme_code = patch.hrdcProgrammeCode.trim() || null;
     if (patch.isActive !== undefined) set.is_active = patch.isActive;
 
     const columns = Object.keys(set);
@@ -231,4 +244,41 @@ export async function updateCourse(
     });
     return { kind: "ok", id, version: Number(updated.version) };
   });
+}
+
+export const brochurePrefix = (courseId: string) => `course/${courseId}`;
+
+// The brochure PDF attached to every HRDC grant email for this course.
+export async function saveBrochure(
+  id: string,
+  key: string,
+  viewer: Viewer,
+  read?: typeof readObject,
+): Promise<FileSaveResult> {
+  if (!canWriteCourse(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  const file = await checkPdf(key, brochurePrefix(id), read);
+  if (!file.ok) return { kind: "invalid", message: file.message };
+  return withTransaction(async (): Promise<FileSaveResult> => {
+    const [course] = await db()`
+      SELECT hrdc_brochure_key FROM course WHERE id = ${id} FOR UPDATE`;
+    if (!course) return { kind: "not_found" };
+    await db()`UPDATE course SET hrdc_brochure_key = ${key} WHERE id = ${id}`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "course",
+      entityId: id,
+      before: { hrdc_brochure_key: course.hrdc_brochure_key },
+      after: { hrdc_brochure_key: key },
+    });
+    return { kind: "ok" };
+  });
+}
+
+export async function brochureKey(id: string): Promise<string | null> {
+  if (!isUuid(id)) return null;
+  const [course] = await db()`
+    SELECT hrdc_brochure_key FROM course WHERE id = ${id}`;
+  return (course?.hrdc_brochure_key as string | null) ?? null;
 }
