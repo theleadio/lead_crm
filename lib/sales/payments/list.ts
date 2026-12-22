@@ -266,7 +266,9 @@ export async function receivedByDay(
       FROM payment p
       LEFT JOIN enrolment e ON e.id = p.enrolment_id
       LEFT JOIN deal d ON d.id = coalesce(p.deal_id, e.deal_id)
-      WHERE p.status IN ('succeeded','refunded','partially_refunded')
+      LEFT JOIN class tcl ON tcl.id = e.class_id
+      WHERE coalesce(tcl.code, '') NOT LIKE 'TEST-%'
+        AND p.status IN ('succeeded','refunded','partially_refunded')
         AND coalesce(p.paid_at, p.created_at) <= ${now}
         AND coalesce(p.paid_at, p.created_at)
             >= ${new Date(now.getTime() - (days + 1) * 86_400_000)}

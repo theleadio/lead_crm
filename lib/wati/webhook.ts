@@ -55,6 +55,12 @@ import { db, withTransaction } from "../sql.ts";
 
 export const SOURCE = "wati";
 export const MAX_ATTEMPTS = 5;
+// A delivered/read receipt for a message the CRM does not hold gets this many
+// tries in all (the first one, then two retries: after 1 and 5 minutes). Of
+// 22 Dec 2026's integration_event rows, receipts that were saved on a second
+// try numbered 1,106 and none on a third or later, while 1,326 ran all five
+// tries for nothing, each try a database claim and a connection.
+export const NOT_YET_ATTEMPTS = 3;
 export const BACKOFF_SECONDS = [60, 300, 1800, 7200];
 const LEASE_SECONDS = 300;
 
@@ -606,7 +612,9 @@ export async function processWatiEvent(key: string): Promise<ProcessResult> {
     return done;
   } catch (err) {
     const attempts = row.attempts + 1;
-    const final = err instanceof NotUsable || attempts >= MAX_ATTEMPTS;
+    const final =
+      err instanceof NotUsable ||
+      attempts >= (err instanceof NotYet ? NOT_YET_ATTEMPTS : MAX_ATTEMPTS);
     // After the last try nothing reads the payload again, so it shrinks to
     // ids like a finished one: erase_person() does not reach this table.
     const payload = sql.json(
