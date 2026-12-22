@@ -519,6 +519,40 @@ export async function setSheetPayment(
   });
 }
 
+// Staff remark on a sign-up (22 Dec 2026, migration 038). Free text, 500
+// characters at most; empty clears it. Nothing reads it to decide anything.
+export async function setRemark(
+  id: string,
+  remark: string | null,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  const next = remark === null || remark.trim() === "" ? null : remark.trim();
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT version, remark FROM enrolment WHERE id = ${id} FOR UPDATE`;
+    if (!before) return { kind: "not_found" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET remark = ${next}
+      WHERE id = ${id} AND version = ${ifMatch}
+      RETURNING version`;
+    if (!updated) return { kind: "stale" };
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: { remark: (before.remark as string | null) ?? null },
+      after: { remark: next },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
+}
+
 // Price paid edit, for special discounts (18 Dec 2026). Overrides the §12.7
 // "snapshot at purchase" rule on purpose; the audit row keeps the old price,
 // the new one and why. Nothing else reads the price to decide anything: the

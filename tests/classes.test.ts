@@ -123,6 +123,11 @@ test("level mix counts seat-holders only, a person in every group they fit", asy
     priorMastery: false,
     priorCertification: false,
     leadersClub: false,
+    remark: null,
+    version: 1,
+    fundingType: null,
+    email: null,
+    phone: null,
     ...over,
   });
   const rows = [

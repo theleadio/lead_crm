@@ -70,14 +70,19 @@ export const SOLD_STATUSES = [
 
 export function seatPartSql(
   sql: postgres.Sql,
-  part: "sold" | "hrdc" | "pending",
+  part: "sold" | "hrdc" | "pending" | "pendingHrdc",
 ) {
+  // pendingHrdc (22 Dec 2026): the part of "pending" whose enrolment is funded
+  // by HRDC. It is a subset of pending, never a fourth bar part.
   const cond =
     part === "sold"
       ? sql`e.status IN ${sql(SOLD_STATUSES)}`
       : part === "hrdc"
         ? sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND e.hrdc_submitted`
-        : sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND NOT e.hrdc_submitted`;
+        : part === "pendingHrdc"
+          ? sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND NOT e.hrdc_submitted
+              AND e.funding_type = 'hrdc'`
+          : sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND NOT e.hrdc_submitted`;
   return sql`(SELECT count(*)::int FROM enrolment e
     WHERE e.class_id = c.id AND ${seatTakenSql(sql)} AND ${cond})`;
 }

@@ -51,6 +51,8 @@ export type ClassListItem = {
   soldCount: number;
   hrdcCount: number;
   pendingCount: number;
+  // Of the pending, how many are HRDC-funded (22 Dec 2026).
+  pendingHrdcCount: number;
   seatsAvailable: number;
   status: string;
   isPublic: boolean;
@@ -121,6 +123,15 @@ export type RosterRow = {
   priorCertification: boolean;
   // LEADER Club, read from the LMS; null when the LMS could not be reached.
   leadersClub: boolean | null;
+  // Staff remark (migration 038) and the row version to edit it with.
+  remark: string | null;
+  version: number;
+  // Funding, to show HRDC pending (22 Dec 2026).
+  fundingType: string | null;
+  // Contact for follow-up of unpaid people; null where the viewer may not
+  // read people.
+  email: string | null;
+  phone: string | null;
 };
 
 export type LevelMix = {

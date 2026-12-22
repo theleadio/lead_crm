@@ -40,7 +40,9 @@ import type { ClassListItem } from "./types.ts";
 // Classes fall under the §6 course/class row — every role reads.
 
 function filterSql(sql: postgres.Sql, q: ClassListQuery) {
-  return sql`${classWhenSql(sql, q.when)}
+  // hidden_in_list (migration 038): the cancelled copies of a class the LMS had
+  // already made. Hidden from this list only; the class itself is untouched.
+  return sql`${classWhenSql(sql, q.when)} AND NOT c.hidden_in_list
     ${q.courseId ? sql`AND c.course_id = ${q.courseId}` : sql``}
     ${q.status ? sql`AND c.status = ${q.status}` : sql``}
     ${q.language ? sql`AND c.language = ${q.language}` : sql``}
@@ -94,7 +96,8 @@ export async function listClasses(
                ${seatCountSql(sql, true)} AS reserved_count,
                ${seatPartSql(sql, "sold")} AS sold_count,
                ${seatPartSql(sql, "hrdc")} AS hrdc_count,
-               ${seatPartSql(sql, "pending")} AS pending_count
+               ${seatPartSql(sql, "pending")} AS pending_count,
+               ${seatPartSql(sql, "pendingHrdc")} AS pending_hrdc_count
         FROM class c JOIN course co ON co.id = c.course_id
         WHERE ${where}
         ORDER BY ${orderSql(sql, q)}
@@ -130,6 +133,7 @@ function toItem(r: Record<string, unknown>): ClassListItem {
     soldCount: r.sold_count as number,
     hrdcCount: r.hrdc_count as number,
     pendingCount: r.pending_count as number,
+    pendingHrdcCount: r.pending_hrdc_count as number,
     // An oversold class reports no seats left rather than a negative number
     // (§12.1, nothing here can oversell — 9.9 and 9.11 hold that lock).
     seatsAvailable: Math.max(0, capacity - confirmedCount - reservedCount),
@@ -175,7 +179,8 @@ export async function getClass(
            ${seatCountSql(sql, true)} AS reserved_count,
            ${seatPartSql(sql, "sold")} AS sold_count,
            ${seatPartSql(sql, "hrdc")} AS hrdc_count,
-           ${seatPartSql(sql, "pending")} AS pending_count
+           ${seatPartSql(sql, "pending")} AS pending_count,
+               ${seatPartSql(sql, "pendingHrdc")} AS pending_hrdc_count
     FROM class c JOIN course co ON co.id = c.course_id
     WHERE c.id = ${id}`;
   if (!r) return null;
