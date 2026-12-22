@@ -24,6 +24,7 @@ import { AddTask } from "../../tasks/task-dialog";
 import { CancelEnrolment } from "./cancel-enrolment";
 import { EditPrice } from "./edit-price";
 import { HrdcTick } from "./hrdc-tick";
+import { AddProof } from "./add-proof";
 import { RecordPayment } from "./record-payment";
 import { StatusControl } from "./status-control";
 import { TransferDialog } from "./transfer-dialog";
@@ -303,6 +304,18 @@ export default async function EnrolmentDetailPage(
                     >
                       Proof
                     </a>
+                  ) : ["bank_transfer", "hrdc", "invoice"].includes(
+                      payment.method,
+                    ) ? (
+                    <span className="flex items-center gap-2">
+                      <Badge>No proof</Badge>
+                      {canRecordPayment(user) && (
+                        <AddProof
+                          paymentId={payment.id}
+                          enrolmentId={enrolment.id}
+                        />
+                      )}
+                    </span>
                   ) : (
                     NOT_SET
                   )}
@@ -317,6 +330,9 @@ export default async function EnrolmentDetailPage(
                   enrolmentId={enrolment.id}
                   version={enrolment.version}
                   pricePaidMyr={enrolment.pricePaidMyr}
+                  existingPaid={enrolment.payments
+                    .filter((x) => x.status === "succeeded")
+                    .map((x) => formatMoneyMyr(x.amountMyr))}
                 />
               </div>
             )}

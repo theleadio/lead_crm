@@ -43,10 +43,13 @@ export function RecordPayment({
   enrolmentId,
   version,
   pricePaidMyr,
+  existingPaid,
 }: {
   enrolmentId: string;
   version: number;
   pricePaidMyr: string | null;
+  // Succeeded payments already on this sign-up (e.g. paid by card).
+  existingPaid: string[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -70,10 +73,7 @@ export function RecordPayment({
     !sameMoney(amountMyr, pricePaidMyr);
 
   const complete =
-    amountMyr.trim() !== "" &&
-    referenceNo.trim() !== "" &&
-    paidOn !== "" &&
-    file !== null;
+    amountMyr.trim() !== "" && referenceNo.trim() !== "" && paidOn !== "";
 
   function close() {
     setOpen(false);
@@ -98,43 +98,47 @@ export function RecordPayment({
   }
 
   async function save() {
-    if (!file) return;
     setSaving(true);
     setError(null);
     setFields({});
     try {
-      // 1. The key is minted by the server and prefixed with this enrolment
-      //    (design 2); the browser never names a path in the bucket.
-      const signed = await fetch("/api/uploads/sign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enrolmentId }),
-      });
-      if (!signed.ok) {
-        refuse(
-          await signed.json().catch(() => null),
-          "Couldn't start the upload. Try again.",
-        );
-        return;
-      }
-      const { uploadUrl, key } = (await signed.json()) as {
-        uploadUrl: string;
-        key: string;
-      };
+      let key: string | undefined;
+      if (file) {
+        // 1. The key is minted by the server and prefixed with this enrolment
+        //    (design 2); the browser never names a path in the bucket.
+        const signed = await fetch("/api/uploads/sign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enrolmentId }),
+        });
+        if (!signed.ok) {
+          refuse(
+            await signed.json().catch(() => null),
+            "Couldn't start the upload. Try again.",
+          );
+          return;
+        }
+        const sign = (await signed.json()) as {
+          uploadUrl: string;
+          key: string;
+        };
+        const uploadUrl = sign.uploadUrl;
+        key = sign.key;
 
-      // 2. Straight into the private bucket, so the file never passes through
-      //    this app's own routes (§14).
-      // The declared type is only so the store serves the file back as what it
-      // is, instead of a download — §14's check reads the bytes and does not
-      // trust this.
-      const uploaded = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: file.type ? { "Content-Type": file.type } : undefined,
-        body: file,
-      });
-      if (!uploaded.ok) {
-        setError("The proof didn't upload. Check the file and try again.");
-        return;
+        // 2. Straight into the private bucket, so the file never passes through
+        //    this app's own routes (§14).
+        // The declared type is only so the store serves the file back as what it
+        // is, instead of a download — §14's check reads the bytes and does not
+        // trust this.
+        const uploaded = await fetch(uploadUrl, {
+          method: "PUT",
+          headers: file.type ? { "Content-Type": file.type } : undefined,
+          body: file,
+        });
+        if (!uploaded.ok) {
+          setError("The proof didn't upload. Check the file and try again.");
+          return;
+        }
       }
 
       // 3. The payment itself. If-Match, because this can move the enrolment
@@ -151,7 +155,7 @@ export function RecordPayment({
           amountMyr: amountMyr.trim(),
           referenceNo: referenceNo.trim(),
           paidOn,
-          proofKey: key,
+          ...(key ? { proofKey: key } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         }),
       });
@@ -221,6 +225,14 @@ export function RecordPayment({
             {fieldError("method")}
           </label>
 
+          {existingPaid.length > 0 && (
+            <p role="alert" className="text-warning text-xs">
+              This sign-up already has a payment ({existingPaid.join(", ")}).
+              Card payers are recorded from Stripe, so don&apos;t record them
+              here again. Only add another if it is a separate payment.
+            </p>
+          )}
+
           {/* §9.12 HRDC: recording a payment means the money arrived. An
               approval with no money is not this action. */}
           <p className="text-ink-muted text-xs">
@@ -268,7 +280,7 @@ export function RecordPayment({
           </label>
 
           <label className="text-sm">
-            Proof
+            Proof (optional)
             <input
               type="file"
               accept={ACCEPT}
@@ -276,7 +288,8 @@ export function RecordPayment({
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
             <span className="text-ink-muted mt-1 block text-xs">
-              A photo or PDF of the slip, up to 10MB.
+              A photo or PDF of the slip, up to 10MB. Without it the payment is
+              saved as “No proof” and the slip can be added later.
             </span>
             {fieldError("proofKey")}
           </label>
