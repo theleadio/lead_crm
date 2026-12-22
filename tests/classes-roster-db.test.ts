@@ -164,6 +164,7 @@ it("only the roles with §6 enrolment read may see a roster", async () => {
     "sales",
     "support",
     "operations",
+    "finance",
   ];
   for (const role of ROLES) {
     const viewer = await newUser(role);

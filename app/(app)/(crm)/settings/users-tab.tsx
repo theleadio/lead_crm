@@ -40,6 +40,7 @@ const ROLE_LABELS: Record<UserRow["roleCode"], string> = {
   sales: "Sales",
   support: "Support",
   operations: "Operations",
+  finance: "Finance",
   part_time: "Part-timer",
 };
 const STATUS: Record<
