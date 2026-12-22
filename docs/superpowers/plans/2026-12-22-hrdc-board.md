@@ -11,6 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-22-hrdc-board-design.md`
 
 ## Global Constraints
+
 - Worktree `C:\Users\zhish\crm-hrdc-board`, branch `feat/hrdc-board`, off company/main b0693c2.
 - Read the relevant guide in `node_modules/next/dist/docs/` before writing Next.js code (AGENTS.md).
 - DB tests run only on the test DB: `node --env-file=.env.test.local --test --test-concurrency=1 <file>`. Confirm `DATABASE_URL` there is `lead_crm_test` first. Never use `.env.local`, which is production.
@@ -25,6 +26,7 @@
 - Migration 039 is run on production by Zixuan after Shawn's OK, just before the deploy.
 
 ## Review Focus
+
 1. **Two staff click Send at once, or one double-clicks:** the customer gets one email. (Task 7)
 2. **An HRDC request from someone with an open Individual deal for the same course:** it opens an HRDC deal and leaves the Individual one alone. (Task 4)
 3. **Sales tries to move an HRDC deal to Money in:** refused with a message naming Finance, and the card goes back. (Task 2)
@@ -32,17 +34,18 @@
 5. **A deal moves back from Money in to Claim:** the Money in tick clears, and JD14 and the claim tick stay. (Task 3)
 
 ## File map
-| File | Responsibility |
-|---|---|
-| `lib/db/migrations/039_hrdc_board.sql` | stage CHECKs, new columns, moves the open HRDC deal |
-| `lib/deals/types.ts`, `stage-rules.ts`, `stage-service.ts`, `hrdc-task.ts` | stages, gates, moves, deadline task |
-| `lib/deals/hrdc-ticks.ts` | JD14 and claim ticks |
-| `lib/deals/hrdc-submit-by.ts` | submit-by date |
-| `lib/deals/hrdc-email.ts` | email wording (pure) |
-| `lib/deals/hrdc-send.ts` | sends email and WhatsApp |
-| `lib/uploads/pdf.ts` | checks and saves the quotation and brochure |
-| `app/(app)/(crm)/deals/[id]/hrdc-panel.tsx` | ticks, quotation, send buttons |
-| `app/(app)/(crm)/deals/[id]/hrdc-email-dialog.tsx` | fields and preview |
+
+| File                                                                       | Responsibility                                      |
+| -------------------------------------------------------------------------- | --------------------------------------------------- |
+| `lib/db/migrations/039_hrdc_board.sql`                                     | stage CHECKs, new columns, moves the open HRDC deal |
+| `lib/deals/types.ts`, `stage-rules.ts`, `stage-service.ts`, `hrdc-task.ts` | stages, gates, moves, deadline task                 |
+| `lib/deals/hrdc-ticks.ts`                                                  | JD14 and claim ticks                                |
+| `lib/deals/hrdc-submit-by.ts`                                              | submit-by date                                      |
+| `lib/deals/hrdc-email.ts`                                                  | email wording (pure)                                |
+| `lib/deals/hrdc-send.ts`                                                   | sends email and WhatsApp                            |
+| `lib/uploads/pdf.ts`                                                       | checks and saves the quotation and brochure         |
+| `app/(app)/(crm)/deals/[id]/hrdc-panel.tsx`                                | ticks, quotation, send buttons                      |
+| `app/(app)/(crm)/deals/[id]/hrdc-email-dialog.tsx`                         | fields and preview                                  |
 
 ---
 
@@ -51,10 +54,12 @@
 ### Task 1: Migration 039
 
 **Files:**
+
 - Create: `lib/db/migrations/039_hrdc_board.sql`, `lib/db/tests/039_hrdc_board_tests.sql`
 - Modify: `lib/db/README.md`, `scripts/seed-dev.ts:300-400`
 
 **Interfaces:**
+
 - Produces on `deal`: `hrdc_jd14_at timestamptz`, `hrdc_jd14_by uuid → app_user`, `hrdc_claimed_at timestamptz`, `hrdc_claimed_by uuid → app_user`, `hrdc_email_sent_at timestamptz`.
 - Produces on `course`: `hrdc_programme_code text`, `hrdc_brochure_key text`.
 - The quotation uses the existing `deal.hrdc_document_key`.
@@ -85,7 +90,8 @@ UPDATE deal SET pipeline = 'corporate'
   WHERE pipeline = 'individual' AND funding_type = 'hrdc' AND stage = 'new' AND deleted_at IS NULL;
 ```
 
-  Then add `deal_stage_pipeline_check` and `deal_hrdc_fields_check` (drop-if-exists first) with the stage lists above. The second requires company, headcount and funding type for a corporate deal outside `new` and `lost`. Then add the columns with `ADD COLUMN IF NOT EXISTS`.
+Then add `deal_stage_pipeline_check` and `deal_hrdc_fields_check` (drop-if-exists first) with the stage lists above. The second requires company, headcount and funding type for a corporate deal outside `new` and `lost`. Then add the columns with `ADD COLUMN IF NOT EXISTS`.
+
 - [ ] **Step 4: Apply it to the test DB twice, then rerun the test.** Expected: all PASS, 0 failed. Note it in `Desktop/learn/task-list.md`, because the test DB is shared.
 - [ ] **Step 5: Update the seed.** Map `discovery` to `new`, `proposal_sent` and `funding` to `submitted`. Update the matching README lines.
 - [ ] **Step 6: Commit** `feat(db): HRDC stages and fields (039)`
@@ -93,10 +99,12 @@ UPDATE deal SET pipeline = 'corporate'
 ### Task 2: Stages, gates and Finance access
 
 **Files:**
+
 - Modify: `lib/deals/types.ts`, `lib/deals/stage-rules.ts`, `lib/deals/stage-service.ts`, `lib/deals/hrdc-task.ts`, `lib/deals/detail-service.ts`, `lib/auth/permissions.ts`, `app/api/deals/route.ts`, `app/api/deals/[id]/stage/route.ts`
 - Test: `tests/deals-stage-rules.test.ts`, `tests/deals-db.test.ts`, `tests/deals-detail-db.test.ts`, `tests/deals-create-db.test.ts`, `tests/permissions.test.ts`, `tests/home.test.ts`, `tests/home-db.test.ts`, `tests/enquiries-view.test.ts`, `tests/deals-validation.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `STAGES.corporate = ["new","submitted","approved","claim","won","lost"]`
   - `pipelineLabel(p: Pipeline): "Individual" | "HRDC"` in `types.ts`
@@ -110,9 +118,16 @@ UPDATE deal SET pipeline = 'corporate'
 
 ```ts
 const ready: DealForMove = {
-  ...individual, pipeline: "corporate", stage: "new", companyId: "c1",
-  headcount: 5, fundingType: "hrdc", hrdcGrantRef: "G-1",
-  hrdcApprovalDate: "2026-12-28", jd14At: "2027-01-10", claimedAt: "2027-01-12",
+  ...individual,
+  pipeline: "corporate",
+  stage: "new",
+  companyId: "c1",
+  headcount: 5,
+  fundingType: "hrdc",
+  hrdcGrantRef: "G-1",
+  hrdcApprovalDate: "2026-12-28",
+  jd14At: "2027-01-10",
+  claimedAt: "2027-01-12",
 };
 test("hrdc: each stage names what is missing, earlier stages included", () => {
   const miss = (p: Partial<DealForMove>, to: string) => {
@@ -121,7 +136,9 @@ test("hrdc: each stage names what is missing, earlier stages included", () => {
   };
   assert.deepEqual(miss({ companyId: null }, "submitted"), ["companyId"]);
   assert.deepEqual(miss({ hrdcGrantRef: " " }, "submitted"), ["hrdcGrantRef"]);
-  assert.deepEqual(miss({ hrdcApprovalDate: null }, "approved"), ["hrdcApprovalDate"]);
+  assert.deepEqual(miss({ hrdcApprovalDate: null }, "approved"), [
+    "hrdcApprovalDate",
+  ]);
   assert.deepEqual(miss({ jd14At: null }, "claim"), ["jd14At"]);
   assert.deepEqual(miss({ claimedAt: null }, "won"), ["claimedAt"]);
   assert.deepEqual(miss({ hrdcGrantRef: null }, "claim"), ["hrdcGrantRef"]);
@@ -129,7 +146,8 @@ test("hrdc: each stage names what is missing, earlier stages included", () => {
 });
 ```
 
-  In `permissions.test.ts`: Finance gets `canWriteDealIn(fin, "corporate") === true` and `canWriteDealIn(fin, "individual") === false`. Sales gets true for both, and `canConfirmHrdcMoney(sales) === false`.
+In `permissions.test.ts`: Finance gets `canWriteDealIn(fin, "corporate") === true` and `canWriteDealIn(fin, "individual") === false`. Sales gets true for both, and `canConfirmHrdcMoney(sales) === false`.
+
 - [ ] **Step 2: Run both files.** Expected: FAIL.
 - [ ] **Step 3: Implement the rules.**
   - Missing company, headcount or funding keeps code `corporate_fields_missing`. The other fields use `hrdc_fields_missing`.
@@ -152,16 +170,19 @@ test("hrdc: each stage names what is missing, earlier stages included", () => {
   - an HRDC deal in `submitted`, funding set to `self`: `invalid`, "Move the deal back to New first."
 
   The edit needs `canWriteDealIn` for the board the deal is on. Reuse `hasLivePayment`.
+
 - [ ] **Step 8: Move the other listed tests to the new stage names, then run all of them.** Expected: PASS. `npx tsc --noEmit` is clean.
 - [ ] **Step 9: Commit** `feat(deals): HRDC stages, gates and Finance access`
 
 ### Task 3: Ticks, participants and screens
 
 **Files:**
+
 - Create: `lib/deals/hrdc-ticks.ts`, `app/api/deals/[id]/hrdc/route.ts`, `app/(app)/(crm)/deals/[id]/hrdc-panel.tsx`, `tests/hrdc-ticks-db.test.ts`, `tests/hrdc-seat-label.test.ts`
 - Modify: `lib/deals/detail-service.ts`, `lib/deals/types.ts`, `lib/deals/format.ts`, `lib/enrolments/service.ts:556-567`, `deal-detail.tsx`, `create-enrolment.tsx`, `[id]/page.tsx`, `deals/page.tsx`, `deals-board.tsx`, `deal-card.tsx`, `new-deal.tsx`, `dashboard/deals-panel.tsx`, `enquiries/context-panel.tsx:281`
 
 **Interfaces:**
+
 - Consumes: `canWriteDealIn`, `canConfirmHrdcMoney`, `pipelineLabel`.
 - Produces:
   - `setHrdcTick(dealId: string, tick: "jd14" | "claimed", on: boolean, ifMatch: number, viewer: Viewer): Promise<UpdateResult>`
@@ -174,7 +195,10 @@ test("hrdc: each stage names what is missing, earlier stages included", () => {
 
 ```ts
 test("seat label", () => {
-  assert.equal(hrdcSeatLabel("payment_pending", "submitted"), "Payment pending");
+  assert.equal(
+    hrdcSeatLabel("payment_pending", "submitted"),
+    "Payment pending",
+  );
   assert.equal(hrdcSeatLabel("payment_pending", "approved"), "Confirmed");
   assert.equal(hrdcSeatLabel("attended", "approved"), "Attended");
   assert.equal(hrdcSeatLabel("completed", "approved"), "Class finished");
@@ -184,14 +208,16 @@ test("seat label", () => {
 });
 ```
 
-  DB tests for ticks:
-  - sales ticks JD14, and when and who are stored with an audit row
-  - sales ticking the claim is `forbidden`
-  - an old version is `stale`
-  - unticking a tick that the current stage needs is `invalid`, with the message "Move the deal back a stage first."
-  - won → claim keeps both ticks and clears `won_at`
+DB tests for ticks:
 
-  DB tests for seats: a corporate deal takes an enrolment for a second person, and an individual deal still refuses one. The detail read returns the participant's IC number, or null.
+- sales ticks JD14, and when and who are stored with an audit row
+- sales ticking the claim is `forbidden`
+- an old version is `stale`
+- unticking a tick that the current stage needs is `invalid`, with the message "Move the deal back a stage first."
+- won → claim keeps both ticks and clears `won_at`
+
+DB tests for seats: a corporate deal takes an enrolment for a second person, and an individual deal still refuses one. The detail read returns the participant's IC number, or null.
+
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement the service and route.** In `createEnrolment`, the deal must belong to the same person unless its pipeline is corporate.
 - [ ] **Step 4: Build the screens.**
@@ -212,10 +238,12 @@ test("seat label", () => {
 ### Task 4: Route HRDC requests
 
 **Files:**
+
 - Modify: `lib/public/leads.ts`, `lib/public/register.ts`, `lib/validation/public.ts`, `lib/sales/crm/leads.ts:310-342`
 - Test: `tests/public-api-db.test.ts`, `tests/public-register-db.test.ts`
 
 **Interfaces:**
+
 - Produces: `leadSchema.headcount: number | null` (1 to 1000).
 
 - [ ] **Step 1: Bring over the 9 Dec work** with `git cherry-pick f9ed682`. Resolve against current `leads.ts`.
@@ -236,10 +264,12 @@ test("seat label", () => {
 ### Task 5: Quotation and brochure
 
 **Files:**
+
 - Create: `lib/uploads/pdf.ts`, `app/api/deals/[id]/quotation/route.ts`, `app/api/courses/[id]/brochure/route.ts`, `components/pdf-upload.tsx`, `tests/hrdc-files-db.test.ts`
 - Modify: `lib/validation/course.ts`, `lib/courses/service.ts`, `course-form-dialog.tsx`, `courses/[id]/page.tsx`, `hrdc-panel.tsx`
 
 **Interfaces:**
+
 - Consumes: `proofKeyFor(prefix)`, `proofKeyBelongsTo(key, prefix)`, `signUpload`, `signRead`, `readObject`, `verifyProof`.
 - Produces:
   - `checkPdf(key: string, prefix: string, read?: typeof readObject): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; message: string }>`
@@ -261,10 +291,12 @@ test("seat label", () => {
 ### Task 6: Submit-by date and wording
 
 **Files:**
+
 - Create: `lib/deals/hrdc-submit-by.ts`, `lib/deals/hrdc-email.ts`
 - Test: `tests/hrdc-email.test.ts`
 
 **Interfaces:**
+
 - Consumes: `isWorkingDay(day: number, holidays: Holidays)` from `lib/enquiries/deadline.ts`.
 - Produces:
   - `submitBy(sentOn: string, holidays: Holidays): string` (ISO dates)
@@ -289,10 +321,11 @@ test("too close: under 3 days before the class", () => {
 });
 ```
 
-  For the email, assert:
-  - the full `text` for Kim Yeng, `10001793595`, "AI Business Professional" and 22 Dec 2026 equals the spec's wording
-  - the Claude lines and the participants block are gone when switched off or blank
-  - a name of `<b>x</b>` is escaped in `html`
+For the email, assert:
+
+- the full `text` for Kim Yeng, `10001793595`, "AI Business Professional" and 22 Dec 2026 equals the spec's wording
+- the Claude lines and the participants block are gone when switched off or blank
+- a name of `<b>x</b>` is escaped in `html`
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement**, copying the wording from the spec. `submitBy` throws after 366 days, like `nextWorkingDay`.
 - [ ] **Step 4: Run.** Expected: PASS.
@@ -301,10 +334,12 @@ test("too close: under 3 days before the class", () => {
 ### Task 7: Send the email
 
 **Files:**
+
 - Create: `lib/deals/hrdc-send.ts`, `app/api/deals/[id]/hrdc-email/route.ts`, `hrdc-email-dialog.tsx`, `tests/hrdc-send-db.test.ts`
 - Modify: `hrdc-panel.tsx`
 
 **Interfaces:**
+
 - Consumes: `checkPdf`, `hrdcEmail`, `submitBy`, `raiseHrdcDeadlineTask`, `loadHolidays` from `lib/enquiries/routing.ts`.
 - Produces:
   - `hrdcEmailDraft(dealId: string, viewer: Viewer)` returns `{ to: string | null; fields: HrdcEmailFields; classStart: string | null; missing: string[] }`, or not_found / forbidden
@@ -332,11 +367,13 @@ test("too close: under 3 days before the class", () => {
 ### Task 8: WhatsApp reminder
 
 **Files:**
+
 - Modify: `lib/deals/hrdc-send.ts`, `hrdc-panel.tsx`
 - Create: `app/api/deals/[id]/hrdc-whatsapp/route.ts`
 - Test: `tests/hrdc-send-db.test.ts`
 
 **Interfaces:**
+
 - Consumes: `sendInboxTemplate(o, viewer, conversationId, template, params): Promise<ReplyResult>`.
 - Produces: `sendHrdcWhatsApp(dealId: string, viewer: Viewer, o: WatiOpts): Promise<ReplyResult | { kind: "forbidden" }>`.
 
@@ -357,7 +394,9 @@ test("too close: under 3 days before the class", () => {
 ---
 
 ## Release order
-1. Shawn OKs migration 039 and the landing-page change.
+
+0. Zixuan runs `038_ic_number_remark.sql` on production **before** `feat/roster-remark-ic` merges to main. Without it the roster, person and enrolment pages break. That branch merges first: this one contains it.
+1. Shawn hears about migration 039 and the landing-page change before either goes live.
 2. Zixuan runs 039 on production, then PR 1 is deployed straight after. In between, only moves on the Corporate board fail, and it has 0 deals.
 3. PR 2, PR 3, PR 4 in order.
 4. Staff fill in the HRD Corp course code and brochure for each HRDC course before using the email.
