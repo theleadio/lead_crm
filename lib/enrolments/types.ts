@@ -1,3 +1,4 @@
+import type { PaymentStatus } from "./payment-status-label.ts";
 import type { EnrolmentStatus } from "./status-rules.ts";
 
 // Spec §9.11 Enrolment detail: one person's place in one class, as the screen
@@ -110,6 +111,9 @@ export type EnrolmentListItem = {
   // §12.1, decided by the one seat predicate rather than by reading `status`
   // again on screen.
   holdsSeat: boolean;
+  // Paid or not, from payments, the covering seat or the sign-up sheet; null
+  // where the viewer may not read payments.
+  paymentStatus: PaymentStatus | null;
   payerType: string;
   pricePaidMyr: string | null;
   createdAt: string;

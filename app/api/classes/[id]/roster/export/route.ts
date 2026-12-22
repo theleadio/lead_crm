@@ -37,7 +37,7 @@ export async function GET(
       "Holds a seat",
       "Payer",
       "Booked by",
-      "Price paid (MYR)",
+      "Price (MYR)",
       "Reserved until",
       "Enrolled",
     ],

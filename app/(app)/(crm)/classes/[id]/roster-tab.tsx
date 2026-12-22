@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { enumLabel, levelMix, type RosterRow } from "@/lib/classes/types";
 import { formatDate, formatDateTime } from "@/lib/format/date";
+import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
 import { AddEnrolment } from "./add-enrolment";
 
 // §9.10 Roster: who is in the class. Each row leads to the enrolment's own
@@ -77,14 +78,15 @@ export function RosterTab({
               <TableHead>Level</TableHead>
               <TableHead>Payer</TableHead>
               <TableHead>Booked by</TableHead>
-              <TableHead>Price paid</TableHead>
+              <TableHead>Price</TableHead>
+              <TableHead>Payment</TableHead>
               <TableHead>Reserved until</TableHead>
               <TableHead>Enrolled</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyRow columns={9}>
+              <EmptyRow columns={10}>
                 Nobody is enrolled in this class yet.
               </EmptyRow>
             )}
@@ -134,6 +136,11 @@ export function RosterTab({
                 </TableCell>
                 <TableCell className="text-ink-muted">
                   {row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—"}
+                </TableCell>
+                <TableCell className="text-ink-muted">
+                  {row.paymentStatus
+                    ? PAYMENT_STATUS_LABEL[row.paymentStatus]
+                    : "—"}
                 </TableCell>
                 <TableCell className="text-ink-muted">
                   {row.seatReservedUntil

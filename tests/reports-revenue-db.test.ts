@@ -66,14 +66,16 @@ async function crmPayment(f: {
   amount: number;
   refunded?: number;
   paidAt?: string;
+  notes?: string;
 }) {
   await db()`
     INSERT INTO payment (enrolment_id, deal_id, method, status, amount_myr,
-                         refunded_amount_myr, paid_at, refunded_at)
+                         refunded_amount_myr, paid_at, refunded_at, notes)
     VALUES (${f.enrolment ?? null}, ${f.deal ?? null}, 'stripe_card',
             ${f.status ?? "succeeded"}, ${f.amount}, ${f.refunded ?? 0},
             ${f.paidAt ?? "2031-03-15T04:00:00Z"},
-            ${f.refunded ? "2031-03-20T04:00:00Z" : null})`;
+            ${f.refunded ? "2031-03-20T04:00:00Z" : null},
+            ${f.notes ?? null})`;
 }
 
 const revenueOf = async (v: Viewer, campaignId: string) =>
@@ -132,6 +134,74 @@ it("revenue: CRM payments net of refunds, instalments one order, a deal-only pay
     revenue: "1100.00",
     orders: 2,
   });
+});
+
+it("revenue: a SalesProcess charge recorded in the CRM counts once when SalesProcess has it too", async () => {
+  const v = await viewer();
+  const campaign = `c-${uid()}`;
+  const classId = await newClass();
+
+  const buyer = await lead(campaign);
+  const contact = uid();
+  await db()`
+    INSERT INTO touchpoint (person_id, channel, occurred_at, external_ref)
+    VALUES (${buyer}, 'import', '2031-03-09T04:00:00Z', ${`ghl:${contact}`})`;
+  await db()`
+    INSERT INTO salesprocess_payment (id, order_id, ghl_contact_id, status, amount_myr,
+                                      currency, live_mode, paid_at)
+    VALUES (${uid()}, ${uid()}, ${contact}, 'succeeded', 734.4, 'MYR', true,
+            '2031-03-15T04:00:00Z')`;
+  // The same sale, linked to the sign-up by the nightly charge match.
+  await crmPayment({
+    enrolment: await seat(buyer, classId),
+    amount: 734.4,
+    notes: "SalesProcess charge ch_test123",
+  });
+
+  assert.deepEqual(await revenueOf(v, campaign), {
+    campaignId: campaign,
+    revenue: "734.40",
+    orders: 1,
+  });
+});
+
+it("revenue: a SalesProcess charge recorded in the CRM still counts when SalesProcess does not have it", async () => {
+  const v = await viewer();
+  const campaign = `c-${uid()}`;
+  const classId = await newClass();
+  const buyer = await lead(campaign);
+  await crmPayment({
+    enrolment: await seat(buyer, classId),
+    amount: 780,
+    notes: "SalesProcess charge ch_only_crm",
+  });
+  assert.deepEqual(await revenueOf(v, campaign), {
+    campaignId: campaign,
+    revenue: "780.00",
+    orders: 1,
+  });
+});
+
+it("revenue: same buyer and amount but a different week is two sales, not a duplicate", async () => {
+  const v = await viewer();
+  const campaign = `c-${uid()}`;
+  const classId = await newClass();
+  const buyer = await lead(campaign);
+  const contact = uid();
+  await db()`
+    INSERT INTO touchpoint (person_id, channel, occurred_at, external_ref)
+    VALUES (${buyer}, 'import', '2031-03-09T04:00:00Z', ${`ghl:${contact}`})`;
+  await db()`
+    INSERT INTO salesprocess_payment (id, order_id, ghl_contact_id, status, amount_myr,
+                                      currency, live_mode, paid_at)
+    VALUES (${uid()}, ${uid()}, ${contact}, 'succeeded', 734.4, 'MYR', true,
+            '2031-03-11T04:00:00Z')`;
+  await crmPayment({
+    enrolment: await seat(buyer, classId),
+    amount: 734.4,
+    notes: "SalesProcess charge ch_later",
+  });
+  assert.equal((await revenueOf(v, campaign))?.revenue, "1468.80");
 });
 
 it("revenue: refunded, pending, out-of-range and paid-before-first-touch CRM payments do not count", async () => {

@@ -1,3 +1,4 @@
+import type { PaymentStatus } from "../enrolments/payment-status-label.ts";
 // Shapes and display rules for classes (spec §5 `class`, §9.8, §12.1). Pure
 // data — no database import — so both server and client components can use it.
 import { formatDateRange } from "../format/date.ts";
@@ -110,6 +111,9 @@ export type RosterRow = {
   // §12.1, decided by the one seat predicate rather than by reading `status`
   // again on screen (design 3).
   holdsSeat: boolean;
+  // Paid or not, from payments, the covering seat or the sign-up sheet; null
+  // where the viewer may not read payments.
+  paymentStatus: PaymentStatus | null;
   // Level mix: what this person finished before this class started. A
   // workshop counts, so a workshop alum is not a first-timer.
   firstTimer: boolean;
