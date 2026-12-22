@@ -18,6 +18,10 @@ on:
       hours:
         description: "How many hours back (1 to 744)"
         default: "744"
+      charges:
+        description: "Read-only: list succeeded charges and match payers to sign-ups"
+        type: boolean
+        default: false
       apply:
         description: "Write the payments (off = list only)"
         type: boolean
@@ -39,6 +43,7 @@ jobs:
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
       HOURS: ${{ github.event.inputs.hours }}
       APPLY: ${{ github.event.inputs.apply }}
+      CHARGES: ${{ github.event.inputs.charges }}
       # One connection is enough here.
       DB_POOL_MAX: "1"
     steps:
@@ -47,8 +52,11 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --omit=dev --ignore-scripts
       - name: List only
-        if: env.APPLY != 'true'
+        if: env.APPLY != 'true' && env.CHARGES != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS" --list
       - name: Record payments
         if: env.APPLY == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS"
+      - name: List charges (read only, no names or emails in the log)
+        if: env.CHARGES == 'true' && env.APPLY != 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-list.ts 120
