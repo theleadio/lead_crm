@@ -27,62 +27,55 @@ export function judge(file, maxHours, runs, now = Date.now()) {
   return null;
 }
 
-// One alert per problem, not one per hour. The key names the problems without
-// their changing numbers (ages) and adds the UTC day, so the same problems
-// alert again at most once a day. Every run prints the key; the next run reads
-// it from the previous run's log and stays green when the key is unchanged.
-export function problemKey(problems, now = Date.now()) {
-  const day = new Date(now).toISOString().slice(0, 10);
-  const names = problems
-    .map((p) =>
-      p
-        .replace(/[0-9.]+ h ago \(limit [0-9]+ h\)/, "too late")
-        .replace(/GitHub answered [0-9]+/, "GitHub error"),
-    )
-    .sort()
-    .join(" | ");
-  return `${day} ${names}`.replace(/\s+/g, "_");
+// Which problem it is, ignoring ages, so a late job does not look "new" each hour.
+export function keyOf(msg) {
+  const file = msg.split(":")[0];
+  if (msg.includes("last run ")) return `${file}:failed`;
+  if (msg.includes("last good run")) return `${file}:late`;
+  if (msg.includes("no finished run")) return `${file}:none`;
+  return `${file}:api`;
 }
 
-// previousKey: the key the previous completed run printed, or null.
-export function shouldAlert(problems, previousKey, now = Date.now()) {
-  if (!problems.length) return false;
-  return problemKey(problems, now) !== previousKey;
+// One message per NEW problem, and at most one reminder a day. prevKeys = the
+// problems the previous run reported (null when unreadable: then say so).
+// lastFailureAt = when a run of this workflow last failed (ms), or null.
+export function decide(problems, prevKeys, lastFailureAt, now = Date.now()) {
+  if (!problems.length) return { fail: false };
+  const fresh =
+    prevKeys === null || problems.some((p) => !prevKeys.includes(keyOf(p)));
+  const reminder =
+    lastFailureAt === null || now - lastFailureAt >= 24 * 3600000;
+  return { fail: fresh || reminder, fresh };
 }
 
-async function previousKeyFromLogs(repo, token, runId) {
-  const h = {
-    authorization: `Bearer ${token}`,
-    accept: "application/vnd.github+json",
-  };
-  try {
-    const r = await fetch(
-      `https://api.github.com/repos/${repo}/actions/workflows/job-watch.yml/runs?per_page=5&status=completed`,
-      { headers: h },
-    );
-    if (!r.ok) return null;
-    const prev = (await r.json()).workflow_runs.find(
-      (x) => String(x.id) !== String(runId),
-    );
-    if (!prev) return null;
-    const jobs = await (
-      await fetch(
-        `https://api.github.com/repos/${repo}/actions/runs/${prev.id}/jobs`,
-        { headers: h },
-      )
-    ).json();
-    const id = jobs.jobs?.[0]?.id;
-    if (!id) return null;
-    const log = await fetch(
-      `https://api.github.com/repos/${repo}/actions/jobs/${id}/logs`,
-      { headers: h },
-    );
-    if (!log.ok) return null;
-    const m = (await log.text()).match(/PROBLEMS-KEY: (\S+)/);
-    return m ? m[1] : null;
-  } catch {
-    return null;
-  }
+async function gh(path) {
+  const res = await fetch(`https://api.github.com${path}`, {
+    headers: {
+      authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+      accept: "application/vnd.github+json",
+    },
+  });
+  return res.ok ? res.json() : null;
+}
+
+// The previous finished run's reported problems, read from its annotations.
+async function previous(repo) {
+  const runs = await gh(
+    `/repos/${repo}/actions/workflows/job-watch.yml/runs?per_page=30&status=completed`,
+  );
+  if (!runs) return { keys: null, lastFailureAt: null };
+  const list = runs.workflow_runs.filter(
+    (r) => String(r.id) !== process.env.GITHUB_RUN_ID,
+  );
+  const lf = list.find((r) => r.conclusion === "failure");
+  const lastFailureAt = lf ? new Date(lf.updated_at).getTime() : null;
+  if (!list.length) return { keys: [], lastFailureAt };
+  const jobs = await gh(`/repos/${repo}/actions/runs/${list[0].id}/jobs`);
+  const job = jobs?.jobs?.[0];
+  if (!job) return { keys: null, lastFailureAt };
+  const ann = await gh(`/repos/${repo}/check-runs/${job.id}/annotations`);
+  if (!ann) return { keys: null, lastFailureAt };
+  return { keys: ann.map((a) => keyOf(a.message)), lastFailureAt };
 }
 
 async function main() {
@@ -107,23 +100,18 @@ async function main() {
     const p = judge(file, maxHours, workflow_runs);
     if (p) problems.push(p);
   }
-  if (problems.length) {
-    const key = problemKey(problems);
-    console.log(`PROBLEMS-KEY: ${key}`);
-    console.error(problems.join("\n"));
-    const prev = await previousKeyFromLogs(
-      repo,
-      token,
-      process.env.GITHUB_RUN_ID,
-    );
-    if (!shouldAlert(problems, prev)) {
-      console.log(
-        "Same problems as the previous run: alert already sent, staying green.",
-      );
-      return;
-    }
-    process.exit(1);
+  if (!problems.length) {
+    console.log("All watched jobs are on time.");
+    return;
   }
-  console.log("All watched jobs are on time.");
+  const { keys, lastFailureAt } = await previous(repo);
+  const d = decide(problems, keys, lastFailureAt);
+  // The annotation is how the next run knows what was already reported.
+  for (const p of problems)
+    console.log(`::${d.fail ? "error" : "warning"}::${p}`);
+  if (d.fail) process.exit(1);
+  console.log(
+    "Known problem, already reported; next reminder within 24 hours.",
+  );
 }
 if (import.meta.url === `file://${process.argv[1]}`) main();
