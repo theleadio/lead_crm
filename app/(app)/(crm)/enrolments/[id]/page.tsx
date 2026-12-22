@@ -14,6 +14,7 @@ import { classLabel, enumLabel } from "@/lib/classes/types";
 import { getEnrolment } from "@/lib/enrolments/service";
 import {
   ENROLMENT_STATUS_BADGE,
+  SHEET_PAYMENT_LABEL,
   type EnrolmentDetail,
 } from "@/lib/enrolments/types";
 import { statusMoves } from "@/lib/enrolments/status-rules";
@@ -188,7 +189,11 @@ export default async function EnrolmentDetailPage(
                           x.status.includes("refunded"),
                         )
                       ? "Refunded"
-                      : "Not paid yet"}
+                      : enrolment.coveredByName
+                        ? `Paid, covered by ${enrolment.coveredByName}'s payment`
+                        : enrolment.sheetPayment
+                          ? SHEET_PAYMENT_LABEL[enrolment.sheetPayment]
+                          : "Not paid yet"}
               </span>
             </Row>
           )}

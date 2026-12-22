@@ -17,7 +17,11 @@ import type {
   EnrolmentStatusBody,
   EnrolmentTransferBody,
 } from "../validation/enrolment.ts";
-import type { EnrolmentDetail, EnrolmentPaymentRow } from "./types.ts";
+import type {
+  EnrolmentDetail,
+  EnrolmentPaymentRow,
+  SheetPayment,
+} from "./types.ts";
 import {
   canChangeTo,
   canTransfer,
@@ -45,7 +49,7 @@ export async function getEnrolment(
            e.booker_person_id, e.price_paid_myr, e.onboarding_step,
            e.certificate_no, e.progress_pct, e.seat_reserved_until, e.cancelled_reason,
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
-           e.hrdc_submitted, e.signed_up_at, e.signup_source,
+           e.hrdc_submitted, e.sheet_payment, e.signed_up_at, e.signup_source,
            st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
            st.channel AS touch_channel, st.form_name AS touch_form,
            -- Phones are read only to stand in for a missing name (§11.2);
@@ -86,6 +90,7 @@ export async function getEnrolment(
     status: r.status as EnrolmentStatus,
     payerType: r.payer_type as string,
     hrdcSubmitted: r.hrdc_submitted as boolean,
+    sheetPayment: (r.sheet_payment as SheetPayment | null) ?? null,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
     bookerPersonId: r.booker_person_id as string | null,
@@ -142,7 +147,32 @@ export async function getEnrolment(
     // §6 payment row: null where the viewer may not read payments at all, so
     // no access and an empty list read differently on screen.
     payments: await readPayments(id, r.deal_id as string | null, viewer),
+    coveredByName: await coveredBy(
+      id,
+      r.booker_person_id as string | null,
+      r.class_id as string,
+    ),
   };
+}
+
+// A companion (booker_person_id set) is covered when the buyer's seat in the
+// same class holds a succeeded payment. Shown on the page only; the payment
+// stays on the buyer's seat, so revenue counts it once.
+async function coveredBy(
+  id: string,
+  bookerPersonId: string | null,
+  classId: string,
+): Promise<string | null> {
+  if (!bookerPersonId) return null;
+  const [r] = await db()`
+    SELECT p.full_name FROM enrolment be
+    JOIN person p ON p.id = be.person_id
+    WHERE be.person_id = ${bookerPersonId} AND be.class_id = ${classId}
+      AND be.id <> ${id}
+      AND EXISTS (SELECT 1 FROM payment pay
+                  WHERE pay.enrolment_id = be.id AND pay.status = 'succeeded')
+    LIMIT 1`;
+  return r ? (r.full_name as string) : null;
 }
 
 // The payments recorded against this enrolment (§5 `payment`). Narrower than
@@ -449,6 +479,41 @@ export async function setHrdcSubmitted(
       entityId: id,
       before: { hrdcSubmitted: before.hrdc_submitted as boolean },
       after: { hrdcSubmitted },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
+}
+
+// What the sign-up sheet says about the money (22 Dec 2026). Not a payment:
+// no payment row, no event, no revenue. Shown on the enrolment page only
+// while there is no real payment.
+export async function setSheetPayment(
+  id: string,
+  sheetPayment: SheetPayment | null,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT version, sheet_payment FROM enrolment
+      WHERE id = ${id} FOR UPDATE`;
+    if (!before) return { kind: "not_found" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET sheet_payment = ${sheetPayment}
+      WHERE id = ${id} AND version = ${ifMatch}
+      RETURNING version`;
+    if (!updated) return { kind: "stale" };
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: { sheetPayment: (before.sheet_payment as string | null) ?? null },
+      after: { sheetPayment },
     });
     return { kind: "ok", id, version: Number(updated.version) };
   });
