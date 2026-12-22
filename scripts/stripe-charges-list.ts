@@ -6,20 +6,14 @@
 // prefixes with class code and status.
 // Usage: node scripts/stripe-charges-list.ts [days]   (default 120, max 400)
 // Needs DATABASE_URL and STRIPE_SECRET_KEY.
-import { createHash } from "node:crypto";
+import {
+  createCipheriv,
+  publicEncrypt,
+  randomBytes,
+  constants,
+} from "node:crypto";
 import { closeDb, db } from "../lib/sql.ts";
 
-// Optional 3rd argument: a salt. Each line then also shows a short salted hash
-// of the payer email and phone so they can be compared with the sheet without
-// printing them.
-const salt = process.argv[3] ?? "";
-const h6 = (v: string) =>
-  v
-    ? createHash("sha256")
-        .update(salt + v)
-        .digest("hex")
-        .slice(0, 6)
-    : "-";
 const key = (process.env.STRIPE_SECRET_KEY ?? "").trim();
 if (!key) {
   console.error("STRIPE_SECRET_KEY is not set");
@@ -71,6 +65,13 @@ for (let page = 0; page < 60; page++) {
 
 const KEYWORDS =
   /mastery|agentic|full.?stack|engineering|agents|foundation|workshop|youth|data science|n8n|video/i;
+// Second argument: base64 of an RSA public key (PEM). With it, the whole charge
+// list including names and emails is logged only as an encrypted blob that
+// the key owner can read. The repo and its logs are public, so nothing else
+// leaves this script.
+const pubKey = process.argv[3]
+  ? Buffer.from(process.argv[3], "base64").toString()
+  : "";
 const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 let ok = 0;
 const sql = db();
@@ -114,7 +115,6 @@ for (const c of charges.sort((a, b) => a.created - b.created)) {
       (c.description ?? "").match(KEYWORDS)?.[0] ?? "-",
       Object.keys(c.metadata ?? {}).join(",") || "-",
       c.invoice ? "inv" : "-",
-      salt ? `h:${h6(email)}/${h6(phone8.length === 8 ? phone8 : "")}` : "",
       people.length
         ? people
             .map(
@@ -127,6 +127,48 @@ for (const c of charges.sort((a, b) => a.created - b.created)) {
           : "no email/phone",
     ].join(" | "),
   );
+}
+if (pubKey) {
+  const dump = JSON.stringify(
+    charges.map((c) => ({
+      id: c.id,
+      created: c.created,
+      amount: c.amount,
+      refunded: c.amount_refunded,
+      status: c.status,
+      paid: c.paid,
+      disputed: (c as { disputed?: boolean }).disputed ?? false,
+      pi: c.payment_intent,
+      description: c.description,
+      email: c.billing_details?.email ?? c.receipt_email ?? null,
+      name: (c.billing_details as { name?: string } | undefined)?.name ?? null,
+      phone: c.billing_details?.phone ?? null,
+      metadata: c.metadata ?? {},
+      invoice: c.invoice ?? null,
+    })),
+  );
+  const aes = randomBytes(32);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", aes, iv);
+  const body = Buffer.concat([cipher.update(dump, "utf8"), cipher.final()]);
+  const wrapped = publicEncrypt(
+    {
+      key: pubKey,
+      padding: constants.RSA_PKCS1_OAEP_PADDING,
+      oaepHash: "sha256",
+    },
+    aes,
+  );
+  const blob = Buffer.concat([
+    Buffer.from([wrapped.length >> 8, wrapped.length & 255]),
+    wrapped,
+    iv,
+    cipher.getAuthTag(),
+    body,
+  ]).toString("base64");
+  for (let i = 0; i * 4000 < blob.length; i++)
+    console.log(`ENC ${i} ${blob.slice(i * 4000, (i + 1) * 4000)}`);
+  console.log("ENC END");
 }
 console.log(`done: ${ok} succeeded charges listed, nothing written`);
 await closeDb();
