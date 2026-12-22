@@ -1,24 +1,44 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  FIRST, LAST, buildPayload, checkoutSuccess, cookieValue, cookiesToWrite, failure, formSuccess, parseSettings, seatsFor, t,
+  FIRST,
+  LAST,
+  buildPayload,
+  checkoutSuccess,
+  cookieValue,
+  cookiesToWrite,
+  failure,
+  formSuccess,
+  pairFor,
+  parseSettings,
+  seatsFor,
+  t,
 } from "../../lib/sales/sites/runtime-core.ts";
 import { COPY } from "../../lib/sales/sites/runtime-copy.ts";
 
 const NOW = new Date("2026-11-13T00:00:00Z");
 const H = "https://ai.thelead.io/x?utm_source=fb&utm_campaign=c";
 
-type Loose = { text?: string; whatsapp?: string; fields: Record<string, string> };
+type Loose = {
+  text?: string;
+  whatsapp?: string;
+  fields: Record<string, string>;
+};
 
 test("no cookies without UTM or click id", () => {
-  assert.deepEqual(cookiesToWrite(null, "https://ai.thelead.io/x?ref=1", null, NOW), []);
+  assert.deepEqual(
+    cookiesToWrite(null, "https://ai.thelead.io/x?ref=1", null, NOW),
+    [],
+  );
 });
 
 test("campaign arrival writes both cookies with the CRM attributes", () => {
   const [f, l] = cookiesToWrite(null, H, "https://google.com/", NOW);
   assert.match(f, new RegExp(`^${FIRST}=`));
   assert.match(l, new RegExp(`^${LAST}=`));
-  for (const c of [f, l]) for (const a of ["Path=/", "Max-Age=7776000", "SameSite=Lax", "Secure"]) assert.ok(c.includes(a), a);
+  for (const c of [f, l])
+    for (const a of ["Path=/", "Max-Age=7776000", "SameSite=Lax", "Secure"])
+      assert.ok(c.includes(a), a);
   assert.ok(!f.includes("Domain"));
   const v = JSON.parse(decodeURIComponent(f.split(";")[0].split("=")[1]));
   assert.equal(v.utmSource, "fb");
@@ -32,7 +52,9 @@ test("click id alone counts; http page gets no Secure", () => {
 });
 
 test("first touch is kept, last is overwritten", () => {
-  const existing = encodeURIComponent(JSON.stringify({ occurredAt: "2026-01-01T00:00:00Z" }));
+  const existing = encodeURIComponent(
+    JSON.stringify({ occurredAt: "2026-01-01T00:00:00Z" }),
+  );
   const out = cookiesToWrite(existing, H, null, NOW);
   assert.equal(out.length, 1);
   assert.match(out[0], new RegExp(`^${LAST}=`));
@@ -51,18 +73,53 @@ test("settings parsing rejects malformed JSON and wrong shapes", () => {
   assert.equal(parseSettings("[]", "form"), null);
   assert.equal(parseSettings('{"fields":"company"}', "form"), null);
   assert.equal(parseSettings('{"askCompany":true}', "order"), null);
-  assert.equal(parseSettings('{"classCode":"","askCompany":true}', "order"), null);
-  assert.deepEqual(parseSettings('{"fields":["company","evil","message"]}', "form")?.fields, ["company", "message"]);
-  assert.deepEqual(parseSettings('{"classCode":"C1","askCompany":true}', "order"), { fields: ["company"], askCompany: true, classCode: "C1", classCodes: ["C1"], custom: [] });
+  assert.equal(
+    parseSettings('{"classCode":"","askCompany":true}', "order"),
+    null,
+  );
+  assert.deepEqual(
+    parseSettings('{"fields":["company","evil","message"]}', "form")?.fields,
+    ["company", "message"],
+  );
+  assert.deepEqual(
+    parseSettings('{"classCode":"C1","askCompany":true}', "order"),
+    {
+      fields: ["company"],
+      askCompany: true,
+      classCode: "C1",
+      classCodes: ["C1"],
+      custom: [],
+    },
+  );
 });
 
-const ids = { pageId: "p", formId: "f", idempotencyKey: "k", landingUrl: "https://ai.thelead.io/x", referrer: "" };
-const vals = { fullName: "A", email: "a@b.co", phone: "012", companyName: "Co", jobTitle: "J", message: "M" };
+const ids = {
+  pageId: "p",
+  formId: "f",
+  idempotencyKey: "k",
+  landingUrl: "https://ai.thelead.io/x",
+  referrer: "",
+};
+const vals = {
+  fullName: "A",
+  email: "a@b.co",
+  phone: "012",
+  companyName: "Co",
+  jobTitle: "J",
+  message: "M",
+};
 
 test("payload carries only the fields the settings allow", () => {
   const s = parseSettings('{"fields":["company"]}', "form")!;
   const p = buildPayload(s, ids, vals, false);
-  assert.deepEqual(p, { ...ids, fullName: "A", email: "a@b.co", phone: "012", consentMarketing: false, companyName: "Co" });
+  assert.deepEqual(p, {
+    ...ids,
+    fullName: "A",
+    email: "a@b.co",
+    phone: "012",
+    consentMarketing: false,
+    companyName: "Co",
+  });
   const p2 = buildPayload(s, ids, vals, true, "tok");
   assert.equal(p2.captchaToken, "tok");
   assert.equal(p2.consentMarketing, true);
@@ -70,56 +127,146 @@ test("payload carries only the fields the settings allow", () => {
 });
 
 test("error and success outcomes map to copy", () => {
-  assert.equal((failure("en", 429, {}) as Loose).text, "Too many tries — please try again in a few minutes");
-  const u = failure("en", 502, { error: "unavailable", whatsapp: "https://wa.me/6012" }) as Loose;
+  assert.equal(
+    (failure("en", 429, {}) as Loose).text,
+    "Too many tries — please try again in a few minutes",
+  );
+  const u = failure("en", 502, {
+    error: "unavailable",
+    whatsapp: "https://wa.me/6012",
+  }) as Loose;
   assert.equal(u.text, "Something went wrong — please WhatsApp us");
   assert.equal(u.whatsapp, "https://wa.me/6012");
-  assert.equal((failure("en", 502, { whatsapp: "javascript:alert(1)" }) as Loose).whatsapp, undefined);
-  const inv = failure("zh", 400, { error: "invalid", fields: { email: "invalid" } }) as Loose;
+  assert.equal(
+    (failure("en", 502, { whatsapp: "javascript:alert(1)" }) as Loose).whatsapp,
+    undefined,
+  );
+  const inv = failure("zh", 400, {
+    error: "invalid",
+    fields: { email: "invalid" },
+  }) as Loose;
   assert.deepEqual(Object.keys(inv.fields), ["email"]);
   assert.equal(inv.fields.email, COPY.zh.invalid);
-  assert.equal((failure("en", 400, { error: "captcha" }) as Loose).text, COPY.en.captcha);
+  assert.equal(
+    (failure("en", 400, { error: "captcha" }) as Loose).text,
+    COPY.en.captcha,
+  );
   assert.equal((failure("en", 0, {}) as Loose).text, COPY.en.unavailable);
   assert.equal(t("en", "full"), "This class is full");
-  assert.equal(t("en", "already_enrolled"), "You're already registered for this class.");
-  assert.equal(t("en", "hrdc_contact"), "Thanks — our team will contact your company about HRDC.");
-  assert.equal(Object.keys(COPY.en).sort().join(), Object.keys(COPY.zh).sort().join());
+  assert.equal(
+    t("en", "already_enrolled"),
+    "You're already registered for this class.",
+  );
+  assert.equal(
+    t("en", "hrdc_contact"),
+    "Thanks — our team will contact your company about HRDC.",
+  );
+  assert.equal(
+    Object.keys(COPY.en).sort().join(),
+    Object.keys(COPY.zh).sort().join(),
+  );
 });
 
 test("form success: message, https url, step falls back to thank-you", () => {
-  assert.deepEqual(formSuccess("en", { after: { kind: "message", text: "Hi" } }), { kind: "text", ok: true, text: "Hi" });
-  assert.deepEqual(formSuccess("en", { after: { kind: "url", url: "https://x.co/a" } }), { kind: "go", url: "https://x.co/a" });
-  assert.equal((formSuccess("en", { after: { kind: "url", url: "javascript:1" } }) as Loose).text, "Thank you! We'll be in touch.");
-  assert.equal((formSuccess("en", { after: { kind: "step", pageId: "z" } }) as Loose).text, "Thank you! We'll be in touch.");
-  assert.deepEqual(formSuccess("en", { after: { kind: "step", path: "/f/thank-you" } }), { kind: "go", url: "/f/thank-you" });
-  for (const path of ["//evil.com", "https://evil.com", "/\\evil.com", "/\t/evil.com", "/a\nb", "/a b", "x"]) {
-    assert.equal(formSuccess("en", { after: { kind: "step", path } }).kind, "text");
+  assert.deepEqual(
+    formSuccess("en", { after: { kind: "message", text: "Hi" } }),
+    { kind: "text", ok: true, text: "Hi" },
+  );
+  assert.deepEqual(
+    formSuccess("en", { after: { kind: "url", url: "https://x.co/a" } }),
+    { kind: "go", url: "https://x.co/a" },
+  );
+  assert.equal(
+    (
+      formSuccess("en", {
+        after: { kind: "url", url: "javascript:1" },
+      }) as Loose
+    ).text,
+    "Thank you! We'll be in touch.",
+  );
+  assert.equal(
+    (formSuccess("en", { after: { kind: "step", pageId: "z" } }) as Loose).text,
+    "Thank you! We'll be in touch.",
+  );
+  assert.deepEqual(
+    formSuccess("en", { after: { kind: "step", path: "/f/thank-you" } }),
+    { kind: "go", url: "/f/thank-you" },
+  );
+  for (const path of [
+    "//evil.com",
+    "https://evil.com",
+    "/\\evil.com",
+    "/\t/evil.com",
+    "/a\nb",
+    "/a b",
+    "x",
+  ]) {
+    assert.equal(
+      formSuccess("en", { after: { kind: "step", path } }).kind,
+      "text",
+    );
   }
 });
 
 test("checkout redirects only to checkout.stripe.com", () => {
-  assert.deepEqual(checkoutSuccess("en", { redirect: "https://checkout.stripe.com/c/pay/x" }), { kind: "go", url: "https://checkout.stripe.com/c/pay/x" });
-  for (const bad of ["https://checkout.stripe.com.evil.co/x", "http://checkout.stripe.com/x", "https://evil.co/"]) {
+  assert.deepEqual(
+    checkoutSuccess("en", { redirect: "https://checkout.stripe.com/c/pay/x" }),
+    { kind: "go", url: "https://checkout.stripe.com/c/pay/x" },
+  );
+  for (const bad of [
+    "https://checkout.stripe.com.evil.co/x",
+    "http://checkout.stripe.com/x",
+    "https://evil.co/",
+  ]) {
     assert.equal(checkoutSuccess("en", { redirect: bad }).kind, "text");
   }
-  assert.equal((checkoutSuccess("en", { result: "full" }) as Loose).text, "This class is full");
-  assert.equal((checkoutSuccess("zh", { result: "already_enrolled" }) as Loose).text, COPY.zh.already_enrolled);
+  assert.equal(
+    (checkoutSuccess("en", { result: "full" }) as Loose).text,
+    "This class is full",
+  );
+  assert.equal(
+    (checkoutSuccess("zh", { result: "already_enrolled" }) as Loose).text,
+    COPY.zh.already_enrolled,
+  );
 });
 
-import { animEnabled, buttonTarget, countdownParts, popupShouldOpen } from "../../lib/sales/sites/runtime-core.ts";
-const ST = { touch: false, elapsedSec: 0, exitIntent: false, seen: false, delaySec: 5 };
+import {
+  animEnabled,
+  buttonTarget,
+  countdownParts,
+  popupShouldOpen,
+} from "../../lib/sales/sites/runtime-core.ts";
+const ST = {
+  touch: false,
+  elapsedSec: 0,
+  exitIntent: false,
+  seen: false,
+  delaySec: 5,
+};
 
 test("exit trigger never fires on touch (Review Focus 5)", () => {
-  assert.equal(popupShouldOpen("exit", { ...ST, touch: true, exitIntent: true }), false);
+  assert.equal(
+    popupShouldOpen("exit", { ...ST, touch: true, exitIntent: true }),
+    false,
+  );
   assert.equal(popupShouldOpen("exit", { ...ST, exitIntent: true }), true);
   assert.equal(popupShouldOpen("exit", ST), false);
 });
 test("timer fires after the delay; seen never reopens; button trigger is never automatic", () => {
   assert.equal(popupShouldOpen("timer", { ...ST, elapsedSec: 4 }), false);
   assert.equal(popupShouldOpen("timer", { ...ST, elapsedSec: 5 }), true);
-  assert.equal(popupShouldOpen("timer", { ...ST, elapsedSec: 9, seen: true }), false);
-  assert.equal(popupShouldOpen("exit", { ...ST, exitIntent: true, seen: true }), false);
-  assert.equal(popupShouldOpen("button", { ...ST, elapsedSec: 99, exitIntent: true }), false);
+  assert.equal(
+    popupShouldOpen("timer", { ...ST, elapsedSec: 9, seen: true }),
+    false,
+  );
+  assert.equal(
+    popupShouldOpen("exit", { ...ST, exitIntent: true, seen: true }),
+    false,
+  );
+  assert.equal(
+    popupShouldOpen("button", { ...ST, elapsedSec: 99, exitIntent: true }),
+    false,
+  );
 });
 test("button actions map", () => {
   const ctx = { popupIds: ["a"] };
@@ -137,7 +284,13 @@ test("reduced motion or no IntersectionObserver -> no anim class", () => {
 });
 test("countdownParts", () => {
   const now = Date.parse("2026-01-01T00:00:00Z");
-  assert.deepEqual(countdownParts("2026-01-02T01:02:03Z", now), { done: false, d: 1, h: 1, m: 2, s: 3 });
+  assert.deepEqual(countdownParts("2026-01-02T01:02:03Z", now), {
+    done: false,
+    d: 1,
+    h: 1,
+    m: 2,
+    s: 3,
+  });
   assert.equal(countdownParts("2025-01-01T00:00:00Z", now).done, true);
   assert.equal(countdownParts("garbage", now).done, true);
 });
@@ -156,10 +309,23 @@ test("order block: an intake with no CRM class does not hide the others", () => 
   assert.deepEqual(s?.classCodes, ["pro-2026-12-09-en", ""]);
   assert.equal(s?.coupon, true);
   // a single order block with an empty code is still invalid
-  assert.equal(parseSettings(JSON.stringify({ askCompany: false, classCode: "" }), "order"), null);
+  assert.equal(
+    parseSettings(
+      JSON.stringify({ askCompany: false, classCode: "" }),
+      "order",
+    ),
+    null,
+  );
   // a code that is too long is still rejected
   assert.equal(
-    parseSettings(JSON.stringify({ askCompany: false, classCode: "", classCodes: ["x".repeat(61)] }), "order"),
+    parseSettings(
+      JSON.stringify({
+        askCompany: false,
+        classCode: "",
+        classCodes: ["x".repeat(61)],
+      }),
+      "order",
+    ),
     null,
   );
 });
@@ -170,7 +336,13 @@ const TWO = JSON.stringify({
   classCodes: ["solo-2026-12-30-en", "pair-2026-12-30-en"],
   seats: [1, 2],
 });
-const pairIds = { pageId: "p", formId: "f", idempotencyKey: "k-12345678", landingUrl: "https://ai.thelead.io/x", referrer: "" };
+const pairIds = {
+  pageId: "p",
+  formId: "f",
+  idempotencyKey: "k-12345678",
+  landingUrl: "https://ai.thelead.io/x",
+  referrer: "",
+};
 const buyer = { fullName: "A", email: "a@x.test", phone: "+60123456789" };
 const pal = { fullName: "B", email: "b@x.test", phone: "+60187654321" };
 
@@ -179,33 +351,136 @@ test("two-person ticket: seats are read per intake and only a 2 sends the second
   assert.ok(s);
   assert.equal(seatsFor(s, "solo-2026-12-30-en"), 1);
   assert.equal(seatsFor(s, "pair-2026-12-30-en"), 2);
-  const solo = buildPayload(s, pairIds, buyer, false, undefined, { classCode: "solo-2026-12-30-en", companion: pal });
+  const solo = buildPayload(s, pairIds, buyer, false, undefined, {
+    classCode: "solo-2026-12-30-en",
+    companion: pal,
+  });
   assert.equal("companion" in solo, false);
-  const pair = buildPayload(s, pairIds, buyer, false, undefined, { classCode: "pair-2026-12-30-en", companion: pal });
+  const pair = buildPayload(s, pairIds, buyer, false, undefined, {
+    classCode: "pair-2026-12-30-en",
+    companion: pal,
+  });
   assert.deepEqual(pair.companion, pal);
 });
 
+test("2-pax price: 2 pax sends pax and the second participant, 1 pax sends neither", () => {
+  const s = parseSettings(
+    JSON.stringify({
+      askCompany: false,
+      classCode: "jb-2027-01-16-zh",
+      pairPriceMyr: ["380.00"],
+    }),
+    "order",
+  );
+  assert.ok(s);
+  assert.equal(pairFor(s, "jb-2027-01-16-zh"), 380);
+  assert.equal(seatsFor(s, "jb-2027-01-16-zh"), 1);
+  assert.equal(seatsFor(s, "jb-2027-01-16-zh", 2), 2);
+  const one = buildPayload(s, pairIds, buyer, false, undefined, {
+    pax: 1,
+    companion: pal,
+  });
+  assert.equal("pax" in one, false);
+  assert.equal("companion" in one, false);
+  const two = buildPayload(s, pairIds, buyer, false, undefined, {
+    pax: 2,
+    companion: pal,
+  });
+  assert.equal(two.pax, 2);
+  assert.deepEqual(two.companion, pal);
+  // No 2-pax price on the block: 2 pax is not sent.
+  const plain = parseSettings(
+    JSON.stringify({ askCompany: false, classCode: "x-1" }),
+    "order",
+  )!;
+  assert.equal(plain.pair, undefined);
+  const none = buildPayload(plain, pairIds, buyer, false, undefined, {
+    pax: 2,
+    companion: pal,
+  });
+  assert.equal("pax" in none, false);
+  assert.equal("companion" in none, false);
+  // Junk prices and a fixed two-person intake offer no 2-pax choice.
+  for (const pairPriceMyr of [["abc"], ["0"], ["-5"], [380]])
+    assert.equal(
+      parseSettings(
+        JSON.stringify({ askCompany: false, classCode: "x-1", pairPriceMyr }),
+        "order",
+      )?.pair,
+      undefined,
+    );
+  const fixed = parseSettings(
+    JSON.stringify({
+      askCompany: false,
+      classCode: "",
+      classCodes: ["a", "b"],
+      seats: [2, 1],
+      pairPriceMyr: ["380", "380"],
+    }),
+    "order",
+  )!;
+  assert.deepEqual(fixed.pair, [null, 380]);
+});
+
 test("seats that do not line up with the intakes are ignored", () => {
-  const bad = JSON.stringify({ askCompany: false, classCode: "", classCodes: ["a", "b"], seats: [2] });
+  const bad = JSON.stringify({
+    askCompany: false,
+    classCode: "",
+    classCodes: ["a", "b"],
+    seats: [2],
+  });
   assert.equal(parseSettings(bad, "order")?.seats, undefined);
-  const junk = JSON.stringify({ askCompany: false, classCode: "", classCodes: ["a", "b"], seats: [3, 1] });
+  const junk = JSON.stringify({
+    askCompany: false,
+    classCode: "",
+    classCodes: ["a", "b"],
+    seats: [3, 1],
+  });
   assert.equal(parseSettings(junk, "order")?.seats, undefined);
 });
 
 test("embedded card form: only a well-formed client secret and publishable key are followed", () => {
-  const ok = checkoutSuccess("en", { embedded: { clientSecret: "cs_test_abc_secret_def", publishableKey: "pk_test_abc123", uiMode: "embedded_page" } });
+  const ok = checkoutSuccess("en", {
+    embedded: {
+      clientSecret: "cs_test_abc_secret_def",
+      publishableKey: "pk_test_abc123",
+      uiMode: "embedded_page",
+    },
+  });
   assert.equal(ok.kind, "embed");
   for (const embedded of [
-    { clientSecret: "cs_test_abc", publishableKey: "sk_test_abc", uiMode: "embedded_page" },
-    { clientSecret: "nope", publishableKey: "pk_test_abc", uiMode: "embedded_page" },
-    { clientSecret: "cs_test_abc", publishableKey: "pk_test_abc", uiMode: "evil" },
+    {
+      clientSecret: "cs_test_abc",
+      publishableKey: "sk_test_abc",
+      uiMode: "embedded_page",
+    },
+    {
+      clientSecret: "nope",
+      publishableKey: "pk_test_abc",
+      uiMode: "embedded_page",
+    },
+    {
+      clientSecret: "cs_test_abc",
+      publishableKey: "pk_test_abc",
+      uiMode: "evil",
+    },
   ])
     assert.notEqual(checkoutSuccess("en", { embedded }).kind, "embed");
-  assert.deepEqual(checkoutSuccess("en", { redirect: "https://checkout.stripe.com/x" }), { kind: "go", url: "https://checkout.stripe.com/x" });
+  assert.deepEqual(
+    checkoutSuccess("en", { redirect: "https://checkout.stripe.com/x" }),
+    { kind: "go", url: "https://checkout.stripe.com/x" },
+  );
 });
 
 test("runtime copy has the new strings in both languages", () => {
-  for (const k of ["companionTitle", "companionName", "companionEmail", "companionPhone", "cardLoading", "cardFailed"]) {
+  for (const k of [
+    "companionTitle",
+    "companionName",
+    "companionEmail",
+    "companionPhone",
+    "cardLoading",
+    "cardFailed",
+  ]) {
     assert.ok(COPY.en[k] && COPY.zh[k], k);
   }
 });
