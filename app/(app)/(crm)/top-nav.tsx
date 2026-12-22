@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
+import { useNavCounts } from "./nav-counts";
 
 type Item = { href: string; label: string; count?: number };
 
@@ -11,7 +12,7 @@ type Item = { href: string; label: string; count?: number };
 function Badge({ n }: { n?: number }) {
   if (!n) return null;
   return (
-    <span className="bg-danger text-white ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] leading-5 font-semibold">
+    <span className="bg-danger ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] leading-5 font-semibold text-white">
       <span aria-hidden="true">{n > 99 ? "99+" : n}</span>
       <span className="sr-only">{n} need attention</span>
     </span>
@@ -21,11 +22,16 @@ function Badge({ n }: { n?: number }) {
 // The less-used areas, as dropdowns in the top bar. A group with a single
 // visible item is shown as a plain link: a dropdown of one is a wasted click.
 export function TopNav({
-  groups,
+  groups: groupsIn,
 }: {
   groups: { name: string; items: Item[] }[];
 }) {
   const pathname = usePathname();
+  const counted = useNavCounts(groupsIn.flatMap((g) => g.items));
+  const groups = groupsIn.map((g) => ({
+    ...g,
+    items: g.items.map((i) => counted.find((c) => c.href === i.href) ?? i),
+  }));
   const inGroup = (items: Item[]) =>
     items.some((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
   const trigger = (active: boolean) =>
