@@ -8,7 +8,7 @@ Finance needs to follow each HRDC case from the website form to the money arrivi
 ## What it does
 
 ### Board
-The Corporate tab is shown as **HRDC**. Stages: `new`, `submitted`, `approved`, `claim`, `won`, `lost`. Each stage also needs everything the stages before it need.
+The Corporate tab is shown as **HRDC**. Columns: New, Submitted, Approved, Claim, Money in, Lost. "Won" never appears on this board: Money in is the screen name of the stored stage `won`, kept so Home and the open-deal counts still treat it as closed. Each stage also needs everything the stages before it need.
 
 | Stage | Needs |
 |---|---|
@@ -16,7 +16,7 @@ The Corporate tab is shown as **HRDC**. Stages: `new`, `submitted`, `approved`, 
 | Submitted | company, headcount, funding type, grant reference (Grant ID) |
 | Approved | approval date |
 | Claim | JD14 received |
-| Won | HRDC claim submitted, and moved by Finance or super admin ("Money in") |
+| Money in | HRDC claim submitted, and moved by Finance or super admin |
 | Lost | a lost reason |
 
 - Every HRDC request goes here: the website HRDC form, and a landing page where the person picks HRDC, even for one seat.
@@ -25,7 +25,7 @@ The Corporate tab is shown as **HRDC**. Stages: `new`, `submitted`, `approved`, 
 ### Ticks on the deal
 - **JD14 received**: anyone who can edit the deal.
 - **HRDC claim submitted**: Finance and super admin.
-- **Money in**: Finance and super admin. Ticking it moves the deal to Won, so it is not stored twice. It does not record revenue: Finance still records the payment on each seat.
+- **Money in**: Finance and super admin. Ticking it moves the card to the Money in column, so it is not stored twice. It does not record revenue: Finance still records the payment on each seat.
 - The first two store when and who.
 
 ### Access

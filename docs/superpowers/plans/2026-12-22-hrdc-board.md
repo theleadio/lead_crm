@@ -18,16 +18,16 @@
 - No Claude attribution in commits or PRs.
 - No developer jargon on screen: no field names, § numbers or raw stage values.
 - No new dependency.
-- Stages, in order: `new, submitted, approved, claim, won, lost`. Labels: New, Submitted, Approved, Claim, Won, Lost.
+- Stages, in order: `new, submitted, approved, claim, won, lost`. Labels on the HRDC board: New, Submitted, Approved, Claim, **Money in** (stored as `won`), Lost. The word "Won" never shows on an HRDC deal; the Individual board keeps it.
 - IC numbers are never stored.
 - Migration 037 is run on production by Zixuan after Shawn's OK, just before the deploy.
 
 ## Review Focus
 1. **Two staff click Send at once, or one double-clicks:** the customer gets one email. (Task 7)
 2. **An HRDC request from someone with an open Individual deal for the same course:** it opens an HRDC deal and leaves the Individual one alone. (Task 4)
-3. **Sales tries to mark an HRDC deal Won:** refused with a message naming Finance, and the card goes back. (Task 2)
+3. **Sales tries to move an HRDC deal to Money in:** refused with a message naming Finance, and the card goes back. (Task 2)
 4. **The attached "PDF" is a renamed image, or is missing from storage:** refused with a clear message, nothing sent. (Tasks 5 and 7)
-5. **A deal moves back from Won to Claim:** Money in shows unticked, and JD14 and the claim tick stay. (Task 3)
+5. **A deal moves back from Money in to Claim:** the Money in tick clears, and JD14 and the claim tick stay. (Task 3)
 
 ## File map
 | File | Responsibility |
@@ -103,7 +103,7 @@ UPDATE deal SET pipeline = 'corporate'
   - `DealForMove` gains `jd14At: string | null; claimedAt: string | null`
   - `MoveCode` gains `"finance_only"`
 
-- [ ] **Step 1: Write the failing rule tests**
+- [ ] **Step 1: Write the failing rule tests**, plus `stageLabel("corporate", "won") === "Money in"` and `stageLabel("individual", "won") === "Won"`
 
 ```ts
 const ready: DealForMove = {
@@ -183,13 +183,14 @@ test("seat label", () => {
 - [ ] **Step 2: Run them.** Expected: FAIL.
 - [ ] **Step 3: Implement the service and route.** In `createEnrolment`, the deal must belong to the same person unless its pipeline is corporate.
 - [ ] **Step 4: Build the screens.**
-  - `HrdcPanel` shows on corporate deals: three checkboxes with "22 Dec 2026, by <name>". Money in is checked when the stage is Won, and ticking it posts `{ toStage: "won" }` to the stage route. A tick the user may not change is disabled.
+  - `HrdcPanel` shows on corporate deals: three checkboxes with "22 Dec 2026, by <name>". Money in is checked when the stage is `won`, and ticking it posts `{ toStage: "won" }` to the stage route. A tick the user may not change is disabled.
   - "Create enrolment" on a corporate deal reads "Add participant" and starts with a person search. Move the search out of `new-deal.tsx` into a shared `person-search.tsx`, and use it in both.
   - The participants panel shows name, class and `hrdcSeatLabel`.
   - Pages pass `canWriteDealIn` per pipeline instead of one `canWrite`. Every visible "Corporate" for a deal becomes `pipelineLabel`.
+  - The header badge, stage history and the "This deal is won with no enrolment yet" hint use "Money in" on HRDC deals.
   - The deadline field on corporate deals is labelled "Submit by". The old "deal in Funding" hint is replaced.
 - [ ] **Step 5: Run the tests, `npx tsc --noEmit` and `npm run lint`.** Expected: PASS and clean.
-- [ ] **Step 6: Check in a browser** on the test DB and a free port: as Finance, move a deal from New to Won; as sales, Money in is disabled. Stop the server afterwards.
+- [ ] **Step 6: Check in a browser** on the test DB and a free port: as Finance, move a deal from New to Money in; as sales, Money in is disabled. Stop the server afterwards.
 - [ ] **Step 7: Commit** `feat(deals): HRDC ticks, participants and board labels`
 
 ---
