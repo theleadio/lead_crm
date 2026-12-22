@@ -37,13 +37,14 @@ export type Resource =
 type Access = "F" | "E" | "R" | "A" | "-";
 
 // Columns: super_admin, management, marketing, sales, support, operations, part_time, finance
-// finance (22 Dec 2026, Zixuan): reads everything, writes payments and
-// enrolments like operations, edits tasks; no export, merge or settings.
+// finance (22 Dec 2026, Zixuan): edits people and companies, writes payments
+// and enrolments like operations, edits tasks, reads the rest; no export,
+// merge or settings.
 const MATRIX: Record<
   Resource,
   [Access, Access, Access, Access, Access, Access, Access, Access]
 > = {
-  person: ["F", "R", "R", "E", "E", "R", "A", "R"], // also covers company
+  person: ["F", "R", "R", "E", "E", "R", "A", "E"], // also covers company
   deal: ["F", "R", "R", "E", "E", "R", "-", "R"],
   enquiry: ["F", "R", "-", "R", "E", "R", "A", "R"],
   class: ["F", "R", "R", "R", "R", "F", "R", "R"], // also covers course
@@ -150,12 +151,14 @@ export function mergeAccess(role: Role): "full" | "propose" | "none" {
 }
 
 // Spec §7 / §9.4 (v1.5): creating and editing companies, and their
-// memberships, is super_admin, sales and support. Other roles read only.
+// memberships, is super_admin, sales and support; finance too (22 Dec 2026,
+// Zixuan). Other roles read only.
 export function canWriteCompany(viewer: Viewer): boolean {
   return (
     viewer.role === "super_admin" ||
     viewer.role === "sales" ||
-    viewer.role === "support"
+    viewer.role === "support" ||
+    viewer.role === "finance"
   );
 }
 
