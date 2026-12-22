@@ -35,6 +35,10 @@ on:
       pubkey2:
         description: "Match: base64 RSA public key for the encrypted list of sign-ups still unpaid"
         default: ""
+      endpoints:
+        description: "Read-only: list the Stripe webhook endpoints and their events"
+        type: boolean
+        default: false
       apply:
         description: "Write the payments (off = list only)"
         type: boolean
@@ -58,6 +62,7 @@ jobs:
       APPLY: ${{ github.event.inputs.apply }}
       CHARGES: ${{ github.event.inputs.charges }}
       MATCH: ${{ github.event.inputs.match }}
+      ENDPOINTS: ${{ github.event.inputs.endpoints }}
       ONLY: ${{ github.event.inputs.only }}
       PUBKEY2: ${{ github.event.inputs.pubkey2 }}
       PUBKEY: ${{ github.event.inputs.pubkey }}
@@ -69,7 +74,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --omit=dev --ignore-scripts
       - name: List only
-        if: env.APPLY != 'true' && env.CHARGES != 'true' && env.MATCH != 'true'
+        if: env.APPLY != 'true' && env.CHARGES != 'true' && env.MATCH != 'true' && env.ENDPOINTS != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS" --list
       - name: Record payments
         if: env.APPLY == 'true' && env.MATCH != 'true'
@@ -83,3 +88,6 @@ jobs:
       - name: Match SalesProcess charges (write)
         if: env.MATCH == 'true' && env.APPLY == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts --apply ${ONLY:+--only=$ONLY} ${PUBKEY2:+--pubkey=$PUBKEY2}
+      - name: List webhook endpoints (read only)
+        if: env.ENDPOINTS == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-webhook-endpoints.ts
