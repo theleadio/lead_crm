@@ -16,6 +16,7 @@ async function handle(
   return handleRender(
     requestHost(req.headers, process.env),
     "/certifications/" + (path ?? []).join("/"),
+    new URL(req.url).search,
   );
 }
 

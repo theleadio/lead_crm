@@ -134,3 +134,16 @@ export function routeFor(
   }
   return { action: "app" };
 }
+
+// Where an unlisted old ai.thelead.io path lands.
+export const OLD_LINK_FALLBACK = "https://thelead.io/";
+
+// Carry the visitor's query string (UTM tags, fbclid) onto a redirect target,
+// after any query the target already has and before its #fragment.
+export function withQuery(to: string, search: string): string {
+  const q = search.replace(/^\?/, "");
+  if (!q) return to;
+  const i = to.indexOf("#");
+  const [base, hash] = i < 0 ? [to, ""] : [to.slice(0, i), to.slice(i)];
+  return `${base}${base.includes("?") ? "&" : "?"}${q}${hash}`;
+}
