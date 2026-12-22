@@ -83,6 +83,30 @@ export const paymentManualSchema = z.object({
 
 export type PaymentManualBody = z.output<typeof paymentManualSchema>;
 
+// Body for `POST /api/payments/manual-no-proof`: the same payment, for money
+// the sign-up sheet says was paid but no proof file or reference exists in the
+// CRM. The row is marked (`payment.entry_source = 'sheet_no_proof'`) so it can
+// be found and undone as a group. `notes` is required and says where the
+// amount came from; the reference defaults to a fixed placeholder.
+export const NO_PROOF_REFERENCE = "SHEET-NO-PROOF";
+
+export const paymentNoProofSchema = z.object({
+  enrolmentId: uuid,
+  method: z.enum(MANUAL_PAYMENT_METHODS, {
+    message: "Pick bank transfer, HRDC or invoice",
+  }),
+  amountMyr,
+  paidOn,
+  referenceNo: referenceNo.optional(),
+  notes: z
+    .string()
+    .trim()
+    .min(5, "Say where the amount came from, e.g. the sheet note")
+    .max(2000, "Those notes are too long"),
+});
+
+export type PaymentNoProofBody = z.output<typeof paymentNoProofSchema>;
+
 // Body for `POST /api/uploads/sign` (§7). The enrolment is all the client
 // sends: the key itself is minted on the server and prefixed with it, so the
 // browser never chooses a path in the bucket (design 2).

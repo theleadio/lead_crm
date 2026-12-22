@@ -12,7 +12,11 @@ import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import { proofKeyBelongsTo, readObject, signRead } from "../uploads/signer.ts";
 import { verifyProof, type ProofCheck } from "../uploads/verify.ts";
-import type { PaymentManualBody } from "../validation/payment.ts";
+import {
+  NO_PROOF_REFERENCE,
+  type PaymentManualBody,
+  type PaymentNoProofBody,
+} from "../validation/payment.ts";
 import type { RecordedPayment } from "./types.ts";
 
 // Service layer for §9.12 Record manual payment (`POST /api/payments/manual`,
@@ -144,6 +148,44 @@ export async function recordManualPayment(
   const check = verifyProof(bytes);
   if (!check.ok) return { kind: "proof_rejected", check };
 
+  return insertPayment(body, body.proofKey, null, ifMatch, viewer);
+}
+
+// `POST /api/payments/manual-no-proof`: money the sign-up sheet says was paid,
+// with no proof file. Everything else is recordManualPayment's: same
+// permission, status rules, events and audit. The row is marked so the group
+// can be listed and undone (docs/no-proof-payments.md).
+export async function recordNoProofPayment(
+  body: PaymentNoProofBody,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<PaymentWriteResult> {
+  if (!canRecordPayment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(body.enrolmentId)) return { kind: "not_found" };
+  return insertPayment(
+    {
+      ...body,
+      referenceNo: body.referenceNo ?? NO_PROOF_REFERENCE,
+      notes: `No proof available. Source: sign-up sheet. ${body.notes}`,
+    },
+    null,
+    "sheet_no_proof",
+    ifMatch,
+    viewer,
+  );
+}
+
+type PaymentInput = Omit<PaymentManualBody, "proofKey" | "referenceNo"> & {
+  referenceNo: string;
+};
+
+async function insertPayment(
+  body: PaymentInput,
+  proofKey: string | null,
+  entrySource: "sheet_no_proof" | null,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<PaymentWriteResult> {
   try {
     return await withTransaction(async (): Promise<PaymentWriteResult> => {
       const sql = db();
@@ -187,10 +229,11 @@ export async function recordManualPayment(
       const [payment] = await sql`
         INSERT INTO payment (enrolment_id, deal_id, match_status, method,
                              status, amount_myr, reference_no, proof_file_key,
-                             paid_at, notes, recorded_by, created_by)
+                             entry_source, paid_at, notes, recorded_by,
+                             created_by)
         VALUES (${body.enrolmentId}, ${enrolment.deal_id}, 'matched',
                 ${body.method}, 'succeeded', ${body.amountMyr},
-                ${body.referenceNo}, ${body.proofKey},
+                ${body.referenceNo}, ${proofKey}, ${entrySource},
                 ${new Date(`${body.paidOn}T00:00:00Z`)},
                 ${body.notes ?? null}, ${viewer.id}, ${viewer.id})
         RETURNING id`;
@@ -248,6 +291,7 @@ export async function recordManualPayment(
           amount_myr: body.amountMyr,
           reference_no: body.referenceNo,
           paid_at: body.paidOn,
+          ...(entrySource ? { entry_source: entrySource } : {}),
         },
       });
       if (statusMoved)

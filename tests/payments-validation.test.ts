@@ -149,3 +149,27 @@ test("values are trimmed before they are stored", () => {
   assert.equal(parsed.data!.referenceNo, "FT123");
   assert.equal(parsed.data!.notes, "by hand");
 });
+
+test("no-proof body: notes required, reference optional, proof not accepted as a requirement", async () => {
+  const { paymentNoProofSchema } = await import("../lib/validation/payment.ts");
+  const body = {
+    enrolmentId: ENROLMENT,
+    method: "bank_transfer",
+    amountMyr: "780",
+    paidOn: "2026-10-08",
+    notes: "Sheet note: paid RM780",
+  };
+  assert.equal(paymentNoProofSchema.safeParse(body).success, true);
+  assert.equal(
+    paymentNoProofSchema.safeParse({ ...body, notes: "" }).success,
+    false,
+  );
+  assert.equal(
+    paymentNoProofSchema.safeParse({ ...body, method: "stripe_card" }).success,
+    false,
+  );
+  assert.equal(
+    paymentNoProofSchema.safeParse({ ...body, amountMyr: "0" }).success,
+    false,
+  );
+});
