@@ -30,7 +30,15 @@ import { enrolmentListQuerySchema } from "../lib/validation/enrolment-query.ts";
 import { peopleListQuerySchema } from "../lib/validation/people-query.ts";
 import { courseListQuerySchema } from "../lib/validation/course.ts";
 import { SEED_USERS } from "../scripts/seed-ids.ts";
-import { enrol, it, newClass, newCourse, newPerson, pay } from "./seed.ts";
+import {
+  enrol,
+  it,
+  newClass,
+  newCourse,
+  newPerson,
+  newUser,
+  pay,
+} from "./seed.ts";
 import { listEnquiries } from "../lib/enquiries/list.ts";
 import { enquiryDetail } from "../lib/enquiries/detail.ts";
 import {
@@ -48,6 +56,13 @@ import {
 import { scheduleQuerySchema } from "../lib/validation/public.ts";
 import { listPublicSchedule } from "../lib/public/schedule.ts";
 import { setClassVisibility } from "../lib/classes/service.ts";
+import {
+  myOpenDeals,
+  myTasks,
+  needsAttention,
+  upcomingClasses,
+} from "../lib/home/service.ts";
+import { paymentSummary, receivedByDay } from "../lib/sales/payments/list.ts";
 
 after(closeDb);
 
@@ -440,6 +455,15 @@ it("enquiry: assign, status and priority changes reach the queue row, the detail
   );
   assert.equal((await row()).assignedUserId, SEED_USERS.weiPing);
   assert.ok((await row()).assigneeName, "assignee name shows");
+  const firstAssign = (await enquiryDetail(admin, e.id))!.events.filter(
+    (ev) => ev.kind === "assigned",
+  );
+  const last = firstAssign[firstAssign.length - 1];
+  assert.equal(
+    last.toName,
+    (await row()).assigneeName,
+    "history names the new owner",
+  );
 
   assert.equal(
     (await setEnquiryStatus(e.id, "waiting_customer", await ver(), admin)).kind,
@@ -630,4 +654,135 @@ it("totals: a person's detail lists exactly their enrolments, and the class list
     const listed = await listEnrolments(enrolQ({ classId: c.id }), admin);
     assert.equal(listed.page.total, r.n, `${c.code} enrolment list total`);
   }
+});
+
+// ------------------------------------------------- dashboard and payments
+
+it("dashboard: open deals per stage equal a recount of the viewer's own open deals", async () => {
+  const owner = await newUser("super_admin");
+  const personId = await newPerson("Dash Deal Person", "+60192223333");
+  const [{ id: courseId }] = await db()`SELECT id FROM course LIMIT 1`;
+  const [{ id: lostReasonId }] = await db()`SELECT id FROM lost_reason LIMIT 1`;
+  for (const [stage, amount] of [
+    ["new", 100],
+    ["new", 250.5],
+    ["engaged", 400],
+    ["won", 999],
+    ["lost", 555],
+  ] as const)
+    await db()`
+      INSERT INTO deal (person_id, pipeline, stage, course_id, amount_myr, owner_user_id, won_at, lost_at, lost_reason_id)
+      VALUES (${personId}, 'individual', ${stage}, ${courseId}, ${amount}, ${owner.id},
+              ${stage === "won" ? new Date() : null},
+              ${stage === "lost" ? new Date() : null},
+              ${stage === "lost" ? lostReasonId : null})`;
+  const totals = await myOpenDeals(owner);
+  for (const pipe of totals) {
+    const rows = await db()`
+      SELECT stage, count(*)::int AS n, coalesce(sum(amount_myr), 0)::numeric(12,2)::text AS total
+      FROM deal
+      WHERE pipeline = ${pipe.pipeline} AND owner_user_id = ${owner.id}
+        AND stage NOT IN ('won', 'lost') AND deleted_at IS NULL
+      GROUP BY stage`;
+    assert.equal(
+      pipe.openCount,
+      rows.reduce((n, r) => n + r.n, 0),
+      `${pipe.pipeline} open count`,
+    );
+    for (const st of pipe.stages) {
+      const r = rows.find((x) => x.stage === st.stage);
+      assert.equal(st.count, r?.n ?? 0, `${pipe.pipeline}/${st.stage} count`);
+      assert.equal(
+        Number(st.totalMyr),
+        Number(r?.total ?? 0),
+        `${pipe.pipeline}/${st.stage} amount`,
+      );
+    }
+  }
+  const ind = totals.find((t) => t.pipeline === "individual")!;
+  assert.equal(ind.openCount, 3, "won and lost are not open");
+  assert.equal(Number(ind.openTotalMyr), 750.5);
+});
+
+it("dashboard: upcoming classes show the same seat numbers as the class list", async () => {
+  const classId = await newClass({ capacity: 10 });
+  for (const status of ["confirmed", "payment_pending", "completed"])
+    await enrol(classId, status);
+  await enrol(classId, "reserved", { reservedOffset: "-2 hours" });
+  const home = await upcomingClasses(admin);
+  const list = (await listClasses(classQ(), admin)).data;
+  assert.ok(home.length > 0);
+  for (const h of home) {
+    const c = list.find((x) => x.id === h.id);
+    if (!c) continue;
+    assert.equal(h.sold, c.soldCount, `${h.code} sold`);
+    assert.equal(h.pending, c.pendingCount, `${h.code} pending`);
+    assert.equal(h.hrdc, c.hrdcCount, `${h.code} hrdc`);
+    assert.equal(h.capacity, c.capacity, `${h.code} capacity`);
+  }
+});
+
+it("dashboard: needs-attention counts equal a recount", async () => {
+  const na = await needsAttention(admin);
+  const [r] = await db()`
+    SELECT
+      (SELECT count(*)::int FROM person
+        WHERE needs_review AND deleted_at IS NULL AND merged_into_id IS NULL) AS review,
+      (SELECT count(*)::int FROM payment
+        WHERE match_status = 'unmatched'
+          AND status IN ('succeeded', 'partially_refunded')) AS unmatched`;
+  assert.equal(na.needsReview, r.review);
+  assert.equal(na.unmatchedPayments?.count, r.unmatched);
+});
+
+it("dashboard: the task panel counts every overdue task, not just the eleven it reads", async () => {
+  const u = await newUser("super_admin");
+  for (let i = 0; i < 30; i++)
+    await db()`
+      INSERT INTO task (type, title, assigned_user_id, due_at, created_by)
+      VALUES ('other', ${"Overdue " + i}, ${u.id}, now() - interval '2 days', ${u.id})`;
+  for (let i = 0; i < 3; i++)
+    await db()`
+      INSERT INTO task (type, title, assigned_user_id, due_at, created_by)
+      VALUES ('other', ${"Done " + i}, ${u.id}, now() - interval '2 days', ${u.id})`;
+  await db()`UPDATE task SET done_at = now(), done_by = ${u.id}
+             WHERE assigned_user_id = ${u.id} AND title LIKE 'Done %'`;
+  const t = await myTasks(u);
+  assert.equal(t.tasks.length, 10);
+  assert.equal(t.overdueCount, 30, "all 30 overdue tasks are counted");
+  assert.equal(t.moreCount, 20, "20 more beyond the ten shown");
+});
+
+it("payments: the month tile, the weekly trend and the list agree with a recount", async () => {
+  const before = await paymentSummary(admin);
+  const p1 = await pay(await enrol(await newClass(), "confirmed"), {
+    amount: "500.00",
+  });
+  await pay(await enrol(await newClass(), "confirmed"), { amount: "300.25" });
+  await db()`UPDATE payment SET refunded_amount_myr = 100, status = 'partially_refunded',
+             refunded_at = now() WHERE id = ${p1}`;
+  const after = await paymentSummary(admin);
+  assert.equal(after.receivedThisMonthCount, before.receivedThisMonthCount + 2);
+  assert.equal(
+    Number(after.receivedThisMonthMyr) - Number(before.receivedThisMonthMyr),
+    800.25,
+  );
+  assert.equal(after.refundedThisMonthCount, before.refundedThisMonthCount + 1);
+  const [r] = await db()`
+    SELECT coalesce(sum(amount_myr), 0)::numeric(12,2)::text AS total, count(*)::int AS n
+    FROM payment p LEFT JOIN enrolment e ON e.id = p.enrolment_id
+    LEFT JOIN class c ON c.id = e.class_id
+    WHERE p.status IN ('succeeded','refunded','partially_refunded')
+      AND coalesce(c.code, '') NOT LIKE 'TEST-%'
+      AND date_trunc('month', coalesce(p.paid_at, p.created_at) AT TIME ZONE 'Asia/Kuala_Lumpur')
+          = date_trunc('month', now() AT TIME ZONE 'Asia/Kuala_Lumpur')`;
+  assert.equal(after.receivedThisMonthMyr, r.total);
+  assert.equal(after.receivedThisMonthCount, r.n);
+  const week = await receivedByDay(admin, 7);
+  assert.equal(week.length, 7);
+  const today = week[6];
+  assert.ok(
+    today.count >= 2 && today.myr >= 800.25,
+    "today's trend bar has them",
+  );
 });
