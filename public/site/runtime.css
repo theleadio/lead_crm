@@ -192,6 +192,11 @@ html.lead-anim [data-anim].in {
   font-size: 14px;
   font-weight: 600;
 }
+/* A box the form hides (the second participant on a 1-person order) stays
+   hidden: the display rules above would otherwise show it. */
+:where(.lead-form) [hidden] {
+  display: none;
+}
 :where(.lead-form) fieldset label {
   flex-direction: row;
   align-items: flex-start;

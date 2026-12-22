@@ -12,6 +12,7 @@ import {
   pairFor,
   parseSettings,
   seatsFor,
+  ticketLine,
   t,
 } from "../../lib/sales/sites/runtime-core.ts";
 import { COPY } from "../../lib/sales/sites/runtime-copy.ts";
@@ -422,6 +423,14 @@ test("2-pax price: 2 pax sends pax and the second participant, 1 pax sends neith
   assert.deepEqual(fixed.pair, [null, 380]);
 });
 
+test("ticket line: 1 pax is the class price, 2 pax the 2-pax price, never the 2-pax price for 1", () => {
+  assert.deepEqual(ticketLine(240, 380, 1), { qty: 1, total: 240 });
+  assert.deepEqual(ticketLine(240, 380, 2), { qty: 2, total: 380 });
+  // No 2-pax price: 2 is not possible, it stays one person at the class price.
+  assert.deepEqual(ticketLine(240, null, 2), { qty: 1, total: 240 });
+  assert.deepEqual(ticketLine(null, 380, 1), { qty: 1, total: null });
+});
+
 test("seats that do not line up with the intakes are ignored", () => {
   const bad = JSON.stringify({
     askCompany: false,
@@ -483,4 +492,18 @@ test("runtime copy has the new strings in both languages", () => {
   ]) {
     assert.ok(COPY.en[k] && COPY.zh[k], k);
   }
+});
+
+test("runtime.css keeps a hidden form box hidden (the second participant on a 1-person order)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(
+    new URL("../../public/site/runtime.css", import.meta.url),
+    "utf8",
+  );
+  const at = (sel: string) => css.indexOf(sel);
+  assert.ok(
+    at(":where(.lead-form) [hidden] {") > at(":where(.lead-form) fieldset {"),
+    "the [hidden] rule must come after the fieldset display rule",
+  );
+  assert.match(css, /:where\(\.lead-form\) \[hidden\] \{\s*display: none;/);
 });

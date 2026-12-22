@@ -306,6 +306,11 @@ var _a, _b;
 const i = s.classCodes.indexOf(classCode);
 return i >= 0 ? ((_b = (_a = s.pair) === null || _a === void 0 ? void 0 : _a[i]) !== null && _b !== void 0 ? _b : null) : null;
 }
+function ticketLine(price, pair, pax) {
+return pax === 2 && pair !== null
+? { qty: 2, total: pair }
+: { qty: 1, total: price };
+}
 function seatsFor(s, classCode, pax = 1) {
 var _a;
 const i = s.classCodes.indexOf(classCode);
@@ -611,12 +616,10 @@ pickedClass = (_f = open === null || open === void 0 ? void 0 : open.value) !== 
 };
 let pickedClass = (_b = s.classCodes.find((c) => c)) !== null && _b !== void 0 ? _b : "";
 let pax = 1;
-const paxSelect = (price) => {
+const paxSelect = () => {
 const sel = el("select", { className: "lead-pax" });
 sel.setAttribute("aria-label", t(lang, "pax"));
-sel.append(el("option", { value: "1" }, "1"), el("option", { value: "2" }, price
-? `2 (RM${price.toLocaleString("en-MY", { minimumFractionDigits: 2 })})`
-: "2"));
+sel.append(el("option", { value: "1" }, "1"), el("option", { value: "2" }, "2"));
 return sel;
 };
 let couponGet = () => "";
@@ -762,9 +765,15 @@ return !applied
 let applied = null;
 const renderSum = () => {
 var _a, _b, _c, _d;
+for (const x of rows) {
+const lt = ticketLine(x.price, x.pair, x.qty ? Number(x.qty.value) : 1).total;
+if (lt != null)
+x.fee.textContent = money(Math.round((lt / 1.08) * 100) / 100);
+}
 const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== void 0 ? _a : rows[0];
-const two = pax === 2 && (r === null || r === void 0 ? void 0 : r.pair) != null;
-const p = two ? r.pair : r === null || r === void 0 ? void 0 : r.price;
+const l = r ? ticketLine(r.price, r.pair, pax) : { qty: 1, total: null };
+const two = l.qty === 2;
+const p = l.total;
 const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
 const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
 sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, two ? "2" : "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null
@@ -779,7 +788,7 @@ const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !
 rows.forEach((r) => {
 var _a;
 if (r.pair !== null) {
-const sel = paxSelect(r.pair);
+const sel = paxSelect();
 r.qty = sel;
 sel.addEventListener("change", () => {
 if (!r.radio.disabled) {
@@ -804,10 +813,8 @@ fetch("/api/site/class/" + encodeURIComponent(r.code))
 if (!c || typeof c !== "object")
 return;
 const p = Number(c.priceMyr);
-if (Number.isFinite(p)) {
+if (Number.isFinite(p))
 r.price = p;
-r.fee.textContent = money(Math.round((p / 1.08) * 100) / 100);
-}
 if (c.status === "full") {
 r.radio.disabled = true;
 if (r.radio.checked) {

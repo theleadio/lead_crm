@@ -264,6 +264,18 @@ export function pairFor(
   const i = s.classCodes.indexOf(classCode);
   return i >= 0 ? (s.pair?.[i] ?? null) : null;
 }
+// One ticket row: how many people and what they pay (SST included). 2 pax
+// pays the intake's 2-pax price, shown only once 2 is picked; otherwise the
+// class price for one.
+export function ticketLine(
+  price: number | null,
+  pair: number | null,
+  pax: number,
+): { qty: number; total: number | null } {
+  return pax === 2 && pair !== null
+    ? { qty: 2, total: pair }
+    : { qty: 1, total: price };
+}
 // People the picked intake covers: 2 for a two-person ticket, or for 2 pax
 // chosen where a 2-pax price is offered; otherwise 1.
 export function seatsFor(

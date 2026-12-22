@@ -17,6 +17,7 @@ import {
   popupShouldOpen,
   pairFor,
   seatsFor,
+  ticketLine,
   t,
 } from "./runtime-core.ts";
 import type { FormSettings, Outcome } from "./runtime-core.ts";
@@ -211,18 +212,13 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   let pickedClass = s.classCodes.find((c) => c) ?? ""; // first intake that has a class
   // People on the order: 2 only where the picked intake offers a 2-pax price.
   let pax = 1;
-  const paxSelect = (price?: number) => {
+  // Plain 1 / 2: the 2-pax price shows only once 2 is picked (Shawn, 23 Dec).
+  const paxSelect = () => {
     const sel = el("select", { className: "lead-pax" });
     sel.setAttribute("aria-label", t(lang, "pax"));
     sel.append(
       el("option", { value: "1" }, "1"),
-      el(
-        "option",
-        { value: "2" },
-        price
-          ? `2 (RM${price.toLocaleString("en-MY", { minimumFractionDigits: 2 })})`
-          : "2",
-      ),
+      el("option", { value: "2" }, "2"),
     );
     return sel;
   };
@@ -396,10 +392,21 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       amountOffSen: number | null;
     } | null = null;
     const renderSum = () => {
+      // Each ticket row's fee follows its own quantity (ex SST, as the summary).
+      for (const x of rows) {
+        const lt = ticketLine(
+          x.price,
+          x.pair,
+          x.qty ? Number(x.qty.value) : 1,
+        ).total;
+        if (lt != null)
+          x.fee.textContent = money(Math.round((lt / 1.08) * 100) / 100);
+      }
       const r = rows.find((x) => x.code === pickedClass) ?? rows[0];
       // 2 pax: the intake's 2-pax price covers both; it is SST-inclusive too.
-      const two = pax === 2 && r?.pair != null;
-      const p = two ? r.pair : r?.price;
+      const l = r ? ticketLine(r.price, r.pair, pax) : { qty: 1, total: null };
+      const two = l.qty === 2;
+      const p = l.total;
       const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
       const line = (a: string, b: string, bold = false) =>
         el(
@@ -451,7 +458,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     );
     rows.forEach((r) => {
       if (r.pair !== null) {
-        const sel = paxSelect(r.pair);
+        const sel = paxSelect();
         r.qty = sel;
         sel.addEventListener("change", () => {
           // Choosing the number of people picks that intake too.
@@ -488,10 +495,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         .then((c) => {
           if (!c || typeof c !== "object") return;
           const p = Number(c.priceMyr);
-          if (Number.isFinite(p)) {
-            r.price = p;
-            r.fee.textContent = money(Math.round((p / 1.08) * 100) / 100);
-          }
+          if (Number.isFinite(p)) r.price = p; // renderSum writes the fee
           if (c.status === "full") {
             r.radio.disabled = true;
             if (r.radio.checked) {
