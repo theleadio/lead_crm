@@ -21,6 +21,8 @@ function lms(): postgres.Sql {
       // hands a different backend to every statement — a prepared statement
       // is gone before it executes (Postgres 26000, FetchPreparedStatement).
       prepare: !/:6543(\/|$)/.test(url),
+      // Transaction pooler: one query at a time per connection (see lib/sql.ts).
+      ...(/:6543(\/|$)/.test(url) ? ({ max_pipeline: 1 } as object) : {}),
       // A report panel must not wait on the LMS indefinitely. Without these
       // a stalled connection hangs the read until the request gives up, the
       // panel is recorded as failed, and the page falls back to the deal

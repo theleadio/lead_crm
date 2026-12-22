@@ -41,6 +41,11 @@ function root(): Sql {
       // hit it hardest — the ads report fires eight at once and spent 104
       // seconds retrying before this was set.
       prepare: !url.includes(":6543"),
+      // On the transaction pooler send one query at a time per connection:
+      // pipelined queries (default 100) can hang behind a pooler that does
+      // not handle them. Read by postgres.js 3.4.9 (src/index.js) but not in
+      // its types or README, hence the cast; unverified against Supavisor.
+      ...(url.includes(":6543") ? ({ max_pipeline: 1 } as object) : {}),
     });
   }
   return globalForSql.__leadSql;
