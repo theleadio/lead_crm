@@ -33,7 +33,9 @@ async function adLead(
 }
 
 const dealOf = async (personId: string) =>
-  (await db()`SELECT id, stage, created_at FROM deal WHERE person_id = ${personId}`)[0];
+  (
+    await db()`SELECT id, stage, created_at FROM deal WHERE person_id = ${personId}`
+  )[0];
 
 async function age(dealId: string, hours: number) {
   await db()`UPDATE deal SET created_at = now() - ${hours} * interval '1 hour',
@@ -55,7 +57,11 @@ it("an ad lead opens one New deal and one follow-up task, once", async () => {
 });
 
 it("a free-event form, or a touch before the switch-on date, opens nothing", async () => {
-  const free = await adLead("lead_form", "LEAD - Claude Automations - 17 Dec 2026", 1);
+  const free = await adLead(
+    "lead_form",
+    "LEAD - Claude Automations - 17 Dec 2026",
+    1,
+  );
   const old = await adLead("ctwa", null, 24 * 60);
   await sweepAdLeads(new Date(), SINCE);
   assert.equal(await dealOf(free.personId), undefined);
@@ -69,7 +75,10 @@ it("no reply: 2nd task at 24 h, Lost (No response) at 48 h", async () => {
   await age(d.id, 25);
   await sweepAdLeads(new Date(), SINCE);
   assert.equal((await dealOf(personId)).stage, "new");
-  assert.equal((await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`).length, 2);
+  assert.equal(
+    (await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`).length,
+    2,
+  );
   await age(d.id, 49);
   await sweepAdLeads(new Date(), SINCE);
   const [lost] = await db()`
@@ -199,19 +208,30 @@ it("the Sales team in Settings owns the new deal and its tasks", async () => {
   const d = await dealOf(personId);
   const [deal] = await db()`SELECT owner_user_id FROM deal WHERE id = ${d.id}`;
   assert.equal(deal.owner_user_id, SALES_USER);
-  const [task] = await db()`SELECT assigned_user_id FROM task WHERE deal_id = ${d.id}`;
+  const [task] =
+    await db()`SELECT assigned_user_id FROM task WHERE deal_id = ${d.id}`;
   assert.equal(task.assigned_user_id, SALES_USER);
 });
 
 it("two members take turns; an empty or inactive Sales team leaves it unowned", async () => {
   const OTHER = "00000000-0000-4000-8000-000000000002";
+  // Both members must be active whatever an earlier test left behind (this
+  // test rolls back, so the change does not persist).
+  await db()`UPDATE app_user SET is_active = true WHERE id IN (${SALES_USER}, ${OTHER})`;
   await salesTeam([SALES_USER, OTHER]);
+  // Leads already in the database (the CI seed has some) would be swept in the
+  // same pass and take turns too, so two new leads could land on the same
+  // member. Sweep them first; then these two are the only ones waiting.
+  await sweepAdLeads(new Date(), SINCE);
   const a = await adLead("ctwa", null, 1);
   const b = await adLead("ctwa", null, 1);
   await sweepAdLeads(new Date(), SINCE);
   const owners = await db()`
     SELECT owner_user_id FROM deal WHERE person_id IN (${a.personId}, ${b.personId})`;
-  assert.deepEqual(owners.map((o) => o.owner_user_id).sort(), [SALES_USER, OTHER].sort());
+  assert.deepEqual(
+    owners.map((o) => o.owner_user_id).sort(),
+    [SALES_USER, OTHER].sort(),
+  );
   await salesTeam([]);
   const c = await adLead("ctwa", null, 1);
   await sweepAdLeads(new Date(), SINCE);
