@@ -33,10 +33,10 @@ const amountMyr = z
 // §5 CHECK: a manual payment must carry one. Not unique and never checked for
 // an existing payment — one invoice for ten students is ten payments sharing
 // one reference (§9.12 One invoice, several students).
+// Optional since 22 Dec 2026: left empty, it is saved as "No reference".
 const referenceNo = z
   .string()
   .trim()
-  .min(1, "Enter the reference number")
   .max(100, "That reference number is too long");
 
 // The key `POST /api/uploads/sign` minted (design 2). The service still checks
@@ -75,7 +75,7 @@ export const paymentManualSchema = z.object({
     message: "Pick bank transfer, HRDC or invoice",
   }),
   amountMyr,
-  referenceNo,
+  referenceNo: referenceNo.optional(),
   paidOn,
   // Optional since 22 Dec 2026: without it the payment shows "No proof" and
   // the slip can be added later.

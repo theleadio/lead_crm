@@ -188,13 +188,16 @@ export async function recordManualPayment(
       // won-with-money rule both see this row (design 10). `status` is
       // succeeded because §9.12 records a payment only once the money has
       // arrived; `paid_at` is the date entered, read as that calendar day.
+      // The database wants a reference on every manual payment; staff may leave
+      // it empty, and the payment then reads "No reference".
+      const reference = body.referenceNo?.trim() || "No reference";
       const [payment] = await sql`
         INSERT INTO payment (enrolment_id, deal_id, match_status, method,
                              status, amount_myr, reference_no, proof_file_key,
                              paid_at, notes, recorded_by, created_by)
         VALUES (${body.enrolmentId}, ${enrolment.deal_id}, 'matched',
                 ${body.method}, 'succeeded', ${body.amountMyr},
-                ${body.referenceNo}, ${body.proofKey ?? null},
+                ${reference}, ${body.proofKey ?? null},
                 ${new Date(`${body.paidOn}T00:00:00Z`)},
                 ${body.notes ?? null}, ${viewer.id}, ${viewer.id})
         RETURNING id`;
@@ -250,7 +253,7 @@ export async function recordManualPayment(
           enrolment_id: body.enrolmentId,
           method: body.method,
           amount_myr: body.amountMyr,
-          reference_no: body.referenceNo,
+          reference_no: reference,
           paid_at: body.paidOn,
         },
       });
