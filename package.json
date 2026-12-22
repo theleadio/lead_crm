@@ -18,6 +18,7 @@
     "ghl:enrolments": "node --env-file=.env.local scripts/import-salesprocess-enrolments.ts",
     "ghl:opportunities": "node --env-file=.env.local scripts/import-ghl-opportunities.ts",
     "lms:sync": "node --env-file=.env.local scripts/sync-lms.ts",
+    "ad-leads:run": "node --env-file-if-exists=.env.local scripts/ad-leads-run.ts",
     "wati:run": "node --env-file-if-exists=.env.local scripts/wati-run.ts",
     "wati:history": "node --env-file-if-exists=.env.local scripts/import-wati-history.ts",
     "events:drain": "node --env-file-if-exists=.env.local scripts/drain-outbox.ts",
