@@ -25,6 +25,13 @@ on:
       pubkey:
         description: "Base64 RSA public key; the charges list is then logged encrypted"
         default: ""
+      match:
+        description: "Link SalesProcess charges to sign-ups (list only unless apply is ticked)"
+        type: boolean
+        default: false
+      only:
+        description: "Match: only the charge ending in these characters (try one first)"
+        default: ""
       apply:
         description: "Write the payments (off = list only)"
         type: boolean
@@ -47,6 +54,8 @@ jobs:
       HOURS: ${{ github.event.inputs.hours }}
       APPLY: ${{ github.event.inputs.apply }}
       CHARGES: ${{ github.event.inputs.charges }}
+      MATCH: ${{ github.event.inputs.match }}
+      ONLY: ${{ github.event.inputs.only }}
       PUBKEY: ${{ github.event.inputs.pubkey }}
       # One connection is enough here.
       DB_POOL_MAX: "1"
@@ -56,11 +65,17 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --omit=dev --ignore-scripts
       - name: List only
-        if: env.APPLY != 'true' && env.CHARGES != 'true'
+        if: env.APPLY != 'true' && env.CHARGES != 'true' && env.MATCH != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS" --list
       - name: Record payments
-        if: env.APPLY == 'true'
+        if: env.APPLY == 'true' && env.MATCH != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS"
       - name: List charges (read only, no names or emails in the log)
         if: env.CHARGES == 'true' && env.APPLY != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-list.ts 120 "$PUBKEY"
+      - name: Match SalesProcess charges (list only)
+        if: env.MATCH == 'true' && env.APPLY != 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts ${ONLY:+--only=$ONLY}
+      - name: Match SalesProcess charges (write)
+        if: env.MATCH == 'true' && env.APPLY == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts --apply ${ONLY:+--only=$ONLY}
