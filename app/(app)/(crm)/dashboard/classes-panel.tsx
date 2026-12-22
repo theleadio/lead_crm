@@ -117,7 +117,11 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
             {title}
           </span>
         </span>
-        <Badge variant={status.variant}>{status.label}</Badge>
+        {/* A draft that already has sold seats shows no tag (Dr Lau asked
+            "what is draft", 22 Dec): the status stays on the class page. */}
+        {!(c.status === "draft" && c.sold > 0) && (
+          <Badge variant={status.variant}>{status.label}</Badge>
+        )}
       </span>
 
       <span className="text-ink-muted text-xs">
