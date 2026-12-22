@@ -22,6 +22,9 @@ on:
         description: "Read-only: list succeeded charges and match payers to sign-ups"
         type: boolean
         default: false
+      salt:
+        description: "Salt for the hashed payer email in the charges list"
+        default: ""
       apply:
         description: "Write the payments (off = list only)"
         type: boolean
@@ -44,6 +47,7 @@ jobs:
       HOURS: ${{ github.event.inputs.hours }}
       APPLY: ${{ github.event.inputs.apply }}
       CHARGES: ${{ github.event.inputs.charges }}
+      SALT: ${{ github.event.inputs.salt }}
       # One connection is enough here.
       DB_POOL_MAX: "1"
     steps:
@@ -59,4 +63,4 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS"
       - name: List charges (read only, no names or emails in the log)
         if: env.CHARGES == 'true' && env.APPLY != 'true'
-        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-list.ts 120
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-list.ts 120 "$SALT"

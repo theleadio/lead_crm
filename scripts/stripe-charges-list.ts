@@ -6,8 +6,20 @@
 // prefixes with class code and status.
 // Usage: node scripts/stripe-charges-list.ts [days]   (default 120, max 400)
 // Needs DATABASE_URL and STRIPE_SECRET_KEY.
+import { createHash } from "node:crypto";
 import { closeDb, db } from "../lib/sql.ts";
 
+// Optional 3rd argument: a salt. Each line then also shows a short salted hash
+// of the payer email and phone so they can be compared with the sheet without
+// printing them.
+const salt = process.argv[3] ?? "";
+const h6 = (v: string) =>
+  v
+    ? createHash("sha256")
+        .update(salt + v)
+        .digest("hex")
+        .slice(0, 6)
+    : "-";
 const key = (process.env.STRIPE_SECRET_KEY ?? "").trim();
 if (!key) {
   console.error("STRIPE_SECRET_KEY is not set");
@@ -102,6 +114,7 @@ for (const c of charges.sort((a, b) => a.created - b.created)) {
       (c.description ?? "").match(KEYWORDS)?.[0] ?? "-",
       Object.keys(c.metadata ?? {}).join(",") || "-",
       c.invoice ? "inv" : "-",
+      salt ? `h:${h6(email)}/${h6(phone8.length === 8 ? phone8 : "")}` : "",
       people.length
         ? people
             .map(
