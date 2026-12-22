@@ -52,3 +52,7 @@ jobs:
         run: npm ci --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/wati-run.ts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/ad-leads-run.ts
+        env:
+          AD_LEADS_SINCE: ${{ vars.AD_LEADS_SINCE }}

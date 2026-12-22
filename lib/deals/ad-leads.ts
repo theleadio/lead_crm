@@ -1,0 +1,215 @@
+import { writeAudit } from "../audit.ts";
+import { raiseEvent } from "../events/raise.ts";
+import { parseWorkshopForm } from "../import/ghl-forms.ts";
+import { db, withTransaction } from "../sql.ts";
+
+// Ad leads become deals (Shawn, 22 Dec 2026, ticket "[CRM] Kanban deals
+// board, leads come via ads become deals").
+//
+// An ad lead is a person whose newest touchpoint is a Meta lead form, a
+// click-to-WhatsApp chat, or a website form carrying an ad tag (fbclid or a
+// Facebook/Instagram utm_source). Each one without an open deal gets a `new`
+// deal and a first follow-up task.
+//
+// The clock starts when the deal opens. A reply is any inbound WhatsApp or
+// email message from that person after that moment.
+//   - 24 h without a reply: a second follow-up task.
+//   - 48 h without a reply, deal still in `new`: the deal becomes Lost, reason
+//     "No response". A deal staff already moved on is left alone.
+//
+// Free workshop / event sign-ups stay leads only (7 and 11 Dec): a form named
+// like a dated free event never opens a deal here.
+//
+// Only touches on or after AD_LEADS_SINCE are looked at, so switching this on
+// does not open deals for the whole ad history. Unset: the sweep does nothing.
+// Runs every 5 minutes from .github/workflows/wati.yml; safe to repeat.
+
+export const FOLLOW_UP_1 = "Ad lead: follow up (1st)";
+export const FOLLOW_UP_2 = "Ad lead: follow up again (2nd, no reply in 24 h)";
+export const HOUR = 3_600_000;
+
+// What the clock says about one deal. Pure, so the timing is tested alone.
+export type ClockStep = "wait" | "second_follow_up" | "lost";
+export function clockStep(
+  openedAt: Date,
+  now: Date,
+  replied: boolean,
+): ClockStep {
+  if (replied) return "wait";
+  const age = now.getTime() - openedAt.getTime();
+  if (age >= 48 * HOUR) return "lost";
+  if (age >= 24 * HOUR) return "second_follow_up";
+  return "wait";
+}
+
+// Free-event forms never open a deal.
+export const isFreeEventForm = (formName: string | null): boolean =>
+  !!formName && parseWorkshopForm(formName) !== null;
+
+const adTouch = (sql: ReturnType<typeof db>) => sql`(
+  t.channel IN ('lead_form', 'ctwa')
+  OR (t.channel = 'web_form'
+      AND (t.fbclid IS NOT NULL
+           OR lower(coalesce(t.utm_source, '')) IN
+              ('facebook', 'fb', 'instagram', 'ig', 'meta'))))`;
+
+export type SweepResult = {
+  opened: number;
+  secondFollowUps: number;
+  lost: number;
+};
+
+export async function sweepAdLeads(
+  now = new Date(),
+  sinceRaw = process.env.AD_LEADS_SINCE,
+): Promise<SweepResult> {
+  const since = sinceRaw ? new Date(sinceRaw) : null;
+  const out: SweepResult = { opened: 0, secondFollowUps: 0, lost: 0 };
+  if (!since || Number.isNaN(since.getTime())) return out;
+  out.opened = await openDeals(since);
+  const r = await runClock(since, now);
+  out.secondFollowUps = r.secondFollowUps;
+  out.lost = r.lost;
+  return out;
+}
+
+// One deal per ad lead: the person's newest ad touch since `since`, when they
+// have no open deal and no deal made after that touch.
+async function openDeals(since: Date): Promise<number> {
+  const sql = db();
+  const rows = await sql`
+     SELECT DISTINCT ON (t.person_id) t.id, t.person_id, t.form_name
+     FROM touchpoint t
+     JOIN person p ON p.id = t.person_id
+     WHERE t.occurred_at >= ${since} AND ${adTouch(sql)}
+       AND p.deleted_at IS NULL AND p.merged_into_id IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM deal d
+         WHERE d.person_id = t.person_id AND d.deleted_at IS NULL
+           AND (d.stage NOT IN ('won', 'lost') OR d.created_at >= t.occurred_at))
+     ORDER BY t.person_id, t.occurred_at DESC
+     LIMIT 200`;
+  let opened = 0;
+  for (const r of rows) {
+    if (isFreeEventForm(r.form_name as string | null)) continue;
+    const made = await withTransaction(async () => {
+      const s = db();
+      // Two runs at once must not both open one: lock the person first and
+      // look again.
+      await s`SELECT pg_advisory_xact_lock(hashtext(${`adlead:${r.person_id}`}))`;
+      const [open] = await s`
+        SELECT 1 FROM deal
+        WHERE person_id = ${r.person_id} AND deleted_at IS NULL
+          AND (stage NOT IN ('won', 'lost')
+               OR source_touchpoint_id = ${r.id})`;
+      if (open) return false;
+      const [d] = await s`
+        INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id)
+        VALUES ('individual', 'new', ${r.person_id}, ${r.id})
+        RETURNING id`;
+      await writeAudit({
+        userId: null,
+        action: "create",
+        entity: "deal",
+        entityId: d.id,
+        before: null,
+        after: { source: "ad_lead", pipeline: "individual", stage: "new" },
+      });
+      await addTask(d.id, r.person_id as string, FOLLOW_UP_1, new Date());
+      return true;
+    });
+    if (made) opened++;
+  }
+  return opened;
+}
+
+async function addTask(
+  dealId: string,
+  personId: string,
+  title: string,
+  due: Date,
+) {
+  const sql = db();
+  const [t] = await sql`
+    INSERT INTO task (type, title, person_id, deal_id, due_at)
+    VALUES ('follow_up', ${title}, ${personId}, ${dealId}, ${due})
+    RETURNING id`;
+  await writeAudit({
+    userId: null,
+    action: "create",
+    entity: "task",
+    entityId: t.id,
+    before: null,
+    after: { type: "follow_up", deal_id: dealId, person_id: personId },
+  });
+}
+
+async function runClock(
+  since: Date,
+  now: Date,
+): Promise<{ secondFollowUps: number; lost: number }> {
+  const sql = db();
+  const deals = await sql`
+     SELECT d.id, d.person_id, d.created_at, d.stage
+     FROM deal d
+     JOIN touchpoint t ON t.id = d.source_touchpoint_id
+     WHERE d.deleted_at IS NULL AND d.stage = 'new'
+       AND d.created_at >= ${since}
+       AND d.created_at <= ${new Date(now.getTime() - 24 * HOUR)}
+       AND ${adTouch(sql)}
+     LIMIT 500`;
+  let secondFollowUps = 0;
+  let lost = 0;
+  for (const d of deals) {
+    const opened = new Date(d.created_at as string);
+    const [{ replied }] = await sql`
+      SELECT (
+        EXISTS (SELECT 1 FROM conversation_message m
+                WHERE m.person_id = ${d.person_id} AND m.direction = 'in'
+                  AND m.sent_at > ${opened})
+        OR EXISTS (SELECT 1 FROM message_log l
+                   WHERE l.person_id = ${d.person_id} AND l.direction = 'in'
+                     AND l.sent_at > ${opened})) AS replied`;
+    const step = clockStep(opened, now, replied as boolean);
+    if (step === "wait") continue;
+    await withTransaction(async () => {
+      const s = db();
+      const [cur] = await s`
+        SELECT stage FROM deal WHERE id = ${d.id} FOR UPDATE`;
+      if (cur?.stage !== "new") return; // staff moved it meanwhile
+      const [have] = await s`
+        SELECT 1 FROM task WHERE deal_id = ${d.id} AND title = ${FOLLOW_UP_2}`;
+      if (!have) {
+        await addTask(d.id, d.person_id, FOLLOW_UP_2, new Date());
+        secondFollowUps++;
+      }
+      if (step !== "lost") return;
+      const [reason] = await s`
+        SELECT id FROM lost_reason WHERE code = 'no_response'`;
+      if (!reason) return; // seeded in migration 001; never skip silently
+      await s`
+        UPDATE deal SET stage = 'lost', stage_changed_at = now(),
+                        lost_at = now(), lost_reason_id = ${reason.id}
+        WHERE id = ${d.id}`;
+      await s`
+        INSERT INTO deal_stage_history (deal_id, from_stage, to_stage)
+        VALUES (${d.id}, 'new', 'lost')`;
+      await raiseEvent(
+        "DealStageChanged",
+        d.id,
+        { dealId: d.id, fromStage: "new", toStage: "lost", byUserId: null },
+        null,
+      );
+      await writeAudit({
+        userId: null,
+        action: "update",
+        entity: "deal",
+        entityId: d.id,
+        before: { stage: "new" },
+        after: { stage: "lost", lost_reason_id: reason.id },
+      });
+      lost++;
+    });
+  }
+  return { secondFollowUps, lost };
+}

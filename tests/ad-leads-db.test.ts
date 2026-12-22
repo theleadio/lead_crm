@@ -1,0 +1,92 @@
+// Integration test for the ad-lead sweep: opens a deal, then the 24 h / 48 h
+// clock. Each test rolls back. Skipped when DATABASE_URL isn't set.
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { sweepAdLeads, HOUR } from "../lib/deals/ad-leads.ts";
+import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
+
+after(closeDb);
+
+const it = (name: string, fn: () => Promise<void>) =>
+  test(name, { skip: !process.env.DATABASE_URL && "no DATABASE_URL" }, () =>
+    rollbackAfter(fn),
+  );
+
+const SINCE = "2026-12-01T00:00:00Z";
+
+async function adLead(channel: string, formName: string | null, ago: number) {
+  const sql = db();
+  const [p] = await sql`
+    INSERT INTO person (full_name) VALUES ('Ad Lead Test') RETURNING id`;
+  const at = new Date(Date.now() - ago * HOUR);
+  const [t] = await sql`
+    INSERT INTO touchpoint (person_id, channel, occurred_at, form_name, is_first_touch)
+    VALUES (${p.id}, ${channel}, ${at}, ${formName}, true) RETURNING id`;
+  return { personId: p.id as string, touchId: t.id as string };
+}
+
+const dealOf = async (personId: string) =>
+  (await db()`SELECT id, stage, created_at FROM deal WHERE person_id = ${personId}`)[0];
+
+async function age(dealId: string, hours: number) {
+  await db()`UPDATE deal SET created_at = now() - ${hours} * interval '1 hour'
+             WHERE id = ${dealId}`;
+}
+
+it("an ad lead opens one New deal and one follow-up task, once", async () => {
+  const { personId } = await adLead("ctwa", null, 1);
+  const a = await sweepAdLeads(new Date(), SINCE);
+  assert.ok(a.opened >= 1);
+  const d = await dealOf(personId);
+  assert.equal(d.stage, "new");
+  await sweepAdLeads(new Date(), SINCE);
+  const deals = await db()`SELECT 1 FROM deal WHERE person_id = ${personId}`;
+  assert.equal(deals.length, 1);
+  const tasks = await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`;
+  assert.equal(tasks.length, 1);
+});
+
+it("a free-event form, or a touch before the switch-on date, opens nothing", async () => {
+  const free = await adLead("lead_form", "LEAD - Claude Automations - 17 Dec 2026", 1);
+  const old = await adLead("ctwa", null, 24 * 60);
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal(await dealOf(free.personId), undefined);
+  assert.equal(await dealOf(old.personId), undefined);
+});
+
+it("no reply: 2nd task at 24 h, Lost (No response) at 48 h", async () => {
+  const { personId } = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(personId);
+  await age(d.id, 25);
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(personId)).stage, "new");
+  assert.equal((await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`).length, 2);
+  await age(d.id, 49);
+  await sweepAdLeads(new Date(), SINCE);
+  const [lost] = await db()`
+    SELECT d.stage, r.code FROM deal d JOIN lost_reason r ON r.id = d.lost_reason_id
+    WHERE d.id = ${d.id}`;
+  assert.deepEqual({ ...lost }, { stage: "lost", code: "no_response" });
+});
+
+it("a reply after the deal opened stops the clock", async () => {
+  const { personId } = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(personId);
+  await age(d.id, 49);
+  await db()`INSERT INTO message_log (person_id, channel, direction, sent_at)
+             VALUES (${personId}, 'whatsapp', 'in', now() - interval '10 hours')`;
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(personId)).stage, "new");
+});
+
+it("a deal staff already moved on is not closed", async () => {
+  const { personId } = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(personId);
+  await age(d.id, 49);
+  await db()`UPDATE deal SET stage = 'engaged' WHERE id = ${d.id}`;
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(personId)).stage, "engaged");
+});
