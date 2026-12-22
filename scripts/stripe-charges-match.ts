@@ -17,6 +17,12 @@
 // phone: only charge id tails, dates, amounts, enrolment id prefixes and class
 // codes. Each written payment's notes carry "SalesProcess charge <id>", so
 // they can be found (and undone) with: notes LIKE 'SalesProcess charge %'.
+import {
+  constants,
+  createCipheriv,
+  publicEncrypt,
+  randomBytes,
+} from "node:crypto";
 import { writeAudit } from "../lib/audit.ts";
 import { closeDb, db, withTransaction } from "../lib/sql.ts";
 
@@ -138,7 +144,7 @@ for (const c of charges.sort((a, b) => a.created - b.created)) {
                      WHERE p.enrolment_id = e.id AND p.status = 'succeeded') AS paid
       FROM enrolment e JOIN class cl ON cl.id = e.class_id
       WHERE e.person_id IN ${sql(people.map((p) => p.id as string))}
-        AND e.status <> 'cancelled' AND cl.end_date >= '2026-12-15'`
+        AND e.status <> 'cancelled' AND cl.start_date >= '2026-12-16'`
   ).filter((e) => rule[1].test(e.code as string));
   if (open.length === 0) {
     note("doubtful-no-open-signup-in-class", c, String(rule[1]));
@@ -184,6 +190,39 @@ for (const c of charges.sort((a, b) => a.created - b.created)) {
   note("exact-match", c, tag);
 }
 
+// Optional --pubkey=<base64 PEM>: the sign-ups that still have no payment, with
+// names and contacts, are logged ONLY as an encrypted blob for the key owner.
+const pubArg = process.argv.find((a) => a.startsWith("--pubkey="))?.slice(9);
+if (pubArg) {
+  const pub = Buffer.from(pubArg, "base64").toString();
+  const rows = await sql`
+    SELECT e.id, e.status, cl.code, coalesce(e.price_paid_myr, cl.price_myr)::text AS price,
+           p.full_name, p.email_norm AS email, p.phone, p.whatsapp_e164,
+           e.booker_person_id IS NOT NULL AS companion
+    FROM enrolment e JOIN class cl ON cl.id = e.class_id
+    JOIN person p ON p.id = e.person_id
+    WHERE e.status <> 'cancelled' AND cl.start_date >= '2026-12-16'
+      AND NOT EXISTS (SELECT 1 FROM payment pay
+                      WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded')`;
+  const dump = JSON.stringify(rows.filter((r) => !claimed.has(r.id as string)));
+  const aes = randomBytes(32);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", aes, iv);
+  const body = Buffer.concat([cipher.update(dump, "utf8"), cipher.final()]);
+  const wrapped = publicEncrypt(
+    { key: pub, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" },
+    aes,
+  );
+  const blob = Buffer.concat([
+    Buffer.from([wrapped.length >> 8, wrapped.length & 255]),
+    wrapped,
+    iv,
+    cipher.getAuthTag(),
+    body,
+  ]).toString("base64");
+  for (let i = 0; i * 4000 < blob.length; i++)
+    console.log(`ENC ${i} ${blob.slice(i * 4000, (i + 1) * 4000)}`);
+}
 console.log(lines.join("\n"));
 console.table(verdicts);
 console.log(

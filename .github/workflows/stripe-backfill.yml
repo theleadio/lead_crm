@@ -32,6 +32,9 @@ on:
       only:
         description: "Match: only the charge ending in these characters (try one first)"
         default: ""
+      pubkey2:
+        description: "Match: base64 RSA public key for the encrypted list of sign-ups still unpaid"
+        default: ""
       apply:
         description: "Write the payments (off = list only)"
         type: boolean
@@ -56,6 +59,7 @@ jobs:
       CHARGES: ${{ github.event.inputs.charges }}
       MATCH: ${{ github.event.inputs.match }}
       ONLY: ${{ github.event.inputs.only }}
+      PUBKEY2: ${{ github.event.inputs.pubkey2 }}
       PUBKEY: ${{ github.event.inputs.pubkey }}
       # One connection is enough here.
       DB_POOL_MAX: "1"
@@ -75,7 +79,7 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-list.ts 120 "$PUBKEY"
       - name: Match SalesProcess charges (list only)
         if: env.MATCH == 'true' && env.APPLY != 'true'
-        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts ${ONLY:+--only=$ONLY}
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts ${ONLY:+--only=$ONLY} ${PUBKEY2:+--pubkey=$PUBKEY2}
       - name: Match SalesProcess charges (write)
         if: env.MATCH == 'true' && env.APPLY == 'true'
-        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts --apply ${ONLY:+--only=$ONLY}
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts --apply ${ONLY:+--only=$ONLY} ${PUBKEY2:+--pubkey=$PUBKEY2}
