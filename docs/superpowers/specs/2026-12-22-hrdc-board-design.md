@@ -1,0 +1,90 @@
+# HRDC board, ticks and grant email: design
+
+22 Dec 2026. Agreed with Zixuan in chat. Items marked **(call)** are the author's and still need a check.
+
+## Why
+Finance needs to follow each HRDC case from the website form to the money arriving. Today HRDC requests open Individual deals, nothing tracks JD14 or the claim, and the grant email is written by hand. The live CRM has 0 corporate deals and 2 HRDC deals, both Individual (22 Dec).
+
+## What it does
+
+### Board
+The Corporate tab is shown as **HRDC**. Stages: `new`, `submitted`, `approved`, `claim`, `won`, `lost`. Each stage also needs everything the stages before it need.
+
+| Stage | Needs |
+|---|---|
+| New | nothing |
+| Submitted | company, headcount, funding type, grant reference (Grant ID) |
+| Approved | approval date |
+| Claim | JD14 received |
+| Won | HRDC claim submitted, and moved by Finance or super admin ("Money in") |
+| Lost | a lost reason |
+
+- Every HRDC request goes here: the website HRDC form, and a landing page where the person picks HRDC, even for one seat.
+- A company paying by invoice without HRDC stays on the Individual board with the company filled in.
+
+### Ticks on the deal
+- **JD14 received**: anyone who can edit the deal.
+- **HRDC claim submitted**: Finance and super admin.
+- **Money in**: Finance and super admin. Ticking it moves the deal to Won, so it is not stored twice. It does not record revenue: Finance still records the payment on each seat.
+- The first two store when and who.
+
+### Access
+Finance can edit deals on the HRDC board only. Individual deals stay read-only for them.
+
+### Participants
+- An HRDC deal can hold seats for several people, not only the contact.
+- Each seat shows Confirmed, Attended or Claim. Attendance is marked by hand for now.
+- "Class finished" is shown for `completed`, because that status comes from the class sync and does not prove attendance. **(call)**
+- IC numbers are not stored in the CRM.
+
+### Grant email
+- Wording is fixed. Staff change the fields: name, programme, course code, submit-by date, participants, and whether the Claude Pro paragraph is included. They see a preview before sending.
+- Attachments: the brochure (saved once per course) and the Bukku quotation PDF (uploaded to the deal). Both are required. PDF only, 10 MB each.
+- Replies go to hi@thelead.io. **(call)**
+- **Submit-by date**: send date + 2 days. If that is not a working day (weekend or a day in the CRM holiday list), add 2 more, until it is. 22 Dec 2026 gives 24 Dec. 23 Dec gives 29 Dec.
+- Warn, but do not block, when the date is less than 3 days before the class starts.
+- Sending saves the submit-by date as the deal's deadline and opens the existing "HRDC deadline" task for the owner, due that day. Moving to Submitted completes it. This replaces a separate overdue job. **(call)**
+- Nothing is sent to a customer automatically.
+
+### WhatsApp
+A short approved template, `hrdc_grant_reminder`, with `name`, `programme` and `submit_by`. It says the documents are in the email. No attachments.
+
+## Email wording
+Subject: `HRD Corp grant application: <programme>` **(call)**
+
+> Hi `<name>`,
+>
+> Please find attached the programme brochure and quotation for your HRD Corp grant application.
+> Kindly ensure that you select the correct course code - `<code> <programme>`.
+>
+> Please submit your applications by `<22 Dec 2026>` to allow sufficient time for HRDC approval at least three (3) days before the training date. The approval timeline is subject to HRDC's review process.
+>
+> Participants: `<names>` (this block only when filled in)
+>
+> Once submitted, kindly provide the following details of attendees for our records and coordination:
+> - Grant ID
+> - Full Name
+> - IC Number
+> - Contact Number
+> - Email Address
+>
+> To get the most out of the hands-on sessions, you'll need Claude Desktop installed and an active Claude Pro subscription.
+> Please note the free plan won't be sufficient for the exercises, so do get this sorted before the workshop. (both lines optional)
+>
+> Should you require any assistance, feel free to contact us.
+>
+> Thank you.
+>
+> Best regards,
+> LEAD
+
+## Approaches considered
+- **Rename labels only**: no stage migration, but stored names would differ from the screen and Claim would count as won before money arrives.
+- **Real HRDC stages on the corporate pipeline (picked)**: needs a migration, with no corporate deals to move.
+- **A third pipeline**: keeps Corporate for invoice payers, but costs more for a board with 0 deals.
+
+## Not in this version
+Bukku connection, HRD Corp portal, storing IC numbers, automatic customer reminders, attendance import, automatic revenue from "Money in".
+
+## Needs Shawn
+Migration 037 (after the 27 Nov freeze), the landing-page routing change, spec §6, §8.2, §12.5 and §12.6.
