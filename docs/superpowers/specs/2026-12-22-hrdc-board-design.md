@@ -26,6 +26,7 @@ The Corporate tab is shown as **HRDC**. Columns: New, Quotation sent, Grant appr
 - The Grant ID and the approval date are optional and block no move.
 - A company is always required before Grant approved, even for one person (Zixuan, 22 Dec).
 - **Paste box** (Finance and super admin): the company's reply is sorted in the browser by fixed rules into a Grant ID and people. Staff check it, then save. No outside service sees it.
+- **New deal from a message** (Finance and super admin, HRDC board): the same box in the New deal window fills the company, address, contact and headcount. Create deal adds the company and contact when they are new; the participants are checked and saved on the deal's page. Staff pick the course and the class.
 - **Enquiries:** Finance can convert an enquiry they can read to an HRDC deal, and nothing else on it.
 - A company paying by invoice without HRDC stays on the Individual board with the company filled in.
 

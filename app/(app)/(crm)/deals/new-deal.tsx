@@ -12,10 +12,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import type { CompanyListItem } from "@/lib/companies/types";
 import type { CourseListItem } from "@/lib/courses/service";
 import { suggestDealValue } from "@/lib/deals/format";
+import { sortPasted } from "@/lib/deals/hrdc-paste";
 import { formatMoneyMyr } from "@/lib/format/money";
 import type { ListResponse } from "@/lib/people/types";
+import { carryPaste } from "./[id]/paste-details";
 
 // §9.5 / §9.2 "New deal". The deal opens in `new` and the stage moves only on
 // the board or §9.6, so this form has no stage. Everything but the person is
@@ -26,16 +29,32 @@ import type { ListResponse } from "@/lib/people/types";
 // the board's filter so their old deals are findable, but nobody opens a new
 // deal on one).
 
+const SELECT =
+  "border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring mt-1 w-full rounded-md border p-2 focus-visible:outline-2 focus-visible:outline-offset-2";
+
+type CompanyOption = Pick<CompanyListItem, "id" | "legalName">;
+type Pasted = ReturnType<typeof sortPasted> & {
+  text: string;
+  // Which of the people is the deal's contact.
+  contact: number;
+  // Companies already here by that name; "" adds the pasted one as new.
+  companies: CompanyOption[];
+  companyId: string;
+};
+
 export function NewDeal({
   pipeline,
   person,
   label = "New deal",
+  canPaste = false,
 }: {
   pipeline: "individual" | "corporate";
   // Fixed when the dialog is opened from a person's own screen (§9.2);
   // searched for when it comes from the board.
   person?: { id: string; fullName: string };
   label?: string;
+  // HRDC board, Finance and super admin: start from the company's own message.
+  canPaste?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -46,6 +65,7 @@ export function NewDeal({
   const [courseId, setCourseId] = useState("");
   const [amount, setAmount] = useState("");
   const [headcount, setHeadcount] = useState("");
+  const [pasted, setPasted] = useState<Pasted | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,17 +86,81 @@ export function NewDeal({
         headcount,
       );
 
+  // Someone new, or whoever already has that email or phone.
+  async function contactId(p: Pasted): Promise<string | null> {
+    if (chosen) return chosen.id;
+    const { fullName, icNumber, phone, email } = p.people[p.contact];
+    const res = await fetch("/api/people", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullName,
+        ...(icNumber && { icNumber }),
+        ...(phone && { phone }),
+        ...(email && { email }),
+      }),
+    });
+    const body = await res.json();
+    if (res.ok) {
+      setChosen({ id: body.id, fullName: body.fullName });
+      return body.id;
+    }
+    const e = body.error;
+    if (e?.existing) {
+      setChosen(e.existing);
+      setError(
+        `${e.existing.fullName || "Someone"} already has this email or phone. Press Create deal again to use their record as the contact, or press Change to pick someone else.`,
+      );
+    } else
+      setError(
+        `${fullName || "The contact"}: ${
+          Object.values(e?.fields ?? {})[0]?.toString() ??
+          e?.message ??
+          "couldn't be added."
+        } Correct the pasted text and sort it again.`,
+      );
+    return null;
+  }
+
+  async function companyId(p: Pasted): Promise<string | null> {
+    if (p.companyId || !p.company) return p.companyId || null;
+    const res = await fetch("/api/companies", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        legalName: p.company,
+        ...(p.address && { billingAddress: p.address }),
+      }),
+    });
+    const body = await res.json();
+    if (!res.ok)
+      throw new Error(body.error?.message ?? "Couldn't add this company.");
+    // Kept, so pressing Create deal again doesn't add it twice.
+    setPasted({
+      ...p,
+      companyId: body.id,
+      companies: [...p.companies, { id: body.id, legalName: p.company }],
+    });
+    return body.id;
+  }
+
   async function save() {
-    if (!chosen) return;
+    if (!chosen && !pasted?.people.length) return;
     setSaving(true);
     setError(null);
     try {
+      const personId = pasted?.people.length
+        ? await contactId(pasted)
+        : chosen!.id;
+      if (!personId) return;
+      const company = pasted && (await companyId(pasted));
       const res = await fetch("/api/deals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pipeline,
-          personId: chosen.id,
+          personId,
+          ...(company && { companyId: company }),
           ...(courseId && { courseId }),
           ...(amount.trim() && { amountMyr: amount.trim() }),
           ...(pipeline === "corporate" &&
@@ -88,11 +172,16 @@ export function NewDeal({
         setError(body?.error?.message ?? "Couldn't create this deal.");
         return;
       }
+      if (pasted) carryPaste(body.id, pasted.text);
       // Straight to the new deal: company, funding type and the HRDC fields
       // are edited there, and a board column would hide it below the fold.
       router.push(`/deals/${body.id}`);
-    } catch {
-      setError("Couldn't save — check your connection.");
+    } catch (e) {
+      setError(
+        e instanceof Error && !(e instanceof TypeError)
+          ? e.message
+          : "Couldn't save — check your connection.",
+      );
     } finally {
       setSaving(false);
     }
@@ -104,6 +193,7 @@ export function NewDeal({
     setCourseId("");
     setAmount("");
     setHeadcount("");
+    setPasted(null);
     setError(null);
   }
 
@@ -114,21 +204,58 @@ export function NewDeal({
         open={open}
         onOpenChange={(next) => (next ? setOpen(true) : close())}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               New {pipeline === "corporate" ? "HRDC" : "individual"} deal
             </DialogTitle>
           </DialogHeader>
 
-          {chosen ? (
+          {canPaste && (
+            <PasteStart
+              pasted={pasted}
+              onChange={(next) => {
+                setPasted(next);
+                setError(null);
+              }}
+              onSorted={(next) => {
+                setPasted(next);
+                setChosen(person ?? null);
+                setError(null);
+                if (next.people.length)
+                  setHeadcount(String(next.people.length));
+              }}
+            />
+          )}
+
+          {!chosen && pasted && pasted.people.length > 0 ? (
+            <label className="text-sm">
+              Contact
+              <select
+                className={SELECT}
+                value={pasted.contact}
+                onChange={(e) =>
+                  setPasted({ ...pasted, contact: Number(e.target.value) })
+                }
+              >
+                {pasted.people.map((p, i) => (
+                  <option key={i} value={i}>
+                    {p.fullName || p.email || p.phone || `Person ${i + 1}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : chosen ? (
             <p className="text-sm">
               <span className="font-semibold">{chosen.fullName}</span>{" "}
               {!person && (
                 <button
                   type="button"
                   className="text-blue-ink underline"
-                  onClick={() => setChosen(null)}
+                  onClick={() => {
+                    setChosen(null);
+                    setError(null);
+                  }}
                 >
                   Change
                 </button>
@@ -141,7 +268,7 @@ export function NewDeal({
           <label className="text-sm">
             Course
             <select
-              className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring mt-1 w-full rounded-md border p-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+              className={SELECT}
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
             >
@@ -203,12 +330,122 @@ export function NewDeal({
             <Button variant="outline" onClick={close}>
               Cancel
             </Button>
-            <Button onClick={save} disabled={!chosen || saving}>
+            <Button
+              onClick={save}
+              disabled={(!chosen && !pasted?.people.length) || saving}
+            >
               {saving ? "Creating…" : "Create deal"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+// The company's own message, sorted into the fields below. The participants are
+// checked and saved on the deal's page, which opens next.
+function PasteStart({
+  pasted,
+  onChange,
+  onSorted,
+}: {
+  pasted: Pasted | null;
+  onChange: (next: Pasted) => void;
+  onSorted: (next: Pasted) => void;
+}) {
+  const [text, setText] = useState("");
+  const [sorting, setSorting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function sort() {
+    const sorted = sortPasted(text);
+    setError(null);
+    if (!sorted.company && !sorted.people.length) {
+      setError("Nothing found. Fill in the fields below instead.");
+      return;
+    }
+    setSorting(true);
+    let companies: CompanyOption[] = [];
+    try {
+      if (sorted.company) {
+        const res = await fetch(
+          `/api/companies?filter[similarTo]=${encodeURIComponent(sorted.company)}&limit=10`,
+        );
+        if (!res.ok) throw new Error();
+        companies = ((await res.json()) as ListResponse<CompanyListItem>).data;
+      }
+    } catch {
+      setError("Couldn't check the company list. Press Sort details again.");
+      return;
+    } finally {
+      setSorting(false);
+    }
+    onSorted({
+      ...sorted,
+      text,
+      contact: 0,
+      companies,
+      // The list holds only the same name, give or take "Sdn Bhd".
+      companyId: companies[0]?.id ?? "",
+    });
+  }
+
+  return (
+    <div className="space-y-2 text-sm">
+      <label htmlFor="new-deal-paste">
+        Paste the company&apos;s message (optional)
+      </label>
+      <textarea
+        id="new-deal-paste"
+        rows={5}
+        maxLength={20000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Company, address, participants, email, phone…"
+        className={SELECT}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        disabled={!text.trim() || sorting}
+        onClick={sort}
+      >
+        {sorting ? "Sorting…" : "Sort details"}
+      </Button>
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+      {pasted && (
+        <>
+          <p role="status" className="text-ink-muted">
+            Found {pasted.people.length}{" "}
+            {pasted.people.length === 1 ? "person" : "people"}. You check their
+            details on the next page.
+          </p>
+          {pasted.company && (
+            <label className="block">
+              Company
+              <select
+                className={SELECT}
+                value={pasted.companyId}
+                onChange={(e) =>
+                  onChange({ ...pasted, companyId: e.target.value })
+                }
+              >
+                <option value="">Add new: {pasted.company}</option>
+                {pasted.companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.legalName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </>
+      )}
+    </div>
   );
 }

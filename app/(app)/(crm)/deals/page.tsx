@@ -1,5 +1,9 @@
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteDealIn, permissionFor } from "@/lib/auth/permissions";
+import {
+  canConfirmHrdcMoney,
+  canWriteDealIn,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { boardParams, PER_COLUMN, type BoardFilters } from "@/lib/deals/board";
 import { listDeals } from "@/lib/deals/service";
 import { FUNDING_TYPES, PIPELINES, STAGES } from "@/lib/deals/types";
@@ -85,6 +89,7 @@ export default async function DealsPage({
         ),
         totals: columns[0].stageTotals,
       }}
+      canPaste={canConfirmHrdcMoney(user)}
       canWriteIn={{
         individual: canWriteDealIn(user, "individual"),
         corporate: canWriteDealIn(user, "corporate"),

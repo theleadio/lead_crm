@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,34 @@ const messageOf = async (res: Response, fallback: string): Promise<string> => {
   );
 };
 
+// Text pasted while creating a deal, carried to that deal's page. In memory
+// only: IC numbers don't belong in the address bar or the browser's storage.
+let carried: { dealId: string; text: string } | null = null;
+export function carryPaste(dealId: string, text: string) {
+  carried = { dealId, text };
+}
+
+const digits = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-8);
+
+// The deal's contact is in the CRM already, so their row starts on that record.
+const toRows = (people: PastedPerson[], deal: DealDetail): Row[] =>
+  people.map((p, key) => {
+    const { email, phone } = deal.contact;
+    const isContact =
+      (p.email && p.email.toLowerCase() === email?.toLowerCase()) ||
+      (p.phone && digits(p.phone) === digits(phone));
+    return {
+      ...p,
+      key,
+      personId: isContact ? deal.person.id : null,
+      existing: isContact
+        ? { id: deal.person.id, fullName: deal.person.name }
+        : null,
+      error: null,
+      added: false,
+    };
+  });
+
 // Finance pastes the company's whole reply here. It is sorted in the browser,
 // checked on screen, then saved through the same routes as adding each
 // participant by hand.
@@ -46,9 +74,16 @@ export function PasteDetails({
   deal: DealDetail;
   onSaved: (message: string) => void;
 }) {
-  const [text, setText] = useState("");
-  const [grantId, setGrantId] = useState("");
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [start] = useState(() =>
+    carried?.dealId === deal.id ? carried.text : "",
+  );
+  const [text, setText] = useState(start);
+  const [grantId, setGrantId] = useState(() => sortPasted(start).grantId);
+  const [rows, setRows] = useState<Row[] | null>(() => {
+    const { people } = sortPasted(start);
+    return people.length ? toRows(people, deal) : null;
+  });
+  const box = useRef<HTMLDivElement>(null);
   const [classes, setClasses] = useState<TransferTarget[]>([]);
   const [classId, setClassId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -61,7 +96,41 @@ export function PasteDetails({
       (all) => all && all.map((r) => (r.key === key ? { ...r, ...patch } : r)),
     );
 
-  async function sort() {
+  useEffect(() => {
+    if (start) box.current?.scrollIntoView({ block: "center" });
+  }, [start]);
+
+  const hasPeople = Boolean(rows?.length);
+  const dealClassId = deal.class?.id;
+  useEffect(() => {
+    if (!hasPeople || !courseId) return;
+    let ignore = false;
+    fetch(
+      `/api/classes?when=upcoming&filter[courseId]=${encodeURIComponent(courseId)}&limit=100`,
+    )
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        const found = (await res.json()).data as TransferTarget[];
+        if (ignore) return;
+        setClasses(found);
+        // Kept if already picked; else the deal's class, or the only one.
+        setClassId(
+          (picked) =>
+            picked ||
+            (found.find((c) => c.id === dealClassId)?.id ??
+              (found.length === 1 ? found[0].id : "")),
+        );
+      })
+      .catch(() => {
+        if (!ignore)
+          setError("Couldn't load the classes. Cancel, then sort it again.");
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [hasPeople, courseId, dealClassId]);
+
+  function sort() {
     const sorted = sortPasted(text);
     setError(null);
     if (!sorted.grantId && !sorted.people.length) {
@@ -71,33 +140,11 @@ export function PasteDetails({
       return;
     }
     setGrantId(sorted.grantId);
-    setRows(
-      sorted.people.map((p, key) => ({
-        ...p,
-        key,
-        personId: null,
-        existing: null,
-        error: null,
-        added: false,
-      })),
-    );
-    if (!sorted.people.length || !courseId) return;
-    const res = await fetch(
-      `/api/classes?when=upcoming&filter[courseId]=${encodeURIComponent(courseId)}&limit=100`,
-    ).catch(() => null);
-    if (!res?.ok) {
-      setError("Couldn't load the classes. Close this and sort it again.");
-      return;
-    }
-    const found = (await res.json()).data as TransferTarget[];
-    setClasses(found);
-    setClassId(
-      found.find((c) => c.id === deal.class?.id)?.id ??
-        (found.length === 1 ? found[0].id : ""),
-    );
+    setRows(toRows(sorted.people, deal));
   }
 
   function close() {
+    carried = null;
     setText("");
     setRows(null);
     setGrantId("");
@@ -250,11 +297,22 @@ export function PasteDetails({
 
   const needsClass = waiting.length > 0 && !classId;
   return (
-    <div className="border-line space-y-3 rounded-md border p-3 text-sm">
+    <div
+      ref={box}
+      className="border-line space-y-3 rounded-md border p-3 text-sm"
+    >
       <p className="text-ink-muted text-xs">
         Check these against the reply.{" "}
         {!rows.some((r) => r.added) && "Nothing is saved yet."}
       </p>
+      <details>
+        <summary className="text-blue-ink cursor-pointer text-xs">
+          Show the pasted text
+        </summary>
+        <p className="text-ink-muted mt-2 text-xs break-words whitespace-pre-wrap">
+          {text}
+        </p>
+      </details>
       <label className="block">
         Grant ID (optional)
         <Input value={grantId} onChange={(e) => setGrantId(e.target.value)} />
@@ -349,7 +407,7 @@ export function PasteDetails({
           <p className="text-warning">
             {courseId
               ? "This course has no upcoming class, so nobody can be added yet. Remove the people to save only the Grant ID."
-              : "This deal has no course yet. Press Edit to set it, then paste again."}
+              : "This deal has no course yet. Press Edit to set it, then choose the class here."}
           </p>
         ))}
       {error && (

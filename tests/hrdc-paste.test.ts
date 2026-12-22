@@ -27,7 +27,7 @@ test("the list from our email, answered with labels", () => {
 - Email Address: mei@example.com
 
 Thanks and regards`),
-    { grantId: "HRD/2026/0398", people: [mei] },
+    { grantId: "HRD/2026/0398", company: "", address: "", people: [mei] },
   );
 });
 
@@ -77,6 +77,8 @@ test("labels on one line, and a value under its label", () => {
   );
   assert.deepEqual(sortPasted("Grant ID:\n12345678\nFull Name:\nLim Ah Beng"), {
     grantId: "12345678",
+    company: "",
+    address: "",
     people: [{ fullName: "Lim Ah Beng", icNumber: "", phone: "", email: "" }],
   });
 });
@@ -103,6 +105,103 @@ test("a company or course line is nobody's name; plain chat finds nothing", () =
   );
   assert.deepEqual(sortPasted("Ok noted, will send tomorrow. Thanks"), {
     grantId: "",
+    company: "",
+    address: "",
     people: [],
   });
+});
+
+const person = (fullName: string, phone = "", email = "", icNumber = "") => ({
+  fullName,
+  icNumber,
+  phone,
+  email,
+});
+
+test("a real reply: company, address over three lines, numbered people", () => {
+  assert.deepEqual(
+    sortPasted(`Company Name : Contoh Industries Sdn Bhd
+Address : No 12, Jalan Contoh 7, 
+Taman Perindustrian Contoh, 
+81800 Ulu Tiram, Johor
+
+Participant’s Name :-
+1)    Ong Ming Contoh
+Email : ong_c@example.com
+Phone No : 012-000 0200
+
+2)    Yam Chee Contoh
+Email : it@example.com
+Phone No :  010-0006100`),
+    {
+      grantId: "",
+      company: "Contoh Industries Sdn Bhd",
+      address:
+        "No 12, Jalan Contoh 7, Taman Perindustrian Contoh, 81800 Ulu Tiram, Johor",
+      people: [
+        person("Ong Ming Contoh", "012-000 0200", "ong_c@example.com"),
+        person("Yam Chee Contoh", "010-0006100", "it@example.com"),
+      ],
+    },
+  );
+});
+
+const two = [
+  person("Tan Mei Ling", "012-345 6789", "mei@example.com", "900101-14-5678"),
+  person("Lim Ah Beng", "013-456 7890", "lim@example.com", "880303-08-4321"),
+];
+const formats: Record<string, string> = {
+  "numbered labels": `Participant 1: Tan Mei Ling
+NRIC: 900101-14-5678
+H/P: 012-345 6789
+E-mail: mei@example.com
+Participant 2: Lim Ah Beng
+NRIC: 880303-08-4321
+H/P: 013-456 7890
+E-mail: lim@example.com`,
+  "dashes for colons, extra fields": `Name (as per IC) - Tan Mei Ling
+I/C No. - 900101-14-5678
+Designation - HR Manager
+Mobile No. - 012-345 6789
+Email add - mei@example.com
+
+Name (as per IC) - Lim Ah Beng
+I/C No. - 880303-08-4321
+Designation - Engineer
+Mobile No. - 013-456 7890
+Email add - lim@example.com`,
+  "slashes on one line": `1) Tan Mei Ling / 900101-14-5678 / 012-345 6789 / mei@example.com
+2) Lim Ah Beng / 880303-08-4321 / 013-456 7890 / lim@example.com`,
+  "Chinese labels": `姓名：Tan Mei Ling
+身份证号码：900101-14-5678
+电话：012-345 6789
+邮箱：mei@example.com
+姓名：Lim Ah Beng
+身份证号码：880303-08-4321
+电话：013-456 7890
+邮箱：lim@example.com`,
+  "WhatsApp stars and brackets": `*Name:* Tan Mei Ling (900101-14-5678)
+*Contact:* 012-345 6789
+*Email:* <mei@example.com>
+*Name:* Lim Ah Beng (880303-08-4321)
+*Contact:* 013-456 7890
+*Email:* <lim@example.com>`,
+};
+for (const [name, text] of Object.entries(formats))
+  test(`other formats: ${name}`, () => {
+    assert.deepEqual(sortPasted(text).people, two);
+  });
+
+test("a company without a label is known by Sdn Bhd", () => {
+  const r = sortPasted("Contoh Tech (M) Sdn. Bhd.\nName: Tan Mei Ling");
+  assert.equal(r.company, "Contoh Tech (M) Sdn. Bhd.");
+  assert.deepEqual(r.people, [person("Tan Mei Ling")]);
+});
+
+test("an address stops at the next label, even without a blank line", () => {
+  const r = sortPasted(
+    "Address: 5, Jalan Satu\n50000 KL\nName: Tan Mei Ling\nPhone: 012-345 6789",
+  );
+  assert.equal(r.address, "5, Jalan Satu, 50000 KL");
+  assert.deepEqual(r.people, [person("Tan Mei Ling", "012-345 6789")]);
 });

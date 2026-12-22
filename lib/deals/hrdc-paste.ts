@@ -8,49 +8,61 @@ export type PastedPerson = {
   phone: string;
   email: string;
 };
-type Field = keyof PastedPerson | "grantId" | "ignore";
+type Field = keyof PastedPerson | "grantId" | "company" | "address" | "ignore";
 
 // The first that matches wins, so "company name" is never a person's name.
 const LABELS: [Field, string][] = [
   [
     "ignore",
-    "(?:company|organi[sz]ation|employer|course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|no",
+    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|(?:company )?(?:registration|reg|ssm|roc)(?: (?:no|number))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|no",
   ],
+  [
+    "company",
+    "(?:company|organi[sz]ation|employer)(?:['’]?s)?(?: name)?|name of (?:the )?company|公司(?:名称|名字|名)?",
+  ],
+  ["address", "(?:(?:company|billing|office) )?address|alamat|(?:公司)?地址"],
   [
     "grantId",
     "grant(?: (?:approval|application))?(?: (?:id|no|number|ref|reference))?|application (?:id|no|number)",
   ],
   [
     "icNumber",
-    "(?:(?:nric|mykad|ic|i/c|passport)(?: ?(?:/|or) ?(?:passport|ic))?)(?: (?:no|number))?",
+    "(?:(?:nric|mykad|ic|i/c|passport)(?: ?(?:/|or) ?(?:passport|ic))?)(?: (?:no|number))?|身份证(?:号码|号)?",
   ],
   [
     "phone",
-    "(?:contact|phone|mobile|tel|telephone|handphone|hp|whatsapp)(?: (?:no|number))?",
+    "(?:contact|phone|mobile|tel|telephone|handphone|hand phone|hp|h/p|whatsapp)(?: (?:phone|no|number))*|(?:联络|联系)?(?:电话|手机|号码)(?:号码|号)?",
   ],
-  ["email", "e-?mail(?: address)?"],
+  ["email", "e-?mail(?: (?:address|add|id))?|电邮|邮箱|电子邮件"],
   [
     "fullName",
-    "(?:(?:full|participant|attendee|employee|staff)(?:'?s)? )?name|nama(?: penuh)?|participant|attendee",
+    "(?:(?:full|participants?|attendees?|employees?|staff|trainees?)(?:['’]?s)? )?names?|nama(?: penuh)?|(?:participant|attendee|trainee)s?|contact person|person in charge|pic|姓名|名字",
   ],
 ];
 // Without the "No" of a table's first column: "IC No:" is one label.
 const ANY_LABEL = LABELS.map(([, l]) => l.replace(/\|no$/, "")).join("|");
+// "(as per IC)" or a number may follow a label. Then ":", ":-", "=" or " - ".
+const AFTER = "\\.?(?:\\s*\\([^)]*\\))?(?:\\s*\\d{1,2})?";
+const SEPARATOR = "\\s*(?:[:：=]-?|\\s[-–]\\s)";
 const LABEL = LABELS.map(
   ([field, l]) =>
-    [field, new RegExp(`^(?:${l})\\.?\\s*(?:[:：=]\\s*(.*)|)$`, "i")] as const,
+    [
+      field,
+      new RegExp(`^(?:${l})${AFTER}(?:${SEPARATOR}\\s*(.*)|\\s*)$`, "i"),
+    ] as const,
 );
 // A label in the middle of a line starts a new part. Not after a word that
 // belongs to the label itself ("Full Name:", "Contact Number:").
 const INNER_LABEL = new RegExp(
-  `(?<!\\b(?:full|company|participant|attendee|employee|staff|contact|training|course))\\s+(?=(?:${ANY_LABEL})\\.?\\s*[:：=])`,
+  `(?<!\\b(?:full|company|company['’]?s|participants?|participant['’]?s|attendees?|employees?|staff|trainees?|contact|training|course|programme|program|class|e-?mail|billing|office|hand|person in|job|date of|name of|name of the))\\s+(?=(?:${ANY_LABEL})${AFTER}\\s*[:：=])`,
   "gi",
 );
+const COMPANY = /\b(?:sdn\.?\s*bhd|berhad|plt|pte\.?\s*ltd)\b/i;
 
 const EMAIL = /[^\s<>(),;:]+@[^\s<>(),;:]+\.[a-z]{2,}/i;
 const IC =
   /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])-?\d{2}-?\d{4}(?!\d)/;
-const PHONE = /(?<![\d+])(?:\+\d|60|0)[\d\s()-]{7,16}\d(?!\d)/;
+const PHONE = /(?<![\d+])(?:\+\d|60|0)[\d\s().-]{7,16}\d(?!\d)/;
 // Letters of any script, with the marks names use: A/L, D'Cruz, Jr.
 const NAME = /^\p{L}[\p{L}\p{M}\s.'’/@-]{1,80}$/u;
 
@@ -75,62 +87,90 @@ function pick(part: string, found: Partial<PastedPerson>): string {
   const ic = rest.match(IC)?.[0];
   if (ic && !/^601\d{9}$/.test(ic)) take("icNumber", IC);
   take("phone", PHONE);
-  return rest.replace(/\s+/g, " ").trim();
+  return rest.replace(/[()<>\s]+/g, " ").replace(/^[\s/-]+|[\s/-]+$/g, "");
 }
+
+const labelOf = (part: string) => {
+  for (const [field, re] of LABEL) {
+    const m = re.exec(part);
+    if (m)
+      return { field, value: (m[1] ?? "").trim(), bare: m[1] === undefined };
+  }
+  return null;
+};
 
 export function sortPasted(text: string): {
   grantId: string;
+  company: string;
+  address: string;
   people: PastedPerson[];
 } {
   let grantId = "";
+  let company = "";
+  const address: string[] = [];
   const people: PastedPerson[] = [];
   let current: PastedPerson | null = null;
   // A line of plain text: the name of whoever's details follow it.
   let maybeName = "";
   // A label with nothing after it: its value is on the next line.
   let waiting: Field | null = null;
+  // An address runs on until a blank line, a label or someone's details.
+  let inAddress = false;
 
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/^\s*(?:[-*•·]+|\d{1,2}[.)])\s*/, "").trim();
-    if (!line) continue;
+    // WhatsApp's *bold* marks say nothing.
+    const line = raw
+      .replace(/\*/g, "")
+      .replace(/^\s*(?:[-•·]+|\d{1,2}[.)])\s*/, "")
+      .trim();
+    if (!line) {
+      if (address.length) inAddress = false;
+      continue;
+    }
+    const start = labelOf(line);
+    if (start?.field === "address") {
+      inAddress = !address.length;
+      if (start.value && inAddress) address.push(start.value);
+      continue;
+    }
+    if (inAddress && !start && !EMAIL.test(line) && !IC.test(line)) {
+      address.push(raw.trim());
+      continue;
+    }
+    inAddress = false;
+
     const parts = line
       .replace(INNER_LABEL, "\t")
-      .split(/[\t|;,]+/)
+      .split(/[\t|;,]+|\s\/\s/)
       .map((p) => p.trim())
       .filter(Boolean);
-    const found: Partial<PastedPerson> = {};
-    let loose = "";
-
-    // Two bare labels side by side are a table's heading row.
-    const heading =
-      parts.length > 1 &&
-      parts.every((p) =>
-        LABEL.some(([, re]) => re.exec(p)?.[1] === undefined && re.test(p)),
-      );
-    if (heading) {
+    const labels = parts.map(labelOf);
+    // Bare labels side by side are a table's heading row.
+    if (parts.length > 1 && labels.every((l) => l?.bare)) {
       waiting = null;
       continue;
     }
 
-    for (const part of parts) {
-      const label = LABEL.find(([, re]) => re.test(part));
-      const field: Field | null = label ? label[0] : waiting;
-      const value = label ? (label[1].exec(part)?.[1] ?? "") : part;
+    const found: Partial<PastedPerson> = {};
+    let loose = "";
+    parts.forEach((part, i) => {
+      const label = labels[i];
+      const field = label ? label.field : waiting;
+      const value = label ? label.value : part;
       waiting = null;
-      if (label && !value) {
-        waiting = field;
-        continue;
-      }
-      if (field === "ignore") continue;
-      if (field === "grantId") grantId ||= value;
-      else if (field === "fullName") found.fullName ??= value;
+      if (label && !value) waiting = field;
+      else if (field === "ignore" || field === "address") return;
+      else if (field === "grantId") grantId ||= value;
+      else if (field === "company" || (!field && COMPANY.test(value)))
+        company ||= value;
       else if (field === "icNumber")
         found.icNumber ??= value.match(IC)?.[0] ?? value;
       else {
         const rest = pick(value, found);
-        if (!field && !loose && NAME.test(rest)) loose = rest;
+        if (field === "fullName" && rest) found.fullName ??= rest;
+        else if (!field && !loose && NAME.test(rest)) loose = rest;
       }
-    }
+    });
 
     const details = Object.keys(found) as (keyof PastedPerson)[];
     if (!details.length) {
@@ -150,5 +190,13 @@ export function sortPasted(text: string): {
     if (name && !current!.fullName) current!.fullName = name;
     maybeName = "";
   }
-  return { grantId, people };
+  return {
+    grantId,
+    company,
+    address: address
+      .map((l) => l.replace(/[\s,]+$/, ""))
+      .filter(Boolean)
+      .join(", "),
+    people,
+  };
 }

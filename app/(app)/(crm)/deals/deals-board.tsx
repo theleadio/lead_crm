@@ -105,11 +105,14 @@ export function DealsBoard({
   initial,
   initialBoard,
   canWriteIn,
+  canPaste,
 }: {
   initial: BoardFilters;
   initialBoard: Extract<Board, { status: "ready" }> | null;
   // Finance writes the HRDC board only.
   canWriteIn: Record<Pipeline, boolean>;
+  // Finance and super admin start an HRDC deal from a pasted message.
+  canPaste: boolean;
 }) {
   const [filters, setFilters] = useState(initial);
   const [board, setBoard] = useState<Board>(
@@ -341,7 +344,13 @@ export function DealsBoard({
   return (
     <div className="space-y-4">
       <ListHeader title="Deals">
-        {canWrite && <NewDeal pipeline={filters.pipeline} />}
+        {canWrite && (
+          <NewDeal
+            key={filters.pipeline}
+            pipeline={filters.pipeline}
+            canPaste={canPaste && filters.pipeline === "corporate"}
+          />
+        )}
       </ListHeader>
 
       <div
