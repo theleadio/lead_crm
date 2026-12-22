@@ -77,7 +77,9 @@ export const paymentManualSchema = z.object({
   amountMyr,
   referenceNo,
   paidOn,
-  proofKey,
+  // Optional since 22 Dec 2026: without it the payment shows "No proof" and
+  // the slip can be added later.
+  proofKey: proofKey.optional(),
   notes: z.string().trim().max(2000, "Those notes are too long").optional(),
 });
 

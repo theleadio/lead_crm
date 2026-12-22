@@ -133,16 +133,20 @@ export async function recordManualPayment(
   if (!canRecordPayment(viewer)) return { kind: "forbidden" };
   if (!isUuid(body.enrolmentId)) return { kind: "not_found" };
 
-  // design 2: a key issued for one enrolment cannot be attached to another.
-  if (!proofKeyBelongsTo(body.proofKey, body.enrolmentId))
-    return { kind: "proof_not_yours" };
+  // Proof is optional (22 Dec 2026). When given it is checked exactly as
+  // before; when not, the payment is saved and shows "No proof".
+  if (body.proofKey) {
+    // design 2: a key issued for one enrolment cannot be attached to another.
+    if (!proofKeyBelongsTo(body.proofKey, body.enrolmentId))
+      return { kind: "proof_not_yours" };
 
-  // §14: judge the object that is actually stored, not the name or the
-  // content type the browser declared.
-  const bytes = await readProofBytes(body.proofKey);
-  if (!bytes) return { kind: "proof_missing" };
-  const check = verifyProof(bytes);
-  if (!check.ok) return { kind: "proof_rejected", check };
+    // §14: judge the object that is actually stored, not the name or the
+    // content type the browser declared.
+    const bytes = await readProofBytes(body.proofKey);
+    if (!bytes) return { kind: "proof_missing" };
+    const check = verifyProof(bytes);
+    if (!check.ok) return { kind: "proof_rejected", check };
+  }
 
   try {
     return await withTransaction(async (): Promise<PaymentWriteResult> => {
@@ -190,7 +194,7 @@ export async function recordManualPayment(
                              paid_at, notes, recorded_by, created_by)
         VALUES (${body.enrolmentId}, ${enrolment.deal_id}, 'matched',
                 ${body.method}, 'succeeded', ${body.amountMyr},
-                ${body.referenceNo}, ${body.proofKey},
+                ${body.referenceNo}, ${body.proofKey ?? null},
                 ${new Date(`${body.paidOn}T00:00:00Z`)},
                 ${body.notes ?? null}, ${viewer.id}, ${viewer.id})
         RETURNING id`;
@@ -282,4 +286,49 @@ export async function recordManualPayment(
       };
     throw e;
   }
+}
+
+// Adds the slip to a manual payment saved without one ("No proof"). The same
+// checks as at recording time; a payment that already has a proof is left alone.
+export async function attachPaymentProof(
+  paymentId: string,
+  proofKey: string,
+  viewer: Viewer,
+  readProofBytes: (key: string) => Promise<Uint8Array | null> = readObject,
+): Promise<
+  | { kind: "ok" }
+  | { kind: "forbidden" }
+  | { kind: "not_found" }
+  | { kind: "already_has_proof" }
+  | { kind: "proof_not_yours" }
+  | { kind: "proof_missing" }
+  | { kind: "proof_rejected"; check: Exclude<ProofCheck, { ok: true }> }
+> {
+  if (!canRecordPayment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(paymentId)) return { kind: "not_found" };
+  const sql = db();
+  const [p] = await sql`
+    SELECT enrolment_id, proof_file_key, method FROM payment WHERE id = ${paymentId}`;
+  if (!p || !p.enrolment_id) return { kind: "not_found" };
+  if (p.proof_file_key) return { kind: "already_has_proof" };
+  if (!proofKeyBelongsTo(proofKey, p.enrolment_id as string))
+    return { kind: "proof_not_yours" };
+  const bytes = await readProofBytes(proofKey);
+  if (!bytes) return { kind: "proof_missing" };
+  const check = verifyProof(bytes);
+  if (!check.ok) return { kind: "proof_rejected", check };
+  const updated = await sql`
+    UPDATE payment SET proof_file_key = ${proofKey}
+    WHERE id = ${paymentId} AND proof_file_key IS NULL
+    RETURNING id`;
+  if (updated.length === 0) return { kind: "already_has_proof" };
+  await writeAudit({
+    userId: viewer.id,
+    action: "update",
+    entity: "payment",
+    entityId: paymentId,
+    before: { proof: false },
+    after: { proof: true },
+  });
+  return { kind: "ok" };
 }

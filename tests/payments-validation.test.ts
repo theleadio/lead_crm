@@ -35,14 +35,19 @@ test("a complete body parses", () => {
   assert.equal(parsed.data!.method, "bank_transfer");
 });
 
-test("every field but notes is required", () => {
+test("proof is optional since 22 Dec 2026", () => {
+  const body: Record<string, unknown> = { ...valid };
+  delete body.proofKey;
+  assert.equal(paymentManualSchema.safeParse(body).success, true);
+});
+
+test("every field but notes and the proof is required", () => {
   for (const field of [
     "enrolmentId",
     "method",
     "amountMyr",
     "referenceNo",
     "paidOn",
-    "proofKey",
   ]) {
     const body: Record<string, unknown> = { ...valid };
     delete body[field];

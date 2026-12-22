@@ -14,14 +14,21 @@ const it = (name: string, fn: () => Promise<void>) =>
 
 const SINCE = "2026-12-01T00:00:00Z";
 
-async function adLead(channel: string, formName: string | null, ago: number) {
+async function adLead(
+  channel: string,
+  formName: string | null,
+  ago: number,
+  campaignId: string | null = null,
+) {
   const sql = db();
   const [p] = await sql`
     INSERT INTO person (full_name) VALUES ('Ad Lead Test') RETURNING id`;
   const at = new Date(Date.now() - ago * HOUR);
   const [t] = await sql`
-    INSERT INTO touchpoint (person_id, channel, occurred_at, form_name, is_first_touch)
-    VALUES (${p.id}, ${channel}, ${at}, ${formName}, true) RETURNING id`;
+    INSERT INTO touchpoint (person_id, channel, occurred_at, form_name,
+                            is_first_touch, utm_campaign_id)
+    VALUES (${p.id}, ${channel}, ${at}, ${formName}, true, ${campaignId})
+    RETURNING id`;
   return { personId: p.id as string, touchId: t.id as string };
 }
 
@@ -131,4 +138,85 @@ it("a deal staff marked Lost is never reopened by a new message", async () => {
              VALUES (${personId}, 'whatsapp', 'in', now())`;
   await sweepAdLeads(new Date(), SINCE);
   assert.equal((await dealOf(personId)).stage, "lost");
+});
+
+const adLeadFromCampaign = (campaignId: string) =>
+  adLead("ctwa", null, 1, campaignId);
+
+async function linkCampaign(campaignId: string, price: string | null) {
+  const [c] = await db()`SELECT id FROM class LIMIT 1`;
+  await db()`UPDATE class SET price_myr = ${price} WHERE id = ${c.id}`;
+  await db()`DELETE FROM class_meta_campaign WHERE class_id = ${c.id}
+             OR meta_campaign_id = ${campaignId}`;
+  await db()`INSERT INTO class_meta_campaign (class_id, meta_campaign_id)
+             VALUES (${c.id}, ${campaignId})`;
+}
+
+const noteOf = async (dealId: string) =>
+  (await db()`SELECT notes FROM task WHERE deal_id = ${dealId}`)[0]?.notes;
+
+it("a chat from a campaign linked to an RM 0 class opens no deal", async () => {
+  await linkCampaign("9990001", "0");
+  const { personId } = await adLeadFromCampaign("9990001");
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal(await dealOf(personId), undefined);
+});
+
+it("a campaign linked to a priced class opens a deal with no review note", async () => {
+  await linkCampaign("9990002", "2980");
+  const { personId } = await adLeadFromCampaign("9990002");
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(personId);
+  assert.equal(d.stage, "new");
+  assert.equal(await noteOf(d.id), null);
+});
+
+it("an unlinked campaign, or a class with no price, opens a deal marked for review", async () => {
+  const none = await adLeadFromCampaign("9990003");
+  await linkCampaign("9990004", null);
+  const blank = await adLeadFromCampaign("9990004");
+  await sweepAdLeads(new Date(), SINCE);
+  for (const p of [none.personId, blank.personId]) {
+    const d = await dealOf(p);
+    assert.equal(d.stage, "new");
+    assert.match(await noteOf(d.id), /not linked to a priced class/);
+  }
+});
+
+const SALES_USER = "00000000-0000-4000-8000-000000000001"; // seeded sales user
+
+async function salesTeam(members: string[]) {
+  const [team] = await db()`SELECT id FROM team WHERE code = 'sales'`;
+  await db()`DELETE FROM team_member WHERE team_id = ${team.id}`;
+  for (const u of members)
+    await db()`INSERT INTO team_member (team_id, user_id) VALUES (${team.id}, ${u})`;
+}
+
+it("the Sales team in Settings owns the new deal and its tasks", async () => {
+  await salesTeam([SALES_USER]);
+  const { personId } = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(personId);
+  const [deal] = await db()`SELECT owner_user_id FROM deal WHERE id = ${d.id}`;
+  assert.equal(deal.owner_user_id, SALES_USER);
+  const [task] = await db()`SELECT assigned_user_id FROM task WHERE deal_id = ${d.id}`;
+  assert.equal(task.assigned_user_id, SALES_USER);
+});
+
+it("two members take turns; an empty or inactive Sales team leaves it unowned", async () => {
+  const OTHER = "00000000-0000-4000-8000-000000000002";
+  await salesTeam([SALES_USER, OTHER]);
+  const a = await adLead("ctwa", null, 1);
+  const b = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const owners = await db()`
+    SELECT owner_user_id FROM deal WHERE person_id IN (${a.personId}, ${b.personId})`;
+  assert.deepEqual(owners.map((o) => o.owner_user_id).sort(), [SALES_USER, OTHER].sort());
+  await salesTeam([]);
+  const c = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(c.personId);
+  assert.equal(d.stage, "new");
+  const [deal] = await db()`SELECT owner_user_id FROM deal WHERE id = ${d.id}`;
+  assert.equal(deal.owner_user_id, null);
 });

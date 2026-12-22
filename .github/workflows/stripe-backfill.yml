@@ -18,6 +18,27 @@ on:
       hours:
         description: "How many hours back (1 to 744)"
         default: "744"
+      charges:
+        description: "Read-only: list succeeded charges and match payers to sign-ups"
+        type: boolean
+        default: false
+      pubkey:
+        description: "Base64 RSA public key; the charges list is then logged encrypted"
+        default: ""
+      match:
+        description: "Link SalesProcess charges to sign-ups (list only unless apply is ticked)"
+        type: boolean
+        default: false
+      only:
+        description: "Match: only the charge ending in these characters (try one first)"
+        default: ""
+      pubkey2:
+        description: "Match: base64 RSA public key for the encrypted list of sign-ups still unpaid"
+        default: ""
+      endpoints:
+        description: "Read-only: list the Stripe webhook endpoints and their events"
+        type: boolean
+        default: false
       apply:
         description: "Write the payments (off = list only)"
         type: boolean
@@ -39,6 +60,12 @@ jobs:
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
       HOURS: ${{ github.event.inputs.hours }}
       APPLY: ${{ github.event.inputs.apply }}
+      CHARGES: ${{ github.event.inputs.charges }}
+      MATCH: ${{ github.event.inputs.match }}
+      ENDPOINTS: ${{ github.event.inputs.endpoints }}
+      ONLY: ${{ github.event.inputs.only }}
+      PUBKEY2: ${{ github.event.inputs.pubkey2 }}
+      PUBKEY: ${{ github.event.inputs.pubkey }}
       # One connection is enough here.
       DB_POOL_MAX: "1"
     steps:
@@ -47,8 +74,20 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --omit=dev --ignore-scripts
       - name: List only
-        if: env.APPLY != 'true'
+        if: env.APPLY != 'true' && env.CHARGES != 'true' && env.MATCH != 'true' && env.ENDPOINTS != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS" --list
       - name: Record payments
-        if: env.APPLY == 'true'
+        if: env.APPLY == 'true' && env.MATCH != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS"
+      - name: List charges (read only, no names or emails in the log)
+        if: env.CHARGES == 'true' && env.APPLY != 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-list.ts 120 "$PUBKEY"
+      - name: Match SalesProcess charges (list only)
+        if: env.MATCH == 'true' && env.APPLY != 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts ${ONLY:+--only=$ONLY} ${PUBKEY2:+--pubkey=$PUBKEY2}
+      - name: Match SalesProcess charges (write)
+        if: env.MATCH == 'true' && env.APPLY == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts --apply ${ONLY:+--only=$ONLY} ${PUBKEY2:+--pubkey=$PUBKEY2}
+      - name: List webhook endpoints (read only)
+        if: env.ENDPOINTS == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-webhook-endpoints.ts
