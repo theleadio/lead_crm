@@ -286,7 +286,7 @@ it("the audience and the consent numbers follow a change at once: consent, tag, 
   const tag = await newTag();
   const before = await consentSummary();
   const id = await person({ consent: true, tagId: tag });
-  const a = { tagIds: [tag], language: null } as const;
+  const a = { tagIds: [tag], language: null };
   assert.equal(await audienceSize(a), 1);
   let now = await consentSummary();
   assert.equal(now.withEmail, before.withEmail + 1);
