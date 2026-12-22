@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { judge, WATCHED } from "../scripts/ci/job-watch.mjs";
+import {
+  judge,
+  problemKey,
+  shouldAlert,
+  WATCHED,
+} from "../scripts/ci/job-watch.mjs";
 
 const now = Date.parse("2026-12-23T12:00:00Z");
 const run = (conclusion: string, at: string, status = "completed") => ({
@@ -58,4 +63,25 @@ test("the workflow runs hourly and watches the four jobs", () => {
     "stripe-charges-nightly.yml",
     "wati.yml",
   ]);
+});
+
+test("the same late job does not alert every hour, only when the problems change", () => {
+  const at = (h: number) => Date.parse(`2026-12-23T${h}:17:00Z`);
+  const a = ["sales-jobs.yml: last good run 4.0 h ago (limit 3 h)"];
+  const later = ["sales-jobs.yml: last good run 5.1 h ago (limit 3 h)"];
+  const key = problemKey(a, at(12));
+  assert.equal(shouldAlert(a, null, at(12)), true, "first sight alerts");
+  assert.equal(
+    shouldAlert(later, key, at(13)),
+    false,
+    "same problem, later: quiet",
+  );
+  const more = [...later, "wati.yml: last run failure"];
+  assert.equal(shouldAlert(more, key, at(14)), true, "a new problem alerts");
+  assert.equal(
+    shouldAlert(later, key, Date.parse("2026-12-24T12:17:00Z")),
+    true,
+    "still there next day: one reminder",
+  );
+  assert.equal(shouldAlert([], key, at(15)), false, "no problems: no alert");
 });
