@@ -1,5 +1,6 @@
 import { writeAudit } from "../audit.ts";
 import { raiseEvent } from "../events/raise.ts";
+import { nextInTeam, noteAssigned } from "../enquiries/routing.ts";
 import { parseWorkshopForm } from "../import/ghl-forms.ts";
 import { db, withTransaction } from "../sql.ts";
 
@@ -80,12 +81,11 @@ export type SweepResult = {
 export async function sweepAdLeads(
   now = new Date(),
   sinceRaw = process.env.AD_LEADS_SINCE,
-  ownerRaw = process.env.AD_LEADS_OWNER_USER_ID,
 ): Promise<SweepResult> {
   const since = sinceRaw ? new Date(sinceRaw) : null;
   const out: SweepResult = { opened: 0, reopened: 0, secondFollowUps: 0, lost: 0 };
   if (!since || Number.isNaN(since.getTime())) return out;
-  out.opened = await openDeals(since, await activeOwner(ownerRaw));
+  out.opened = await openDeals(since);
   out.reopened = await reopenReplied(since);
   const r = await runClock(since, now);
   out.secondFollowUps = r.secondFollowUps;
@@ -95,24 +95,19 @@ export async function sweepAdLeads(
 
 // One deal per ad lead: the person's newest ad touch since `since`, when they
 // have no open deal and no deal made after that touch.
-// The default owner of new ad-lead deals and their tasks: the CRM user named by
-// AD_LEADS_OWNER_USER_ID. Unset: no owner, quietly. Set but not an active user
-// (typo, deactivated): no owner and one line in the log, never a failed job.
-// The id is never printed (the repo and its logs are public).
-async function activeOwner(raw: string | undefined): Promise<string | null> {
-  const id = raw?.trim();
-  if (!id) return null;
-  const [u] = /^[0-9a-f-]{36}$/i.test(id)
-    ? await db()`SELECT id FROM app_user WHERE id = ${id} AND is_active`
-    : [];
-  if (!u)
-    console.warn(
-      "ad-leads: AD_LEADS_OWNER_USER_ID is not an active CRM user; new deals left without an owner",
-    );
-  return (u?.id as string | undefined) ?? null;
+// New ad-lead deals and their tasks go to the Sales team in CRM Settings
+// (team code `sales`, the list the enquiry system also uses), round robin: the
+// active member given one longest ago. No Sales team, or no active member: no
+// owner, and the job carries on.
+async function nextSalesOwner(): Promise<string | null> {
+  const [team] = await db()`SELECT id FROM team WHERE code = 'sales'`;
+  if (!team) return null;
+  const owner = await nextInTeam(team.id as string);
+  await noteAssigned(team.id as string, owner);
+  return owner;
 }
 
-async function openDeals(since: Date, owner: string | null): Promise<number> {
+async function openDeals(since: Date): Promise<number> {
   const sql = db();
   const rows = await sql`
      SELECT DISTINCT ON (t.person_id) t.id, t.person_id, t.form_name,
@@ -150,6 +145,8 @@ async function openDeals(since: Date, owner: string | null): Promise<number> {
           AND (stage NOT IN ('won', 'lost')
                OR source_touchpoint_id = ${r.id})`;
       if (open) return false;
+      // Inside this transaction, so two leads at once go to two people.
+      const owner = await nextSalesOwner();
       const [d] = await s`
         INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id,
                           owner_user_id)

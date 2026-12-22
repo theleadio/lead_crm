@@ -58,4 +58,3 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/ad-leads-run.ts
         env:
           AD_LEADS_SINCE: ${{ vars.AD_LEADS_SINCE }}
-          AD_LEADS_OWNER_USER_ID: ${{ vars.AD_LEADS_OWNER_USER_ID }}

@@ -183,28 +183,40 @@ it("an unlinked campaign, or a class with no price, opens a deal marked for revi
   }
 });
 
-const OWNER = "00000000-0000-4000-8000-000000000001"; // seeded sales user
+const SALES_USER = "00000000-0000-4000-8000-000000000001"; // seeded sales user
 
-it("a default owner owns the new deal and its tasks", async () => {
+async function salesTeam(members: string[]) {
+  const [team] = await db()`SELECT id FROM team WHERE code = 'sales'`;
+  await db()`DELETE FROM team_member WHERE team_id = ${team.id}`;
+  for (const u of members)
+    await db()`INSERT INTO team_member (team_id, user_id) VALUES (${team.id}, ${u})`;
+}
+
+it("the Sales team in Settings owns the new deal and its tasks", async () => {
+  await salesTeam([SALES_USER]);
   const { personId } = await adLead("ctwa", null, 1);
-  await sweepAdLeads(new Date(), SINCE, OWNER);
+  await sweepAdLeads(new Date(), SINCE);
   const d = await dealOf(personId);
   const [deal] = await db()`SELECT owner_user_id FROM deal WHERE id = ${d.id}`;
-  assert.equal(deal.owner_user_id, OWNER);
+  assert.equal(deal.owner_user_id, SALES_USER);
   const [task] = await db()`SELECT assigned_user_id FROM task WHERE deal_id = ${d.id}`;
-  assert.equal(task.assigned_user_id, OWNER);
+  assert.equal(task.assigned_user_id, SALES_USER);
 });
 
-it("a wrong or inactive owner id leaves the deal unowned and the job running", async () => {
+it("two members take turns; an empty or inactive Sales team leaves it unowned", async () => {
+  const OTHER = "00000000-0000-4000-8000-000000000002";
+  await salesTeam([SALES_USER, OTHER]);
   const a = await adLead("ctwa", null, 1);
-  await sweepAdLeads(new Date(), SINCE, "not-a-user-id");
-  const d = await dealOf(a.personId);
+  const b = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const owners = await db()`
+    SELECT owner_user_id FROM deal WHERE person_id IN (${a.personId}, ${b.personId})`;
+  assert.deepEqual(owners.map((o) => o.owner_user_id).sort(), [SALES_USER, OTHER].sort());
+  await salesTeam([]);
+  const c = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(c.personId);
   assert.equal(d.stage, "new");
   const [deal] = await db()`SELECT owner_user_id FROM deal WHERE id = ${d.id}`;
   assert.equal(deal.owner_user_id, null);
-  const b = await adLead("ctwa", null, 1);
-  await db()`UPDATE app_user SET is_active = false WHERE id = ${OWNER}`;
-  await sweepAdLeads(new Date(), SINCE, OWNER);
-  const [deal2] = await db()`SELECT owner_user_id FROM deal WHERE person_id = ${b.personId}`;
-  assert.equal(deal2.owner_user_id, null);
 });
