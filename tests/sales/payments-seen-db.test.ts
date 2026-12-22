@@ -4,7 +4,11 @@
 // is a fake fetch: nothing leaves the machine.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { listPayments, paymentSummary } from "../../lib/sales/payments/list.ts";
+import {
+  classDetail,
+  listPayments,
+  paymentSummary,
+} from "../../lib/sales/payments/list.ts";
 import {
   lastSeen,
   markSeen,
