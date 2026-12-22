@@ -22,9 +22,6 @@ export type LeadContext = {
   // Already cleaned by cleanUrl(); chosen by the route from body and headers.
   landingUrl: string | null;
   referrer: string | null;
-  // POST /api/public/register: the person's own seat, so always the
-  // Individual pipeline, even when their employer claims HRDC.
-  registration?: boolean;
 };
 
 // O14 fallback (decision calendar, 16 Oct): keep only the path and utm_*,
@@ -309,8 +306,9 @@ async function insertLead(
     // same course. Class code wins over course interest; unknown codes, and
     // classes the public schedule does not show (private, draft, cancelled,
     // completed), are ignored: the lead is still worth capturing.
-    const [cls] = wantDeal && input.classCode
-      ? await sql`
+    const [cls] =
+      wantDeal && input.classCode
+        ? await sql`
           SELECT id, course_id FROM class
           WHERE lower(code) = lower(${input.classCode})
             AND is_public AND status IN ('open', 'few_seats', 'full')`
@@ -321,11 +319,11 @@ async function insertLead(
             SELECT id FROM course WHERE lower(code) = lower(${input.courseInterest})`
         : [];
     const courseId: string | null = cls?.course_id ?? crs?.id ?? null;
-    // An HRDC request from a lead form is a company's: the Corporate pipeline,
-    // in New, which may still lack the company (sales link it from "From
-    // form"). The person's company only when the form linked exactly one.
-    const pipeline =
-      input.hrdcIntended && !ctx.registration ? "corporate" : "individual";
+    // Every HRDC request goes on the HRDC board, in New: a company's form and
+    // one person's seat alike (22 Dec 2026). It may still lack the company
+    // (staff link it from "From form"). The person's company is used only
+    // when the form linked exactly one.
+    const pipeline = input.hrdcIntended ? "corporate" : "individual";
     const companies =
       wantDeal && pipeline === "corporate"
         ? await sql`

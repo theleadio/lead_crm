@@ -70,7 +70,11 @@ export type RegisterDeps = {
 // Origin or forwarded header could be spoofed, and a payer would land on
 // someone else's site. The locale picks the path, which is the only thing the
 // body's `locale` is for.
-const OWN_RETURN_PREFIXES = ["https://ai.thelead.io/", "https://thelead.io/", "https://www.thelead.io/"];
+const OWN_RETURN_PREFIXES = [
+  "https://ai.thelead.io/",
+  "https://thelead.io/",
+  "https://www.thelead.io/",
+];
 export function returnUrls(
   env: RegisterDeps["env"],
   locale: "en" | "zh",
@@ -105,8 +109,9 @@ export async function register(
   // stale link is still worth having.
   // A registration always has a deal: createDeal is not the register route's.
   const lead = (await captureLead(
-    { ...input, createDeal: true },
-    { ...ctx, registration: true },
+    // An HRDC choice here is one person's seat; the company form asks for more.
+    { ...input, createDeal: true, headcount: input.hrdcIntended ? 1 : null },
+    ctx,
   )) as {
     personId: string;
     dealId: string;
@@ -134,7 +139,12 @@ export async function register(
     return { kind: "hrdc", personId: lead.personId, dealId: lead.dealId };
 
   if (!checkoutConfigured(deps.env)) return { kind: "not_configured" };
-  const urls = returnUrls(deps.env, input.locale, cls.code as string, input.returnUrl);
+  const urls = returnUrls(
+    deps.env,
+    input.locale,
+    cls.code as string,
+    input.returnUrl,
+  );
   if (!urls) return { kind: "not_configured" };
 
   // Step 4: the amount, before anything is held. A class with no price and a
@@ -154,7 +164,9 @@ export async function register(
   let promotionCodeId: string | undefined;
   const couponCode = (input.couponCode ?? "").trim();
   if (couponCode) {
-    const found = await (deps.promo ?? ((c) => findPromotion(deps.env, c)))(couponCode);
+    const found = await (deps.promo ?? ((c) => findPromotion(deps.env, c)))(
+      couponCode,
+    );
     if (found === "error") return { kind: "provider_failed" };
     if (!found) return { kind: "coupon_invalid" };
     promotionCodeId = found.id;
@@ -182,7 +194,8 @@ export async function register(
   }
 
   const held = await holdSeat(lead, cls, companionPersonId);
-  if (held.kind === "companion_enrolled") return { kind: "companion_unavailable" };
+  if (held.kind === "companion_enrolled")
+    return { kind: "companion_unavailable" };
   if (held.kind !== "ok") return held;
   const embeddedKey = input.embedded ? publishableKey(deps.env) : null;
 
@@ -193,7 +206,9 @@ export async function register(
     amountMyr,
     productName: `${courseName(cls)} (${cls.code})`,
     expiresAt: held.expiresAt,
-    ...(held.companionEnrolmentId ? { companionEnrolmentId: held.companionEnrolmentId } : {}),
+    ...(held.companionEnrolmentId
+      ? { companionEnrolmentId: held.companionEnrolmentId }
+      : {}),
     ...(promotionCodeId ? { promotionCodeId } : {}),
     ...(embeddedKey ? { embedded: embeddedMode(deps.env) } : {}),
     ...urls,
@@ -217,7 +232,8 @@ export async function register(
 
   // An embedded session has no URL, only the secret for the card form.
   if (session.url === null) {
-    if (!session.clientSecret || !embeddedKey) return { kind: "provider_failed" };
+    if (!session.clientSecret || !embeddedKey)
+      return { kind: "provider_failed" };
     return {
       kind: "embedded",
       personId: lead.personId,
@@ -246,7 +262,12 @@ function courseName(cls: ClassRow): string {
 }
 
 type HeldSeat =
-  | { kind: "ok"; enrolmentId: string; expiresAt: Date; companionEnrolmentId?: string }
+  | {
+      kind: "ok";
+      enrolmentId: string;
+      expiresAt: Date;
+      companionEnrolmentId?: string;
+    }
   | { kind: "no_seats" }
   | { kind: "already_enrolled" }
   | { kind: "companion_enrolled" };
@@ -278,7 +299,10 @@ async function holdSeat(
         if (theirs) {
           // Our own earlier hold (the buyer came back to pay): keep it, and
           // move it to the same moment as the buyer's.
-          if (theirs.status === "reserved" && theirs.booker_person_id === lead.personId) {
+          if (
+            theirs.status === "reserved" &&
+            theirs.booker_person_id === lead.personId
+          ) {
             await sql`UPDATE enrolment SET seat_reserved_until = ${expiresAt} WHERE id = ${theirs.id}`;
             return { id: theirs.id as string };
           }
@@ -311,15 +335,29 @@ async function holdSeat(
           entity: "enrolment",
           entityId: made.id as string,
           before: null,
-          after: { source: "public_register", status: "reserved", booked_by: lead.personId },
+          after: {
+            source: "public_register",
+            status: "reserved",
+            booked_by: lead.personId,
+          },
         });
         return { id: made.id as string };
       };
-      const finish = async (enrolmentId: string, expiresAt: Date): Promise<HeldSeat> => {
+      const finish = async (
+        enrolmentId: string,
+        expiresAt: Date,
+      ): Promise<HeldSeat> => {
         const c = await holdCompanion(expiresAt);
         if (c === "companion_enrolled" || c === "no_seats")
-          return c === "no_seats" ? { kind: "no_seats" } : { kind: "companion_enrolled" };
-        return { kind: "ok", enrolmentId, expiresAt, ...(c ? { companionEnrolmentId: c.id } : {}) };
+          return c === "no_seats"
+            ? { kind: "no_seats" }
+            : { kind: "companion_enrolled" };
+        return {
+          kind: "ok",
+          enrolmentId,
+          expiresAt,
+          ...(c ? { companionEnrolmentId: c.id } : {}),
+        };
       };
 
       // A reservation of their own is reused rather than doubled: §5 refuses

@@ -132,3 +132,21 @@ it("a free-workshop Meta lead is a person and a touchpoint only: no deal, no Lea
   assert.equal(again.replayed, true);
   assert.equal(again.dealId, null);
 });
+
+it("a Meta lead that asks for HRDC opens on the HRDC board, beside an Individual deal", async () => {
+  const email = `meiling-${crypto.randomUUID().slice(0, 8)}@example.test`;
+  const plain = await captureMetaLead(metaLead({ email }));
+  const hrdc = await captureMetaLead(metaLead({ email, hrdcIntended: true }));
+  const again = await captureMetaLead(metaLead({ email, hrdcIntended: true }));
+  assert.notEqual(hrdc.dealId, plain.dealId);
+  assert.equal(again.dealId, hrdc.dealId);
+  const rows = await db()`
+    SELECT id, pipeline, stage, funding_type FROM deal WHERE person_id = ${hrdc.personId}`;
+  const of = (id: string | null) => rows.find((r) => r.id === id);
+  assert.equal(rows.length, 2);
+  assert.equal(of(plain.dealId)?.pipeline, "individual");
+  assert.equal(of(plain.dealId)?.funding_type, null);
+  assert.equal(of(hrdc.dealId)?.pipeline, "corporate");
+  assert.equal(of(hrdc.dealId)?.stage, "new");
+  assert.equal(of(hrdc.dealId)?.funding_type, "hrdc");
+});

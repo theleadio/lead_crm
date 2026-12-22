@@ -304,6 +304,8 @@ async function insertLead(
             SELECT id FROM course WHERE lower(code) = lower(${input.courseInterest})`
         : [];
     const courseId: string | null = cls?.course_id ?? crs?.id ?? null;
+    // HRDC requests have their own board, as in lib/public/leads.ts.
+    const pipeline = input.hrdcIntended ? "corporate" : "individual";
 
     // Two submissions at once for one person must not both miss each other's
     // new deal. They cannot: step 4's UPDATE of the person row holds its lock
@@ -316,6 +318,7 @@ async function insertLead(
       SELECT id FROM deal
       WHERE person_id = ${personId} AND deleted_at IS NULL
         AND stage NOT IN ('won', 'lost')
+        AND pipeline = ${pipeline}
         AND course_id IS NOT DISTINCT FROM ${courseId}::uuid
       ORDER BY created_at DESC LIMIT 1`;
     let dealId: string | null = null;
@@ -327,7 +330,7 @@ async function insertLead(
       const [d] = await sql`
         INSERT INTO deal (pipeline, stage, person_id, course_id, class_id,
                           funding_type, source_touchpoint_id)
-        VALUES ('individual', 'new', ${personId}, ${courseId}, ${cls?.id ?? null},
+        VALUES (${pipeline}, 'new', ${personId}, ${courseId}, ${cls?.id ?? null},
                 ${input.hrdcIntended ? "hrdc" : null}, ${tp.id})
         RETURNING id`;
       dealId = d.id;
@@ -337,7 +340,7 @@ async function insertLead(
         entity: "deal",
         entityId: dealId,
         before: null,
-        after: { source: "public_form", pipeline: "individual", stage: "new" },
+        after: { source: "public_form", pipeline, stage: "new" },
       });
     }
 
