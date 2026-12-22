@@ -177,6 +177,7 @@ it("email: nothing leaves when something is missing or wrong", async () => {
   const ok = await setup();
   await refused(ok, { read: async (k) => (k.endsWith("/q") ? PNG : PDF) });
   await refused(ok, { fields: { programmeCode: " " } });
+  await refused(ok, { fields: { trainingDate: "2027-02-31" } });
   await refused(ok, { fields: { submitBy: "2020-01-01" } });
   await refused(ok, { fields: { submitBy: "2099-02-31" } });
   await refused(ok, { fields: { participants: "Tan 900101-14-5678" } });

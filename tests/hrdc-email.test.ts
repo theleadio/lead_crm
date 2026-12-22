@@ -24,16 +24,14 @@ const fields: HrdcEmailFields = {
   programme: "AI Business Professional",
   programmeCode: "10001793595",
   submitBy: "2026-12-22",
+  trainingDate: "2027-01-13",
   participants: "Kim Yeng, Tan Mei Ling",
   claudeNote: true,
 };
 
 test("wording: the whole email, as agreed", () => {
   const m = hrdcEmail(fields);
-  assert.equal(
-    m.subject,
-    "HRD Corp grant application: AI Business Professional",
-  );
+  assert.equal(m.subject, "HRDC | AI Business Professional (13 January 2027)");
   assert.equal(
     m.text,
     `Hi Kim Yeng,
@@ -41,7 +39,8 @@ test("wording: the whole email, as agreed", () => {
 Please find attached the programme brochure and quotation for your HRD Corp grant application.
 Kindly ensure that you select the correct course code - 10001793595 AI Business Professional.
 
-Please submit your applications by 22 Dec 2026 to allow sufficient time for HRDC approval at least three (3) days before the training date. The approval timeline is subject to HRDC's review process.
+Please submit your applications by 22 Dec 2026 to allow sufficient time for HRDC approval at least three (3) days before the training date.
+The approval timeline is subject to HRDC's review process.
 
 Participants: Kim Yeng, Tan Mei Ling
 
@@ -75,4 +74,14 @@ test("wording: the optional blocks leave no gap; names are escaped in HTML", () 
   assert.doesNotMatch(m.html, /<b>/);
   assert.match(m.html, /&#60;b&#62;x/);
   assert.match(m.html, /- Grant ID<br>/);
+});
+
+test("the course code is highlighted and the date is bold; no training date, no brackets", () => {
+  const m = hrdcEmail({ ...fields, programme: "A & B $&", trainingDate: "" });
+  assert.equal(m.subject, "HRDC | A & B $&");
+  assert.match(
+    m.html,
+    /<strong style="background:#ff0;color:#000">course code - 10001793595 A &#38; B \$&#38;\.<\/strong>/,
+  );
+  assert.match(m.html, /by <strong>22 Dec 2026<\/strong> to/);
 });

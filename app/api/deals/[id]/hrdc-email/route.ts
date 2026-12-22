@@ -24,6 +24,7 @@ const bodySchema = z.strictObject({
   programme: line,
   programmeCode: line,
   submitBy: z.string().max(10),
+  trainingDate: z.string().max(10),
   participants: z.string().trim().max(5000),
   claudeNote: z.boolean(),
 });
@@ -37,7 +38,6 @@ export async function GET(request: NextRequest, ctx: Ctx) {
   return Response.json({
     to: r.to,
     fields: r.fields,
-    classStart: r.classStart,
     missing: r.missing,
   });
 }

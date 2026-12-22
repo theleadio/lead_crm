@@ -130,6 +130,14 @@ export function HrdcEmailDialog({
                   onChange={(submitBy) => set({ submitBy })}
                 />
               </label>
+              <label className="text-sm" htmlFor="hrdc-training-date">
+                Training date (in the subject)
+                <DateField
+                  id="hrdc-training-date"
+                  value={fields.trainingDate}
+                  onChange={(trainingDate) => set({ trainingDate })}
+                />
+              </label>
               <TextField
                 label="Programme"
                 value={fields.programme}
@@ -155,15 +163,19 @@ export function HrdcEmailDialog({
               Include the Claude Pro paragraph
             </label>
             {fields.submitBy &&
-              tooCloseToClass(fields.submitBy, draft.classStart) && (
+              tooCloseToClass(fields.submitBy, fields.trainingDate || null) && (
                 <p role="status" className="text-warning text-sm">
-                  The class starts {formatDate(draft.classStart!)}. That leaves
-                  less than 3 days for HRDC to approve.
+                  The class starts {formatDate(fields.trainingDate)}. That
+                  leaves less than 3 days for HRDC to approve.
                 </p>
               )}
             <div className="border-line bg-surface-sunken rounded-md border p-3 text-sm">
               <p className="mb-2 font-semibold">{mail.subject}</p>
-              <p className="whitespace-pre-wrap">{mail.text}</p>
+              {/* The email's own HTML; hrdcEmail escapes everything typed. */}
+              <div
+                className="space-y-3"
+                dangerouslySetInnerHTML={{ __html: mail.html }}
+              />
             </div>
           </>
         )}

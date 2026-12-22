@@ -28,7 +28,6 @@ const WHATSAPP_TEMPLATE = "hrdc_grant_reminder";
 export type HrdcEmailDraft = {
   to: string | null;
   fields: HrdcEmailFields;
-  classStart: string | null;
   // What stops it being sent, in words for the screen.
   missing: string[];
 };
@@ -106,10 +105,10 @@ export async function hrdcEmailDraft(
       programme: deal.programme ?? "",
       programmeCode: deal.hrdc_programme_code ?? "",
       submitBy: submitBy(deal.today, await loadHolidays()),
+      trainingDate: deal.class_start ?? "",
       participants: deal.participants ?? "",
       claudeNote: true,
     },
-    classStart: deal.class_start,
     missing: missingFor(deal),
   };
 }
@@ -127,6 +126,8 @@ function fieldProblem(f: HrdcEmailFields, today: string): string | null {
   if (!f.programmeCode.trim()) return "Fill in the HRD Corp course code.";
   if (!isDate(f.submitBy) || f.submitBy < today)
     return "Pick a submit-by date from today on.";
+  if (f.trainingDate && !isDate(f.trainingDate))
+    return "Pick a valid training date, or leave it blank.";
   if (IC_NUMBER.test(f.participants))
     return "Leave IC numbers out of the email: write names only.";
   return null;

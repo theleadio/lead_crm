@@ -19,10 +19,21 @@ export type HrdcEmailFields = {
   programmeCode: string;
   // YYYY-MM-DD.
   submitBy: string;
+  // YYYY-MM-DD, for the subject. Blank leaves it out.
+  trainingDate: string;
   // Names, as typed. Blank leaves the line out.
   participants: string;
   claudeNote: boolean;
 };
+
+// "13 January 2027", as staff write it in the subject.
+const longDate = (d: string) =>
+  new Date(d).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -33,11 +44,14 @@ export function hrdcEmail(f: HrdcEmailFields): {
   html: string;
 } {
   const participants = f.participants.trim();
+  const code = `course code - ${f.programmeCode} ${f.programme}.`;
+  const submitBy = f.submitBy ? formatDate(f.submitBy) : "…";
   const blocks = [
     `Hi ${f.name},`,
     `Please find attached the programme brochure and quotation for your HRD Corp grant application.
-Kindly ensure that you select the correct course code - ${f.programmeCode} ${f.programme}.`,
-    `Please submit your applications by ${f.submitBy ? formatDate(f.submitBy) : "…"} to allow sufficient time for HRDC approval at least three (3) days before the training date. The approval timeline is subject to HRDC's review process.`,
+Kindly ensure that you select the correct ${code}`,
+    `Please submit your applications by ${submitBy} to allow sufficient time for HRDC approval at least three (3) days before the training date.
+The approval timeline is subject to HRDC's review process.`,
     participants && `Participants: ${participants}`,
     `Once submitted, kindly provide the following details of attendees for our records and coordination:
 - Grant ID
@@ -53,8 +67,19 @@ Please note the free plan won't be sufficient for the exercises, so do get this 
     "Best regards,\nLEAD",
   ].filter((b): b is string => Boolean(b));
   return {
-    subject: `HRD Corp grant application: ${f.programme}`,
+    subject: `HRDC | ${f.programme}${f.trainingDate && ` (${longDate(f.trainingDate)})`}`,
     text: blocks.join("\n\n"),
-    html: blocks.map((b) => `<p>${esc(b).replace(/\n/g, "<br>")}</p>`).join(""),
+    html: blocks
+      .map((b) => `<p>${esc(b).replace(/\n/g, "<br>")}</p>`)
+      .join("")
+      // Functions, so a "$" in a typed name is not read as a pattern.
+      .replace(
+        esc(code),
+        (s) => `<strong style="background:#ff0;color:#000">${s}</strong>`,
+      )
+      .replace(
+        `applications by ${submitBy}`,
+        () => `applications by <strong>${submitBy}</strong>`,
+      ),
   };
 }
