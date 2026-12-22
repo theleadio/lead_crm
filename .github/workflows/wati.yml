@@ -33,6 +33,8 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Two: the sender saves outside its transaction (outsideTransaction).
+      DB_POOL_MAX: "2"
       WATI_WEBHOOK_SECRET: ${{ secrets.WATI_WEBHOOK_SECRET }}
     steps:
       - name: Skip until configured

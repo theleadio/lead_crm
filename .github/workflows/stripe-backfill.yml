@@ -1,0 +1,54 @@
+# One-off, by hand only (Actions > stripe-backfill > Run workflow). No schedule,
+# so it never runs on its own and does not switch on the 10-minute
+# stripe-reconcile job.
+#
+# Default is LIST ONLY: counts what a real run would record, writes nothing.
+# Tick "apply" to record the paid Checkout Sessions of the last N hours that
+# have no payment yet (same code as stripe-reconcile). A session that names no
+# CRM enrolment is stored as an unmatched payment with a "Match a Stripe
+# payment" task for the super admin.
+#
+# Needs the repo secrets DATABASE_URL and STRIPE_SECRET_KEY. The log shows
+# counts and hosts only, never a name or email.
+name: stripe-backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "How many hours back (1 to 744)"
+        default: "744"
+      apply:
+        description: "Write the payments (off = list only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stripe-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      HOURS: ${{ github.event.inputs.hours }}
+      APPLY: ${{ github.event.inputs.apply }}
+      # One connection is enough here.
+      DB_POOL_MAX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: List only
+        if: env.APPLY != 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS" --list
+      - name: Record payments
+        if: env.APPLY == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS"

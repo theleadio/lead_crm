@@ -120,6 +120,82 @@ export async function listSessions(
   return out;
 }
 
+export type ListSummary = {
+  sessions: number;
+  paid: number;
+  alreadyRecorded: number;
+  notMyr: number;
+  // Not yet recorded, and what reconcileRecent would do with each:
+  wouldMatch: number; // names a live CRM enrolment
+  wouldBeUnmatched: number; // names none, so stored unmatched + a Match task
+  // Not yet recorded, by the host of the checkout's success_url (no names).
+  byHost: Record<string, number>;
+  totalUnrecordedMyr: string;
+};
+
+// Read-only: what reconcileRecent WOULD do, with nothing written (a SELECT per
+// paid session, no insert). Counts and hosts only, never a name or email.
+export async function listRecent(
+  secretKey: string,
+  sinceHours: number,
+  fetchImpl: Fetch = fetch,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): Promise<ListSummary> {
+  const sessions = await listSessions(
+    secretKey,
+    nowSeconds - Math.round(sinceHours * 3600),
+    fetchImpl,
+  );
+  const s: ListSummary = {
+    sessions: sessions.length,
+    paid: 0,
+    alreadyRecorded: 0,
+    notMyr: 0,
+    wouldMatch: 0,
+    wouldBeUnmatched: 0,
+    byHost: {},
+    totalUnrecordedMyr: "0.00",
+  };
+  let sen = 0;
+  for (const session of sessions) {
+    if (session.payment_status !== "paid") continue;
+    s.paid++;
+    const [have] = await db()`
+      SELECT id FROM payment WHERE stripe_checkout_session_id = ${session.id}`;
+    if (have) {
+      s.alreadyRecorded++;
+      continue;
+    }
+    if (String(session.currency).toLowerCase() !== "myr") {
+      s.notMyr++;
+      continue;
+    }
+    const meta = (session.metadata ?? {}) as Record<string, unknown>;
+    const ref = String(meta.enrolment_id ?? session.client_reference_id ?? "");
+    let live = false;
+    if (
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        ref,
+      )
+    ) {
+      const [e] = await db()`SELECT id FROM enrolment WHERE id = ${ref}`;
+      live = Boolean(e);
+    }
+    if (live) s.wouldMatch++;
+    else s.wouldBeUnmatched++;
+    let host = "(none)";
+    try {
+      host = new URL(String(session.success_url)).host;
+    } catch {
+      /* no success_url */
+    }
+    s.byHost[host] = (s.byHost[host] ?? 0) + 1;
+    sen += Number(session.amount_total) || 0;
+  }
+  s.totalUnrecordedMyr = (sen / 100).toFixed(2);
+  return s;
+}
+
 export type ReconcileSummary = {
   sessions: number;
   paid: number;
