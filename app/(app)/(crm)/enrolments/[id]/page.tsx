@@ -19,8 +19,10 @@ import {
 import { statusMoves } from "@/lib/enrolments/status-rules";
 import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
 import { canRecordPayment } from "@/lib/payments/service";
+import { EditRemark } from "../../classes/[id]/edit-remark";
 import { AddTask } from "../../tasks/task-dialog";
 import { CancelEnrolment } from "./cancel-enrolment";
+import { EditIcNumber } from "./edit-ic-number";
 import { EditPrice } from "./edit-price";
 import { HrdcTick } from "./hrdc-tick";
 import { RecordPayment } from "./record-payment";
@@ -95,6 +97,20 @@ export default async function EnrolmentDetailPage(
             </span>
           </Row>
           <Row>
+            <span className="text-ink-muted">IC number</span>
+            {/* The number is the person's, so the person row decides who edits. */}
+            <span className="flex items-center justify-end gap-2">
+              {permissionFor(user, "person", "write").allowed && (
+                <EditIcNumber
+                  personId={enrolment.personId}
+                  version={enrolment.personVersion}
+                  icNumber={enrolment.icNumber}
+                />
+              )}
+              {value(enrolment.icNumber)}
+            </span>
+          </Row>
+          <Row>
             <span className="text-ink-muted">Booked by</span>
             <span>
               {enrolment.bookerPersonId ? (
@@ -147,6 +163,23 @@ export default async function EnrolmentDetailPage(
           <Row>
             <span className="text-ink-muted">Source</span>
             <span>{value(enrolment.signupSource)}</span>
+          </Row>
+          <Row>
+            <span className="text-ink-muted">Remark</span>
+            <span className="flex items-center justify-end gap-2">
+              {canWrite && (
+                <EditRemark
+                  id={enrolment.id}
+                  version={enrolment.version}
+                  personName={enrolment.personName}
+                  remark={enrolment.remark}
+                  asButton
+                />
+              )}
+              <span className="min-w-0 break-words">
+                {value(enrolment.remark)}
+              </span>
+            </span>
           </Row>
         </Panel>
 

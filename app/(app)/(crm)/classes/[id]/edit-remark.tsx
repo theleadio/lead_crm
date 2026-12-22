@@ -1,26 +1,36 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Button } from "@/components/ui/button";
 import { versionHeaders } from "@/lib/api/version-headers";
 
-// The Remark cell on the roster: click it, type, save. A note only; moving the
-// student to another class is still Transfer on the enrolment.
+// The Remark cell on the roster, and (asButton) the pill beside the remark on
+// the enrolment. A note only; moving the student to another class is still
+// Transfer on the enrolment.
 export function EditRemark({
   id,
   version,
   personName,
   remark,
+  asButton = false,
 }: {
   id: string;
   version: number;
   personName: string;
   remark: string | null;
+  asButton?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+
+  function openDialog() {
+    setText(remark ?? "");
+    setOpen(true);
+  }
 
   async function save() {
     const res = await fetch(
@@ -45,21 +55,25 @@ export function EditRemark({
 
   return (
     <>
-      <button
-        type="button"
-        aria-label={
-          remark
-            ? `Edit remark for ${personName}: ${remark}`
-            : `Add remark for ${personName}`
-        }
-        className="hover:text-blue-ink focus-visible:outline-focus-ring cursor-pointer rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2"
-        onClick={() => {
-          setText(remark ?? "");
-          setOpen(true);
-        }}
-      >
-        {remark ?? "Add remark"}
-      </button>
+      {asButton ? (
+        <Button size="sm" className="-my-1 shrink-0" onClick={openDialog}>
+          <Pencil data-icon="inline-start" aria-hidden="true" />
+          Edit remark
+        </Button>
+      ) : (
+        <button
+          type="button"
+          aria-label={
+            remark
+              ? `Edit remark for ${personName}: ${remark}`
+              : `Add remark for ${personName}`
+          }
+          className="hover:text-blue-ink focus-visible:outline-focus-ring cursor-pointer rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+          onClick={openDialog}
+        >
+          {remark ?? "Add remark"}
+        </button>
+      )}
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}

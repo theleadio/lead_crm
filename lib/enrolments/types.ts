@@ -32,6 +32,11 @@ export type EnrolmentDetail = {
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;
+  icNumber: string | null;
+  // The person's own row version: an IC number edit writes `person`.
+  personVersion: number;
+  // Staff note on this seat.
+  remark: string | null;
   bookerPersonId: string | null;
   bookerName: string | null;
   dealId: string | null;

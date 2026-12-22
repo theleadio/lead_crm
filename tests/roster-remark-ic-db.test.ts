@@ -4,7 +4,7 @@
 import { after } from "node:test";
 import assert from "node:assert/strict";
 import { listRoster } from "../lib/classes/roster.ts";
-import { setRemark } from "../lib/enrolments/service.ts";
+import { getEnrolment, setRemark } from "../lib/enrolments/service.ts";
 import { erasePerson } from "../lib/people/delete-service.ts";
 import { getPersonDetail, updatePerson } from "../lib/people/detail-service.ts";
 import { mergePeople } from "../lib/people/merge-service.ts";
@@ -35,6 +35,12 @@ it("operations writes, changes and clears a remark; the roster shows it", async 
   assert.equal(saved.kind, "ok");
   const [shown] = await listRoster(classId, ops);
   assert.equal(shown.remark, "Wants new dates");
+
+  // The enrolment page shows the same two.
+  const detail = await getEnrolment(id, ops);
+  assert.equal(detail?.icNumber, IC);
+  assert.equal(detail?.remark, "Wants new dates");
+  assert.ok(detail?.personVersion);
 
   // The version read before that save is now old.
   assert.equal((await setRemark(id, "x", row.version, ops)).kind, "stale");

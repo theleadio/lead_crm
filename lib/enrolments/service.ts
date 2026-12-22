@@ -45,12 +45,12 @@ export async function getEnrolment(
            e.booker_person_id, e.price_paid_myr, e.onboarding_step,
            e.certificate_no, e.progress_pct, e.seat_reserved_until, e.cancelled_reason,
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
-           e.hrdc_submitted, e.signed_up_at, e.signup_source,
+           e.hrdc_submitted, e.remark, e.signed_up_at, e.signup_source,
            st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
            st.channel AS touch_channel, st.form_name AS touch_form,
            -- Phones are read only to stand in for a missing name (§11.2);
            -- displayName() below decides what leaves this function.
-           p.full_name, p.phone,
+           p.full_name, p.phone, p.ic_number, p.version AS person_version,
            b.full_name AS booker_full_name, b.phone AS booker_phone,
            c.id AS class_id, c.code AS class_code, c.course_id,
            c.language AS class_language,
@@ -88,6 +88,9 @@ export async function getEnrolment(
     hrdcSubmitted: r.hrdc_submitted as boolean,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
+    icNumber: r.ic_number as string | null,
+    personVersion: Number(r.person_version),
+    remark: r.remark as string | null,
     bookerPersonId: r.booker_person_id as string | null,
     bookerName:
       r.booker_person_id === null
