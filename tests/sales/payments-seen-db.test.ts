@@ -2,7 +2,7 @@
 // "In Stripe, not in the CRM" check (lib/sales/payments/stripe-missing.ts),
 // against the database. Each test is rolled back (`it` in ./seed.ts). Stripe
 // is a fake fetch: nothing leaves the machine.
-import { after } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { listPayments, paymentSummary } from "../../lib/sales/payments/list.ts";
 import {
@@ -203,5 +203,29 @@ it("Stripe check: sales see none, no key or a Stripe error says so", async () =>
   assert.deepEqual(
     await stripeGap(ops, { secretKey: "sk", fetchImpl: broken.fetchImpl }),
     { ok: false, reason: "stripe_error" },
+  );
+});
+
+// "For" column: the class as people read it, not its code (Dr Lau, 22 Dec).
+test("classDetail reads dates, language and place", () => {
+  assert.equal(
+    classDetail({
+      start: "2027-01-16",
+      end: "2027-01-16",
+      language: "zh",
+      mode: "in_person",
+      city: "Johor Bahru",
+    }),
+    "16 Jan 2027 · 中文 · Johor Bahru",
+  );
+  assert.equal(
+    classDetail({
+      start: "2027-02-25",
+      end: "2027-02-26",
+      language: "en",
+      mode: "online",
+      city: "Kuala Lumpur",
+    }),
+    "25 – 26 Feb 2027 · English · Online",
   );
 });

@@ -1,4 +1,5 @@
 import type { Role } from "../auth/roles.ts";
+import { formatDateRange } from "../../format/date.ts";
 import { db } from "../sql.ts";
 
 // The Payments screen (build plan §3, phase 2b): a read-only list of the CRM's
@@ -43,6 +44,10 @@ export type PaymentRow = {
   enrolmentId: string | null;
   dealId: string | null;
   classCode: string | null;
+  // The class as people read it, from the class's own fields (22 Dec, Dr
+  // Lau): course name, then "16 Jan 2027 · 中文 · Johor Bahru".
+  className: string | null;
+  classDetail: string | null;
   reference: string | null;
   notes: string | null;
   openMatchTaskId: string | null;
@@ -122,6 +127,8 @@ export async function listPayments(
            p.match_status, p.enrolment_id, p.reference_no, p.notes,
            coalesce(p.deal_id, e.deal_id) AS deal_id,
            per.id AS person_id, per.full_name, per.email, c.code AS class_code,
+           co.name_en AS course_name, c.start_date::text AS start_date,
+           c.end_date::text AS end_date, c.language, c.mode, c.city,
            (p.paid_at IS NOT NULL
              AND p.created_at > p.paid_at + interval '1 hour') AS added_late,
            (SELECT t.id FROM task t
@@ -133,6 +140,7 @@ export async function listPayments(
     LEFT JOIN deal d ON d.id = coalesce(p.deal_id, e.deal_id)
     LEFT JOIN person per ON per.id = coalesce(e.person_id, d.person_id)
     LEFT JOIN class c ON c.id = e.class_id
+    LEFT JOIN course co ON co.id = c.course_id
     WHERE true ${scope(viewer)} ${viewFilter(opts.view)}
           ${searchFilter(opts.q ?? "")} ${recorded}
     ${order}
@@ -162,6 +170,16 @@ export async function listPayments(
       enrolmentId: (r.enrolment_id as string | null) ?? null,
       dealId: (r.deal_id as string | null) ?? null,
       classCode: (r.class_code as string | null) ?? null,
+      className: (r.course_name as string | null) ?? null,
+      classDetail: r.start_date
+        ? classDetail({
+            start: r.start_date as string,
+            end: (r.end_date as string | null) ?? (r.start_date as string),
+            language: r.language as string | null,
+            mode: r.mode as string | null,
+            city: r.city as string | null,
+          })
+        : null,
       reference: (r.reference_no as string | null) ?? null,
       notes: (r.notes as string | null) ?? null,
       openMatchTaskId: (r.open_task_id as string | null) ?? null,
@@ -169,6 +187,24 @@ export async function listPayments(
       addedLate: r.added_late === true,
     })),
   };
+}
+
+// "16 Jan 2027 · 中文 · Johor Bahru": the dates, the language and where.
+export function classDetail(c: {
+  start: string;
+  end: string;
+  language: string | null;
+  mode: string | null;
+  city: string | null;
+}): string {
+  const where = c.mode === "online" ? "Online" : c.city?.trim() || null;
+  return [
+    formatDateRange(c.start, c.end),
+    c.language === "zh" ? "中文" : c.language === "en" ? "English" : null,
+    where,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 // §6: every sight of a payment record is audit-logged, as the CRM's
