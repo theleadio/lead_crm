@@ -348,11 +348,6 @@ export function NewDeal({
                 ))}
                 <option value={-1}>Someone else…</option>
               </select>
-              {!pasted.people.some((p) => p.pic) && (
-                <span className="text-ink-muted mt-1 block text-xs">
-                  The first person in the list is the PIC.
-                </span>
-              )}
             </label>
           ) : chosen ? (
             <p className="text-sm">
@@ -506,8 +501,13 @@ function PasteStart({
       <label htmlFor="new-deal-paste">
         Paste the company&apos;s message (optional)
       </label>
+      <p id="new-deal-paste-hint" className="text-ink-muted text-xs">
+        The PIC is the first person in the list, or the name after
+        &quot;PIC:&quot;.
+      </p>
       <textarea
         id="new-deal-paste"
+        aria-describedby="new-deal-paste-hint"
         rows={5}
         maxLength={20000}
         value={text}
