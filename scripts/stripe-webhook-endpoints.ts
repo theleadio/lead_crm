@@ -1,3 +1,4 @@
+export {};
 // READ-ONLY. Lists the webhook endpoints of the Stripe account: host and path,
 // status and enabled events. Never prints a signing secret or the key.
 // Needs STRIPE_SECRET_KEY (it may be a restricted key that cannot read them).
