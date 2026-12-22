@@ -101,6 +101,7 @@ const note = (v: string, c: Charge, extra = "") => {
 for (const c of charges.sort((a, b) => a.created - b.created)) {
   if (c.status !== "succeeded" || !c.paid) continue;
   if (only && !c.id.endsWith(only)) continue;
+  if (c.created < Date.parse("2026-11-01") / 1000) continue; // earlier classes
   const rule = CLASS_RULES.find(([d]) => d.test(c.description ?? ""));
   if (!rule) continue; // older or other products: out of scope here
   if (c.currency.toLowerCase() !== "myr") {
