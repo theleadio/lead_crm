@@ -42,6 +42,7 @@ type Form = {
   whatsapp: string;
   preferredLanguage: "en" | "zh";
   jobTitle: string;
+  icNumber: string;
   ownerId: string;
   notes: string;
 };
@@ -58,6 +59,7 @@ function toForm(p: Person): Form {
     whatsapp: p.whatsapp ?? "",
     preferredLanguage: p.preferredLanguage,
     jobTitle: p.jobTitle ?? "",
+    icNumber: p.icNumber ?? "",
     ownerId: p.owner?.id ?? "",
     notes: p.notes ?? "",
   };
@@ -531,6 +533,15 @@ function EditForm({
           onChange={(e) => set("preferredName")(e.target.value)}
         />
       </Field>
+      <Field id="icNumber" label="IC number" error={fieldErrors.icNumber}>
+        <Input
+          id="icNumber"
+          autoComplete="off"
+          placeholder="900101-14-5678 or passport number"
+          value={form.icNumber}
+          onChange={(e) => set("icNumber")(e.target.value)}
+        />
+      </Field>
       <Field id="email" label="Email" error={fieldErrors.email}>
         <Input
           id="email"
@@ -648,6 +659,7 @@ function ReadOnlyDetails({ person: p }: { person: Person }) {
   const rows: [string, string | null][] = [
     ["Full name", p.fullName || null],
     ["Preferred name", p.preferredName],
+    ["IC number", p.icNumber],
     ["Email", p.email],
     ["Phone", p.phone],
     ["WhatsApp", p.whatsapp],

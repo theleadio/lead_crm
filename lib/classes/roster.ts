@@ -27,7 +27,7 @@ export async function listRoster(
   const lcPending = lmsLeadersClubEnrollmentIds().catch(() => null);
   const rows = await sql`
     SELECT e.id, e.person_id, e.status, e.payer_type, e.price_paid_myr,
-           e.seat_reserved_until, e.created_at,
+           e.remark, e.version, e.created_at, p.ic_number,
            -- The phone is read to stand in for a missing name (§11.2) and is
            -- never reported: displayName() below decides what leaves here.
            p.full_name, p.phone, b.full_name AS booker_full_name, b.phone AS booker_phone,
@@ -62,6 +62,7 @@ export async function listRoster(
     id: r.id as string,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
+    icNumber: r.ic_number as string | null,
     status: r.status as string,
     payerType: r.payer_type as string,
     bookerName:
@@ -73,10 +74,8 @@ export async function listRoster(
           ),
     // §4: money as a decimal string, never a float.
     pricePaidMyr: r.price_paid_myr === null ? null : String(r.price_paid_myr),
-    seatReservedUntil:
-      r.seat_reserved_until === null
-        ? null
-        : new Date(r.seat_reserved_until as string).toISOString(),
+    remark: r.remark as string | null,
+    version: Number(r.version),
     createdAt: new Date(r.created_at as string).toISOString(),
     holdsSeat: r.holds_seat as boolean,
     firstTimer: !(r.any_track as boolean),

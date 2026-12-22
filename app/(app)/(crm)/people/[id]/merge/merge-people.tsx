@@ -28,6 +28,7 @@ const FIELDS: { key: string; label: string; get: (p: Person) => string }[] = [
     get: (p) => p.preferredLanguage,
   },
   { key: "jobTitle", label: "Job title", get: (p) => p.jobTitle ?? "" },
+  { key: "icNumber", label: "IC number", get: (p) => p.icNumber ?? "" },
   { key: "ownerId", label: "Owner", get: (p) => p.owner?.fullName ?? "" },
   { key: "notes", label: "Notes", get: (p) => p.notes ?? "" },
 ];
@@ -58,7 +59,12 @@ export function MergePeopleView({
 
   useEffect(() => {
     Promise.all([load(sourceId), load(keepId)])
-      .then(([source, target]) => setPeople({ source, target }))
+      .then(([source, target]) => {
+        setPeople({ source, target });
+        // Keep the only IC number there is, unless someone picks otherwise.
+        if (source.person.icNumber && !target.person.icNumber)
+          setChoice({ icNumber: "source" });
+      })
       .catch((e: Error) => setError(e.message));
   }, [sourceId, keepId]);
 

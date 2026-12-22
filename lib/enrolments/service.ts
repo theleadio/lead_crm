@@ -491,6 +491,38 @@ export async function setPricePaid(
   });
 }
 
+// The staff note on one seat, typed in the roster. The audit row says it
+// changed but not the text: a PDPA erase clears remarks and can't reach the
+// audit log.
+export async function setRemark(
+  id: string,
+  remark: string,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT version FROM enrolment WHERE id = ${id} FOR UPDATE`;
+    if (!before) return { kind: "not_found" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET remark = ${remark || null}
+      WHERE id = ${id} RETURNING version`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: null,
+      after: { remark: remark ? "changed" : "cleared" },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
+}
+
 // §9.6: the deal's Class row reports where its student actually sits, so it
 // follows the enrolment that carries the deal — set when one is created from
 // the deal, moved when that enrolment transfers. Writing it here rather than

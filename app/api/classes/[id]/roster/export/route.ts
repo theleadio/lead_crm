@@ -7,12 +7,12 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { canExportClassLists } from "@/lib/auth/permissions";
 import { apiError, forbidden } from "@/lib/api/errors";
 import { toCsv } from "@/lib/format/csv";
-import { formatDate, formatDateTime } from "@/lib/format/date";
+import { formatDate } from "@/lib/format/date";
 
 // GET /api/classes/:id/roster/export — §9.10 Export CSV, §6 export row
 // (super_admin full, operations "class lists"), audit-logged like the §9.1
 // people export. No phone and no email: the roster says who is coming, not
-// how to reach them.
+// how to reach them. No IC number either: the file leaves the CRM.
 export async function GET(
   request: NextRequest,
   ctx: RouteContext<"/api/classes/[id]/roster/export">,
@@ -36,20 +36,20 @@ export async function GET(
       "Status",
       "Holds a seat",
       "Payer",
-      "Booked by",
       "Price paid (MYR)",
-      "Reserved until",
+      "Remark",
       "Enrolled",
+      "Booked by",
     ],
     rows.map((r) => [
       r.personName,
       enumLabel(r.status),
       r.holdsSeat ? "Yes" : "No",
       enumLabel(r.payerType),
-      r.bookerName,
       r.pricePaidMyr,
-      r.seatReservedUntil ? formatDateTime(r.seatReservedUntil) : null,
+      r.remark,
       formatDate(r.createdAt),
+      r.bookerName,
     ]),
   );
 

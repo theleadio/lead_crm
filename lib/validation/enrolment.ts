@@ -73,6 +73,11 @@ export const enrolmentPriceSchema = z.object({
 
 export type EnrolmentPriceBody = z.infer<typeof enrolmentPriceSchema>;
 
+// Staff note on one seat, typed in the roster. An empty string clears it.
+export const enrolmentRemarkSchema = z.object({
+  remark: z.string().trim().max(500, "Keep the remark under 500 characters"),
+});
+
 export const enrolmentTransferSchema = z.object({
   toClassId: uuid,
 });
