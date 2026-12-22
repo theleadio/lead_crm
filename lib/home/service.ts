@@ -59,7 +59,7 @@ export async function myTasks(viewer: Viewer): Promise<HomeTasks> {
     ORDER BY t.due_at, t.id
     LIMIT ${TASKS_SHOWN + 1}`;
 
-  return summariseTasks(
+  const summary = summariseTasks(
     rows.map((r) => ({
       id: r.id,
       type: r.type,
@@ -82,6 +82,28 @@ export async function myTasks(viewer: Viewer): Promise<HomeTasks> {
       isOverdue: r.is_overdue,
     })),
   );
+
+  // Exact counts: the eleven rows above only decide what is listed. Counting
+  // them gave "11 overdue" for someone with thirty (found 22 Dec 2026), and the
+  // Home heading repeats these numbers.
+  const [n] = await sql`
+    SELECT count(*) FILTER (WHERE t.due_at < now())::int AS overdue,
+           count(*) FILTER (WHERE t.due_at >= now())::int AS today
+    FROM task t
+    WHERE t.done_at IS NULL
+      AND t.assigned_user_id = ${viewer.id}
+      AND t.due_at IS NOT NULL
+      AND t.due_at < ((date_trunc('day', now() AT TIME ZONE 'Asia/Kuala_Lumpur')
+                       + interval '1 day') AT TIME ZONE 'Asia/Kuala_Lumpur')`;
+  return {
+    ...summary,
+    overdueCount: n.overdue as number,
+    todayCount: n.today as number,
+    moreCount: Math.max(
+      0,
+      (n.overdue as number) + (n.today as number) - TASKS_SHOWN,
+    ),
+  };
 }
 
 // Splits the eleven read rows into the ten shown and the count of what is
@@ -89,9 +111,8 @@ export async function myTasks(viewer: Viewer): Promise<HomeTasks> {
 // a database.
 export function summariseTasks(rows: HomeTask[]): HomeTasks {
   return {
-    // ponytail: the counts cover the eleven rows read, so a user with
-    // thirty overdue tasks sees "11" beside "10 more". Exact counts would
-    // cost a second query for a number nobody acts on.
+    // The counts cover the rows passed in; myTasks() replaces them with exact
+    // counts from the database.
     tasks: rows.slice(0, TASKS_SHOWN),
     moreCount: Math.max(0, rows.length - TASKS_SHOWN),
     overdueCount: rows.filter((r) => r.isOverdue).length,
