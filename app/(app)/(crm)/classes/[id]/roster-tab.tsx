@@ -15,20 +15,24 @@ import {
 import { enumLabel, levelMix, type RosterRow } from "@/lib/classes/types";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
+import { SOLD_STATUSES } from "@/lib/classes/seats";
 import { AddEnrolment } from "./add-enrolment";
+import { RemarkCell } from "./remark-cell";
 
 // §9.10 Roster: who is in the class. Each row leads to the enrolment's own
 // screen (§9.11), where its status, payments and transfer live; Add is here
 // because a class is where staff enrol someone, and changing a status or
 // transferring is not — those need the §12.4 moves and the target class's
-// seats, which the enrolment screen shows. No phone and no email — the roster
-// says who is coming, not how to reach them.
+// seats, which the enrolment screen shows. Phone and email appear only on the
+// pending-payment view (?pending=1), as Email / WhatsApp links for staff to
+// follow up by hand; nothing is sent from here (22 Dec 2026).
 
 export function RosterTab({
   classId,
   rows,
   canExport,
   canWriteEnrolment,
+  pendingOnly,
 }: {
   classId: string;
   rows: RosterRow[];
@@ -36,7 +40,11 @@ export function RosterTab({
   canExport: boolean;
   // §6 enrolment row: super_admin and operations add; the route checks again.
   canWriteEnrolment: boolean;
+  // ?pending=1: only the people holding a seat without having paid.
+  pendingOnly: boolean;
 }) {
+  const all = rows;
+  if (pendingOnly) rows = rows.filter(isPending);
   return (
     <div
       role="tabpanel"
@@ -47,10 +55,27 @@ export function RosterTab({
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <p className="text-ink-muted text-sm">
-            {rows.length} {rows.length === 1 ? "enrolment" : "enrolments"},
-            every status included.
+            {pendingOnly ? (
+              <>
+                {rows.length} pending payment
+                {rows.filter((r) => r.fundingType === "hrdc").length > 0 &&
+                  ` (${rows.filter((r) => r.fundingType === "hrdc").length} HRDC)`}
+                .{" "}
+                <Link
+                  href={`/classes/${classId}?tab=roster`}
+                  className="text-blue-ink font-semibold"
+                >
+                  Show all {all.length}
+                </Link>
+              </>
+            ) : (
+              <>
+                {rows.length} {rows.length === 1 ? "enrolment" : "enrolments"},
+                every status included.
+              </>
+            )}
           </p>
-          <LevelMixLine rows={rows} />
+          {!pendingOnly && <LevelMixLine rows={rows} />}
         </div>
         <span className="flex flex-wrap gap-2">
           {canWriteEnrolment && <AddEnrolment classId={classId} />}
@@ -74,20 +99,22 @@ export function RosterTab({
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Seat</TableHead>
-              <TableHead>Level</TableHead>
-              <TableHead>Payer</TableHead>
-              <TableHead>Booked by</TableHead>
+              {!pendingOnly && <TableHead>Seat</TableHead>}
+              {!pendingOnly && <TableHead>Level</TableHead>}
               <TableHead>Price</TableHead>
               <TableHead>Payment</TableHead>
-              <TableHead>Reserved until</TableHead>
-              <TableHead>Enrolled</TableHead>
+              {!pendingOnly && <TableHead>Reserved until</TableHead>}
+              {!pendingOnly && <TableHead>Enrolled</TableHead>}
+              <TableHead>Remark</TableHead>
+              {pendingOnly && <TableHead>Follow up</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyRow columns={10}>
-                Nobody is enrolled in this class yet.
+              <EmptyRow columns={pendingOnly ? 6 : 9}>
+                {pendingOnly
+                  ? "Nobody is waiting to pay."
+                  : "Nobody is enrolled in this class yet."}
               </EmptyRow>
             )}
             {rows.map((row) => (
@@ -101,39 +128,42 @@ export function RosterTab({
                   >
                     {row.personName}
                   </Link>
+                  {pendingOnly && row.fundingType === "hrdc" && (
+                    <Badge variant="secondary" className="ml-2">
+                      HRDC
+                    </Badge>
+                  )}
                 </TableCell>
                 <TableCell>{enumLabel(row.status)}</TableCell>
-                <TableCell>
-                  {/* §12.1: whether this row is holding a seat, decided by the
-                      same predicate as the header's counts. */}
-                  <Badge variant={row.holdsSeat ? "success" : "secondary"}>
-                    {row.holdsSeat ? "Holding" : "No seat"}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {/* Level badges are labels, not a state, so no dot. */}
-                  <span className="flex flex-wrap gap-1 [&>[data-slot=badge]]:before:hidden">
-                    {row.firstTimer && <Badge>First-timer</Badge>}
-                    {row.priorMastery && (
-                      <Badge variant="secondary">Mastery</Badge>
-                    )}
-                    {row.priorCertification && (
-                      <Badge variant="secondary">Certification</Badge>
-                    )}
-                    {row.leadersClub && <Badge variant="success">LC</Badge>}
-                    {!row.firstTimer &&
-                      !row.priorMastery &&
-                      !row.priorCertification && (
-                        <Badge variant="secondary">Returning</Badge>
+                {!pendingOnly && (
+                  <TableCell>
+                    {/* §12.1: whether this row is holding a seat, decided by
+                        the same predicate as the header's counts. */}
+                    <Badge variant={row.holdsSeat ? "success" : "secondary"}>
+                      {row.holdsSeat ? "Holding" : "No seat"}
+                    </Badge>
+                  </TableCell>
+                )}
+                {!pendingOnly && (
+                  <TableCell>
+                    {/* Level badges are labels, not a state, so no dot. */}
+                    <span className="flex flex-wrap gap-1 [&>[data-slot=badge]]:before:hidden">
+                      {row.firstTimer && <Badge>First-timer</Badge>}
+                      {row.priorMastery && (
+                        <Badge variant="secondary">Mastery</Badge>
                       )}
-                  </span>
-                </TableCell>
-                <TableCell className="text-ink-muted">
-                  {enumLabel(row.payerType)}
-                </TableCell>
-                <TableCell className="text-ink-muted">
-                  {row.bookerName ?? "—"}
-                </TableCell>
+                      {row.priorCertification && (
+                        <Badge variant="secondary">Certification</Badge>
+                      )}
+                      {row.leadersClub && <Badge variant="success">LC</Badge>}
+                      {!row.firstTimer &&
+                        !row.priorMastery &&
+                        !row.priorCertification && (
+                          <Badge variant="secondary">Returning</Badge>
+                        )}
+                    </span>
+                  </TableCell>
+                )}
                 <TableCell className="text-ink-muted">
                   {row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—"}
                 </TableCell>
@@ -142,20 +172,75 @@ export function RosterTab({
                     ? PAYMENT_STATUS_LABEL[row.paymentStatus]
                     : "—"}
                 </TableCell>
-                <TableCell className="text-ink-muted">
-                  {row.seatReservedUntil
-                    ? formatDateTime(row.seatReservedUntil)
-                    : "—"}
+                {!pendingOnly && (
+                  <TableCell className="text-ink-muted">
+                    {row.seatReservedUntil
+                      ? formatDateTime(row.seatReservedUntil)
+                      : "—"}
+                  </TableCell>
+                )}
+                {!pendingOnly && (
+                  <TableCell className="text-ink-muted">
+                    {formatDate(row.createdAt)}
+                  </TableCell>
+                )}
+                <TableCell>
+                  <RemarkCell
+                    id={row.id}
+                    version={row.version}
+                    remark={row.remark}
+                    canEdit={canWriteEnrolment}
+                  />
                 </TableCell>
-                <TableCell className="text-ink-muted">
-                  {formatDate(row.createdAt)}
-                </TableCell>
+                {pendingOnly && (
+                  <TableCell>
+                    <FollowUp email={row.email} phone={row.phone} />
+                  </TableCell>
+                )}
               </LinkRow>
             ))}
           </TableBody>
         </Table>
       </TableCard>
     </div>
+  );
+}
+
+// Pending payment = holds a seat and has not paid (the seat bar's striped
+// part, HRDC-reserved included).
+function isPending(r: RosterRow) {
+  return r.holdsSeat && !SOLD_STATUSES.includes(r.status);
+}
+
+// Email and WhatsApp for a person staff want to chase. Plain links: staff send
+// the message themselves.
+function FollowUp({
+  email,
+  phone,
+}: {
+  email: string | null;
+  phone: string | null;
+}) {
+  const digits = phone ? phone.replace(/\D/g, "") : "";
+  if (!email && !digits) return <span className="text-ink-muted">—</span>;
+  return (
+    <span className="flex gap-3 text-sm font-semibold">
+      {email && (
+        <a className="text-blue-ink" href={`mailto:${email}`}>
+          Email
+        </a>
+      )}
+      {digits && (
+        <a
+          className="text-blue-ink"
+          href={`https://wa.me/${digits}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          WhatsApp
+        </a>
+      )}
+    </span>
   );
 }
 

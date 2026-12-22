@@ -409,7 +409,11 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
           ) : (
             <EyeOff aria-hidden="true" className="text-ink-subtle size-3.5" />
           )}
-          {cls.isPublic ? "Public sign-up" : "Hidden"}
+          {cls.status === "cancelled"
+            ? "Closed"
+            : cls.isPublic
+              ? "Public sign-up"
+              : "Hidden"}
         </span>
       </TableCell>
     </LinkRow>

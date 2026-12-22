@@ -66,6 +66,8 @@ export type HomeClass = {
   sold: number;
   hrdc: number;
   pending: number;
+  // Of the pending, how many are HRDC-funded.
+  pendingHrdc: number;
   // WhatsApp opt-ins from the Meta campaigns linked to this class (migration
   // 023): distinct live people, all time. null when this viewer may not see
   // lead counts (canSeeLeadCounts).

@@ -162,7 +162,8 @@ export async function upcomingClasses(viewer: Viewer): Promise<HomeClass[]> {
            co.name_en AS course_name,
            ${seatPartSql(sql, "sold")} AS sold,
            ${seatPartSql(sql, "hrdc")} AS hrdc,
-           ${seatPartSql(sql, "pending")} AS pending
+           ${seatPartSql(sql, "pending")} AS pending,
+           ${seatPartSql(sql, "pendingHrdc")} AS pending_hrdc
     FROM class c
     JOIN course co ON co.id = c.course_id
     WHERE c.status <> 'cancelled'
@@ -193,6 +194,7 @@ export async function upcomingClasses(viewer: Viewer): Promise<HomeClass[]> {
     sold: r.sold,
     hrdc: r.hrdc,
     pending: r.pending,
+    pendingHrdc: r.pending_hrdc,
     optins: optins
       ? (optins.get(r.id) ?? { linkedCampaigns: 0, people: 0 })
       : null,
