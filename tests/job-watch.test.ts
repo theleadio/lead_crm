@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { judge, WATCHED } from "../scripts/ci/job-watch.mjs";
+import { judge, WATCHED, decide, keyOf } from "../scripts/ci/job-watch.mjs";
 
 const now = Date.parse("2026-12-23T12:00:00Z");
 const run = (conclusion: string, at: string, status = "completed") => ({
@@ -58,4 +58,40 @@ test("the workflow runs hourly and watches the four jobs", () => {
     "stripe-charges-nightly.yml",
     "wati.yml",
   ]);
+});
+
+const H = 3600000;
+test("a new problem fails the run", () => {
+  assert.equal(
+    decide(["a.yml: last run failure"], [], now - H, now).fail,
+    true,
+  );
+});
+test("the same problem is only a warning within a day", () => {
+  const p = ["a.yml: last good run 5.0 h ago (limit 3 h)"];
+  assert.equal(decide(p, [keyOf(p[0])], now - 2 * H, now).fail, false);
+  const later = ["a.yml: last good run 9.0 h ago (limit 3 h)"];
+  assert.equal(decide(later, [keyOf(p[0])], now - 2 * H, now).fail, false);
+});
+test("the same problem reminds once after a day", () => {
+  const p = ["a.yml: last good run 5.0 h ago (limit 3 h)"];
+  assert.equal(decide(p, [keyOf(p[0])], now - 25 * H, now).fail, true);
+});
+test("a different job going wrong is new", () => {
+  assert.equal(
+    decide(
+      ["a.yml: last run failure", "b.yml: last run failure"],
+      ["a.yml:failed"],
+      now - H,
+      now,
+    ).fail,
+    true,
+  );
+});
+test("unreadable history is treated as new, and no problem never fails", () => {
+  assert.equal(
+    decide(["a.yml: last run failure"], null, now - H, now).fail,
+    true,
+  );
+  assert.equal(decide([], [], null, now).fail, false);
 });
