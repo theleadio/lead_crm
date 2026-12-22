@@ -133,6 +133,39 @@ it("capacity may not drop under the seats taken, but may meet them", async () =>
   assert.equal((await row(id)).capacity, 10);
 });
 
+// Dr Lau, 22 Dec 2026: a full class is closed, and only an admin adds seats.
+// Before it is full, operations raise the capacity as before.
+it("only super_admin raises the capacity of a full class", async () => {
+  const ops = await newUser("operations");
+  const { id, version } = await created(ops, { capacity: 3 });
+  for (let i = 0; i < 2; i++) await enrol(id, "confirmed");
+
+  // Not full yet (2 of 3): operations may raise it.
+  const roomy = await updateClass(id, { capacity: 4 }, version, undefined, ops);
+  assert.equal(roomy.kind, "ok");
+  const v2 = roomy.kind === "ok" ? roomy.version : 0;
+  for (let i = 0; i < 2; i++) await enrol(id, "confirmed");
+  const v3 = Number((await row(id)).version);
+  // A new class is a draft; the rule goes by seats, so drafts that sell
+  // elsewhere (such as Mastery CN 9 Jan) are covered too.
+  assert.ok(v3 >= v2);
+
+  // Full (4 of 4): operations are refused, nothing changes.
+  const refused = await updateClass(id, { capacity: 6 }, v3, undefined, ops);
+  assert.deepEqual(refused, {
+    kind: "capacity_admin_only",
+    taken: 4,
+    capacity: 4,
+  });
+  assert.equal((await row(id)).capacity, 4);
+
+  // An admin may.
+  const admin = await newUser("super_admin");
+  const ok = await updateClass(id, { capacity: 6 }, v3, undefined, admin);
+  assert.equal(ok.kind, "ok");
+  assert.equal((await row(id)).capacity, 6);
+});
+
 it("an expired reservation does not hold the capacity up", async () => {
   const viewer = await newUser();
   const { id, version } = await created(viewer, { capacity: 10 });
