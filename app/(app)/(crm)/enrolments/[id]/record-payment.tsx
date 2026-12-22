@@ -54,7 +54,7 @@ export function RecordPayment({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<string>("bank_transfer");
-  const [amountMyr, setAmountMyr] = useState("");
+  const [amountMyr, setAmountMyr] = useState(pricePaidMyr ?? "");
   const [referenceNo, setReferenceNo] = useState("");
   const [paidOn, setPaidOn] = useState(todayInKualaLumpur());
   const [file, setFile] = useState<File | null>(null);
@@ -72,13 +72,14 @@ export function RecordPayment({
     pricePaidMyr !== null &&
     !sameMoney(amountMyr, pricePaidMyr);
 
-  const complete =
-    amountMyr.trim() !== "" && referenceNo.trim() !== "" && paidOn !== "";
+  // Only the amount and the date are needed. Reference, proof and notes are
+  // optional (Shawn, 22 Dec 2026).
+  const complete = amountMyr.trim() !== "" && paidOn !== "";
 
   function close() {
     setOpen(false);
     setMethod("bank_transfer");
-    setAmountMyr("");
+    setAmountMyr(pricePaidMyr ?? "");
     setReferenceNo("");
     setPaidOn(todayInKualaLumpur());
     setFile(null);
@@ -153,7 +154,7 @@ export function RecordPayment({
           enrolmentId,
           method,
           amountMyr: amountMyr.trim(),
-          referenceNo: referenceNo.trim(),
+          ...(referenceNo.trim() ? { referenceNo: referenceNo.trim() } : {}),
           paidOn,
           ...(key ? { proofKey: key } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -260,7 +261,7 @@ export function RecordPayment({
           )}
 
           <label className="text-sm">
-            Reference number
+            Reference number (optional)
             <Input
               placeholder="Bank or invoice reference"
               value={referenceNo}

@@ -41,14 +41,8 @@ test("proof is optional since 22 Dec 2026", () => {
   assert.equal(paymentManualSchema.safeParse(body).success, true);
 });
 
-test("every field but notes and the proof is required", () => {
-  for (const field of [
-    "enrolmentId",
-    "method",
-    "amountMyr",
-    "referenceNo",
-    "paidOn",
-  ]) {
+test("only the enrolment, method, amount and date are required", () => {
+  for (const field of ["enrolmentId", "method", "amountMyr", "paidOn"]) {
     const body: Record<string, unknown> = { ...valid };
     delete body[field];
     assert.deepEqual(fieldsOf(body), [field], `${field} should be required`);
@@ -112,9 +106,15 @@ test("today is a valid payment date", () => {
   assert.equal(parsed.success, true);
 });
 
-test("an empty reference number is refused", () => {
+test("the reference number is optional, empty or missing", () => {
+  const without: Record<string, unknown> = { ...valid };
+  delete without.referenceNo;
+  assert.equal(paymentManualSchema.safeParse(without).success, true);
   for (const referenceNo of ["", "   "]) {
-    assert.deepEqual(fieldsOf({ ...valid, referenceNo }), ["referenceNo"]);
+    assert.equal(
+      paymentManualSchema.safeParse({ ...valid, referenceNo }).success,
+      true,
+    );
   }
 });
 

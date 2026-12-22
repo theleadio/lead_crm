@@ -650,6 +650,23 @@ it("a bank transfer with no proof is saved, then the slip can be added once", as
   );
 });
 
+it("a payment with no reference and no proof is saved as No reference", async () => {
+  const viewer = await newUser();
+  const id = await enrol(await newClass({}), "payment_pending");
+  const bare = { ...body(id), proofKey: undefined, referenceNo: undefined };
+  const result = await recordManualPayment(
+    bare as PaymentManualBody,
+    await version(id),
+    viewer,
+    storedNothing,
+  );
+  assert.equal(result.kind, "ok");
+  const [p] = await paymentsOf(id);
+  assert.equal(p.reference_no, "No reference");
+  assert.equal(p.proof_file_key, null);
+  assert.equal((await enrolmentRow(id)).status, "confirmed");
+});
+
 it("a slip added later is checked and must belong to the enrolment", async () => {
   const viewer = await newUser();
   const id = await enrol(await newClass({}), "payment_pending");
