@@ -10,6 +10,7 @@ import {
 } from "../crm/seats.ts";
 import { canChangeTo } from "../crm/status-rules.ts";
 import { db, withTransaction } from "../sql.ts";
+import { planCharge, recordCharge, type SpCharge } from "./charge-match.ts";
 
 // lead_sales owns this webhook (decided 4 Nov, evening; first built in
 // lead_crm PR #41, closed). It writes the CRM's payment and enrolment rows
@@ -35,6 +36,8 @@ import { db, withTransaction } from "../sql.ts";
 //       not move the enrolment itself: a refund can be a goodwill partial
 //       refund as easily as a cancellation. A full refund of an `unmatched`
 //       payment withdraws its `match_payment` task: nothing is left to match.
+//   charge.succeeded, only for SalesProcess charges (metadata contactId)
+//     → record the payment against the one matching sign-up (charge-match.ts).
 //   anything else → acknowledged and ignored.
 //
 // Idempotency: each Stripe event id is claimed once in `integration_event`
@@ -164,6 +167,29 @@ async function settle(
     WHERE source = 'stripe' AND external_event_id = ${event.id}`;
 }
 
+// SalesProcess charges (22 Dec 2026): card payments made on the old checkout
+// reach the same Stripe account as plain charges with SalesProcess metadata
+// (contactId, orderId), not as Checkout sessions. A CRM checkout also emits
+// charge.succeeded; those carry no such metadata, so they are left to the
+// session events and are never recorded twice. A charge is linked only on an
+// exact match (see charge-match.ts); the rest is left for the catch-up job
+// (scripts/stripe-charges-match.ts), since the sign-up may reach the CRM later.
+async function onSalesProcessCharge(event: StripeEvent): Promise<StripeResult> {
+  const o = event.data.object;
+  if (!str(obj(o.metadata).contactId))
+    return { kind: "ignored", reason: "charge is not from SalesProcess" };
+  const v = await planCharge(o as unknown as SpCharge, new Map());
+  if (!v?.enrolmentId)
+    return { kind: "ignored", reason: v ? v.verdict : "not a class charge" };
+  const paymentId = await recordCharge(
+    o as unknown as SpCharge,
+    v.enrolmentId,
+    "stripe_webhook_charge",
+  );
+  if (!paymentId) return { kind: "duplicate" };
+  return { kind: "recorded", paymentId, matched: true, statusMoved: false };
+}
+
 // ---- Entry point -------------------------------------------------------------
 
 export async function processStripeEvent(
@@ -206,6 +232,8 @@ async function dispatch(
       return onPaid(event, deps);
     case "charge.refunded":
       return onRefund(event);
+    case "charge.succeeded":
+      return onSalesProcessCharge(event);
     default:
       // async_payment_failed and expired need nothing: the reservation runs
       // out on its own (expire_reservations(), §12.1).
