@@ -20,7 +20,7 @@
 - No new dependency.
 - Stages, in order: `new, submitted, approved, claim, won, lost`. Labels on the HRDC board: New, Submitted, Approved, Claim, **Money in** (stored as `won`), Lost. The word "Won" never shows on an HRDC deal; the Individual board keeps it.
 - IC numbers come from `person.ic_number` (migration 038, branch `feat/roster-remark-ic`). Never copy one into another table, an email, a WhatsApp message, a log or an audit row.
-- 039 is used by `claude/no-proof-payments` and 038 by `feat/roster-remark-ic`. This plan uses 039; check the number is still free before creating the file.
+- 037 is used by `claude/no-proof-payments` and 038 by `feat/roster-remark-ic`. This plan uses 039; check the number is still free before creating the file.
 - `feat/roster-remark-ic` merges before Task 3 starts. Merge main into this branch then.
 - Migration 039 is run on production by Zixuan after Shawn's OK, just before the deploy.
 
