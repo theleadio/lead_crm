@@ -50,7 +50,12 @@ export function HrdcPanel({
   const [changingCompany, setChangingCompany] = useState(false);
 
   const done = [
-    Boolean(deal.company && deal.contact.email),
+    Boolean(
+      deal.company &&
+      deal.contact.email &&
+      deal.headcount &&
+      deal.fundingType === "hrdc",
+    ),
     deal.hrdc.hasQuotation && deal.hrdc.hasBrochure,
     Boolean(emailedAt),
     Boolean(deal.hrdcGrantRef),
@@ -194,6 +199,47 @@ export function HrdcPanel({
               {deal.contact.phone ?? "no phone"}
             </p>
           )}
+          {canWrite ? (
+            <SaveField
+              key={`headcount-${deal.headcount}`}
+              id="hrdc-headcount"
+              label="Headcount (how many people the company is sending)"
+              type="number"
+              value={deal.headcount ? String(deal.headcount) : ""}
+              onSave={(v) => saveDeal({ headcount: v ? Number(v) : null })}
+            />
+          ) : (
+            <p className="text-ink-muted text-sm">
+              Headcount: {deal.headcount ?? "not set"}
+            </p>
+          )}
+          {deal.fundingType !== "hrdc" && (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="text-warning">
+                The funding type isn&apos;t HRDC, so the grant email can&apos;t
+                be sent.
+              </span>
+              {canWrite && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ml-auto"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError(null);
+                    const message = await saveDeal({
+                      fundingType: "hrdc",
+                    }).catch(() => "Couldn't save — check your connection.");
+                    if (message) setError(message);
+                    setBusy(false);
+                  }}
+                >
+                  Set to HRDC
+                </Button>
+              )}
+            </div>
+          )}
         </Step>
 
         <Step {...step(1)} title="Quotation and brochure">
@@ -279,9 +325,9 @@ export function HrdcPanel({
           ) : (
             <p className="text-sm">{deal.hrdcGrantRef ?? "—"}</p>
           )}
-          {deal.stage === "new" && deal.hrdcGrantRef && !deal.company && (
+          {deal.stage === "new" && deal.hrdcGrantRef && !done[0] && (
             <p className="text-warning text-xs">
-              Add the company above to move this deal to Submitted.
+              Finish step 1 to move this deal to Submitted.
             </p>
           )}
         </Step>

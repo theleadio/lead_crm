@@ -20,7 +20,7 @@ export function SaveField({
   id: string;
   label: string;
   value: string;
-  type?: "text" | "email" | "tel" | "date";
+  type?: "text" | "email" | "tel" | "date" | "number";
   placeholder?: string;
   hideLabel?: boolean;
   onSave: (value: string) => Promise<string | void>;
@@ -62,6 +62,7 @@ export function SaveField({
           <Input
             id={id}
             type={type}
+            min={type === "number" ? 1 : undefined}
             value={draft}
             placeholder={placeholder}
             className="min-w-36 flex-1"

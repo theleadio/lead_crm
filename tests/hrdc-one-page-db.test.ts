@@ -123,3 +123,11 @@ it("a new participant is saved with the IC number, which the audit log never hol
   assert.ok(audit.length > 0);
   assert.ok(audit.every((a) => !a.a.includes("900101")));
 });
+
+it("without a headcount it waits in New, and moves once the headcount is added", async () => {
+  const finance = await newUser("finance");
+  const id = await newDeal(await company());
+  await db()`UPDATE deal SET headcount = NULL WHERE id = ${id}`;
+  assert.equal((await save(id, { hrdcGrantRef: "G-1" }, finance)).stage, "new");
+  assert.equal((await save(id, { headcount: 3 }, finance)).stage, "submitted");
+});
