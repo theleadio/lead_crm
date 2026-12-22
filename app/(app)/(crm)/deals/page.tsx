@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteDeal, permissionFor } from "@/lib/auth/permissions";
+import { canWriteDealIn, permissionFor } from "@/lib/auth/permissions";
 import { boardParams, PER_COLUMN, type BoardFilters } from "@/lib/deals/board";
 import { listDeals } from "@/lib/deals/service";
 import { FUNDING_TYPES, PIPELINES, STAGES } from "@/lib/deals/types";
@@ -51,7 +51,7 @@ export default async function DealsPage({
     to: ifMatch(one(sp.to), DATE),
     // "My deals" defaults on for sales when the URL doesn't say (§9.5).
     mine: mine ? mine === "1" : user.role === "sales",
-    // Corporate only, off by default; ignored on the individual tab.
+    // HRDC board only, off by default; ignored on the individual tab.
     incomplete: one(sp.incomplete) === "1" && pipeline === "corporate",
   };
 
@@ -85,7 +85,10 @@ export default async function DealsPage({
         ),
         totals: columns[0].stageTotals,
       }}
-      canWrite={canWriteDeal(user)}
+      canWriteIn={{
+        individual: canWriteDealIn(user, "individual"),
+        corporate: canWriteDealIn(user, "corporate"),
+      }}
     />
   );
 }

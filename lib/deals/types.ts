@@ -121,7 +121,14 @@ export type DealEnrolment = {
   classCode: string | null;
   status: string;
   pricePaidMyr: string | null;
+  personId: string;
+  personName: string;
+  // From the person page (038). Masked with their contact details.
+  icNumber: string | null;
 };
+
+// One tick on an HRDC deal: when, and who by name.
+export type HrdcTickState = { at: string; by: string | null };
 
 export type LinkedEnquiry = {
   id: string;
@@ -148,6 +155,12 @@ export type DealDetail = {
   // Plain YYYY-MM-DD (§4).
   hrdcApprovalDate: string | null;
   hrdcDeadlineDate: string | null;
+  hrdc: {
+    jd14: HrdcTickState | null;
+    claimed: HrdcTickState | null;
+    hasQuotation: boolean;
+    emailSentAt: string | null;
+  };
   lostReason: LostReasonOption | null;
   wonAt: string | null;
   lostAt: string | null;

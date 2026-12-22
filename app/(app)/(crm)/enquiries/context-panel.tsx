@@ -278,7 +278,7 @@ export function ConvertControl({
           className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring h-8 rounded-sm border px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <option value="individual">Individual</option>
-          <option value="corporate">Corporate</option>
+          <option value="corporate">HRDC</option>
         </select>
       </label>
       <Button type="submit" variant="outline" disabled={busy}>

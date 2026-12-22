@@ -8,11 +8,8 @@ import {
   validationError,
 } from "@/lib/api/errors";
 import { getDealDetail, updateDeal } from "@/lib/deals/detail-service";
-import { keepCorporateFieldsMessage } from "@/lib/deals/stage-rules";
+import { dealNotFound, dealWriteResponse } from "@/lib/deals/write-response";
 import { dealUpdateSchema } from "@/lib/validation/deal";
-
-const notFound = () =>
-  apiError(404, "not_found", "This deal doesn't exist or was removed.");
 
 // GET /api/deals/:id — spec §7.1 / §9.6 detail.
 export async function GET(
@@ -26,7 +23,7 @@ export async function GET(
 
   const { id } = await ctx.params;
   const result = await getDealDetail(id, viewer);
-  if (result.kind === "not_found") return notFound();
+  if (result.kind === "not_found") return dealNotFound();
   if (result.kind === "forbidden")
     return forbidden(viewer, request, {
       what: "this deal",
@@ -60,44 +57,9 @@ export async function PATCH(
   if (!parsed.success) return validationError(parsed.error);
 
   const { id } = await ctx.params;
-  const result = await updateDeal(id, parsed.data, ifMatch, viewer);
-
-  switch (result.kind) {
-    case "ok":
-      return Response.json(result.deal);
-    case "not_found":
-      return notFound();
-    case "forbidden":
-      return forbidden(viewer, request, {
-        what: "edit deals",
-        resource: "deal",
-      });
-    case "stale":
-      return apiError(
-        409,
-        "stale_edit",
-        "Someone else changed this deal while you were editing. Reload to see their version.",
-      );
-    case "invalid":
-      return apiError(
-        400,
-        "validation_failed",
-        "Check the highlighted fields.",
-        { fields: result.fields },
-      );
-    case "corporate_fields_missing":
-      // Same code, field names and missing[] as the stage route (§12.5).
-      return Response.json(
-        {
-          error: {
-            code: "corporate_fields_missing",
-            message: keepCorporateFieldsMessage(result.stage, result.missing),
-            missing: result.missing,
-          },
-        },
-        { status: 422 },
-      );
-    case "lost_reason_required":
-      return apiError(422, "lost_reason_required", result.message);
-  }
+  return dealWriteResponse(
+    await updateDeal(id, parsed.data, ifMatch, viewer),
+    viewer,
+    request,
+  );
 }

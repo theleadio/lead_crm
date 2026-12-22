@@ -1,0 +1,165 @@
+// The JD14 and claim ticks on an HRDC deal, and its participants (22 Dec 2026).
+// Each test rolls back. Skipped when DATABASE_URL isn't set.
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import type { Viewer } from "../lib/auth/permissions.ts";
+import { getDealDetail } from "../lib/deals/detail-service.ts";
+import { setHrdcTick } from "../lib/deals/hrdc-ticks.ts";
+import { moveDealStage } from "../lib/deals/stage-service.ts";
+import { createEnrolment } from "../lib/enrolments/service.ts";
+import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
+import { SEED_USERS } from "../scripts/seed-ids.ts";
+
+after(closeDb);
+
+const it = (name: string, fn: () => Promise<void>) =>
+  test(name, { skip: !process.env.DATABASE_URL && "no DATABASE_URL" }, () =>
+    rollbackAfter(fn),
+  );
+
+const admin: Viewer = { id: SEED_USERS.admin, role: "super_admin" };
+const sales: Viewer = { id: SEED_USERS.weiPing, role: "sales" };
+const finance: Viewer = { id: SEED_USERS.daphne, role: "finance" };
+const marketing: Viewer = { id: SEED_USERS.daphne, role: "marketing" };
+
+async function person(ic: string | null = null): Promise<string> {
+  const [p] = await db()`
+    INSERT INTO person (full_name, email, ic_number)
+    VALUES ('Tan Mei Ling', ${`${crypto.randomUUID()}@lead.test`}, ${ic}) RETURNING id`;
+  return p.id;
+}
+
+async function course(): Promise<string> {
+  const [c] = await db()`
+    INSERT INTO course (code, name_en, track, duration_days)
+    VALUES (${`T-${crypto.randomUUID()}`}, 'Test course', 'workshop', 1) RETURNING id`;
+  return c.id;
+}
+
+async function deal(stage: string, pipeline = "corporate", courseId?: string) {
+  const [c] = await db()`
+    INSERT INTO company (legal_name) VALUES (${`Co ${crypto.randomUUID()}`}) RETURNING id`;
+  const personId = await person();
+  const [d] = await db()`
+    INSERT INTO deal (pipeline, stage, person_id, company_id, course_id, headcount,
+                      funding_type, hrdc_grant_ref, hrdc_approval_date)
+    VALUES (${pipeline}, ${stage}, ${personId}, ${c.id}, ${courseId ?? (await course())}, 2,
+            'hrdc', 'G-1', '2026-12-28')
+    RETURNING id, version::int AS version`;
+  return { id: d.id as string, version: d.version as number, personId };
+}
+
+const read = async (id: string, viewer = admin) => {
+  const r = await getDealDetail(id, viewer);
+  assert.ok(r.kind === "ok");
+  return r.deal;
+};
+
+it("JD14: sales tick it; when and who are kept and audited", async () => {
+  const d = await deal("approved");
+  const r = await setHrdcTick(d.id, "jd14", true, d.version, sales);
+  assert.ok(r.kind === "ok");
+  assert.ok(r.deal.hrdc.jd14?.at);
+  assert.ok(r.deal.hrdc.jd14?.by);
+  assert.equal(r.deal.hrdc.claimed, null);
+  const audit = await db()`
+    SELECT user_id FROM audit_log
+    WHERE entity = 'deal' AND entity_id = ${d.id} AND after ? 'hrdc_jd14_at'`;
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].user_id, sales.id);
+
+  const off = await setHrdcTick(d.id, "jd14", false, r.deal.version, sales);
+  assert.ok(off.kind === "ok" && off.deal.hrdc.jd14 === null);
+});
+
+it("claim submitted: Finance only; marketing ticks nothing", async () => {
+  const d = await deal("approved");
+  assert.equal(
+    (await setHrdcTick(d.id, "claimed", true, d.version, sales)).kind,
+    "forbidden",
+  );
+  assert.equal(
+    (await setHrdcTick(d.id, "jd14", true, d.version, marketing)).kind,
+    "forbidden",
+  );
+  const r = await setHrdcTick(d.id, "claimed", true, d.version, finance);
+  assert.ok(r.kind === "ok" && r.deal.hrdc.claimed);
+});
+
+it("an old version is stale; an Individual deal has no ticks", async () => {
+  const d = await deal("approved");
+  assert.equal(
+    (await setHrdcTick(d.id, "jd14", true, d.version - 1, admin)).kind,
+    "stale",
+  );
+  const ind = await deal("new", "individual");
+  assert.equal(
+    (await setHrdcTick(ind.id, "jd14", true, ind.version, admin)).kind,
+    "invalid",
+  );
+});
+
+it("a tick the stage rests on stays until the deal moves back", async () => {
+  const d = await deal("approved");
+  const on = await setHrdcTick(d.id, "jd14", true, d.version, admin);
+  assert.ok(on.kind === "ok");
+  assert.equal(
+    (await moveDealStage(d.id, { toStage: "claim" }, admin)).kind,
+    "ok",
+  );
+  const v = (await read(d.id)).version;
+  const r = await setHrdcTick(d.id, "jd14", false, v, admin);
+  assert.ok(r.kind === "invalid");
+  assert.equal(Object.values(r.fields)[0], "Move the deal back a stage first.");
+});
+
+it("Money in back to Claim keeps both ticks and clears the date", async () => {
+  const d = await deal("claim");
+  await db()`UPDATE deal SET hrdc_jd14_at = now(), hrdc_claimed_at = now() WHERE id = ${d.id}`;
+  assert.equal(
+    (await moveDealStage(d.id, { toStage: "won" }, finance)).kind,
+    "ok",
+  );
+  assert.ok((await read(d.id)).wonAt);
+  assert.equal(
+    (await moveDealStage(d.id, { toStage: "claim" }, finance)).kind,
+    "ok",
+  );
+  const after = await read(d.id);
+  assert.equal(after.wonAt, null);
+  assert.ok(after.hrdc.jd14 && after.hrdc.claimed);
+});
+
+it("an HRDC deal takes a second person's seat; an Individual deal doesn't", async () => {
+  const courseId = await course();
+  const [cls] = await db()`
+    INSERT INTO class (code, course_id, start_date, end_date, start_time, end_time,
+                       mode, online_url, language, capacity, status)
+    SELECT ${`T-${crypto.randomUUID()}`}, ${courseId}, start_date, end_date, start_time,
+           end_time, 'online', 'https://example.test', language, 10, 'open'
+    FROM class LIMIT 1 RETURNING id`;
+  const staff = await person("900101-14-5678");
+  const seat = (dealId: string, personId: string) =>
+    createEnrolment(
+      {
+        personId,
+        classId: cls.id,
+        dealId,
+        status: "payment_pending",
+        payerType: "company",
+      },
+      finance,
+    );
+
+  const hrdc = await deal("submitted", "corporate", courseId);
+  assert.equal((await seat(hrdc.id, staff)).kind, "created");
+  const [e] = (await read(hrdc.id)).enrolments;
+  assert.equal(e.personId, staff);
+  assert.equal(e.personName, "Tan Mei Ling");
+  assert.equal(e.icNumber, "900101-14-5678");
+  // Roles that see contact details masked don't see the IC number either.
+  assert.equal((await read(hrdc.id, marketing)).enrolments[0].icNumber, "••••");
+
+  const ind = await deal("new", "individual", courseId);
+  assert.equal((await seat(ind.id, await person())).kind, "not_found");
+});

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PersonSearch } from "@/components/person-search";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import type { CourseListItem } from "@/lib/courses/service";
 import { suggestDealValue } from "@/lib/deals/format";
 import { formatMoneyMyr } from "@/lib/format/money";
-import type { ListResponse, PersonListItem } from "@/lib/people/types";
+import type { ListResponse } from "@/lib/people/types";
 
 // §9.5 / §9.2 "New deal". The deal opens in `new` and the stage moves only on
 // the board or §9.6, so this form has no stage. Everything but the person is
@@ -38,8 +39,6 @@ export function NewDeal({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const [results, setResults] = useState<PersonListItem[] | null>(null);
   const [chosen, setChosen] = useState<{ id: string; fullName: string } | null>(
     person ?? null,
   );
@@ -57,29 +56,6 @@ export function NewDeal({
       .then((b: ListResponse<CourseListItem>) => setCourses(b.data))
       .catch(() => setError("Couldn't load the course list."));
   }, [open]);
-
-  // §9.1: 300ms debounce, the same as the people list search.
-  useEffect(() => {
-    if (!open || chosen) return;
-    let ignore = false;
-    const t = setTimeout(() => {
-      const params = new URLSearchParams({ limit: "8" });
-      if (q.trim()) params.set("q", q.trim());
-      fetch(`/api/people?${params}`)
-        .then(async (res) => {
-          const body = await res.json();
-          if (!res.ok) throw new Error(body.error?.message);
-          if (!ignore) setResults((body as ListResponse<PersonListItem>).data);
-        })
-        .catch((err: Error) => {
-          if (!ignore) setError(err.message || "Couldn't search people.");
-        });
-    }, 300);
-    return () => {
-      ignore = true;
-      clearTimeout(t);
-    };
-  }, [open, chosen, q]);
 
   // §12.7: a number to start from, not the money. The same offer the §9.6
   // Value field makes.
@@ -124,8 +100,6 @@ export function NewDeal({
 
   function close() {
     setOpen(false);
-    setQ("");
-    setResults(null);
     setChosen(person ?? null);
     setCourseId("");
     setAmount("");
@@ -143,7 +117,7 @@ export function NewDeal({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              New {pipeline === "corporate" ? "corporate" : "individual"} deal
+              New {pipeline === "corporate" ? "HRDC" : "individual"} deal
             </DialogTitle>
           </DialogHeader>
 
@@ -154,47 +128,14 @@ export function NewDeal({
                 <button
                   type="button"
                   className="text-blue-ink underline"
-                  onClick={() => {
-                    setChosen(null);
-                    setResults(null);
-                  }}
+                  onClick={() => setChosen(null)}
                 >
                   Change
                 </button>
               )}
             </p>
           ) : (
-            <>
-              <Input
-                aria-label="Search people by name, email or phone"
-                placeholder="Search people…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-              <div className="max-h-48 space-y-1 overflow-y-auto">
-                {results?.length === 0 && (
-                  <p className="text-ink-muted text-sm">
-                    Nobody found. Add the person on the People screen first.
-                  </p>
-                )}
-                {results?.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className="hover:bg-surface-sunken w-full rounded-sm p-2 text-left text-sm"
-                    onClick={() =>
-                      setChosen({ id: r.id, fullName: r.fullName })
-                    }
-                  >
-                    <span className="font-semibold">{r.fullName}</span>
-                    <span className="text-ink-muted">
-                      {" "}
-                      {r.email ?? r.phone}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
+            <PersonSearch onPick={setChosen} />
           )}
 
           <label className="text-sm">

@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import {
   canWriteDealIn,
+  masksContactDetails,
   permissionFor,
   type Viewer,
 } from "../auth/permissions.ts";
@@ -70,8 +71,10 @@ export async function getDealDetail(
         FROM task t LEFT JOIN app_user u ON u.id = t.assigned_user_id
         WHERE t.deal_id = ${id}
         ORDER BY (t.done_at IS NOT NULL), t.due_at NULLS LAST, t.id`,
-    sql`SELECT e.id, e.status, e.price_paid_myr, c.code AS class_code
-        FROM enrolment e LEFT JOIN class c ON c.id = e.class_id
+    sql`SELECT e.id, e.status, e.price_paid_myr, c.code AS class_code,
+               e.person_id, p.full_name AS person_name, p.ic_number
+        FROM enrolment e JOIN person p ON p.id = e.person_id
+        LEFT JOIN class c ON c.id = e.class_id
         WHERE e.deal_id = ${id} ORDER BY e.created_at`,
     sql`SELECT id, channel, category, status, first_message_at
         FROM enquiry WHERE deal_id = ${id}
@@ -80,7 +83,14 @@ export async function getDealDetail(
 
   return {
     kind: "ok",
-    deal: toDetail(row, history, tasks, enrolments, enquiries[0]),
+    deal: toDetail(
+      row,
+      history,
+      tasks,
+      enrolments,
+      enquiries[0],
+      masksContactDetails(viewer.role),
+    ),
   };
 }
 
@@ -91,6 +101,9 @@ function dealSql(sql: postgres.Sql) {
     d.hrdc_grant_ref,
     d.hrdc_approval_date::text AS hrdc_approval_date,
     d.hrdc_deadline_date::text AS hrdc_deadline_date,
+    d.hrdc_jd14_at, jd.full_name AS jd14_by, d.hrdc_claimed_at,
+    cb.full_name AS claimed_by, d.hrdc_document_key IS NOT NULL AS has_quotation,
+    d.hrdc_email_sent_at,
     d.won_at, d.lost_at, d.stage_changed_at, d.created_at,
     d.checkout_url, d.checkout_sent_at,
     d.version::int AS version,
@@ -106,6 +119,8 @@ function dealSql(sql: postgres.Sql) {
   LEFT JOIN course co ON co.id = d.course_id
   LEFT JOIN class cl ON cl.id = d.class_id
   LEFT JOIN app_user u ON u.id = d.owner_user_id
+  LEFT JOIN app_user jd ON jd.id = d.hrdc_jd14_by
+  LEFT JOIN app_user cb ON cb.id = d.hrdc_claimed_by
   LEFT JOIN lost_reason lr ON lr.id = d.lost_reason_id`;
 }
 
@@ -115,6 +130,7 @@ function toDetail(
   tasks: postgres.Row[],
   enrolments: postgres.Row[],
   enquiry: postgres.Row | undefined,
+  masked: boolean,
 ): DealDetail {
   return {
     id: r.id,
@@ -131,6 +147,12 @@ function toDetail(
     hrdcGrantRef: r.hrdc_grant_ref,
     hrdcApprovalDate: r.hrdc_approval_date,
     hrdcDeadlineDate: r.hrdc_deadline_date,
+    hrdc: {
+      jd14: tickState(r.hrdc_jd14_at, r.jd14_by),
+      claimed: tickState(r.hrdc_claimed_at, r.claimed_by),
+      hasQuotation: r.has_quotation,
+      emailSentAt: iso(r.hrdc_email_sent_at),
+    },
     lostReason: r.lost_reason_id
       ? {
           id: r.lost_reason_id,
@@ -174,11 +196,17 @@ function toDetail(
       classCode: e.class_code,
       status: e.status,
       pricePaidMyr: e.price_paid_myr,
+      personId: e.person_id,
+      personName: e.person_name,
+      icNumber: masked && e.ic_number ? "••••" : e.ic_number,
     })),
   };
 }
 
 const iso = (v: Date | null) => (v ? new Date(v).toISOString() : null);
+
+const tickState = (at: Date | null, by: string | null) =>
+  at ? { at: new Date(at).toISOString(), by } : null;
 
 // The nine editable fields, mapped to their columns. Stage, pipeline, person,
 // class and the server-set timestamps are absent on purpose (proposal Q1).

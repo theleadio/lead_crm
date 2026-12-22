@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CompanySelect } from "./company-select";
 import { AddTask } from "../../tasks/task-dialog";
 import { CreateEnrolment } from "./create-enrolment";
+import { HrdcPanel } from "./hrdc-panel";
 import {
   BackLink,
   DetailError,
@@ -22,10 +23,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
-import { agingTone, daysInStage, suggestDealValue } from "@/lib/deals/format";
+import {
+  agingTone,
+  daysInStage,
+  hrdcSeatLabel,
+  suggestDealValue,
+} from "@/lib/deals/format";
 import {
   FUNDING_TYPES,
   STAGES,
+  pipelineLabel,
   stageLabel,
   type DealDetail,
   type FundingType,
@@ -82,11 +89,12 @@ type LoadState =
 
 export function DealDetailView({
   id,
-  canWrite,
+  access,
   taskAccess,
 }: {
   id: string;
-  canWrite: boolean;
+  // Finance writes HRDC deals only, so which one applies waits for the deal.
+  access: { individual: boolean; corporate: boolean; confirmMoney: boolean };
   // §9.14: who may add a task here, or null for no Add task (§6 task row).
   taskAccess: { viewerId: string; assignedOnly: boolean } | null;
 }) {
@@ -150,6 +158,8 @@ export function DealDetailView({
     );
 
   const d = state.deal;
+  const canWrite = access[d.pipeline];
+  const isHrdcDeal = d.pipeline === "corporate";
   const days = daysInStage(d.stageChangedAt);
   const tone = agingTone(d.stage, days);
 
@@ -176,9 +186,7 @@ export function DealDetailView({
         }
         meta={
           <>
-            <Badge variant="outline" className="capitalize">
-              {d.pipeline}
-            </Badge>
+            <Badge variant="outline">{pipelineLabel(d.pipeline)}</Badge>
             <Badge
               variant={
                 d.stage === "won"
@@ -264,9 +272,21 @@ export function DealDetailView({
             key={d.version}
             deal={d}
             canWrite={canWrite}
+            canConfirmMoney={access.confirmMoney}
             onMoved={refresh}
             onNotice={setToast}
           />
+
+          {isHrdcDeal && (
+            <HrdcPanel
+              key={`hrdc-${d.version}`}
+              deal={d}
+              canWrite={canWrite}
+              canConfirmMoney={access.confirmMoney}
+              onChanged={refresh}
+              onNotice={setToast}
+            />
+          )}
 
           <Panel title="Stage history" empty={!d.stageHistory.length}>
             {d.stageHistory.length > 1 && (
@@ -299,22 +319,44 @@ export function DealDetailView({
             ))}
           </Panel>
 
-          <Panel title="Enrolments" empty={!d.enrolments.length}>
-            {d.enrolments.map((e) => (
-              <Row key={e.id}>
-                <span>{e.classCode ?? "—"}</span>
-                <span className="capitalize">{label(e.status)}</span>
-                <span>
-                  {e.pricePaidMyr ? formatMoneyMyr(e.pricePaidMyr) : "Not paid"}
-                </span>
-              </Row>
-            ))}
+          <Panel
+            title={isHrdcDeal ? "Participants" : "Enrolments"}
+            empty={!d.enrolments.length}
+          >
+            {d.enrolments.map((e) =>
+              isHrdcDeal ? (
+                <Row key={e.id}>
+                  <Link
+                    href={`/people/${e.personId}`}
+                    className="text-blue-ink hover:underline"
+                  >
+                    {e.personName || "Unnamed"}
+                  </Link>
+                  <span>{e.classCode ?? "—"}</span>
+                  <span className={e.icNumber ? undefined : "text-warning"}>
+                    {e.icNumber ?? "IC missing"}
+                  </span>
+                  <span>{hrdcSeatLabel(e.status, d.stage)}</span>
+                </Row>
+              ) : (
+                <Row key={e.id}>
+                  <span>{e.classCode ?? "—"}</span>
+                  <span className="capitalize">{label(e.status)}</span>
+                  <span>
+                    {e.pricePaidMyr
+                      ? formatMoneyMyr(e.pricePaidMyr)
+                      : "Not paid"}
+                  </span>
+                </Row>
+              ),
+            )}
           </Panel>
           {/* §9.6: a won deal with no enrolment should get one. */}
           {d.stage === "won" && !d.enrolments.length && (
             <p className="text-ink-muted text-sm">
-              This deal is won with no enrolment yet. Use Create enrolment above
-              so the student has a seat.
+              {isHrdcDeal
+                ? "The money is in but nobody is enrolled yet. Use Add participant above so each person has a seat."
+                : "This deal is won with no enrolment yet. Use Create enrolment above so the student has a seat."}
             </p>
           )}
 
@@ -361,13 +403,16 @@ function DealActions({
   if (!canWrite) return null;
   return (
     <>
-      <Button variant="outline" disabled title="Not available yet">
-        Send checkout link
-      </Button>
+      {/* HRD Corp pays an HRDC deal, so there is no checkout to send. */}
+      {deal.pipeline === "individual" && (
+        <Button variant="outline" disabled title="Not available yet">
+          Send checkout link
+        </Button>
+      )}
       <CreateEnrolment
         dealId={deal.id}
-        personId={deal.person.id}
-        personName={deal.person.name}
+        person={{ id: deal.person.id, fullName: deal.person.name }}
+        pickPerson={deal.pipeline === "corporate"}
         courseId={deal.course?.id ?? null}
         onCreated={onReload}
       />
@@ -388,11 +433,13 @@ function DealActions({
 function StageControl({
   deal,
   canWrite,
+  canConfirmMoney,
   onMoved,
   onNotice,
 }: {
   deal: DealDetail;
   canWrite: boolean;
+  canConfirmMoney: boolean;
   onMoved: () => void;
   onNotice: (message: React.ReactNode) => void;
 }) {
@@ -456,7 +503,13 @@ function StageControl({
           className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring h-9 w-full rounded-sm border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {STAGES[deal.pipeline].map((s) => (
-            <option key={s} value={s}>
+            <option
+              key={s}
+              value={s}
+              disabled={
+                deal.pipeline === "corporate" && s === "won" && !canConfirmMoney
+              }
+            >
               {stageLabel(deal.pipeline, s)}
             </option>
           ))}
@@ -469,8 +522,8 @@ function StageControl({
           <p>{error.message}</p>
           {error.missing.length > 0 && (
             <p className="text-ink-muted">
-              Fill in {error.missing.map(fieldLabel).join(", ")} on the left,
-              save, then try again.
+              Still needed: {error.missing.map(fieldLabel).join(", ")}. Add
+              {error.missing.length > 1 ? " them" : " it"}, then try again.
             </p>
           )}
         </div>
@@ -494,9 +547,11 @@ const FIELD_LABELS: Record<string, string> = {
   companyId: "company",
   headcount: "headcount",
   fundingType: "funding type",
-  hrdcGrantRef: "HRDC grant reference",
+  hrdcGrantRef: "Grant ID",
   hrdcApprovalDate: "HRDC approval date",
-  hrdcDeadlineDate: "HRDC deadline date",
+  hrdcDeadlineDate: "submit-by date",
+  jd14At: "JD14 received",
+  claimedAt: "HRDC claim submitted",
 };
 const fieldLabel = (f: string) => FIELD_LABELS[f] ?? f;
 
@@ -702,7 +757,7 @@ function EditForm({
       )}
 
       {/* Read-only: changing either would make this a different deal. */}
-      <ReadOnlyRow label="Pipeline" value={deal.pipeline} />
+      <ReadOnlyRow label="Pipeline" value={pipelineLabel(deal.pipeline)} />
       <ReadOnlyRow label="Person" value={deal.person.name} />
 
       <Field id="courseId" label="Course" error={fieldErrors.courseId}>
@@ -799,20 +854,26 @@ function EditForm({
             label: FUNDING_LABELS[f],
           }))}
         />
+        {deal.stage !== "won" &&
+          deal.stage !== "lost" &&
+          (deal.pipeline === "corporate") !== isHrdc &&
+          form.fundingType !== "" && (
+            <p className="text-ink-muted text-xs">
+              Saving moves this deal to the{" "}
+              {pipelineLabel(isHrdc ? "corporate" : "individual")} board, in
+              New.
+            </p>
+          )}
       </Field>
 
-      {/* §12.6: HRDC fields belong to HRDC funding, and are needed before
-          the deal can be Won. They appear as soon as the select changes. */}
+      {/* §12.6: HRDC fields belong to HRDC funding. They appear as soon as
+          the select changes. */}
       {isHrdc && (
         <fieldset className="border-line space-y-3 rounded-md border p-3">
-          <legend className="text-ink-muted px-1 text-xs">
-            HRDC — needed before this deal can be{" "}
-            {stageLabel(deal.pipeline, "won")}
-          </legend>
+          <legend className="text-ink-muted px-1 text-xs">HRDC grant</legend>
           <Field
             id="hrdcGrantRef"
-            label="Grant reference"
-            required
+            label="Grant ID (needed for Submitted)"
             error={fieldErrors.hrdcGrantRef}
           >
             <Input
@@ -823,8 +884,7 @@ function EditForm({
           </Field>
           <Field
             id="hrdcApprovalDate"
-            label="Approval date"
-            required
+            label="Approval date (needed for Approved)"
             error={fieldErrors.hrdcApprovalDate}
           >
             <DateField
@@ -835,8 +895,7 @@ function EditForm({
           </Field>
           <Field
             id="hrdcDeadlineDate"
-            label="Deadline date"
-            required
+            label="Submit by"
             error={fieldErrors.hrdcDeadlineDate}
           >
             <DateField
@@ -846,7 +905,7 @@ function EditForm({
             />
           </Field>
           <p className="text-ink-muted text-xs">
-            A deadline on a deal in Funding creates the reminder task for the
+            A submit-by date on a deal in New creates a reminder task for the
             owner. Clearing it closes that reminder.
           </p>
         </fieldset>
@@ -927,8 +986,8 @@ function EditForm({
             <>
               <p>
                 {form.fundingType !== "hrdc"
-                  ? "This deal is no longer HRDC funded, so its deadline reminder no longer applies."
-                  : "Removing the deadline leaves nothing for the reminder to fall due on."}
+                  ? "This deal is no longer HRDC funded, so its submit-by reminder no longer applies."
+                  : "Without a submit-by date the reminder has no due date."}
               </p>
               <p>
                 <strong>{openReminder.title}</strong>, due{" "}
@@ -961,7 +1020,7 @@ function EditForm({
 
 function ReadOnlyDetails({ deal }: { deal: DealDetail }) {
   const rows: [string, string | null][] = [
-    ["Pipeline", deal.pipeline],
+    ["Pipeline", pipelineLabel(deal.pipeline)],
     ["Person", deal.person.name],
     ["Company", deal.company?.name ?? null],
     ["Course", deal.course?.name ?? null],
@@ -972,9 +1031,15 @@ function ReadOnlyDetails({ deal }: { deal: DealDetail }) {
       "Funding type",
       deal.fundingType ? FUNDING_LABELS[deal.fundingType] : null,
     ],
-    ["HRDC grant ref", deal.hrdcGrantRef],
-    ["HRDC approval", deal.hrdcApprovalDate],
-    ["HRDC deadline", deal.hrdcDeadlineDate],
+    ["Grant ID", deal.hrdcGrantRef],
+    [
+      "HRDC approval",
+      deal.hrdcApprovalDate && formatDate(deal.hrdcApprovalDate),
+    ],
+    [
+      "HRDC submit by",
+      deal.hrdcDeadlineDate && formatDate(deal.hrdcDeadlineDate),
+    ],
     ["Owner", deal.owner?.name ?? null],
     ["Lost reason", deal.lostReason?.labelEn ?? null],
   ];
