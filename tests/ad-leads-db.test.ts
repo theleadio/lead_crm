@@ -29,7 +29,8 @@ const dealOf = async (personId: string) =>
   (await db()`SELECT id, stage, created_at FROM deal WHERE person_id = ${personId}`)[0];
 
 async function age(dealId: string, hours: number) {
-  await db()`UPDATE deal SET created_at = now() - ${hours} * interval '1 hour'
+  await db()`UPDATE deal SET created_at = now() - ${hours} * interval '1 hour',
+               stage_changed_at = now() - ${hours} * interval '1 hour'
              WHERE id = ${dealId}`;
 }
 
@@ -89,4 +90,45 @@ it("a deal staff already moved on is not closed", async () => {
   await db()`UPDATE deal SET stage = 'engaged' WHERE id = ${d.id}`;
   await sweepAdLeads(new Date(), SINCE);
   assert.equal((await dealOf(personId)).stage, "engaged");
+});
+
+it("a lead the job closed who writes again returns to New with a fresh clock", async () => {
+  const { personId } = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(personId);
+  await age(d.id, 49);
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(personId)).stage, "lost");
+  await db()`INSERT INTO message_log (person_id, channel, direction, sent_at)
+             VALUES (${personId}, 'whatsapp', 'in', now() + interval '1 minute')`;
+  await sweepAdLeads(new Date(Date.now() + 5 * HOUR), SINCE);
+  assert.equal((await dealOf(personId)).stage, "new");
+  // Fresh clock: the message that reopened it came before the new clock start.
+  await db()`UPDATE message_log SET sent_at = now() - interval '40 hours'
+             WHERE person_id = ${personId}`;
+  await db()`UPDATE task SET created_at = now() - interval '60 hours'
+             WHERE deal_id = ${d.id}`;
+  // 30 h later with no further reply, a 2nd task is added again.
+  await db()`UPDATE deal SET stage_changed_at = now() - interval '30 hours'
+             WHERE id = ${d.id}`;
+  await sweepAdLeads(new Date(), SINCE);
+  const [{ n }] = await db()`
+    SELECT count(*)::int AS n FROM task WHERE deal_id = ${d.id}
+      AND title LIKE '%2nd%'`;
+  assert.equal(n, 2);
+});
+
+it("a deal staff marked Lost is never reopened by a new message", async () => {
+  const { personId } = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  const d = await dealOf(personId);
+  await db()`UPDATE deal SET stage = 'lost', lost_at = now() - interval '2 hours',
+               lost_reason_id = (SELECT id FROM lost_reason WHERE code = 'no_response')
+             WHERE id = ${d.id}`;
+  await db()`INSERT INTO deal_stage_history (deal_id, from_stage, to_stage, changed_by)
+             VALUES (${d.id}, 'new', 'lost', '00000000-0000-4000-8000-00000000000a')`;
+  await db()`INSERT INTO message_log (person_id, channel, direction, sent_at)
+             VALUES (${personId}, 'whatsapp', 'in', now())`;
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(personId)).stage, "lost");
 });

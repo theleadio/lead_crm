@@ -16,6 +16,9 @@ import { db, withTransaction } from "../sql.ts";
 //   - 24 h without a reply: a second follow-up task.
 //   - 48 h without a reply, deal still in `new`: the deal becomes Lost, reason
 //     "No response". A deal staff already moved on is left alone.
+//   - A lead this job closed who writes again on their own: the deal returns to
+//     `new` with a fresh first follow-up task and the clock starts over. A deal
+//     staff closed (whatever the reason) is never reopened here.
 //
 // Free workshop / event sign-ups stay leads only (7 and 11 Dec): a form named
 // like a dated free event never opens a deal here.
@@ -55,6 +58,7 @@ const adTouch = (sql: ReturnType<typeof db>) => sql`(
 
 export type SweepResult = {
   opened: number;
+  reopened: number;
   secondFollowUps: number;
   lost: number;
 };
@@ -64,9 +68,10 @@ export async function sweepAdLeads(
   sinceRaw = process.env.AD_LEADS_SINCE,
 ): Promise<SweepResult> {
   const since = sinceRaw ? new Date(sinceRaw) : null;
-  const out: SweepResult = { opened: 0, secondFollowUps: 0, lost: 0 };
+  const out: SweepResult = { opened: 0, reopened: 0, secondFollowUps: 0, lost: 0 };
   if (!since || Number.isNaN(since.getTime())) return out;
   out.opened = await openDeals(since);
+  out.reopened = await reopenReplied(since);
   const r = await runClock(since, now);
   out.secondFollowUps = r.secondFollowUps;
   out.lost = r.lost;
@@ -123,6 +128,60 @@ async function openDeals(since: Date): Promise<number> {
   return opened;
 }
 
+// Lost by this job (reason No response, stage change with no user) and the
+// person has sent a message since: back to New, clock restarted.
+async function reopenReplied(since: Date): Promise<number> {
+  const sql = db();
+  const rows = await sql`
+    SELECT d.id, d.person_id FROM deal d
+    JOIN lost_reason r ON r.id = d.lost_reason_id AND r.code = 'no_response'
+    WHERE d.deleted_at IS NULL AND d.stage = 'lost' AND d.created_at >= ${since}
+      AND (SELECT h.changed_by FROM deal_stage_history h
+           WHERE h.deal_id = d.id AND h.to_stage = 'lost'
+           ORDER BY h.changed_at DESC LIMIT 1) IS NULL
+      AND (EXISTS (SELECT 1 FROM conversation_message m
+                   WHERE m.person_id = d.person_id AND m.direction = 'in'
+                     AND m.sent_at > d.lost_at)
+           OR EXISTS (SELECT 1 FROM message_log l
+                      WHERE l.person_id = d.person_id AND l.direction = 'in'
+                        AND l.sent_at > d.lost_at))
+    LIMIT 200`;
+  let n = 0;
+  for (const d of rows) {
+    const ok = await withTransaction(async () => {
+      const s = db();
+      const [cur] = await s`
+        SELECT stage FROM deal WHERE id = ${d.id} FOR UPDATE`;
+      if (cur?.stage !== "lost") return false;
+      await s`
+        UPDATE deal SET stage = 'new', stage_changed_at = now(),
+                        lost_at = NULL, lost_reason_id = NULL
+        WHERE id = ${d.id}`;
+      await s`
+        INSERT INTO deal_stage_history (deal_id, from_stage, to_stage)
+        VALUES (${d.id}, 'lost', 'new')`;
+      await raiseEvent(
+        "DealStageChanged",
+        d.id,
+        { dealId: d.id, fromStage: "lost", toStage: "new", byUserId: null },
+        null,
+      );
+      await writeAudit({
+        userId: null,
+        action: "update",
+        entity: "deal",
+        entityId: d.id,
+        before: { stage: "lost" },
+        after: { stage: "new", reason: "lead wrote again" },
+      });
+      await addTask(d.id, d.person_id as string, FOLLOW_UP_1, new Date());
+      return true;
+    });
+    if (ok) n++;
+  }
+  return n;
+}
+
 async function addTask(
   dealId: string,
   personId: string,
@@ -150,18 +209,18 @@ async function runClock(
 ): Promise<{ secondFollowUps: number; lost: number }> {
   const sql = db();
   const deals = await sql`
-     SELECT d.id, d.person_id, d.created_at, d.stage
+     SELECT d.id, d.person_id, d.stage_changed_at AS clock_start, d.stage
      FROM deal d
      JOIN touchpoint t ON t.id = d.source_touchpoint_id
      WHERE d.deleted_at IS NULL AND d.stage = 'new'
        AND d.created_at >= ${since}
-       AND d.created_at <= ${new Date(now.getTime() - 24 * HOUR)}
+       AND d.stage_changed_at <= ${new Date(now.getTime() - 24 * HOUR)}
        AND ${adTouch(sql)}
      LIMIT 500`;
   let secondFollowUps = 0;
   let lost = 0;
   for (const d of deals) {
-    const opened = new Date(d.created_at as string);
+    const opened = new Date(d.clock_start as string);
     const [{ replied }] = await sql`
       SELECT (
         EXISTS (SELECT 1 FROM conversation_message m
@@ -178,7 +237,8 @@ async function runClock(
         SELECT stage FROM deal WHERE id = ${d.id} FOR UPDATE`;
       if (cur?.stage !== "new") return; // staff moved it meanwhile
       const [have] = await s`
-        SELECT 1 FROM task WHERE deal_id = ${d.id} AND title = ${FOLLOW_UP_2}`;
+        SELECT 1 FROM task WHERE deal_id = ${d.id} AND title = ${FOLLOW_UP_2}
+          AND created_at >= ${opened}`;
       if (!have) {
         await addTask(d.id, d.person_id, FOLLOW_UP_2, new Date());
         secondFollowUps++;
