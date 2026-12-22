@@ -174,7 +174,10 @@ export function DealDetailView({
 
   return (
     <div className="space-y-6">
-      <BackLink href="/deals" label="Deals" />
+      <BackLink
+        href={isHrdcDeal ? "/deals?pipeline=corporate" : "/deals"}
+        label={isHrdcDeal ? "HRDC deals" : "Deals"}
+      />
 
       <DetailHeader
         title={
