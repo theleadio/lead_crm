@@ -21,7 +21,10 @@ import { db, withTransaction } from "../sql.ts";
 //     staff closed (whatever the reason) is never reopened here.
 //
 // Free workshop / event sign-ups stay leads only (7 and 11 Dec): a form named
-// like a dated free event never opens a deal here.
+// like a dated free event never opens a deal here, and neither does a chat from
+// a campaign linked to a class priced RM 0. A campaign linked to no class, or to
+// a class with no price, still opens the deal (a paid campaign must not be
+// lost), and its first task carries a note asking staff to check.
 //
 // Only touches on or after AD_LEADS_SINCE are looked at, so switching this on
 // does not open deals for the whole ad history. Unset: the sweep does nothing.
@@ -30,6 +33,17 @@ import { db, withTransaction } from "../sql.ts";
 export const FOLLOW_UP_1 = "Ad lead: follow up (1st)";
 export const FOLLOW_UP_2 = "Ad lead: follow up again (2nd, no reply in 24 h)";
 export const HOUR = 3_600_000;
+export const REVIEW_NOTE =
+  "Check the ad: its campaign is not linked to a priced class here, so this " +
+  "could be a free event. If it is, close the deal (free events are leads only).";
+
+// What the campaign's class says about an ad lead. Pure, so it is tested alone.
+export type CampaignClass = { linked: boolean; priceMyr: string | null };
+export type CampaignVerdict = "free_event" | "paid" | "unknown";
+export function campaignVerdict(c: CampaignClass): CampaignVerdict {
+  if (!c.linked || c.priceMyr === null) return "unknown";
+  return Number(c.priceMyr) === 0 ? "free_event" : "paid";
+}
 
 // What the clock says about one deal. Pure, so the timing is tested alone.
 export type ClockStep = "wait" | "second_follow_up" | "lost";
@@ -83,11 +97,21 @@ export async function sweepAdLeads(
 async function openDeals(since: Date): Promise<number> {
   const sql = db();
   const rows = await sql`
-     SELECT DISTINCT ON (t.person_id) t.id, t.person_id, t.form_name
+     SELECT DISTINCT ON (t.person_id) t.id, t.person_id, t.form_name,
+            k.class_id IS NOT NULL AS linked, k.price_myr::text AS price_myr
      FROM touchpoint t
      JOIN person p ON p.id = t.person_id
+     LEFT JOIN LATERAL (
+       SELECT c.id AS class_id, c.price_myr
+       FROM class_meta_campaign l JOIN class c ON c.id = l.class_id
+       WHERE l.meta_campaign_id = coalesce(
+         t.utm_campaign_id,
+         (SELECT i.campaign_id FROM meta_ad_insight i WHERE i.ad_id = t.utm_ad_id LIMIT 1),
+         (SELECT i.campaign_id FROM meta_ad_insight i WHERE i.ad_id = t.utm_content LIMIT 1))
+     ) k ON true
      WHERE t.occurred_at >= ${since} AND ${adTouch(sql)}
        AND p.deleted_at IS NULL AND p.merged_into_id IS NULL
+       AND NOT (k.class_id IS NOT NULL AND coalesce(k.price_myr = 0, false))
        AND NOT EXISTS (
          SELECT 1 FROM deal d
          WHERE d.person_id = t.person_id AND d.deleted_at IS NULL
@@ -120,7 +144,18 @@ async function openDeals(since: Date): Promise<number> {
         before: null,
         after: { source: "ad_lead", pipeline: "individual", stage: "new" },
       });
-      await addTask(d.id, r.person_id as string, FOLLOW_UP_1, new Date());
+      await addTask(
+        d.id,
+        r.person_id as string,
+        FOLLOW_UP_1,
+        new Date(),
+        campaignVerdict({
+          linked: r.linked as boolean,
+          priceMyr: r.price_myr as string | null,
+        }) === "unknown"
+          ? REVIEW_NOTE
+          : null,
+      );
       return true;
     });
     if (made) opened++;
@@ -187,11 +222,12 @@ async function addTask(
   personId: string,
   title: string,
   due: Date,
+  notes: string | null = null,
 ) {
   const sql = db();
   const [t] = await sql`
-    INSERT INTO task (type, title, person_id, deal_id, due_at)
-    VALUES ('follow_up', ${title}, ${personId}, ${dealId}, ${due})
+    INSERT INTO task (type, title, person_id, deal_id, due_at, notes)
+    VALUES ('follow_up', ${title}, ${personId}, ${dealId}, ${due}, ${notes})
     RETURNING id`;
   await writeAudit({
     userId: null,
