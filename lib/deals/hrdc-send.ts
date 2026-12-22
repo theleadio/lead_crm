@@ -18,6 +18,7 @@ import { HRDC_TITLES, hrdcEmail, type HrdcEmailFields } from "./hrdc-email.ts";
 import { quotationPrefix } from "./hrdc-files.ts";
 import { submitBy } from "./hrdc-submit-by.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
+import { advanceHrdc } from "./stage-service.ts";
 
 // The grant email and its WhatsApp reminder. Staff press Send each time:
 // nothing here goes to a customer on its own.
@@ -214,7 +215,7 @@ export async function sendHrdcEmail(
   await withTransaction(async () => {
     const sql = db();
     const [now] = await sql`
-      SELECT pipeline, stage, funding_type, owner_user_id, person_id,
+      SELECT pipeline, stage, funding_type, owner_user_id, person_id, hrdc_grant_ref,
              hrdc_deadline_date::text AS deadline
       FROM deal WHERE id = ${dealId} FOR UPDATE`;
     await sql`
@@ -244,9 +245,11 @@ export async function sendHrdcEmail(
         stage: now.stage,
         fundingType: now.funding_type,
         hrdcDeadlineDate: fields.submitBy,
+        hrdcGrantRef: now.hrdc_grant_ref,
       },
       viewer,
     );
+    if (now.stage === "new") await advanceHrdc(dealId, viewer);
   });
   return { kind: "sent" };
 }

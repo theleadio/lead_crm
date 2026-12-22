@@ -23,14 +23,15 @@ EXCEPTION WHEN check_violation THEN
 END $$;
 
 SELECT pg_temp.check('HRDC board takes ' || s, pg_temp.takes('corporate', s, true))
-  FROM unnest(ARRAY['new','submitted','approved','claim']) s;
+  FROM unnest(ARRAY['new','quotation_sent','approved','claim']) s;
 SELECT pg_temp.check('HRDC board refuses old stage ' || s, NOT pg_temp.takes('corporate', s, true))
   FROM unnest(ARRAY['discovery','proposal_sent','funding']) s;
 SELECT pg_temp.check(s || ' without a company is refused', NOT pg_temp.takes('corporate', s, false))
-  FROM unnest(ARRAY['submitted','approved','claim']) s;
-SELECT pg_temp.check('new without a company is fine', pg_temp.takes('corporate', 'new', false));
+  FROM unnest(ARRAY['approved','claim']) s;
+SELECT pg_temp.check(s || ' without a company is fine', pg_temp.takes('corporate', s, false))
+  FROM unnest(ARRAY['new','quotation_sent']) s;
 SELECT pg_temp.check('individual still takes engaged', pg_temp.takes('individual', 'engaged', false));
-SELECT pg_temp.check('individual refuses submitted', NOT pg_temp.takes('individual', 'submitted', true));
+SELECT pg_temp.check('individual refuses quotation_sent', NOT pg_temp.takes('individual', 'quotation_sent', true));
 
 SELECT pg_temp.check('the new columns exist', (
   SELECT count(*) = 7 FROM information_schema.columns

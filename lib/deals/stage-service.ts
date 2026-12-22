@@ -8,7 +8,11 @@ import { raiseEvent } from "../events/raise.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealStageBody } from "../validation/deal.ts";
-import { completeHrdcDeadlineTask, syncHrdcDeadlineTask } from "./hrdc-task.ts";
+import {
+  completeHrdcDeadlineTask,
+  syncHrdcDeadlineTask,
+  waitsForGrant,
+} from "./hrdc-task.ts";
 import { cardSql, toCard } from "./service.ts";
 import { checkMove, type MoveCode } from "./stage-rules.ts";
 import {
@@ -141,9 +145,7 @@ export async function moveDealStage(
         },
         after: { stage: toStage, lost_reason_id: lostReasonId },
       });
-      if (deal.stage === "new")
-        await completeHrdcDeadlineTask(dealId, toStage, viewer);
-      else if (toStage === "new")
+      if (waitsForGrant(toStage))
         await syncHrdcDeadlineTask(
           {
             id: deal.id,
@@ -153,9 +155,12 @@ export async function moveDealStage(
             stage: toStage,
             fundingType: deal.funding_type,
             hrdcDeadlineDate: deal.hrdc_deadline_date,
+            hrdcGrantRef: deal.hrdc_grant_ref,
           },
           viewer,
         );
+      else if (waitsForGrant(deal.stage))
+        await completeHrdcDeadlineTask(dealId, toStage, viewer);
     }
 
     const [row] = await sql`SELECT ${cardSql(sql)} WHERE d.id = ${dealId}`;
@@ -174,8 +179,9 @@ export async function moveDealStage(
   });
 }
 
-// Moves an open HRDC deal to the furthest stage its details allow, so staff
-// fill in the paperwork and never move the card for it (22 Dec 2026, Zixuan).
+// Moves an open HRDC deal to the furthest stage its paperwork shows, so staff
+// never move the card for it (22 Dec 2026, Zixuan): the email or a Grant ID is
+// Quotation sent, an approval date is Grant approved, the JD14 is Claim.
 // Stops at Claim: Money in is Finance's own tick. Called inside the
 // transaction of the edit that filled something in.
 export async function advanceHrdc(
@@ -184,12 +190,20 @@ export async function advanceHrdc(
 ): Promise<void> {
   const [d] = await db()`
     SELECT pipeline, stage, company_id, headcount, funding_type, hrdc_grant_ref,
-           hrdc_approval_date::text AS approval, hrdc_jd14_at::text AS jd14_at
+           hrdc_approval_date::text AS approval, hrdc_jd14_at::text AS jd14_at,
+           hrdc_email_sent_at
     FROM deal WHERE id = ${dealId}`;
-  const path = ["new", "submitted", "approved", "claim"];
+  const path = ["new", "quotation_sent", "approved", "claim"];
   const at = path.indexOf(d.stage);
   if (d.pipeline !== "corporate" || at < 0) return;
-  const next = path.slice(at + 1).findLast(
+  const shown = d.jd14_at
+    ? 3
+    : d.approval
+      ? 2
+      : d.hrdc_email_sent_at || d.hrdc_grant_ref
+        ? 1
+        : 0;
+  const next = path.slice(at + 1, shown + 1).findLast(
     (stage) =>
       checkMove(
         {

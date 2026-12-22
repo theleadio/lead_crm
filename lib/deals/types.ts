@@ -10,7 +10,7 @@ export type Pipeline = (typeof PIPELINES)[number];
 // In board column order.
 export const STAGES = {
   individual: ["new", "engaged", "qualified", "checkout_sent", "won", "lost"],
-  corporate: ["new", "submitted", "approved", "claim", "won", "lost"],
+  corporate: ["new", "quotation_sent", "approved", "claim", "won", "lost"],
 } as const;
 export type Stage = (typeof STAGES)[Pipeline][number];
 export const ALL_STAGES = [
@@ -35,8 +35,8 @@ const STAGE_LABELS: Record<Pipeline, Record<string, string>> = {
   },
   corporate: {
     new: "New",
-    submitted: "Submitted",
-    approved: "Approved",
+    quotation_sent: "Quotation sent",
+    approved: "Grant approved",
     claim: "Claim",
     won: "Money in",
     lost: "Lost",

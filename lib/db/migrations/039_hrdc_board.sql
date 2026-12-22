@@ -1,7 +1,8 @@
 -- =============================================================================
 -- LEAD CRM — migration 039 (22 Dec 2026)
 -- The Corporate board becomes the HRDC board.
---   deal.stage     corporate deals use new, submitted, approved, claim, won, lost
+--   deal.stage     corporate deals use new, quotation_sent, approved, claim, won,
+--                  lost
 --                  (discovery, proposal_sent and funding go).
 --   deal           hrdc_jd14_at / _by, hrdc_claimed_at / _by: the JD14 and claim
 --                  ticks; hrdc_email_sent_at: when the grant email last went out.
@@ -35,7 +36,7 @@ ALTER TABLE deal DROP CONSTRAINT IF EXISTS deal_stage_pipeline_check;
 ALTER TABLE deal DROP CONSTRAINT IF EXISTS deal_hrdc_fields_check;
 
 UPDATE deal
-SET stage = CASE stage WHEN 'discovery' THEN 'new' ELSE 'submitted' END
+SET stage = CASE stage WHEN 'discovery' THEN 'new' ELSE 'quotation_sent' END
 WHERE pipeline = 'corporate' AND stage IN ('discovery', 'proposal_sent', 'funding');
 
 WITH moved AS (
@@ -52,11 +53,11 @@ FROM moved;
 -- Stage must belong to the deal's pipeline (Spec 12.5).
 ALTER TABLE deal ADD CONSTRAINT deal_stage_pipeline_check CHECK (
   (pipeline = 'individual' AND stage IN ('new','engaged','qualified','checkout_sent','won','lost')) OR
-  (pipeline = 'corporate'  AND stage IN ('new','submitted','approved','claim','won','lost')));
+  (pipeline = 'corporate'  AND stage IN ('new','quotation_sent','approved','claim','won','lost')));
 
--- Past New, an HRDC deal needs company, headcount and funding type.
+-- From Grant approved on, an HRDC deal needs company, headcount and funding type.
 ALTER TABLE deal ADD CONSTRAINT deal_hrdc_fields_check CHECK (
-  pipeline <> 'corporate' OR stage IN ('new','lost')
+  pipeline <> 'corporate' OR stage IN ('new','quotation_sent','lost')
   OR (company_id IS NOT NULL AND headcount IS NOT NULL AND funding_type IS NOT NULL));
 
 ALTER TABLE deal

@@ -3,15 +3,18 @@ import type { Viewer } from "../auth/permissions.ts";
 import { db } from "../sql.ts";
 
 // Spec §12.6: the hrdc_deadline reminder. It is open while an HRDC deal waits
-// in New with a submit-by date, so the owner checks on the day whether the
-// company has applied. Raised by the stage move, the deal edit, a new deal and
-// the grant email; completed when the deal leaves New.
+// in New or Quotation sent with a submit-by date, so the owner checks on the day
+// whether the company has applied. Raised by the stage move, the deal edit, a
+// new deal and the grant email; completed by a Grant ID or by Grant approved.
 //
 // Migration 004 allows at most one open hrdc_deadline task per deal, so the
 // insert upserts on that partial unique index instead of checking first.
 //
 // Always called inside the caller's transaction (lib/sql.ts withTransaction),
 // so the task and the deal change commit together.
+
+const WAITING_STAGES = ["new", "quotation_sent"];
+export const waitsForGrant = (stage: string) => WAITING_STAGES.includes(stage);
 
 export type DealForHrdcTask = {
   id: string;
@@ -22,10 +25,12 @@ export type DealForHrdcTask = {
   fundingType: string | null;
   // Plain YYYY-MM-DD, or null when there is no deadline (spec §4).
   hrdcDeadlineDate: string | null;
+  // Once it is in, the company has applied.
+  hrdcGrantRef: string | null;
 };
 
 // Opens, re-dates or withdraws the reminder to match the deal as it is now.
-// Past New it does nothing: completeHrdcDeadlineTask closed it on the way out.
+// Past Quotation sent it does nothing: completeHrdcDeadlineTask closed it.
 export async function syncHrdcDeadlineTask(
   deal: DealForHrdcTask,
   viewer: Viewer,
@@ -36,11 +41,11 @@ export async function syncHrdcDeadlineTask(
     !deal.hrdcDeadlineDate
   )
     await closeOpenTask(deal.id, viewer, "hrdc deadline withdrawn");
-  else if (deal.stage === "new") await upsertTask(deal, viewer);
+  else if (deal.hrdcGrantRef) await closeOpenTask(deal.id, viewer, null);
+  else if (waitsForGrant(deal.stage)) await upsertTask(deal, viewer);
 }
 
-// The deal left New: the company applied, so the reminder is done. A lost deal
-// never applied, so its reminder is withdrawn instead.
+// The deal moved past waiting, so the reminder is done. A lost deal never applied, so its reminder is withdrawn instead.
 export async function completeHrdcDeadlineTask(
   dealId: string,
   toStage: string,
@@ -106,7 +111,7 @@ async function closeOpenTask(
     after: {
       type: "hrdc_deadline",
       dealId,
-      closed: withdrawn ?? "deal left New",
+      closed: withdrawn ?? "company applied",
       is_cancelled: withdrawn !== null,
     },
   });

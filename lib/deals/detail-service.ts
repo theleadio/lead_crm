@@ -297,9 +297,9 @@ export async function updateDeal(
           if (!paid) board = "corporate";
         }
       } else if (deal.pipeline === "corporate") {
-        if (CORPORATE_GATED_STAGES.includes(deal.stage))
-          return refuse("Move the deal back to New first.");
         if (deal.stage === "new") board = "individual";
+        else if (deal.stage !== "lost")
+          return refuse("Move the deal back to New first.");
       }
     }
 
@@ -315,7 +315,7 @@ export async function updateDeal(
       patch.hrdc_deadline_date = null;
     }
 
-    // §12.5: a corporate deal past New keeps company, headcount and
+    // §12.5: a corporate deal from Grant approved on keeps company, headcount and
     // funding type. Refused here so the 001 CHECK never reports it.
     const after = { ...deal, ...patch };
     if (CORPORATE_GATED_STAGES.includes(deal.stage)) {
@@ -330,8 +330,6 @@ export async function updateDeal(
         const short = (d: typeof after) =>
           missingHrdcFields(
             {
-              hrdcGrantRef: d.hrdc_grant_ref,
-              hrdcApprovalDate: d.hrdc_approval_date,
               jd14At: d.jd14_at,
               claimedAt: d.claimed_at,
             },
@@ -383,6 +381,7 @@ export async function updateDeal(
         stage: board === deal.pipeline ? deal.stage : "new",
         fundingType: after.funding_type,
         hrdcDeadlineDate: after.hrdc_deadline_date,
+        hrdcGrantRef: after.hrdc_grant_ref,
       },
       viewer,
     );
@@ -530,6 +529,7 @@ export async function createDeal(
         stage: "new",
         fundingType: (row.funding_type as string | undefined) ?? null,
         hrdcDeadlineDate: body.hrdcDeadlineDate ?? null,
+        hrdcGrantRef: null,
       },
       viewer,
     );

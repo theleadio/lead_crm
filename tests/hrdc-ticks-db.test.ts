@@ -156,7 +156,7 @@ it("an HRDC deal takes a second person's seat; an Individual deal doesn't", asyn
       finance,
     );
 
-  const hrdc = await deal("submitted", "corporate", courseId);
+  const hrdc = await deal("quotation_sent", "corporate", courseId);
   assert.equal((await seat(hrdc.id, staff)).kind, "created");
   const [e] = (await read(hrdc.id)).enrolments;
   assert.equal(e.personId, staff);

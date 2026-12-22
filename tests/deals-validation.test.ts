@@ -29,7 +29,7 @@ test("list: malformed owner/course id, bad date, unknown funding fail", () => {
 
 test("list: a stage from the other pipeline fails", () => {
   assert.equal(
-    parse("filter[pipeline]=individual&filter[stage]=submitted").success,
+    parse("filter[pipeline]=individual&filter[stage]=quotation_sent").success,
     false,
   );
 });

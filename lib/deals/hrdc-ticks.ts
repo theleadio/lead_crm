@@ -32,8 +32,7 @@ export async function setHrdcTick(
   return withTransaction(async (): Promise<UpdateResult> => {
     const sql = db();
     const [deal] = await sql`
-      SELECT pipeline, stage, version::int AS version, hrdc_grant_ref,
-             hrdc_approval_date::text AS approval, hrdc_jd14_at::text AS jd14_at,
+      SELECT pipeline, stage, version::int AS version, hrdc_jd14_at::text AS jd14_at,
              hrdc_claimed_at::text AS claimed_at
       FROM deal WHERE id = ${dealId} AND deleted_at IS NULL FOR UPDATE`;
     if (!deal) return { kind: "not_found" };
@@ -57,8 +56,6 @@ export async function setHrdcTick(
         !on &&
         missingHrdcFields(
           {
-            hrdcGrantRef: deal.hrdc_grant_ref,
-            hrdcApprovalDate: deal.approval,
             jd14At: deal.jd14_at,
             claimedAt: deal.claimed_at,
             [field]: null,

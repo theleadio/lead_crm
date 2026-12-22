@@ -283,11 +283,11 @@ it("edit: a reference that names no live record is invalid, not a FK error", asy
 
 // -------------------------------------------------- corporate invariant (6.3)
 
-it("edit: clearing a corporate field past New is 422 and writes nothing", async () => {
+it("edit: clearing a corporate field after Grant approved is 422 and writes nothing", async () => {
   const company = await newCompany();
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "submitted",
+    stage: "approved",
     company,
     headcount: 12,
     funding: "hrdc",
@@ -415,16 +415,14 @@ it("edit: funding type off hrdc clears the fields and closes the task", async ()
   const id = await insertDeal({
     pipeline: "corporate",
     stage: "new",
-    // No company yet, so the grant details don't move it out of New.
     headcount: 8,
     funding: "hrdc",
   });
-  await edit(id, {
-    hrdcDeadlineDate: "2026-11-30",
-    hrdcGrantRef: "HRDC-1",
-    hrdcApprovalDate: "2026-10-01",
-  });
+  await edit(id, { hrdcDeadlineDate: "2026-11-30" });
   assert.equal((await openHrdcTask(id)).length, 1);
+  await db()`
+    UPDATE deal SET hrdc_grant_ref = 'HRDC-1', hrdc_approval_date = '2026-10-01'
+    WHERE id = ${id}`;
 
   assert.equal((await edit(id, { fundingType: "company" })).kind, "ok");
   const [row] = await db()`
@@ -444,10 +442,10 @@ it("edit: funding type off hrdc clears the fields and closes the task", async ()
   assert.equal(closed[0].is_cancelled, true);
 });
 
-it("edit: a date on a deal past New stores it and raises no reminder", async () => {
+it("edit: a date after Grant approved is stored and raises no reminder", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "submitted",
+    stage: "approved",
     company: await newCompany(),
     headcount: 8,
     funding: "hrdc",
@@ -548,7 +546,7 @@ it("edit: funding off HRDC sends a New deal back to Individual, and is refused l
 
   const later = await insertDeal({
     pipeline: "corporate",
-    stage: "submitted",
+    stage: "quotation_sent",
     company: await newCompany(),
     headcount: 1,
     funding: "hrdc",
@@ -559,18 +557,17 @@ it("edit: funding off HRDC sends a New deal back to Individual, and is refused l
   assert.equal((await boardOf(later)).funding_type, "hrdc");
 });
 
-it("edit: the Grant ID can't be cleared once the deal is Submitted", async () => {
+it("edit: a Grant ID closes the reminder, and can be cleared again", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "submitted",
-    company: await newCompany(),
-    headcount: 1,
+    stage: "quotation_sent",
     funding: "hrdc",
   });
+  await edit(id, { hrdcDeadlineDate: "2026-12-24" });
+  assert.equal((await openHrdcTask(id)).length, 1);
   await edit(id, { hrdcGrantRef: "G-1" });
-  const r = await edit(id, { hrdcGrantRef: null });
-  assert.ok(r.kind === "corporate_fields_missing");
-  assert.deepEqual(r.missing, ["hrdcGrantRef"]);
+  assert.equal((await openHrdcTask(id)).length, 0);
+  assert.equal((await edit(id, { hrdcGrantRef: null })).kind, "ok");
 });
 
 it("edit: Finance edits HRDC deals, not Individual ones", async () => {

@@ -169,11 +169,17 @@ export function HrdcEmailDialog({
                   leaves less than 3 days for HRDC to approve.
                 </p>
               )}
-            <div className="border-line bg-surface-sunken rounded-md border p-3 text-sm">
-              <p className="mb-2 font-semibold">{mail.subject}</p>
+            <div className="space-y-1 text-sm">
+              <p className="text-ink-muted text-xs">Subject</p>
+              <p className="border-line bg-surface-sunken rounded-md border p-3 font-semibold">
+                {mail.subject}
+              </p>
+            </div>
+            <div className="space-y-1 text-sm">
+              <p className="text-ink-muted text-xs">Message</p>
               {/* The email's own HTML; hrdcEmail escapes everything typed. */}
               <div
-                className="space-y-3"
+                className="border-line bg-surface-sunken space-y-3 rounded-md border p-3"
                 dangerouslySetInnerHTML={{ __html: mail.html }}
               />
             </div>

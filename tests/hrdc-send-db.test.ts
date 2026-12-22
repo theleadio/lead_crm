@@ -144,6 +144,11 @@ it("email: Finance sends it with both PDFs; the date, the task and the audit are
     SELECT hrdc_deadline_date::text AS d, hrdc_email_sent_at AS sent FROM deal WHERE id = ${id}`;
   assert.equal(d.d, "2099-01-05");
   assert.ok(d.sent);
+  // No company or headcount yet: the quotation is out all the same.
+  assert.equal(
+    (await db()`SELECT stage FROM deal WHERE id = ${id}`)[0].stage,
+    "quotation_sent",
+  );
   const tasks = await openTasks(id);
   assert.equal(tasks.length, 1);
   assert.equal(tasks[0].due, "2099-01-05");

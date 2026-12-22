@@ -328,7 +328,7 @@ async function seed() {
       company_id: null,
       amount_myr: 9000,
     });
-    // No headcount: blocked from submitted (§12.5).
+    // No headcount: blocked from approved (§12.5).
     await deal({
       ...corp(1),
       stage: "new",
@@ -346,7 +346,7 @@ async function seed() {
     });
     await deal({
       ...corp(3),
-      stage: "submitted",
+      stage: "quotation_sent",
       from: "new",
       days: 16,
       headcount: 12,
@@ -355,7 +355,7 @@ async function seed() {
       hrdc_grant_ref: "HRD-2026-0398",
       hrdc_deadline_date: "2026-11-30",
     });
-    // HRDC without a grant ref: blocked from submitted (§12.6). In New with a
+    // HRDC without a grant ref. In New with a
     // submit-by date, so it carries the open hrdc_deadline task 9.6 re-dates.
     // Owned, because §12.6 assigns the reminder to the deal owner — an
     // unassigned deal would seed a task belonging to nobody.

@@ -929,7 +929,7 @@ function EditForm({
           <legend className="text-ink-muted px-1 text-xs">HRDC grant</legend>
           <Field
             id="hrdcGrantRef"
-            label="Grant ID (needed for Submitted)"
+            label="Grant ID (optional)"
             error={fieldErrors.hrdcGrantRef}
           >
             <Input
@@ -940,7 +940,7 @@ function EditForm({
           </Field>
           <Field
             id="hrdcApprovalDate"
-            label="Approval date (needed for Approved)"
+            label="Approval date (optional)"
             error={fieldErrors.hrdcApprovalDate}
           >
             <DateField
@@ -961,8 +961,8 @@ function EditForm({
             />
           </Field>
           <p className="text-ink-muted text-xs">
-            A submit-by date on a deal in New creates a reminder task for the
-            owner. Clearing it closes that reminder.
+            A submit-by date creates a reminder task for the owner until the
+            Grant ID or the approval is in. Clearing it closes the reminder.
           </p>
         </fieldset>
       )}

@@ -16,6 +16,7 @@ import {
 import { formatDate } from "@/lib/format/date";
 import { CompanySelect } from "./company-select";
 import { HrdcEmailDialog } from "./hrdc-email-dialog";
+import { PasteDetails } from "./paste-details";
 import { patchRecord, SaveField } from "./save-field";
 
 // The whole HRDC job in the order it happens, done from here without leaving
@@ -49,6 +50,12 @@ export function HrdcPanel({
   const emailedAt = deal.hrdc.emailSentAt;
   const [changingCompany, setChangingCompany] = useState(false);
 
+  // Its own tick is the stage, so it is never stored twice.
+  const approved = ["approved", "claim", "won"].includes(deal.stage);
+  const approvedAt = deal.stageHistory.find((h) => h.toStage === "approved");
+  const seats = deal.enrolments.filter(
+    (e) => !["cancelled", "refunded", "transferred"].includes(e.status),
+  ).length;
   const done = [
     Boolean(
       deal.company &&
@@ -58,15 +65,15 @@ export function HrdcPanel({
     ),
     deal.hrdc.hasQuotation && deal.hrdc.hasBrochure,
     Boolean(emailedAt),
-    Boolean(deal.hrdcGrantRef),
-    Boolean(deal.hrdcApprovalDate),
+    seats > 0 && seats >= (deal.headcount ?? 1),
+    approved,
     deal.hrdc.jd14 !== null,
     deal.hrdc.claimed !== null,
     moneyIn,
   ];
-  // With a Grant ID the company has applied, so the files and the email (steps
-  // 2 and 3) are no longer what to do next.
-  const applied = Boolean(deal.hrdcGrantRef);
+  // Once the quotation is out, here or outside the CRM, the files and the email
+  // (steps 2 and 3) are no longer what to do next.
+  const applied = deal.stage !== "new" || Boolean(deal.hrdcGrantRef);
   const next = closed
     ? -1
     : done.findIndex((d, i) => !d && !(applied && (i === 1 || i === 2)));
@@ -311,43 +318,78 @@ export function HrdcPanel({
           </div>
         </Step>
 
-        <Step {...step(3)} title="Grant ID">
+        <Step {...step(3)} title="Details from the company">
+          <p className="text-ink-muted text-sm">
+            {seats} of {deal.headcount ?? "?"} participants added
+          </p>
+          {/* Finance and super admin add seats; the claim is theirs too. */}
+          {canConfirmMoney && !closed && (
+            <PasteDetails
+              deal={deal}
+              onSaved={(message) => {
+                onNotice(message);
+                onChanged();
+              }}
+            />
+          )}
           {canWrite ? (
             <SaveField
               key={`grant-${deal.hrdcGrantRef}`}
               id="hrdc-grant-id"
-              label="Grant ID"
-              hideLabel
-              placeholder="From the company, once they applied"
+              label="Grant ID (optional)"
               value={deal.hrdcGrantRef ?? ""}
               onSave={(v) => saveDeal({ hrdcGrantRef: v || null })}
             />
           ) : (
-            <p className="text-sm">{deal.hrdcGrantRef ?? "—"}</p>
-          )}
-          {deal.stage === "new" && deal.hrdcGrantRef && !done[0] && (
-            <p className="text-warning text-xs">
-              Finish step 1 to move this deal to Submitted.
-            </p>
+            <p className="text-sm">Grant ID: {deal.hrdcGrantRef ?? "—"}</p>
           )}
         </Step>
 
-        <Step {...step(4)} title="HRDC approval date">
+        <Step {...step(4)}>
+          <Tick
+            label="Grant approved"
+            state={
+              approved && approvedAt
+                ? { at: approvedAt.changedAt, by: approvedAt.changedBy }
+                : null
+            }
+            checked={approved}
+            // Later stages rest on it: move the deal back first.
+            disabled={busy || !canWrite || closed || deal.stage === "claim"}
+            onChange={(on) =>
+              post(
+                "stage",
+                { toStage: on ? "approved" : "quotation_sent" },
+                on
+                  ? "Moved to Grant approved."
+                  : "Moved back to Quotation sent.",
+              )
+            }
+          />
           {canWrite ? (
             <SaveField
               key={`approval-${deal.hrdcApprovalDate}`}
               id="hrdc-approval"
-              label="HRDC approval date"
-              hideLabel
+              label="Approval date (optional)"
               type="date"
               value={deal.hrdcApprovalDate ?? ""}
               onSave={(v) => saveDeal({ hrdcApprovalDate: v || null })}
             />
           ) : (
             <p className="text-sm">
+              Approval date:{" "}
               {deal.hrdcApprovalDate ? formatDate(deal.hrdcApprovalDate) : "—"}
             </p>
           )}
+          {!approved &&
+            !closed &&
+            deal.hrdcApprovalDate &&
+            !(deal.company && deal.headcount) && (
+              <p className="text-warning text-xs">
+                Add the company and headcount in step 1 to move this deal to
+                Grant approved.
+              </p>
+            )}
         </Step>
 
         <Step {...step(5)}>

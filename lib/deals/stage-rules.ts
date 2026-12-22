@@ -29,8 +29,8 @@ export type MoveCheck =
   | { ok: true; noop: boolean }
   | { ok: false; code: MoveCode; missing?: string[] };
 
-// Spec §12.5: a corporate deal past New needs a company, a headcount
-// and a funding type — the 001 CHECK in other words. Shared by the stage
+// Spec §12.5: a corporate deal from Grant approved on needs a company, a headcount
+// and a funding type — the 039 CHECK in other words. Shared by the stage
 // move (below) and the deal edit (9.6), which must refuse the same fields
 // with the same names before the CHECK can fire.
 export function missingCorporateFields(
@@ -48,28 +48,24 @@ export function missingCorporateFields(
 }
 
 // The stages a corporate deal cannot hold without those three fields.
-export const CORPORATE_GATED_STAGES = ["submitted", "approved", "claim", "won"];
+export const CORPORATE_GATED_STAGES = ["approved", "claim", "won"];
 
 // Where an incomplete corporate deal can actually be found, and so where the
 // board marks one (9.5). Complements CORPORATE_GATED_STAGES rather than
 // repeating it: `lost` is in neither — a lost deal may be incomplete, but it
 // is not moving forward, so marking it would be noise.
-export const INCOMPLETE_STAGES = ["new"];
+export const INCOMPLETE_STAGES = ["new", "quotation_sent"];
 
 // What each HRDC stage adds. A stage also needs everything the ones before it
-// need, so skipping a column can't skip its paperwork.
+// need, so skipping a column can't skip its paperwork. The Grant ID and the
+// approval date are optional: Finance often hears "approved" without them.
 const HRDC_NEEDS = [
-  ["submitted", "hrdcGrantRef"],
-  ["approved", "hrdcApprovalDate"],
   ["claim", "jd14At"],
   ["won", "claimedAt"],
 ] as const;
 
 export function missingHrdcFields(
-  deal: Pick<
-    DealForMove,
-    "hrdcGrantRef" | "hrdcApprovalDate" | "jd14At" | "claimedAt"
-  >,
+  deal: Pick<DealForMove, "jd14At" | "claimedAt">,
   stage: string,
 ): string[] {
   const upTo = HRDC_NEEDS.findIndex(([s]) => s === stage);

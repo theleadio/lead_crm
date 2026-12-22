@@ -5,12 +5,12 @@ import { hrdcSeatLabel } from "../lib/deals/format.ts";
 
 test("HRDC seat label", () => {
   assert.equal(
-    hrdcSeatLabel("payment_pending", "submitted"),
+    hrdcSeatLabel("payment_pending", "quotation_sent"),
     "Payment pending",
   );
   assert.equal(hrdcSeatLabel("payment_pending", "approved"), "Confirmed");
   assert.equal(hrdcSeatLabel("reserved", "approved"), "Confirmed");
-  assert.equal(hrdcSeatLabel("onboarded", "submitted"), "Confirmed");
+  assert.equal(hrdcSeatLabel("onboarded", "quotation_sent"), "Confirmed");
   assert.equal(hrdcSeatLabel("attended", "approved"), "Attended");
   // The class sync sets `completed`; it doesn't prove anyone turned up.
   assert.equal(hrdcSeatLabel("completed", "approved"), "Class finished");

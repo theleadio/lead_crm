@@ -147,7 +147,7 @@ it("list: owner, mine, funding and pipeline narrow cards and totals together", a
     admin,
   );
   assert.deepEqual(totalsOf(corporate).new, [1, "80.00"]);
-  assert.equal(corporate.stageTotals[1].stage, "submitted");
+  assert.equal(corporate.stageTotals[1].stage, "quotation_sent");
 });
 
 it("list: created date range uses Kuala Lumpur days, inclusive", async () => {
@@ -323,26 +323,26 @@ it("move: every 422 leaves the deal, history and outbox unchanged", async () => 
   });
   const hrdc = await insertDeal(course, {
     pipeline: "corporate",
-    stage: "submitted",
+    stage: "quotation_sent",
     company,
     headcount: 5,
     funding: "hrdc",
     hrdc: { ref: "G-1", approval: null, deadline: "2026-11-01" },
   });
   const cases: [string, string, string | undefined, string, string[]?][] = [
-    [individual, "submitted", undefined, "invalid_stage"],
+    [individual, "quotation_sent", undefined, "invalid_stage"],
     [individual, "archived", undefined, "invalid_stage"],
     [individual, "lost", undefined, "lost_reason_required"],
     [individual, "lost", await newReason(false), "lost_reason_required"],
     [individual, "lost", crypto.randomUUID(), "lost_reason_required"],
     [
       corporate,
-      "submitted",
+      "approved",
       undefined,
       "corporate_fields_missing",
       ["headcount"],
     ],
-    [hrdc, "approved", undefined, "hrdc_fields_missing", ["hrdcApprovalDate"]],
+    [hrdc, "claim", undefined, "hrdc_fields_missing", ["jd14At"]],
   ];
   for (const [id, toStage, lostReasonId, code, missing] of cases) {
     const before = { deal: await dealRow(id), counts: await counts(id) };
@@ -392,7 +392,7 @@ it("move: management and part_time are refused; unknown or deleted deal is 404",
   assert.deepEqual(await moveDealStage(id, { toStage: "engaged" }, admin), nf);
 });
 
-// The submit-by reminder: open while an HRDC deal waits in New with a date.
+// The submit-by reminder: open until the company has applied or the grant is in.
 const hrdcTasks = (id: string) => db()`
   SELECT assigned_user_id, is_cancelled, done_by, done_at,
          (due_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS due
@@ -409,8 +409,9 @@ const readyDeal = async (stage: string, deadline: string | null = null) =>
     hrdc: { ref: "G-1", approval: "2026-12-28", deadline },
   });
 
-it("move: back to New raises the reminder, Submitted completes it", async () => {
-  const id = await readyDeal("submitted", "2026-12-24");
+it("move: the reminder waits through Quotation sent; Grant approved completes it", async () => {
+  const id = await readyDeal("approved", "2026-12-24");
+  await db()`UPDATE deal SET hrdc_grant_ref = NULL WHERE id = ${id}`;
   const move = async (toStage: string) =>
     assert.equal((await moveDealStage(id, { toStage }, sales)).kind, "ok");
 
@@ -421,25 +422,29 @@ it("move: back to New raises the reminder, Submitted completes it", async () => 
   assert.equal(t[0].due, "2026-12-24");
   assert.equal(t[0].done_at, null);
 
-  await move("submitted");
+  await move("quotation_sent");
+  t = await hrdcTasks(id);
+  assert.equal(t.length, 1);
+  assert.equal(t[0].done_at, null);
+
+  await move("approved");
   t = await hrdcTasks(id);
   assert.notEqual(t[0].done_at, null);
   assert.equal(t[0].done_by, sales.id);
   assert.equal(t[0].is_cancelled, false); // done, not withdrawn
 
-  await move("new");
-  t = await hrdcTasks(id);
-  assert.equal(t.length, 2);
-  assert.equal(t.filter((x) => x.done_at === null).length, 1);
-
-  // No date, no reminder.
-  const noDate = await readyDeal("submitted");
+  // No date, or a Grant ID already in: no reminder.
+  const noDate = await readyDeal("quotation_sent");
   await moveDealStage(noDate, { toStage: "new" }, sales);
   assert.equal((await hrdcTasks(noDate)).length, 0);
+  const applied = await readyDeal("approved", "2026-12-24");
+  await moveDealStage(applied, { toStage: "new" }, sales);
+  assert.equal((await hrdcTasks(applied)).length, 0);
 });
 
 it("move: losing a waiting HRDC deal withdraws its reminder", async () => {
-  const id = await readyDeal("submitted", "2026-12-24");
+  const id = await readyDeal("quotation_sent", "2026-12-24");
+  await db()`UPDATE deal SET hrdc_grant_ref = NULL WHERE id = ${id}`;
   await moveDealStage(id, { toStage: "new" }, sales);
   const lostReasonId = await newReason(true);
   assert.equal(
@@ -468,7 +473,7 @@ it("move: only Finance or a super admin moves an HRDC deal to Money in", async (
 });
 
 it("move: Finance moves HRDC deals, not Individual ones", async () => {
-  const hrdc = await readyDeal("submitted");
+  const hrdc = await readyDeal("quotation_sent");
   assert.equal(
     (await moveDealStage(hrdc, { toStage: "approved" }, finance)).kind,
     "ok",
@@ -547,12 +552,15 @@ it("move: leaving won is allowed when every payment is refunded or failed", asyn
 it("move: invalid_stage still wins over deal_has_payment", async () => {
   const id = await wonDeal();
   await pay(id, "succeeded");
-  assert.deepEqual(await moveDealStage(id, { toStage: "submitted" }, admin), {
-    kind: "rule",
-    code: "invalid_stage",
-    missing: undefined,
-    pipeline: "individual",
-  });
+  assert.deepEqual(
+    await moveDealStage(id, { toStage: "quotation_sent" }, admin),
+    {
+      kind: "rule",
+      code: "invalid_stage",
+      missing: undefined,
+      pipeline: "individual",
+    },
+  );
 });
 
 // Incomplete corporate deals (§12.5 surfaced on the board, 9.5). The 001
@@ -572,7 +580,7 @@ it("list: missingFields names the empty corporate fields", async () => {
   });
   await insertDeal(course, {
     ...corp,
-    stage: "submitted",
+    stage: "quotation_sent",
     headcount: 5,
     funding: "hrdc",
   });
@@ -589,7 +597,7 @@ it("list: missingFields names the empty corporate fields", async () => {
     "headcount,fundingType",
   ]);
   assert.deepEqual(
-    corpRows.data.find((d) => d.stage === "submitted")!.missingFields,
+    corpRows.data.find((d) => d.stage === "quotation_sent")!.missingFields,
     [],
   );
 
@@ -635,7 +643,7 @@ it("list: filter[incomplete] narrows cards and stageTotals together", async () =
   });
   await insertDeal(course, {
     ...corp,
-    stage: "submitted",
+    stage: "quotation_sent",
     headcount: 5,
     funding: "company",
     amount: "80",
@@ -649,7 +657,7 @@ it("list: filter[incomplete] narrows cards and stageTotals together", async () =
   assert.equal(r.page.total, 2);
   assert.deepEqual(totalsOf(r), {
     new: [2, "30.00"],
-    submitted: [0, "0.00"],
+    quotation_sent: [0, "0.00"],
     approved: [0, "0.00"],
     claim: [0, "0.00"],
     won: [0, "0.00"],

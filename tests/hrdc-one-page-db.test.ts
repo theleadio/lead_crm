@@ -49,7 +49,7 @@ it("Grant ID, approval date and JD14 each move the deal on", async () => {
   const id = await newDeal(await company());
   assert.equal(
     (await save(id, { hrdcGrantRef: "G-1" }, finance)).stage,
-    "submitted",
+    "quotation_sent",
   );
   const approved = await save(id, { hrdcApprovalDate: "2026-12-28" }, finance);
   assert.equal(approved.stage, "approved");
@@ -68,13 +68,16 @@ it("Grant ID, approval date and JD14 each move the deal on", async () => {
   assert.equal(claimed.deal.stage, "claim");
 });
 
-it("without a company it waits in New, and moves once the company is added", async () => {
+it("without a company it waits in Quotation sent, and moves once the company is added", async () => {
   const finance = await newUser("finance");
   const id = await newDeal(null);
-  assert.equal((await save(id, { hrdcGrantRef: "G-1" }, finance)).stage, "new");
+  assert.equal(
+    (await save(id, { hrdcApprovalDate: "2026-12-28" }, finance)).stage,
+    "quotation_sent",
+  );
   assert.equal(
     (await save(id, { companyId: await company() }, finance)).stage,
-    "submitted",
+    "approved",
   );
 });
 
@@ -124,10 +127,15 @@ it("a new participant is saved with the IC number, which the audit log never hol
   assert.ok(audit.every((a) => !a.a.includes("900101")));
 });
 
-it("without a headcount it waits in New, and moves once the headcount is added", async () => {
+it("Grant approved needs no Grant ID or date, and company details alone don't move a deal", async () => {
   const finance = await newUser("finance");
-  const id = await newDeal(await company());
-  await db()`UPDATE deal SET headcount = NULL WHERE id = ${id}`;
-  assert.equal((await save(id, { hrdcGrantRef: "G-1" }, finance)).stage, "new");
-  assert.equal((await save(id, { headcount: 3 }, finance)).stage, "submitted");
+  const id = await newDeal(null);
+  assert.equal(
+    (await save(id, { companyId: await company() }, finance)).stage,
+    "new",
+  );
+  assert.equal(
+    (await moveDealStage(id, { toStage: "approved" }, finance)).kind,
+    "ok",
+  );
 });
