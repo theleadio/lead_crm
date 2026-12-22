@@ -93,7 +93,17 @@ def expected_label(r):
     return None
 
 
+def remark_text(s):
+    """Short staff remark for the Roster: the sheet's comment and remarks, no labels."""
+    parts = [x.strip().rstrip(".") for x in (s["cm"], s["r"]) if x and x.strip()]
+    return ". ".join(parts) if parts else None
+
+
 def main():
+    # --fill-remarks (once, on request): also fill an EMPTY enrolment remark from
+    # the sheet's comment/remarks. Never overwrites a remark staff typed.
+    fill_remarks = "--fill-remarks" in sys.argv
+    sys.argv = [a for a in sys.argv if a != "--fill-remarks"]
     sheet = json.load(open(sys.argv[1]))
     crm = json.load(open(sys.argv[2]))
     detail = open(sys.argv[3], "w")
@@ -179,6 +189,9 @@ def main():
                 )
                 if t and not same:
                     ops.append({"op": "note", "personId": c["person_id"], "text": t})
+                rt = remark_text(s)
+                if fill_remarks and rt and not (c.get("remark") or "").strip():
+                    ops.append({"op": "remark", "enrolmentId": c["id"], "text": rt[:500]})
                 if s["st"].strip().upper() == "HRDC" and c.get("payer_type") == "self" and c.get("funding_type") is None:
                     ops.append({"op": "hrdc", "enrolmentId": c["id"]})
                 amt = money(s["a"])

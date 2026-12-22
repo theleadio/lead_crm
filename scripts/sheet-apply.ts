@@ -21,6 +21,7 @@
 //   { op: "note", personId, text }           appended to the staff note
 //   { op: "label", enrolmentId, label }      sheet payment label
 //   { op: "hrdc", enrolmentId }              funding_type hrdc + payer company
+//   { op: "remark", enrolmentId, text }      fills an EMPTY enrolment remark only
 // Never cancels anyone. More than MAX_PEOPLE people in a plan: nothing is
 // written and the job says so.
 //
@@ -41,6 +42,7 @@ import { readFileSync } from "node:fs";
 import {
   changeEnrolmentStatus,
   createEnrolment,
+  setRemark,
   setSheetPayment,
 } from "../lib/enrolments/service.ts";
 import { createPerson } from "../lib/people/service.ts";
@@ -68,6 +70,7 @@ type Op =
   | { op: "confirm"; enrolmentId: string }
   | { op: "note"; personId: string; text: string }
   | { op: "label"; enrolmentId: string; label: string | null }
+  | { op: "remark"; enrolmentId: string; text: string }
   | { op: "hrdc"; enrolmentId: string };
 
 const resultKeyArg = process.argv[2];
@@ -319,6 +322,34 @@ if (people.size > MAX_PEOPLE) {
           ok: true,
           info: `note ${o.personId.slice(0, 8)}`,
           undo: { personId: o.personId, oldNotes: old },
+        });
+      } else if (o.op === "remark") {
+        // Fills an EMPTY remark only; a remark staff typed is never replaced.
+        const v = await version("enrolment", o.enrolmentId);
+        if (v === null) throw new Error("not found");
+        const [cur] =
+          await sql`SELECT remark FROM enrolment WHERE id = ${o.enrolmentId}`;
+        if (((cur?.remark as string | null) ?? "").trim() !== "") {
+          results.push({ op: o.op, ok: true, info: "already has a remark" });
+          continue;
+        }
+        if (!apply) {
+          results.push({ op: o.op, ok: true, info: "dry run" });
+          continue;
+        }
+        const r = await setRemark(
+          o.enrolmentId,
+          o.text.slice(0, 500),
+          v,
+          viewer,
+        );
+        if (r.kind !== "ok") throw new Error(`remark ${r.kind}`);
+        written++;
+        results.push({
+          op: o.op,
+          ok: true,
+          info: `remark ${o.enrolmentId.slice(0, 8)}`,
+          undo: { enrolmentId: o.enrolmentId, oldRemark: null },
         });
       } else if (o.op === "label") {
         const v = await version("enrolment", o.enrolmentId);
