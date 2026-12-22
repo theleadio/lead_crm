@@ -11,10 +11,10 @@ const HEADER = [
   "Status",
   "Holds a seat",
   "Payer",
-  "Booked by",
   "Price paid (MYR)",
-  "Reserved until",
+  "Remark",
   "Enrolled",
+  "Booked by",
 ];
 
 // One CSV record, counting the commas outside quotes (what a spreadsheet does).
@@ -32,7 +32,10 @@ test("the roster CSV header carries the §9.10 columns", () => {
   const [line] = toCsv(HEADER, []).split("\r\n");
   assert.equal(columns(line), 8);
   assert.match(line, /^Name,Status,Holds a seat/);
-  assert.ok(!/Phone|Email/i.test(line), "no contact details in the roster");
+  assert.ok(
+    !/Phone|Email|IC number/i.test(line),
+    "no contact details in the roster",
+  );
 });
 
 test("a comma, a quote and a newline keep the column count", () => {
@@ -42,10 +45,10 @@ test("a comma, a quote and a newline keep the column count", () => {
       "Confirmed",
       "Yes",
       "Company",
-      "HR, Officer",
       "1800.00",
       null,
       "06 Oct 2026",
+      "HR, Officer",
     ],
   ]);
   // The row holds a newline, so count the records by quote parity, not lines.

@@ -101,11 +101,15 @@ export type RosterRow = {
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;
+  icNumber: string | null;
   status: string;
   payerType: string;
   bookerName: string | null;
   pricePaidMyr: string | null;
-  seatReservedUntil: string | null;
+  // Staff note on this seat.
+  remark: string | null;
+  // Row version, sent back as If-Match when the remark is saved.
+  version: number;
   createdAt: string;
   // §12.1, decided by the one seat predicate rather than by reading `status`
   // again on screen (design 3).

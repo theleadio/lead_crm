@@ -21,7 +21,7 @@ import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
 import { canRecordPayment } from "@/lib/payments/service";
 import { AddTask } from "../../tasks/task-dialog";
 import { CancelEnrolment } from "./cancel-enrolment";
-import { EditPrice } from "./edit-price";
+import { EditEnrolment } from "./edit-enrolment";
 import { HrdcTick } from "./hrdc-tick";
 import { RecordPayment } from "./record-payment";
 import { StatusControl } from "./status-control";
@@ -77,6 +77,9 @@ export default async function EnrolmentDetailPage(
       <EnrolmentHeader
         enrolment={enrolment}
         canWrite={canWrite}
+        // The IC number is the person's, so the person row decides.
+        canEditIc={permissionFor(user, "person", "write").allowed}
+        canEditPrice={canEditEnrolmentPrice(user)}
         taskWrite={permissionFor(user, "task", "write")}
         viewerId={user.id}
       />
@@ -93,6 +96,10 @@ export default async function EnrolmentDetailPage(
                 {enrolment.personName}
               </Link>
             </span>
+          </Row>
+          <Row>
+            <span className="text-ink-muted">IC number</span>
+            <span>{value(enrolment.icNumber)}</span>
           </Row>
           <Row>
             <span className="text-ink-muted">Booked by</span>
@@ -148,6 +155,12 @@ export default async function EnrolmentDetailPage(
             <span className="text-ink-muted">Source</span>
             <span>{value(enrolment.signupSource)}</span>
           </Row>
+          <Row>
+            <span className="text-ink-muted">Remark</span>
+            <span className="min-w-0 break-words">
+              {value(enrolment.remark)}
+            </span>
+          </Row>
         </Panel>
 
         <Panel title="Place and money">
@@ -162,15 +175,7 @@ export default async function EnrolmentDetailPage(
           <Row>
             <span className="text-ink-muted">Price paid (MYR)</span>
             {/* §12.7: the snapshot taken at purchase, not the class's price. */}
-            {/* Edit sits before the amount so it lines up with the other values. */}
-            <span className="flex items-center justify-end gap-2">
-              {canEditEnrolmentPrice(user) && (
-                <EditPrice
-                  id={enrolment.id}
-                  version={enrolment.version}
-                  pricePaidMyr={enrolment.pricePaidMyr}
-                />
-              )}
+            <span>
               {enrolment.pricePaidMyr
                 ? formatMoneyMyr(enrolment.pricePaidMyr)
                 : "Not recorded"}
@@ -380,11 +385,15 @@ export default async function EnrolmentDetailPage(
 function EnrolmentHeader({
   enrolment,
   canWrite,
+  canEditIc,
+  canEditPrice,
   taskWrite,
   viewerId,
 }: {
   enrolment: EnrolmentDetail;
   canWrite: boolean;
+  canEditIc: boolean;
+  canEditPrice: boolean;
   // §9.14 Add task: the §6 task row, not the enrolment row.
   taskWrite: { allowed: boolean; assignedOnly: boolean };
   viewerId: string;
@@ -413,17 +422,27 @@ function EnrolmentHeader({
           <span>
             {formatDateRange(enrolment.classStartDate, enrolment.classEndDate)}
           </span>
-          {!canWrite && <span>Read-only</span>}
+          {!canWrite && !canEditIc && !canEditPrice && <span>Read-only</span>}
         </>
       }
       actions={
-        taskWrite.allowed ? (
-          <AddTask
-            link={{ enrolmentId: enrolment.id }}
-            viewerId={viewerId}
-            assignedOnly={taskWrite.assignedOnly}
-          />
-        ) : undefined
+        <>
+          {taskWrite.allowed && (
+            <AddTask
+              link={{ enrolmentId: enrolment.id }}
+              viewerId={viewerId}
+              assignedOnly={taskWrite.assignedOnly}
+            />
+          )}
+          {(canWrite || canEditIc || canEditPrice) && (
+            <EditEnrolment
+              enrolment={enrolment}
+              canWrite={canWrite}
+              canEditIc={canEditIc}
+              canEditPrice={canEditPrice}
+            />
+          )}
+        </>
       }
     />
   );

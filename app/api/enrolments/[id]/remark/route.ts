@@ -1,27 +1,27 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canEditEnrolmentPrice } from "@/lib/auth/permissions";
+import { canWriteEnrolment } from "@/lib/auth/permissions";
 import {
   apiError,
   forbidden,
   readIfMatch,
   validationError,
 } from "@/lib/api/errors";
-import { setPricePaid } from "@/lib/enrolments/service";
+import { setRemark } from "@/lib/enrolments/service";
 import { enrolmentWriteResponse } from "@/lib/enrolments/write-response";
-import { enrolmentPriceSchema } from "@/lib/validation/enrolment";
+import { enrolmentRemarkSchema } from "@/lib/validation/enrolment";
 
-// POST /api/enrolments/:id/price — edit the price paid, for special discounts
-// (18 Dec 2026). super_admin, operations and sales, on any enrolment.
+// POST /api/enrolments/:id/remark — the staff note on one seat, typed in the
+// class roster (22 Dec 2026).
 export async function POST(
   request: NextRequest,
-  ctx: RouteContext<"/api/enrolments/[id]/price">,
+  ctx: RouteContext<"/api/enrolments/[id]/remark">,
 ) {
   const viewer = await getCurrentUser();
   if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
-  if (!canEditEnrolmentPrice(viewer))
+  if (!canWriteEnrolment(viewer))
     return forbidden(viewer, request, {
-      what: "this enrolment's price",
+      what: "change enrolments",
       resource: "enrolment",
     });
 
@@ -30,20 +30,15 @@ export async function POST(
     return apiError(
       428,
       "precondition_required",
-      "Reload this enrolment and try again.",
+      "Reload this class and try again.",
     );
 
-  const parsed = enrolmentPriceSchema.safeParse(
+  const parsed = enrolmentRemarkSchema.safeParse(
     await request.json().catch(() => null),
   );
   if (!parsed.success) return validationError(parsed.error);
 
   const { id } = await ctx.params;
-  const result = await setPricePaid(id, parsed.data, ifMatch, viewer);
-  return enrolmentWriteResponse(
-    result,
-    viewer,
-    request,
-    "this enrolment's price",
-  );
+  const result = await setRemark(id, parsed.data.remark, ifMatch, viewer);
+  return enrolmentWriteResponse(result, viewer, request, "change enrolments");
 }

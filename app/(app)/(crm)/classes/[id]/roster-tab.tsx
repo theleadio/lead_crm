@@ -13,8 +13,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { enumLabel, levelMix, type RosterRow } from "@/lib/classes/types";
-import { formatDate, formatDateTime } from "@/lib/format/date";
+import { formatDate } from "@/lib/format/date";
 import { AddEnrolment } from "./add-enrolment";
+import { EditRemark } from "./edit-remark";
 
 // §9.10 Roster: who is in the class. Each row leads to the enrolment's own
 // screen (§9.11), where its status, payments and transfer live; Add is here
@@ -72,19 +73,20 @@ export function RosterTab({
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
+              <TableHead>IC number</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Seat</TableHead>
               <TableHead>Level</TableHead>
               <TableHead>Payer</TableHead>
-              <TableHead>Booked by</TableHead>
               <TableHead>Price paid</TableHead>
-              <TableHead>Reserved until</TableHead>
+              <TableHead>Remark</TableHead>
               <TableHead>Enrolled</TableHead>
+              <TableHead>Booked by</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyRow columns={9}>
+              <EmptyRow columns={10}>
                 Nobody is enrolled in this class yet.
               </EmptyRow>
             )}
@@ -99,6 +101,9 @@ export function RosterTab({
                   >
                     {row.personName}
                   </Link>
+                </TableCell>
+                <TableCell className="text-ink-muted">
+                  {row.icNumber ?? "—"}
                 </TableCell>
                 <TableCell>{enumLabel(row.status)}</TableCell>
                 <TableCell>
@@ -130,18 +135,25 @@ export function RosterTab({
                   {enumLabel(row.payerType)}
                 </TableCell>
                 <TableCell className="text-ink-muted">
-                  {row.bookerName ?? "—"}
-                </TableCell>
-                <TableCell className="text-ink-muted">
                   {row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—"}
                 </TableCell>
-                <TableCell className="text-ink-muted">
-                  {row.seatReservedUntil
-                    ? formatDateTime(row.seatReservedUntil)
-                    : "—"}
+                <TableCell className="text-ink-muted max-w-72 min-w-40 break-words whitespace-normal">
+                  {canWriteEnrolment ? (
+                    <EditRemark
+                      id={row.id}
+                      version={row.version}
+                      personName={row.personName}
+                      remark={row.remark}
+                    />
+                  ) : (
+                    (row.remark ?? "—")
+                  )}
                 </TableCell>
                 <TableCell className="text-ink-muted">
                   {formatDate(row.createdAt)}
+                </TableCell>
+                <TableCell className="text-ink-muted">
+                  {row.bookerName ?? "—"}
                 </TableCell>
               </LinkRow>
             ))}

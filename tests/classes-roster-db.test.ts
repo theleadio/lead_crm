@@ -145,7 +145,6 @@ it("an expired reservation holds no seat, matching the §12.1 counts", async () 
   const seat = Object.fromEntries(rows.map((r) => [r.personName, r.holdsSeat]));
   assert.equal(seat["Live hold"], true);
   assert.equal(seat["Expired hold"], false);
-  assert.ok(rows.find((r) => r.personName === "Live hold")?.seatReservedUntil);
 
   // The same class read through getClass agrees: one live reservation.
   const cls = await getClass(classId, viewer);
