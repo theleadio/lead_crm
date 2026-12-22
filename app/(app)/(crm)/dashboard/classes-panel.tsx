@@ -3,7 +3,7 @@ import { kualaLumpurDay } from "@/lib/validation/report";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SeatBar } from "@/components/seat-bar";
-import { classStatusBadge, classTitle } from "@/lib/classes/types";
+import { classListBadge, classTitle } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { HOME_CLASSES_MAX, type HomeClass } from "@/lib/home/types";
 import { CardPager } from "./card-pager";
@@ -87,7 +87,11 @@ export function ClassesPanel({ classes }: { classes: HomeClass[] }) {
 }
 
 function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
-  const status = classStatusBadge(c.status);
+  const status = classListBadge(
+    c.status,
+    c.sold + c.hrdc + c.pending,
+    c.capacity,
+  );
   const title = classTitle(c.code, c.courseName);
   const share = c.capacity > 0 ? c.sold / c.capacity : 0;
   const pct = Math.min(100, Math.round(share * 100));
@@ -117,11 +121,7 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
             {title}
           </span>
         </span>
-        {/* A draft that already has sold seats shows no tag (Dr Lau asked
-            "what is draft", 22 Dec): the status stays on the class page. */}
-        {!(c.status === "draft" && c.sold > 0) && (
-          <Badge variant={status.variant}>{status.label}</Badge>
-        )}
+        {status && <Badge variant={status.variant}>{status.label}</Badge>}
       </span>
 
       <span className="text-ink-muted text-xs">
