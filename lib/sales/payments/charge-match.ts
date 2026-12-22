@@ -88,7 +88,7 @@ export async function planCharge(
     return { verdict: "doubtful-payer-not-in-crm", extra: String(rule[1]) };
   const open = (
     await sql`
-      SELECT e.id, e.status, cl.code,
+      SELECT e.id, e.person_id, e.status, cl.code, cl.course_id, cl.start_date,
              coalesce(e.price_paid_myr, cl.price_myr)::text AS price,
              EXISTS (SELECT 1 FROM payment p
                      WHERE p.enrolment_id = e.id AND p.status = 'succeeded') AS paid
@@ -110,6 +110,17 @@ export async function planCharge(
     };
   const e = open[0];
   const tag = `${String(e.id).slice(0, 8)} ${e.code} ${e.status}`;
+  // A refresher comes back to a course the person already took (Shawn, 22
+  // Dec 2026), so an older charge for that course is not this seat's money.
+  // Never link: someone on the team decides.
+  const [took] = await sql`
+    SELECT 1 FROM enrolment x
+    JOIN class xc ON xc.id = x.class_id
+    WHERE x.person_id = ${e.person_id as string} AND x.id <> ${e.id as string}
+      AND xc.course_id = ${e.course_id as string}
+      AND xc.start_date < ${e.start_date as Date}
+      AND x.status IN ('confirmed', 'onboarded', 'attended', 'completed')`;
+  if (took) return { verdict: "doubtful-refresher", extra: tag };
   if (e.paid) return { verdict: "already-has-payment", extra: tag };
   if (Math.round(Number(e.price) * 100) !== c.amount)
     return {
