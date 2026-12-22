@@ -14,8 +14,16 @@ const globalForSql = globalThis as unknown as { __leadSql?: Sql };
 // function may use a few: with one, every Promise.all on a page (the ads
 // report fires thirteen reads) ran one query at a time. The session pooler
 // stays at one.
+//
+// A background job (GitHub Actions) is not serverless, so it gets five, which
+// is too many when six jobs and the live app share the session pooler's 15.
+// DB_POOL_MAX lowers it per job (a whole number of 1 or more; anything else is
+// ignored). A job that uses outsideTransaction() needs at least 2.
 export function poolSize(url: string, serverless: boolean): number {
-  if (!serverless) return 5;
+  if (!serverless) {
+    const cap = Number(process.env.DB_POOL_MAX);
+    return Number.isInteger(cap) && cap >= 1 ? cap : 5;
+  }
   return url.includes(":6543") ? 4 : 1;
 }
 
