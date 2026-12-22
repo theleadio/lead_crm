@@ -15,6 +15,7 @@ import {
   langOf,
   parseSettings,
   popupShouldOpen,
+  pairFor,
   seatsFor,
   t,
 } from "./runtime-core.ts";
@@ -208,6 +209,23 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       .catch(() => {});
   };
   let pickedClass = s.classCodes.find((c) => c) ?? ""; // first intake that has a class
+  // People on the order: 2 only where the picked intake offers a 2-pax price.
+  let pax = 1;
+  const paxSelect = (price?: number) => {
+    const sel = el("select", { className: "lead-pax" });
+    sel.setAttribute("aria-label", t(lang, "pax"));
+    sel.append(
+      el("option", { value: "1" }, "1"),
+      el(
+        "option",
+        { value: "2" },
+        price
+          ? `2 (RM${price.toLocaleString("en-MY", { minimumFractionDigits: 2 })})`
+          : "2",
+      ),
+    );
+    return sel;
+  };
   let couponGet = () => "";
   if (kind === "order" && !table && s.classCodes.length > 1) {
     const group = el(
@@ -242,6 +260,19 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     form.append(info);
     if (s.classCode) classInfo(s.classCode, info);
     else info.textContent = t(lang, "notOpen");
+  }
+  // A 2-pax choice outside the ticket table: one picker, read for the picked intake.
+  if (kind === "order" && !table && s.pair) {
+    const sel = paxSelect();
+    const wrap = el("label", {}, t(lang, "pax"), sel);
+    const refresh = () => {
+      wrap.hidden = pairFor(s, pickedClass) === null;
+      pax = wrap.hidden ? 1 : Number(sel.value);
+    };
+    sel.addEventListener("change", refresh);
+    form.addEventListener("change", refresh);
+    form.append(wrap);
+    refresh();
   }
 
   // Extra questions (settings.custom). Each reads its own answer on submit.
@@ -334,6 +365,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       code,
       name: s.labels?.[i] ?? code,
       price: null as number | null,
+      pair: code ? pairFor(s, code) : null,
+      qty: null as HTMLSelectElement | null,
       radio: el("input", {
         type: "radio",
         name: "classCode",
@@ -364,7 +397,9 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     } | null = null;
     const renderSum = () => {
       const r = rows.find((x) => x.code === pickedClass) ?? rows[0];
-      const p = r?.price;
+      // 2 pax: the intake's 2-pax price covers both; it is SST-inclusive too.
+      const two = pax === 2 && r?.pair != null;
+      const p = two ? r.pair : r?.price;
       const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
       const line = (a: string, b: string, bold = false) =>
         el(
@@ -384,7 +419,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           "div",
           { className: "lead-tr" },
           el("span", { className: "lead-tn" }, r?.name ?? ""),
-          el("span", { className: "lead-tq" }, "1"),
+          el("span", { className: "lead-tq" }, two ? "2" : "1"),
           el("span", { className: "lead-fee" }, ex == null ? "" : money(ex)),
         ),
         line(t(lang, "subtotal"), ex == null ? "" : money(ex)),
@@ -415,8 +450,22 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       ),
     );
     rows.forEach((r) => {
+      if (r.pair !== null) {
+        const sel = paxSelect(r.pair);
+        r.qty = sel;
+        sel.addEventListener("change", () => {
+          // Choosing the number of people picks that intake too.
+          if (!r.radio.disabled) {
+            r.radio.checked = true;
+            pickedClass = r.code;
+          }
+          pax = pickedClass === r.code ? Number(sel.value) : 1;
+          renderSum();
+        });
+      }
       r.radio.addEventListener("change", () => {
         pickedClass = r.code;
+        pax = r.qty ? Number(r.qty.value) : 1;
         renderSum();
       });
       box.append(
@@ -429,7 +478,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
             r.radio,
             el("strong", {}, r.name),
           ),
-          el("span", { className: "lead-tq" }, "1"),
+          el("span", { className: "lead-tq" }, r.qty ?? "1"),
           r.fee,
         ),
       );
@@ -525,7 +574,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   }
 
   // Two-person tickets: the second participant's details, asked before payment.
-  if (kind === "order" && s.seats?.includes(2)) {
+  if (kind === "order" && (s.seats?.includes(2) || s.pair)) {
     const box = el(
       "fieldset",
       { className: "lead-companion" },
@@ -546,7 +595,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       box.append(el("label", {}, t(lang, copy), input), err);
     }
     const refreshCompanion = () => {
-      const two = seatsFor(s, pickedClass) === 2;
+      const two = seatsFor(s, pickedClass, pax) === 2;
       box.hidden = !two;
       for (const [name] of keys) inputs[name].required = two;
     };
@@ -640,6 +689,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         answers,
         classCode: pickedClass,
         couponCode: couponGet(),
+        pax,
         companion: {
           fullName: v.companionFullName ?? "",
           email: v.companionEmail ?? "",

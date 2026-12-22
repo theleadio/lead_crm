@@ -31,6 +31,7 @@ companionTitle: "Second participant",
 companionName: "Second participant's full name",
 companionEmail: "Second participant's email",
 companionPhone: "Second participant's phone",
+pax: "Number of people",
 cardLoading: "Loading the secure card form…",
 cardFailed: "The card form could not load. Please refresh the page or WhatsApp us.",
 price: "Fee",
@@ -86,6 +87,7 @@ companionTitle: "同行者资料",
 companionName: "同行者姓名",
 companionEmail: "同行者电子邮件",
 companionPhone: "同行者手机号码",
+pax: "人数",
 cardLoading: "正在载入安全付款表单…",
 cardFailed: "付款表单无法载入，请刷新页面或通过 WhatsApp 联系我们。",
 price: "费用",
@@ -234,6 +236,13 @@ const okCode = (c) => (many ? typeof c === "string" && c.length <= 60 : isStr(c,
 if (codes.length > 12 || !codes.every(okCode))
 return null;
 const seats = Array.isArray(o.seats) && o.seats.length === codes.length && o.seats.every((x) => x === 1 || x === 2) ? o.seats : undefined;
+const pair = Array.isArray(o.pairPriceMyr)
+? codes.map((_, i) => {
+const v = o.pairPriceMyr[i];
+const n = typeof v === "string" && /^\d{1,6}(\.\d{1,2})?$/.test(v) ? Number(v) : NaN;
+return (seats === null || seats === void 0 ? void 0 : seats[i]) === 2 || !(n > 0) ? null : n;
+})
+: [];
 const labels = Array.isArray(o.labels) ? o.labels.filter((x) => isStr(x, 200)).slice(0, 12) : [];
 return {
 fields: o.askCompany ? ["company"] : [],
@@ -246,6 +255,7 @@ classCodes: codes,
 ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
 ...(o.coupon === true ? { coupon: true } : {}),
 ...((seats === null || seats === void 0 ? void 0 : seats.includes(2)) ? { seats } : {}),
+...(pair.some((x) => x !== null) ? { pair } : {}),
 custom,
 };
 }
@@ -253,10 +263,17 @@ if (!Array.isArray(o.fields))
 return null;
 return { fields: o.fields.filter((f) => OPTIONAL.includes(f)), askCompany: false, classCode: "", classCodes: [], custom };
 }
-function seatsFor(s, classCode) {
+function pairFor(s, classCode) {
+var _a, _b;
+const i = s.classCodes.indexOf(classCode);
+return i >= 0 ? ((_b = (_a = s.pair) === null || _a === void 0 ? void 0 : _a[i]) !== null && _b !== void 0 ? _b : null) : null;
+}
+function seatsFor(s, classCode, pax = 1) {
 var _a;
 const i = s.classCodes.indexOf(classCode);
-return i >= 0 && ((_a = s.seats) === null || _a === void 0 ? void 0 : _a[i]) === 2 ? 2 : 1;
+if (i >= 0 && ((_a = s.seats) === null || _a === void 0 ? void 0 : _a[i]) === 2)
+return 2;
+return pax === 2 && pairFor(s, classCode) !== null ? 2 : 1;
 }
 function buildPayload(s, ids, v, consent, captchaToken, extra = {}) {
 var _a, _b, _c, _d, _e, _f;
@@ -287,7 +304,9 @@ p.classCode = extra.classCode;
 if (extra.couponCode && s.coupon)
 p.couponCode = extra.couponCode.slice(0, 40);
 const picked = p.classCode ? String(p.classCode) : s.classCodes[0];
-if (extra.companion && seatsFor(s, picked) === 2) {
+if (extra.pax === 2 && pairFor(s, picked) !== null)
+p.pax = 2;
+if (extra.companion && seatsFor(s, picked, extra.pax) === 2) {
 p.companion = {
 fullName: extra.companion.fullName.slice(0, 200),
 email: extra.companion.email.slice(0, 320),
@@ -515,6 +534,13 @@ pickedClass = (_f = open === null || open === void 0 ? void 0 : open.value) !== 
 .catch(() => { });
 };
 let pickedClass = (_b = s.classCodes.find((c) => c)) !== null && _b !== void 0 ? _b : "";
+let pax = 1;
+const paxSelect = (price) => {
+const sel = el("select", { className: "lead-pax" });
+sel.setAttribute("aria-label", t(lang, "pax"));
+sel.append(el("option", { value: "1" }, "1"), el("option", { value: "2" }, price ? `2 (RM${price.toLocaleString("en-MY", { minimumFractionDigits: 2 })})` : "2"));
+return sel;
+};
 let couponGet = () => "";
 if (kind === "order" && !table && s.classCodes.length > 1) {
 const group = el("fieldset", { className: "lead-intakes" }, el("legend", {}, t(lang, "intake")));
@@ -545,6 +571,18 @@ if (s.classCode)
 classInfo(s.classCode, info);
 else
 info.textContent = t(lang, "notOpen");
+}
+if (kind === "order" && !table && s.pair) {
+const sel = paxSelect();
+const wrap = el("label", {}, t(lang, "pax"), sel);
+const refresh = () => {
+wrap.hidden = pairFor(s, pickedClass) === null;
+pax = wrap.hidden ? 1 : Number(sel.value);
+};
+sel.addEventListener("change", refresh);
+form.addEventListener("change", refresh);
+form.append(wrap);
+refresh();
 }
 const readers = {};
 const custom = (f) => {
@@ -621,6 +659,8 @@ return ({
 code,
 name: (_b = (_a = s.labels) === null || _a === void 0 ? void 0 : _a[i]) !== null && _b !== void 0 ? _b : code,
 price: null,
+pair: code ? pairFor(s, code) : null,
+qty: null,
 radio: el("input", {
 type: "radio",
 name: "classCode",
@@ -645,10 +685,11 @@ let applied = null;
 const renderSum = () => {
 var _a, _b, _c, _d;
 const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== void 0 ? _a : rows[0];
-const p = r === null || r === void 0 ? void 0 : r.price;
+const two = pax === 2 && (r === null || r === void 0 ? void 0 : r.pair) != null;
+const p = two ? r.pair : r === null || r === void 0 ? void 0 : r.price;
 const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
 const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
-sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null
+sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, two ? "2" : "1"), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null
 ? ""
 : money(Math.round((p - ex) * 100) / 100)), ...(applied && p != null
 ? [
@@ -658,11 +699,25 @@ line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p))
 };
 const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !== null && _c !== void 0 ? _c : t(lang, "ticket"), t(lang, "qty"), (_d = s.feeLabel) !== null && _d !== void 0 ? _d : t(lang, "fee")));
 rows.forEach((r) => {
-r.radio.addEventListener("change", () => {
+var _a;
+if (r.pair !== null) {
+const sel = paxSelect(r.pair);
+r.qty = sel;
+sel.addEventListener("change", () => {
+if (!r.radio.disabled) {
+r.radio.checked = true;
 pickedClass = r.code;
+}
+pax = pickedClass === r.code ? Number(sel.value) : 1;
 renderSum();
 });
-box.append(el("label", { className: "lead-tr" }, el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)), el("span", { className: "lead-tq" }, "1"), r.fee));
+}
+r.radio.addEventListener("change", () => {
+pickedClass = r.code;
+pax = r.qty ? Number(r.qty.value) : 1;
+renderSum();
+});
+box.append(el("label", { className: "lead-tr" }, el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)), el("span", { className: "lead-tq" }, (_a = r.qty) !== null && _a !== void 0 ? _a : "1"), r.fee));
 if (!r.code)
 return;
 fetch("/api/site/class/" + encodeURIComponent(r.code))
@@ -749,7 +804,7 @@ form.append(el("div", { className: "lead-coupon" }, code, apply), msg);
 }
 renderSum();
 }
-if (kind === "order" && ((_e = s.seats) === null || _e === void 0 ? void 0 : _e.includes(2))) {
+if (kind === "order" && (((_e = s.seats) === null || _e === void 0 ? void 0 : _e.includes(2)) || s.pair)) {
 const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, t(lang, "companionTitle")));
 const keys = [
 ["companionFullName", "text", "companionName"],
@@ -766,7 +821,7 @@ errs[name] = err;
 box.append(el("label", {}, t(lang, copy), input), err);
 }
 const refreshCompanion = () => {
-const two = seatsFor(s, pickedClass) === 2;
+const two = seatsFor(s, pickedClass, pax) === 2;
 box.hidden = !two;
 for (const [name] of keys)
 inputs[name].required = two;
@@ -837,6 +892,7 @@ referrer: document.referrer,
 answers,
 classCode: pickedClass,
 couponCode: couponGet(),
+pax,
 companion: {
 fullName: (_a = v.companionFullName) !== null && _a !== void 0 ? _a : "",
 email: (_b = v.companionEmail) !== null && _b !== void 0 ? _b : "",
@@ -861,8 +917,11 @@ catch {
 out = failure(lang, 0, {});
 }
 show(out);
-if (out.kind === "go" || out.kind === "embed" || (out.kind === "text" && out.ok)) {
-const fbq = window.fbq;
+if (out.kind === "go" ||
+out.kind === "embed" ||
+(out.kind === "text" && out.ok)) {
+const fbq = window
+.fbq;
 if (typeof fbq === "function") {
 try {
 fbq("track", kind === "order" ? "InitiateCheckout" : "Lead", {}, { eventID: (kind === "order" ? "checkout:" : "lead:") + key });
