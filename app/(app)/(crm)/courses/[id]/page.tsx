@@ -13,7 +13,11 @@ import {
   TableHeader,
 } from "@/components/ui/table";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteCourse, permissionFor } from "@/lib/auth/permissions";
+import {
+  canWriteBrochure,
+  canWriteCourse,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
 import {
   classStatusBadge,
@@ -127,7 +131,7 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
         <CourseBrochure
           courseId={course.id}
           hasFile={course.hasBrochure}
-          canWrite={canWriteCourse(user)}
+          canWrite={canWriteBrochure(user)}
         />
       )}
 

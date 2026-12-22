@@ -174,6 +174,43 @@ export async function moveDealStage(
   });
 }
 
+// Moves an open HRDC deal to the furthest stage its details allow, so staff
+// fill in the paperwork and never move the card for it (22 Dec 2026, Zixuan).
+// Stops at Claim: Money in is Finance's own tick. Called inside the
+// transaction of the edit that filled something in.
+export async function advanceHrdc(
+  dealId: string,
+  viewer: Viewer,
+): Promise<void> {
+  const [d] = await db()`
+    SELECT pipeline, stage, company_id, headcount, funding_type, hrdc_grant_ref,
+           hrdc_approval_date::text AS approval, hrdc_jd14_at::text AS jd14_at
+    FROM deal WHERE id = ${dealId}`;
+  const path = ["new", "submitted", "approved", "claim"];
+  const at = path.indexOf(d.stage);
+  if (d.pipeline !== "corporate" || at < 0) return;
+  const next = path.slice(at + 1).findLast(
+    (stage) =>
+      checkMove(
+        {
+          pipeline: d.pipeline,
+          stage: d.stage,
+          companyId: d.company_id,
+          headcount: d.headcount,
+          fundingType: d.funding_type,
+          hrdcGrantRef: d.hrdc_grant_ref,
+          hrdcApprovalDate: d.approval,
+          hrdcDeadlineDate: null,
+          jd14At: d.jd14_at,
+          claimedAt: null,
+        },
+        stage,
+        null,
+      ).ok,
+  );
+  if (next) await moveDealStage(dealId, { toStage: next }, viewer);
+}
+
 // Puts an open deal on the other board, in New: its funding changed to or from
 // HRDC (22 Dec 2026). Called by updateDeal inside its transaction, with the
 // deal locked and the rules already checked. One statement, because the 039

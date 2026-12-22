@@ -15,7 +15,8 @@ import {
   missingCorporateFields,
   missingHrdcFields,
 } from "./stage-rules.ts";
-import { hasLivePayment, switchBoard } from "./stage-service.ts";
+import { maskEmail, maskPhone } from "../format/mask.ts";
+import { advanceHrdc, hasLivePayment, switchBoard } from "./stage-service.ts";
 import type {
   DealDetail,
   DealEnrolment,
@@ -72,7 +73,8 @@ export async function getDealDetail(
         WHERE t.deal_id = ${id}
         ORDER BY (t.done_at IS NOT NULL), t.due_at NULLS LAST, t.id`,
     sql`SELECT e.id, e.status, e.price_paid_myr, c.code AS class_code,
-               e.person_id, p.full_name AS person_name, p.ic_number
+               e.person_id, p.full_name AS person_name, p.ic_number,
+               p.version::int AS person_version
         FROM enrolment e JOIN person p ON p.id = e.person_id
         LEFT JOIN class c ON c.id = e.class_id
         WHERE e.deal_id = ${id} ORDER BY e.created_at`,
@@ -103,11 +105,14 @@ function dealSql(sql: postgres.Sql) {
     d.hrdc_deadline_date::text AS hrdc_deadline_date,
     d.hrdc_jd14_at, jd.full_name AS jd14_by, d.hrdc_claimed_at,
     cb.full_name AS claimed_by, d.hrdc_document_key IS NOT NULL AS has_quotation,
+    co.hrdc_brochure_key IS NOT NULL AS has_brochure,
     d.hrdc_email_sent_at,
     d.won_at, d.lost_at, d.stage_changed_at, d.created_at,
     d.checkout_url, d.checkout_sent_at,
     d.version::int AS version,
-    p.id AS person_id, p.full_name AS person_name,
+    p.id AS person_id, p.full_name AS person_name, p.email AS person_email,
+    p.phone AS person_phone, p.phone_e164 AS person_phone_e164,
+    p.version::int AS person_version,
     comp.id AS company_id, comp.legal_name AS company_name,
     co.id AS course_id, co.name_en AS course_name,
     cl.id AS class_id, cl.code AS class_code,
@@ -147,10 +152,18 @@ function toDetail(
     hrdcGrantRef: r.hrdc_grant_ref,
     hrdcApprovalDate: r.hrdc_approval_date,
     hrdcDeadlineDate: r.hrdc_deadline_date,
+    contact: {
+      email: masked ? maskEmail(r.person_email) : r.person_email,
+      phone: masked
+        ? maskPhone(r.person_phone_e164 ?? r.person_phone)
+        : r.person_phone,
+      version: r.person_version,
+    },
     hrdc: {
       jd14: tickState(r.hrdc_jd14_at, r.jd14_by),
       claimed: tickState(r.hrdc_claimed_at, r.claimed_by),
       hasQuotation: r.has_quotation,
+      hasBrochure: r.has_brochure,
       emailSentAt: iso(r.hrdc_email_sent_at),
     },
     lostReason: r.lost_reason_id
@@ -198,6 +211,7 @@ function toDetail(
       pricePaidMyr: e.price_paid_myr,
       personId: e.person_id,
       personName: e.person_name,
+      personVersion: e.person_version,
       icNumber: masked && e.ic_number ? "••••" : e.ic_number,
     })),
   };
@@ -207,6 +221,14 @@ const iso = (v: Date | null) => (v ? new Date(v).toISOString() : null);
 
 const tickState = (at: Date | null, by: string | null) =>
   at ? { at: new Date(at).toISOString(), by } : null;
+
+const ADVANCES = [
+  "company_id",
+  "headcount",
+  "funding_type",
+  "hrdc_grant_ref",
+  "hrdc_approval_date",
+];
 
 // The nine editable fields, mapped to their columns. Stage, pipeline, person,
 // class and the server-set timestamps are absent on purpose (proposal Q1).
@@ -364,6 +386,13 @@ export async function updateDeal(
       },
       viewer,
     );
+
+    // Something that was blank is now filled in, which may be all the next HRDC
+    // stage was waiting for. Other edits never move a deal staff put back.
+    if (
+      ADVANCES.some((column) => deal[column] == null && patch[column] != null)
+    )
+      await advanceHrdc(id, viewer);
 
     // Editing a field is not contact activity (§12.9) — no
     // touchPersonActivity call here, deliberately.

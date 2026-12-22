@@ -1,6 +1,10 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
-import { canWriteCourse, type Viewer } from "../auth/permissions.ts";
+import {
+  canWriteBrochure,
+  canWriteCourse,
+  type Viewer,
+} from "../auth/permissions.ts";
 import { isUuid } from "../people/service.ts";
 import type { ListResponse } from "../people/types.ts";
 import type { FileSaveResult } from "../deals/hrdc-files.ts";
@@ -255,7 +259,7 @@ export async function saveBrochure(
   viewer: Viewer,
   read?: typeof readObject,
 ): Promise<FileSaveResult> {
-  if (!canWriteCourse(viewer)) return { kind: "forbidden" };
+  if (!canWriteBrochure(viewer)) return { kind: "forbidden" };
   if (!isUuid(id)) return { kind: "not_found" };
   const file = await checkPdf(key, brochurePrefix(id), read);
   if (!file.ok) return { kind: "invalid", message: file.message };

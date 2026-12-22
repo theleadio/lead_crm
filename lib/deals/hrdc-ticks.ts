@@ -8,6 +8,7 @@ import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import { getDealDetail, type UpdateResult } from "./detail-service.ts";
 import { missingHrdcFields } from "./stage-rules.ts";
+import { advanceHrdc } from "./stage-service.ts";
 
 export type HrdcTick = "jd14" | "claimed";
 
@@ -80,6 +81,7 @@ export async function setHrdcTick(
         before: { [atCol]: before },
         after: set,
       });
+      if (on) await advanceHrdc(dealId, viewer);
     }
     const r = await getDealDetail(dealId, viewer);
     return r.kind === "ok" ? r : { kind: "not_found" };

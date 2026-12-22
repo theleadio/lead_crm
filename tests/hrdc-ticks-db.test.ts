@@ -69,7 +69,11 @@ it("JD14: sales tick it; when and who are kept and audited", async () => {
   assert.equal(audit.length, 1);
   assert.equal(audit[0].user_id, sales.id);
 
-  const off = await setHrdcTick(d.id, "jd14", false, r.deal.version, sales);
+  // The tick moved it to Claim, which rests on it.
+  assert.equal(r.deal.stage, "claim");
+  await moveDealStage(d.id, { toStage: "approved" }, sales);
+  const { version } = await read(d.id);
+  const off = await setHrdcTick(d.id, "jd14", false, version, sales);
   assert.ok(off.kind === "ok" && off.deal.hrdc.jd14 === null);
 });
 

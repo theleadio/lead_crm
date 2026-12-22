@@ -24,6 +24,7 @@ const it = (name: string, fn: () => Promise<void>) =>
 
 const admin: Viewer = { id: SEED_USERS.admin, role: "super_admin" };
 const finance: Viewer = { id: SEED_USERS.daphne, role: "finance" };
+const sales: Viewer = { id: SEED_USERS.weiPing, role: "sales" };
 const marketing: Viewer = { id: SEED_USERS.daphne, role: "marketing" };
 
 const PDF = new TextEncoder().encode("%PDF-1.7 test");
@@ -112,11 +113,11 @@ it("course: HRD Corp code is trimmed, blank clears it; the brochure needs course
 
   const key = `course/${made.id}/${crypto.randomUUID()}`;
   assert.equal(
-    (await saveBrochure(made.id, key, finance, stored(PDF))).kind,
+    (await saveBrochure(made.id, key, sales, stored(PDF))).kind,
     "forbidden",
   );
   assert.equal(
-    (await saveBrochure(made.id, key, admin, stored(PDF))).kind,
+    (await saveBrochure(made.id, key, finance, stored(PDF))).kind,
     "ok",
   );
   c = await getCourse(made.id);

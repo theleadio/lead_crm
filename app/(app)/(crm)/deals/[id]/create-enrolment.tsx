@@ -7,6 +7,7 @@ import { Toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import type { TransferTarget } from "@/lib/enrolments/types";
 import { formatDateRange } from "@/lib/format/date";
+import { NewParticipant } from "./new-participant";
 
 // §9.6 "Create enrolment": the one path that puts a deal on an enrolment.
 // The §9.10 roster's own Add control is for a walk-in and leaves `deal_id`
@@ -30,6 +31,7 @@ export function CreateEnrolment({
   person: dealPerson,
   pickPerson,
   courseId,
+  classId,
   onCreated,
 }: {
   dealId: string;
@@ -38,6 +40,8 @@ export function CreateEnrolment({
   // Null when the deal names no course: there is nothing to pick a class
   // from, so the control says so instead of listing every class.
   courseId: string | null;
+  // The deal's class, chosen already when the dialog opens.
+  classId: string | null;
   // This screen fetches its own data, so a router refresh would not show the
   // new enrolment — the panel is filled from that fetch, not from a server
   // component.
@@ -45,6 +49,7 @@ export function CreateEnrolment({
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<typeof dealPerson | null>(null);
+  const [adding, setAdding] = useState(false);
   const person = pickPerson ? picked : dealPerson;
   const [classes, setClasses] = useState<TransferTarget[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -59,6 +64,7 @@ export function CreateEnrolment({
   async function openDialog() {
     setOpen(true);
     setPicked(null);
+    setAdding(false);
     setChosen(null);
     setClasses(null);
     setLoadError(null);
@@ -72,7 +78,13 @@ export function CreateEnrolment({
         return;
       }
       const body = await res.json();
-      setClasses(body.data as TransferTarget[]);
+      const found = body.data as TransferTarget[];
+      setClasses(found);
+      // The deal's class, or the only one there is.
+      const usual =
+        found.find((c) => c.id === classId) ??
+        (found.length === 1 ? found[0] : null);
+      setChosen(usual?.id ?? null);
     } catch {
       setLoadError("Couldn't load the classes — check your connection.");
     }
@@ -131,6 +143,11 @@ export function CreateEnrolment({
             >
               Choose someone else
             </button>
+          ) : adding ? (
+            <NewParticipant
+              onPick={setPicked}
+              onCancel={() => setAdding(false)}
+            />
           ) : (
             <>
               <button
@@ -140,7 +157,17 @@ export function CreateEnrolment({
               >
                 Use the contact, {dealPerson.fullName}
               </button>
-              <PersonSearch onPick={setPicked} />
+              <PersonSearch
+                onPick={setPicked}
+                emptyText="Nobody found. Add them as a new person below."
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAdding(true)}
+              >
+                Add a new person
+              </Button>
             </>
           ))}
         {!courseId && (

@@ -1,7 +1,9 @@
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
   canConfirmHrdcMoney,
+  canWriteBrochure,
   canWriteDealIn,
+  canWriteEnrolment,
   permissionFor,
 } from "@/lib/auth/permissions";
 import { watiFromEnv } from "@/lib/wati/send";
@@ -35,6 +37,8 @@ export default async function DealPage(props: PageProps<"/deals/[id]">) {
         individual: canWriteDealIn(user, "individual"),
         corporate: canWriteDealIn(user, "corporate"),
         confirmMoney: canConfirmHrdcMoney(user),
+        brochure: canWriteBrochure(user),
+        enrol: canWriteEnrolment(user),
       }}
       whatsappReady={Boolean(watiFromEnv())}
       taskAccess={

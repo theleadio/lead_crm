@@ -123,6 +123,7 @@ export type DealEnrolment = {
   pricePaidMyr: string | null;
   personId: string;
   personName: string;
+  personVersion: number;
   // From the person page (038). Masked with their contact details.
   icNumber: string | null;
 };
@@ -155,10 +156,13 @@ export type DealDetail = {
   // Plain YYYY-MM-DD (§4).
   hrdcApprovalDate: string | null;
   hrdcDeadlineDate: string | null;
+  // The person's own row, edited from an HRDC deal; `version` is theirs.
+  contact: { email: string | null; phone: string | null; version: number };
   hrdc: {
     jd14: HrdcTickState | null;
     claimed: HrdcTickState | null;
     hasQuotation: boolean;
+    hasBrochure: boolean;
     emailSentAt: string | null;
   };
   lostReason: LostReasonOption | null;

@@ -8,8 +8,10 @@ import type { ListResponse, PersonListItem } from "@/lib/people/types";
 // picked; the caller shows the pick and how to change it.
 export function PersonSearch({
   onPick,
+  emptyText = "Nobody found. Add the person on the People screen first.",
 }: {
   onPick: (person: PersonListItem) => void;
+  emptyText?: string;
 }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<PersonListItem[] | null>(null);
@@ -54,9 +56,7 @@ export function PersonSearch({
       )}
       <div className="max-h-48 space-y-1 overflow-y-auto">
         {results?.length === 0 && (
-          <p className="text-ink-muted text-sm">
-            Nobody found. Add the person on the People screen first.
-          </p>
+          <p className="text-ink-muted text-sm">{emptyText}</p>
         )}
         {results?.map((r) => (
           <button

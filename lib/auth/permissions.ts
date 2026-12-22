@@ -171,6 +171,12 @@ export function canWriteCourse(viewer: Viewer): boolean {
   return viewer.role === "super_admin" || viewer.role === "operations";
 }
 
+// The brochure sent with HRDC emails: Finance keeps it too (22 Dec 2026,
+// Zixuan), and nothing else on the course.
+export function canWriteBrochure(viewer: Viewer): boolean {
+  return canWriteCourse(viewer) || viewer.role === "finance";
+}
+
 // Spec §6 course/class row again, for classes (§9.9). Same two roles as
 // courses today; kept separate so the two can diverge without hunting
 // callers.

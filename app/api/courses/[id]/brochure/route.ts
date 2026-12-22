@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { apiError, forbidden } from "@/lib/api/errors";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteCourse } from "@/lib/auth/permissions";
+import { canWriteBrochure } from "@/lib/auth/permissions";
 import {
   brochureKey,
   brochurePrefix,
@@ -17,7 +17,7 @@ const signIn = () => apiError(401, "unauthenticated", "Sign in to continue.");
 export async function PUT(request: NextRequest, ctx: Ctx) {
   const viewer = await getCurrentUser();
   if (!viewer) return signIn();
-  if (!canWriteCourse(viewer)) return forbidden(viewer, request, WHAT);
+  if (!canWriteBrochure(viewer)) return forbidden(viewer, request, WHAT);
   return startUpload(brochurePrefix((await ctx.params).id));
 }
 

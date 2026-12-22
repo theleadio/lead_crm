@@ -415,7 +415,7 @@ it("edit: funding type off hrdc clears the fields and closes the task", async ()
   const id = await insertDeal({
     pipeline: "corporate",
     stage: "new",
-    company: await newCompany(),
+    // No company yet, so the grant details don't move it out of New.
     headcount: 8,
     funding: "hrdc",
   });

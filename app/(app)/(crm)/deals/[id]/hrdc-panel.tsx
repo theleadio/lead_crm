@@ -5,16 +5,27 @@ import { PdfUpload } from "@/components/pdf-upload";
 import { Panel } from "@/components/detail-kit";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { cn } from "cn";
 import { versionHeaders } from "@/lib/api/version-headers";
-import type { DealDetail, HrdcTickState } from "@/lib/deals/types";
+import {
+  stageLabel,
+  type DealDetail,
+  type DealUpdate,
+  type HrdcTickState,
+} from "@/lib/deals/types";
 import { formatDate } from "@/lib/format/date";
+import { CompanySelect } from "./company-select";
 import { HrdcEmailDialog } from "./hrdc-email-dialog";
+import { patchRecord, SaveField } from "./save-field";
 
-// The paperwork on an HRDC deal, in the order it happens. "Money in" is the
-// deal's last stage, so ticking it is a stage move and is not stored twice.
+// The whole HRDC job in the order it happens, done from here without leaving
+// the deal (Zixuan, 22 Dec 2026). Filling a step in moves the stage by itself
+// (advanceHrdc). "Money in" is the deal's last stage, so ticking it is a stage
+// move and is not stored twice.
 export function HrdcPanel({
   deal,
   canWrite,
+  canWriteBrochure,
   canConfirmMoney,
   whatsappReady,
   onChanged,
@@ -22,6 +33,7 @@ export function HrdcPanel({
 }: {
   deal: DealDetail;
   canWrite: boolean;
+  canWriteBrochure: boolean;
   // Finance and super admin: the claim and the money are theirs to confirm.
   canConfirmMoney: boolean;
   // WhatsApp sending is set up on this site.
@@ -35,6 +47,52 @@ export function HrdcPanel({
   const moneyIn = deal.stage === "won";
   const closed = moneyIn || deal.stage === "lost";
   const emailedAt = deal.hrdc.emailSentAt;
+  const [changingCompany, setChangingCompany] = useState(false);
+
+  const done = [
+    Boolean(deal.company && deal.contact.email),
+    deal.hrdc.hasQuotation && deal.hrdc.hasBrochure,
+    Boolean(emailedAt),
+    Boolean(deal.hrdcGrantRef),
+    Boolean(deal.hrdcApprovalDate),
+    deal.hrdc.jd14 !== null,
+    deal.hrdc.claimed !== null,
+    moneyIn,
+  ];
+  // With a Grant ID the company has applied, so the files and the email (steps
+  // 2 and 3) are no longer what to do next.
+  const applied = Boolean(deal.hrdcGrantRef);
+  const next = closed
+    ? -1
+    : done.findIndex((d, i) => !d && !(applied && (i === 1 || i === 2)));
+  const step = (i: number) => ({ n: i + 1, done: done[i], next: next === i });
+
+  // Saves on the deal, and says so when that moved it on.
+  async function saveDeal(patch: DealUpdate): Promise<string | void> {
+    const r = await patchRecord<DealDetail>(
+      `/api/deals/${deal.id}`,
+      versionHeaders(deal.version),
+      patch,
+    );
+    if ("error" in r) return r.error;
+    onNotice(
+      r.saved.stage === deal.stage
+        ? "Saved."
+        : `Saved. Moved to ${stageLabel(r.saved.pipeline, r.saved.stage)}.`,
+    );
+    onChanged();
+  }
+
+  async function saveContact(patch: object): Promise<string | void> {
+    const r = await patchRecord(
+      `/api/people/${deal.person.id}`,
+      versionHeaders(deal.contact.version),
+      patch,
+    );
+    if ("error" in r) return r.error;
+    onNotice("Contact saved.");
+    onChanged();
+  }
 
   async function post(
     path: string,
@@ -81,78 +139,205 @@ export function HrdcPanel({
 
   return (
     <Panel title="HRDC checklist">
-      <div className="space-y-2">
-        <PdfUpload
-          label="Quotation"
-          endpoint={`/api/deals/${deal.id}/quotation`}
-          hasFile={deal.hrdc.hasQuotation}
-          canWrite={canWrite}
-          onSaved={() => {
-            onNotice("Quotation saved.");
-            onChanged();
-          }}
-        />
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span>
-            {emailedAt
-              ? `Grant email sent ${formatDate(emailedAt)}`
-              : "Grant email not sent"}
-          </span>
-          {canWrite && !closed && (
-            <span className="ml-auto flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDialog("email")}
-              >
-                {emailedAt ? "Send again" : "Send email"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!emailedAt || !whatsappReady}
-                title={
-                  !whatsappReady
-                    ? "WhatsApp sending isn't set up"
-                    : !emailedAt
-                      ? "Send the grant email first"
-                      : undefined
-                }
-                onClick={() => setDialog("whatsapp")}
-              >
-                WhatsApp reminder
-              </Button>
-            </span>
+      <ol className="divide-line divide-y">
+        <Step {...step(0)} title="Company and contact">
+          {canWrite && (!deal.company || changingCompany) ? (
+            <CompanySelect
+              value={deal.company?.id ?? ""}
+              currentName={deal.company?.name ?? null}
+              removable={false}
+              onChange={async (companyId) => {
+                setError(null);
+                const message = companyId
+                  ? await saveDeal({ companyId })
+                  : undefined;
+                if (message) setError(message);
+                else setChangingCompany(false);
+              }}
+            />
+          ) : (
+            <p className="text-sm">
+              {deal.company?.name ?? "No company"}
+              {canWrite && (
+                <button
+                  type="button"
+                  className="text-blue-ink ml-2 text-xs underline"
+                  onClick={() => setChangingCompany(true)}
+                >
+                  Change
+                </button>
+              )}
+            </p>
           )}
-        </div>
-        <Tick
-          label="JD14 received"
-          state={deal.hrdc.jd14}
-          checked={deal.hrdc.jd14 !== null}
-          disabled={busy || !canWrite}
-          onChange={tick("jd14", "JD14 received")}
-        />
-        <Tick
-          label="HRDC claim submitted"
-          state={deal.hrdc.claimed}
-          checked={deal.hrdc.claimed !== null}
-          disabled={busy || !canConfirmMoney}
-          onChange={tick("claimed", "HRDC claim submitted")}
-        />
-        <Tick
-          label="Money in"
-          state={moneyIn && deal.wonAt ? { at: deal.wonAt, by: null } : null}
-          checked={moneyIn}
-          disabled={busy || !canConfirmMoney}
-          onChange={(on) =>
-            post(
-              "stage",
-              { toStage: on ? "won" : "claim" },
-              on ? "Moved to Money in." : "Moved back to Claim.",
-            )
-          }
-        />
-      </div>
+          {canWrite ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <SaveField
+                key={`email-${deal.contact.email}`}
+                id="hrdc-contact-email"
+                label={`Email of ${deal.person.name}`}
+                type="email"
+                value={deal.contact.email ?? ""}
+                onSave={(email) => saveContact({ email })}
+              />
+              <SaveField
+                key={`phone-${deal.contact.phone}`}
+                id="hrdc-contact-phone"
+                label="Phone"
+                type="tel"
+                value={deal.contact.phone ?? ""}
+                onSave={(phone) => saveContact({ phone })}
+              />
+            </div>
+          ) : (
+            <p className="text-ink-muted text-sm">
+              {deal.contact.email ?? "No email"},{" "}
+              {deal.contact.phone ?? "no phone"}
+            </p>
+          )}
+        </Step>
+
+        <Step {...step(1)} title="Quotation and brochure">
+          <PdfUpload
+            label="Quotation"
+            endpoint={`/api/deals/${deal.id}/quotation`}
+            hasFile={deal.hrdc.hasQuotation}
+            canWrite={canWrite}
+            onSaved={() => {
+              onNotice("Quotation saved.");
+              onChanged();
+            }}
+          />
+          {deal.course ? (
+            <>
+              <PdfUpload
+                label="Brochure"
+                endpoint={`/api/courses/${deal.course.id}/brochure`}
+                hasFile={deal.hrdc.hasBrochure}
+                canWrite={canWriteBrochure}
+                onSaved={() => {
+                  onNotice("Brochure saved for this course.");
+                  onChanged();
+                }}
+              />
+              <p className="text-ink-muted text-xs">
+                The brochure is shared by every HRDC deal for {deal.course.name}
+                .
+              </p>
+            </>
+          ) : (
+            <p className="text-warning text-sm">
+              This deal has no course yet. Press Edit to set it.
+            </p>
+          )}
+        </Step>
+
+        <Step {...step(2)} title="Grant email">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span>
+              {emailedAt ? `Sent ${formatDate(emailedAt)}` : "Not sent"}
+            </span>
+            {canWrite && !closed && (
+              <span className="ml-auto flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDialog("email")}
+                >
+                  {emailedAt ? "Send again" : "Send email"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!emailedAt || !whatsappReady}
+                  title={
+                    !whatsappReady
+                      ? "WhatsApp sending isn't set up"
+                      : !emailedAt
+                        ? "Send the grant email first"
+                        : undefined
+                  }
+                  onClick={() => setDialog("whatsapp")}
+                >
+                  WhatsApp reminder
+                </Button>
+              </span>
+            )}
+          </div>
+        </Step>
+
+        <Step {...step(3)} title="Grant ID">
+          {canWrite ? (
+            <SaveField
+              key={`grant-${deal.hrdcGrantRef}`}
+              id="hrdc-grant-id"
+              label="Grant ID"
+              hideLabel
+              placeholder="From the company, once they applied"
+              value={deal.hrdcGrantRef ?? ""}
+              onSave={(v) => saveDeal({ hrdcGrantRef: v || null })}
+            />
+          ) : (
+            <p className="text-sm">{deal.hrdcGrantRef ?? "—"}</p>
+          )}
+          {deal.stage === "new" && deal.hrdcGrantRef && !deal.company && (
+            <p className="text-warning text-xs">
+              Add the company above to move this deal to Submitted.
+            </p>
+          )}
+        </Step>
+
+        <Step {...step(4)} title="HRDC approval date">
+          {canWrite ? (
+            <SaveField
+              key={`approval-${deal.hrdcApprovalDate}`}
+              id="hrdc-approval"
+              label="HRDC approval date"
+              hideLabel
+              type="date"
+              value={deal.hrdcApprovalDate ?? ""}
+              onSave={(v) => saveDeal({ hrdcApprovalDate: v || null })}
+            />
+          ) : (
+            <p className="text-sm">
+              {deal.hrdcApprovalDate ? formatDate(deal.hrdcApprovalDate) : "—"}
+            </p>
+          )}
+        </Step>
+
+        <Step {...step(5)}>
+          <Tick
+            label="JD14 received"
+            state={deal.hrdc.jd14}
+            checked={deal.hrdc.jd14 !== null}
+            disabled={busy || !canWrite}
+            onChange={tick("jd14", "JD14 received")}
+          />
+        </Step>
+        <Step {...step(6)}>
+          <Tick
+            label="HRDC claim submitted"
+            state={deal.hrdc.claimed}
+            checked={deal.hrdc.claimed !== null}
+            disabled={busy || !canConfirmMoney}
+            onChange={tick("claimed", "HRDC claim submitted")}
+          />
+        </Step>
+        <Step {...step(7)}>
+          <Tick
+            label="Money in"
+            state={moneyIn && deal.wonAt ? { at: deal.wonAt, by: null } : null}
+            checked={moneyIn}
+            disabled={busy || !canConfirmMoney}
+            onChange={(on) =>
+              post(
+                "stage",
+                { toStage: on ? "won" : "claim" },
+                on ? "Moved to Money in." : "Moved back to Claim.",
+              )
+            }
+          />
+        </Step>
+      </ol>
       {!canConfirmMoney && (
         <p className="text-ink-muted mt-2 text-xs">
           Finance ticks the claim and the money.
@@ -203,6 +388,58 @@ export function HrdcPanel({
         }}
       />
     </Panel>
+  );
+}
+
+// One numbered step. The first unfinished one is marked, so staff see what to
+// do next.
+function Step({
+  n,
+  done,
+  next,
+  title,
+  children,
+}: {
+  n: number;
+  done: boolean;
+  next: boolean;
+  // Left out where the step is a single tick with its own label.
+  title?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li
+      aria-current={next ? "step" : undefined}
+      className="flex gap-3 py-3 first:pt-1 last:pb-1"
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold",
+          next
+            ? "bg-primary text-primary-foreground"
+            : done
+              ? "bg-success-soft text-success"
+              : "bg-surface-sunken text-ink-muted",
+        )}
+      >
+        {done ? "✓" : n}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2">
+        {title && (
+          <h3 className="text-sm font-medium">
+            {title}
+            {next && (
+              <span className="text-blue-ink ml-2 text-xs">Do this next</span>
+            )}
+          </h3>
+        )}
+        {children}
+        {!title && next && (
+          <p className="text-blue-ink text-xs">Do this next</p>
+        )}
+      </div>
+    </li>
   );
 }
 

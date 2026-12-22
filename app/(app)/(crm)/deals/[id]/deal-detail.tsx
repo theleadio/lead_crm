@@ -9,6 +9,7 @@ import { CompanySelect } from "./company-select";
 import { AddTask } from "../../tasks/task-dialog";
 import { CreateEnrolment } from "./create-enrolment";
 import { HrdcPanel } from "./hrdc-panel";
+import { patchRecord, SaveField } from "./save-field";
 import {
   BackLink,
   DetailError,
@@ -95,7 +96,13 @@ export function DealDetailView({
 }: {
   id: string;
   // Finance writes HRDC deals only, so which one applies waits for the deal.
-  access: { individual: boolean; corporate: boolean; confirmMoney: boolean };
+  access: {
+    individual: boolean;
+    corporate: boolean;
+    confirmMoney: boolean;
+    brochure: boolean;
+    enrol: boolean;
+  };
   whatsappReady: boolean;
   // §9.14: who may add a task here, or null for no Add task (§6 task row).
   taskAccess: { viewerId: string; assignedOnly: boolean } | null;
@@ -227,6 +234,7 @@ export function DealDetailView({
             <DealActions
               deal={d}
               canWrite={canWrite}
+              canEnrol={access.enrol}
               onNotice={setToast}
               onReload={reload}
             />
@@ -281,14 +289,76 @@ export function DealDetailView({
 
           {isHrdcDeal && (
             <HrdcPanel
-              key={`hrdc-${d.version}`}
               deal={d}
               canWrite={canWrite}
+              canWriteBrochure={access.brochure}
               canConfirmMoney={access.confirmMoney}
               whatsappReady={whatsappReady}
               onChanged={refresh}
               onNotice={setToast}
             />
+          )}
+
+          <Panel
+            title={isHrdcDeal ? "Participants" : "Enrolments"}
+            empty={!d.enrolments.length}
+          >
+            {d.enrolments.map((e) =>
+              isHrdcDeal ? (
+                <Row key={e.id}>
+                  <Link
+                    href={`/people/${e.personId}`}
+                    className="text-blue-ink hover:underline"
+                  >
+                    {e.personName || "Unnamed"}
+                  </Link>
+                  <span>{e.classCode ?? "—"}</span>
+                  {canWrite ? (
+                    <SaveField
+                      key={`ic-${e.icNumber}`}
+                      id={`ic-${e.id}`}
+                      label={`IC number of ${e.personName || "this participant"}`}
+                      hideLabel
+                      placeholder="IC missing"
+                      value={e.icNumber ?? ""}
+                      onSave={async (icNumber) => {
+                        const r = await patchRecord(
+                          `/api/people/${e.personId}`,
+                          versionHeaders(e.personVersion),
+                          { icNumber },
+                        );
+                        if ("error" in r) return r.error;
+                        setToast("IC number saved.");
+                        refresh();
+                      }}
+                    />
+                  ) : (
+                    <span className={e.icNumber ? undefined : "text-warning"}>
+                      {e.icNumber ?? "IC missing"}
+                    </span>
+                  )}
+                  <span>{hrdcSeatLabel(e.status, d.stage)}</span>
+                </Row>
+              ) : (
+                <Row key={e.id}>
+                  <span>{e.classCode ?? "—"}</span>
+                  <span className="capitalize">{label(e.status)}</span>
+                  <span>
+                    {e.pricePaidMyr
+                      ? formatMoneyMyr(e.pricePaidMyr)
+                      : "Not paid"}
+                  </span>
+                </Row>
+              ),
+            )}
+          </Panel>
+          {/* §9.6: a won deal with no enrolment should get one. */}
+          {d.stage === "won" && !d.enrolments.length && (
+            <p className="text-ink-muted text-sm">
+              {isHrdcDeal
+                ? "The money is in but nobody is enrolled yet. Use Add participant above so each person has a seat."
+                : "This deal is won with no enrolment yet. Use Create enrolment above so the student has a seat."}
+            </p>
           )}
 
           <Panel title="Stage history" empty={!d.stageHistory.length}>
@@ -322,47 +392,6 @@ export function DealDetailView({
             ))}
           </Panel>
 
-          <Panel
-            title={isHrdcDeal ? "Participants" : "Enrolments"}
-            empty={!d.enrolments.length}
-          >
-            {d.enrolments.map((e) =>
-              isHrdcDeal ? (
-                <Row key={e.id}>
-                  <Link
-                    href={`/people/${e.personId}`}
-                    className="text-blue-ink hover:underline"
-                  >
-                    {e.personName || "Unnamed"}
-                  </Link>
-                  <span>{e.classCode ?? "—"}</span>
-                  <span className={e.icNumber ? undefined : "text-warning"}>
-                    {e.icNumber ?? "IC missing"}
-                  </span>
-                  <span>{hrdcSeatLabel(e.status, d.stage)}</span>
-                </Row>
-              ) : (
-                <Row key={e.id}>
-                  <span>{e.classCode ?? "—"}</span>
-                  <span className="capitalize">{label(e.status)}</span>
-                  <span>
-                    {e.pricePaidMyr
-                      ? formatMoneyMyr(e.pricePaidMyr)
-                      : "Not paid"}
-                  </span>
-                </Row>
-              ),
-            )}
-          </Panel>
-          {/* §9.6: a won deal with no enrolment should get one. */}
-          {d.stage === "won" && !d.enrolments.length && (
-            <p className="text-ink-muted text-sm">
-              {isHrdcDeal
-                ? "The money is in but nobody is enrolled yet. Use Add participant above so each person has a seat."
-                : "This deal is won with no enrolment yet. Use Create enrolment above so the student has a seat."}
-            </p>
-          )}
-
           <Panel title="Linked enquiry" empty={!d.enquiry}>
             {d.enquiry && (
               <Row>
@@ -395,11 +424,15 @@ export function DealDetailView({
 function DealActions({
   deal,
   canWrite,
+  canEnrol,
   onNotice,
   onReload,
 }: {
   deal: DealDetail;
   canWrite: boolean;
+  // Sales write the deal but not its seats, so on the HRDC board they don't
+  // see a button that would only refuse them.
+  canEnrol: boolean;
   onNotice: (message: React.ReactNode) => void;
   onReload: () => void;
 }) {
@@ -412,13 +445,16 @@ function DealActions({
           Send checkout link
         </Button>
       )}
-      <CreateEnrolment
-        dealId={deal.id}
-        person={{ id: deal.person.id, fullName: deal.person.name }}
-        pickPerson={deal.pipeline === "corporate"}
-        courseId={deal.course?.id ?? null}
-        onCreated={onReload}
-      />
+      {(deal.pipeline === "individual" || canEnrol) && (
+        <CreateEnrolment
+          dealId={deal.id}
+          person={{ id: deal.person.id, fullName: deal.person.name }}
+          pickPerson={deal.pipeline === "corporate"}
+          courseId={deal.course?.id ?? null}
+          classId={deal.class?.id ?? null}
+          onCreated={onReload}
+        />
+      )}
       {deal.checkoutUrl && (
         <Button
           variant="outline"
