@@ -323,25 +323,22 @@ async function seed() {
     // chip names more than one field (9.5).
     await deal({
       ...corp(7),
-      stage: "discovery",
-      from: "new",
+      stage: "new",
       days: 4,
       company_id: null,
       amount_myr: 9000,
     });
-    // No headcount: blocked from proposal_sent (§12.5).
+    // No headcount: blocked from submitted (§12.5).
     await deal({
       ...corp(1),
-      stage: "discovery",
-      from: "new",
+      stage: "new",
       days: 9,
       funding_type: "company",
       amount_myr: 16000,
     });
     await deal({
       ...corp(2),
-      stage: "discovery",
-      from: "new",
+      stage: "new",
       days: 3,
       headcount: 8,
       funding_type: "company",
@@ -349,28 +346,27 @@ async function seed() {
     });
     await deal({
       ...corp(3),
-      stage: "proposal_sent",
-      from: "discovery",
+      stage: "submitted",
+      from: "new",
       days: 16,
       headcount: 12,
       funding_type: "hrdc",
       amount_myr: 38400,
+      hrdc_grant_ref: "HRD-2026-0398",
       hrdc_deadline_date: "2026-11-30",
     });
-    // HRDC without a grant ref: blocked from won (§12.6). In Funding with a
-    // deadline, so it carries the open hrdc_deadline task 9.6 re-dates.
+    // HRDC without a grant ref: blocked from submitted (§12.6). In New with a
+    // submit-by date, so it carries the open hrdc_deadline task 9.6 re-dates.
     // Owned, because §12.6 assigns the reminder to the deal owner — an
     // unassigned deal would seed a task belonging to nobody.
-    const hrdcFunding = await deal({
+    const hrdcWaiting = await deal({
       ...corp(4),
       owner_user_id: SEED_USERS.weiPing,
-      stage: "funding",
-      from: "proposal_sent",
+      stage: "new",
       days: 5,
       headcount: 10,
       funding_type: "hrdc",
       amount_myr: 32000,
-      hrdc_approval_date: "2026-09-20",
       hrdc_deadline_date: "2026-12-15",
     });
     // Assignee read off the deal, exactly as lib/deals/hrdc-task.ts does.
@@ -379,24 +375,28 @@ async function seed() {
       SELECT 'hrdc_deadline', 'HRDC deadline', d.person_id, d.id, d.owner_user_id,
              (d.hrdc_deadline_date::date::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur'),
              ${SEED_USERS.admin}
-      FROM deal d WHERE d.id = ${hrdcFunding}`;
+      FROM deal d WHERE d.id = ${hrdcWaiting}`;
     // Won with no enrolment, so 9.6 shows the prompt to create one.
     await deal({
       ...corp(5),
       stage: "won",
-      from: "funding",
+      from: "claim",
       days: 20,
       headcount: 6,
       funding_type: "hrdc",
       amount_myr: 19200,
       hrdc_grant_ref: "HRD-2026-0412",
       hrdc_approval_date: "2026-08-30",
-      hrdc_deadline_date: "2026-10-30",
+      hrdc_deadline_date: "2026-08-20",
+      hrdc_jd14_at: "2026-09-20T04:00:00Z",
+      hrdc_jd14_by: SEED_USERS.weiPing,
+      hrdc_claimed_at: "2026-09-25T04:00:00Z",
+      hrdc_claimed_by: SEED_USERS.admin,
     });
     await deal({
       ...corp(6),
       stage: "lost",
-      from: "discovery",
+      from: "new",
       days: 30,
       headcount: 4,
       funding_type: "self",
