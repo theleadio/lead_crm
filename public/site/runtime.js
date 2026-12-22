@@ -115,15 +115,22 @@ coupon_unavailable: "无法验证优惠码，请再试一次。",
 },
 };
 
-const langOf = (l) => (/^zh/i.test(l !== null && l !== void 0 ? l : "") ? "zh" : "en");
+const langOf = (l) => /^zh/i.test(l !== null && l !== void 0 ? l : "") ? "zh" : "en";
 const t = (lang, k) => { var _a, _b; return (_b = (_a = COPY[lang][k]) !== null && _a !== void 0 ? _a : COPY.en[k]) !== null && _b !== void 0 ? _b : k; };
 const FIRST = "lead_first_touch";
 const LAST = "lead_last_touch";
 const KEYS = [
-["utmSource", "utm_source", 200], ["utmMedium", "utm_medium", 200], ["utmCampaign", "utm_campaign", 200],
-["utmContent", "utm_content", 200], ["utmTerm", "utm_term", 200], ["gclid", "gclid", 200],
-["fbclid", "fbclid", 500], ["gbraid", "gbraid", 200], ["wbraid", "wbraid", 200],
-["liFatId", "li_fat_id", 200], ["ttclid", "ttclid", 200],
+["utmSource", "utm_source", 200],
+["utmMedium", "utm_medium", 200],
+["utmCampaign", "utm_campaign", 200],
+["utmContent", "utm_content", 200],
+["utmTerm", "utm_term", 200],
+["gclid", "gclid", 200],
+["fbclid", "fbclid", 500],
+["gbraid", "gbraid", 200],
+["wbraid", "wbraid", 200],
+["liFatId", "li_fat_id", 200],
+["ttclid", "ttclid", 200],
 ];
 const KEEP = /^(utm_[a-z]+|gclid|fbclid|gbraid|wbraid|li_fat_id|ttclid)$/;
 function trimUrl(raw) {
@@ -175,7 +182,13 @@ catch { }
 return false;
 }
 function touchCookie(name, value, secure) {
-return [`${name}=${value}`, "Path=/", `Max-Age=${90 * 86400}`, "SameSite=Lax", ...(secure ? ["Secure"] : [])].join("; ");
+return [
+`${name}=${value}`,
+"Path=/",
+`Max-Age=${90 * 86400}`,
+"SameSite=Lax",
+...(secure ? ["Secure"] : []),
+].join("; ");
 }
 function cookiesToWrite(existingFirst, href, referrer, now) {
 const arrival = touchFrom(href, referrer, now);
@@ -207,12 +220,23 @@ for (const f of raw.slice(0, 10)) {
 if (!f || typeof f !== "object")
 continue;
 const o = f;
-if (typeof o.key !== "string" || !/^[a-z][a-zA-Z0-9]{0,29}$/.test(o.key) || !isStr(o.label, 120) || !KINDS.includes(o.kind))
+if (typeof o.key !== "string" ||
+!/^[a-z][a-zA-Z0-9]{0,29}$/.test(o.key) ||
+!isStr(o.label, 120) ||
+!KINDS.includes(o.kind))
 continue;
-const options = Array.isArray(o.options) ? o.options.filter((x) => isStr(x, 100)).slice(0, 20) : [];
+const options = Array.isArray(o.options)
+? o.options.filter((x) => isStr(x, 100)).slice(0, 20)
+: [];
 if ((o.kind === "choice" || o.kind === "multi") && !options.length)
 continue;
-out.push({ key: o.key, label: o.label, kind: o.kind, options, required: o.required === true });
+out.push({
+key: o.key,
+label: o.label,
+kind: o.kind,
+options,
+required: o.required === true,
+});
 }
 return out;
 }
@@ -232,18 +256,26 @@ if (typeof o.askCompany !== "boolean")
 return null;
 const many = Array.isArray(o.classCodes) && o.classCodes.length > 0;
 const codes = many ? o.classCodes : [o.classCode];
-const okCode = (c) => (many ? typeof c === "string" && c.length <= 60 : isStr(c, 60));
+const okCode = (c) => many ? typeof c === "string" && c.length <= 60 : isStr(c, 60);
 if (codes.length > 12 || !codes.every(okCode))
 return null;
-const seats = Array.isArray(o.seats) && o.seats.length === codes.length && o.seats.every((x) => x === 1 || x === 2) ? o.seats : undefined;
+const seats = Array.isArray(o.seats) &&
+o.seats.length === codes.length &&
+o.seats.every((x) => x === 1 || x === 2)
+? o.seats
+: undefined;
 const pair = Array.isArray(o.pairPriceMyr)
 ? codes.map((_, i) => {
 const v = o.pairPriceMyr[i];
-const n = typeof v === "string" && /^\d{1,6}(\.\d{1,2})?$/.test(v) ? Number(v) : NaN;
+const n = typeof v === "string" && /^\d{1,6}(\.\d{1,2})?$/.test(v)
+? Number(v)
+: NaN;
 return (seats === null || seats === void 0 ? void 0 : seats[i]) === 2 || !(n > 0) ? null : n;
 })
 : [];
-const labels = Array.isArray(o.labels) ? o.labels.filter((x) => isStr(x, 200)).slice(0, 12) : [];
+const labels = Array.isArray(o.labels)
+? o.labels.filter((x) => isStr(x, 200)).slice(0, 12)
+: [];
 return {
 fields: o.askCompany ? ["company"] : [],
 askCompany: o.askCompany,
@@ -261,7 +293,13 @@ custom,
 }
 if (!Array.isArray(o.fields))
 return null;
-return { fields: o.fields.filter((f) => OPTIONAL.includes(f)), askCompany: false, classCode: "", classCodes: [], custom };
+return {
+fields: o.fields.filter((f) => OPTIONAL.includes(f)),
+askCompany: false,
+classCode: "",
+classCodes: [],
+custom,
+};
 }
 function pairFor(s, classCode) {
 var _a, _b;
@@ -299,7 +337,9 @@ if (f.key in extra.answers)
 a[f.key] = extra.answers[f.key];
 p.answers = a;
 }
-if (extra.classCode && s.classCodes.length > 1 && s.classCodes.includes(extra.classCode))
+if (extra.classCode &&
+s.classCodes.length > 1 &&
+s.classCodes.includes(extra.classCode))
 p.classCode = extra.classCode;
 if (extra.couponCode && s.coupon)
 p.couponCode = extra.couponCode.slice(0, 40);
@@ -316,14 +356,24 @@ phone: extra.companion.phone.slice(0, 50),
 return p;
 }
 const STRIPE = "https://checkout.stripe.com/";
-const RESULTS = ["full", "closed", "already_enrolled", "hrdc_contact", "coupon_invalid"];
+const RESULTS = [
+"full",
+"closed",
+"already_enrolled",
+"hrdc_contact",
+"coupon_invalid",
+];
 const WA = /^https:\/\/wa\.me\/\d+$/;
-const obj = (b) => (b && typeof b === "object" ? b : {});
+const obj = (b) => b && typeof b === "object" ? b : {};
 function formSuccess(lang, body) {
 const a = obj(obj(body).after);
-if (a.kind === "url" && typeof a.url === "string" && a.url.startsWith("https://"))
+if (a.kind === "url" &&
+typeof a.url === "string" &&
+a.url.startsWith("https://"))
 return { kind: "go", url: a.url };
-if (a.kind === "step" && typeof a.path === "string" && /^\/(?!\/)[^\\\s\x00-\x1f]*$/.test(a.path))
+if (a.kind === "step" &&
+typeof a.path === "string" &&
+/^\/(?!\/)[^\\\s\x00-\x1f]*$/.test(a.path))
 return { kind: "go", url: a.path };
 if (a.kind === "message" && typeof a.text === "string" && a.text)
 return { kind: "text", ok: true, text: a.text };
@@ -332,14 +382,25 @@ return { kind: "text", ok: true, text: t(lang, "success") };
 function checkoutSuccess(lang, body) {
 const b = obj(body);
 const e = obj(b.embedded);
-if (typeof e.clientSecret === "string" && /^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
-typeof e.publishableKey === "string" && /^pk_(test|live)_[A-Za-z0-9]+$/.test(e.publishableKey) &&
+if (typeof e.clientSecret === "string" &&
+/^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
+typeof e.publishableKey === "string" &&
+/^pk_(test|live)_[A-Za-z0-9]+$/.test(e.publishableKey) &&
 (e.uiMode === "embedded_page" || e.uiMode === "embedded"))
-return { kind: "embed", clientSecret: e.clientSecret, publishableKey: e.publishableKey, uiMode: e.uiMode };
+return {
+kind: "embed",
+clientSecret: e.clientSecret,
+publishableKey: e.publishableKey,
+uiMode: e.uiMode,
+};
 if (typeof b.redirect === "string" && b.redirect.startsWith(STRIPE))
 return { kind: "go", url: b.redirect };
 if (typeof b.result === "string" && RESULTS.includes(b.result)) {
-return { kind: "text", ok: b.result === "already_enrolled" || b.result === "hrdc_contact", text: t(lang, b.result) };
+return {
+kind: "text",
+ok: b.result === "already_enrolled" || b.result === "hrdc_contact",
+text: t(lang, b.result),
+};
 }
 return failure(lang, 502, {});
 }
@@ -355,8 +416,15 @@ for (const k of Object.keys(obj(b.fields)))
 fields[k] = t(lang, "invalid");
 return { kind: "text", ok: false, text: t(lang, "checkFields"), fields };
 }
-const wa = typeof b.whatsapp === "string" && WA.test(b.whatsapp) ? b.whatsapp : undefined;
-return { kind: "text", ok: false, text: t(lang, "unavailable"), whatsapp: wa };
+const wa = typeof b.whatsapp === "string" && WA.test(b.whatsapp)
+? b.whatsapp
+: undefined;
+return {
+kind: "text",
+ok: false,
+text: t(lang, "unavailable"),
+whatsapp: wa,
+};
 }
 function popupShouldOpen(trigger, s) {
 if (s.seen)
@@ -375,7 +443,9 @@ if (a === "next" || a === "url")
 return { kind: "nav" };
 if (a.startsWith("popup:")) {
 const id = a.slice(6);
-return ctx.popupIds.includes(id) ? { kind: "popup", value: id } : { kind: "none" };
+return ctx.popupIds.includes(id)
+? { kind: "popup", value: id }
+: { kind: "none" };
 }
 return { kind: "none" };
 }
@@ -385,7 +455,13 @@ const ms = Date.parse(to) - nowMs;
 if (!isFinite(ms) || ms <= 0)
 return { done: true, d: 0, h: 0, m: 0, s: 0 };
 const x = Math.floor(ms / 1000);
-return { done: false, d: Math.floor(x / 86400), h: Math.floor((x % 86400) / 3600), m: Math.floor((x % 3600) / 60), s: x % 60 };
+return {
+done: false,
+d: Math.floor(x / 86400),
+h: Math.floor((x % 86400) / 3600),
+m: Math.floor((x % 3600) / 60),
+s: x % 60,
+};
 }
 
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -538,7 +614,9 @@ let pax = 1;
 const paxSelect = (price) => {
 const sel = el("select", { className: "lead-pax" });
 sel.setAttribute("aria-label", t(lang, "pax"));
-sel.append(el("option", { value: "1" }, "1"), el("option", { value: "2" }, price ? `2 (RM${price.toLocaleString("en-MY", { minimumFractionDigits: 2 })})` : "2"));
+sel.append(el("option", { value: "1" }, "1"), el("option", { value: "2" }, price
+? `2 (RM${price.toLocaleString("en-MY", { minimumFractionDigits: 2 })})`
+: "2"));
 return sel;
 };
 let couponGet = () => "";
