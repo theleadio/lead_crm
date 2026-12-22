@@ -33,7 +33,7 @@ PEND = {"payment_pending", "reserved"}
 
 
 def n9(s):
-    d = re.sub(r"\D", "", s or "")
+    d = re.sub(r"\D", "", re.sub(r"\.0$", "", (s or "").strip()))
     return d[-9:] if len(d) >= 8 else ""
 
 
@@ -81,6 +81,9 @@ def main():
             cand = [c for c in C if c["email"] and c["email"] == s["e"]] if s["e"] else []
             if not cand and sp9:
                 cand = [c for c in C if sp9 in {n9(c["phone_e164"]), n9(c["phone"]), n9(c["whatsapp_e164"])}]
+            if not cand and not s["e"] and not sp9:
+                # no contact in the sheet: the name alone may match one CRM person (all name words present)
+                cand = [c for c in C if toks(s["n"]) and toks(s["n"]) <= toks(c["full_name"])]
             free = [c for c in cand if c["id"] not in used]
             if len(free) > 1:
                 f = [c for c in free if sp9 in {n9(c["phone_e164"]), n9(c["phone"]), n9(c["whatsapp_e164"])}]
