@@ -7,11 +7,16 @@ import { db } from "../sql.ts";
 // built in lead_crm (branch feat/match-payment), so this screen links there.
 //
 // Who sees what follows the CRM's permission table (lead_crm
-// lib/auth/permissions.ts, spec §6): super_admin, management and operations
-// see every payment; sales only payments on deals they own (footnote ²);
+// lib/auth/permissions.ts, spec §6): super_admin, management, operations and
+// finance see every payment; sales only payments on deals they own (footnote ²);
 // marketing, support and part_time none.
 
-const ALL: readonly Role[] = ["super_admin", "management", "operations"];
+const ALL: readonly Role[] = [
+  "super_admin",
+  "management",
+  "operations",
+  "finance",
+];
 export const canSeePayments = (role: Role) =>
   ALL.includes(role) || role === "sales";
 const seesOwnDealsOnly = (role: Role) => role === "sales";

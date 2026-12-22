@@ -8,7 +8,8 @@ export type Role =
   | "sales"
   | "support"
   | "operations"
-  | "part_time";
+  | "part_time"
+  | "finance";
 
 export const ROLES: Role[] = [
   "super_admin",
@@ -18,6 +19,7 @@ export const ROLES: Role[] = [
   "support",
   "operations",
   "part_time",
+  "finance",
 ];
 
 export type Resource =
@@ -34,22 +36,24 @@ export type Resource =
 
 type Access = "F" | "E" | "R" | "A" | "-";
 
-// Columns: super_admin, management, marketing, sales, support, operations, part_time
+// Columns: super_admin, management, marketing, sales, support, operations, part_time, finance
+// finance (22 Dec 2026, Zixuan): reads everything, writes payments and
+// enrolments like operations, edits tasks; no export, merge or settings.
 const MATRIX: Record<
   Resource,
-  [Access, Access, Access, Access, Access, Access, Access]
+  [Access, Access, Access, Access, Access, Access, Access, Access]
 > = {
-  person: ["F", "R", "R", "E", "E", "R", "A"], // also covers company
-  deal: ["F", "R", "R", "E", "E", "R", "-"],
-  enquiry: ["F", "R", "-", "R", "E", "R", "A"],
-  class: ["F", "R", "R", "R", "R", "F", "R"], // also covers course
-  enrolment: ["F", "R", "-", "R", "R", "F", "-"],
-  payment: ["F", "R", "-", "R", "-", "E", "-"], // sales: own deals only; ops: manual only, no refund
-  task: ["F", "R", "E", "E", "E", "E", "A"],
-  consent: ["F", "R", "R", "R", "E", "R", "-"],
-  settings: ["F", "-", "-", "-", "-", "-", "-"], // also covers app_user
+  person: ["F", "R", "R", "E", "E", "R", "A", "R"], // also covers company
+  deal: ["F", "R", "R", "E", "E", "R", "-", "R"],
+  enquiry: ["F", "R", "-", "R", "E", "R", "A", "R"],
+  class: ["F", "R", "R", "R", "R", "F", "R", "R"], // also covers course
+  enrolment: ["F", "R", "-", "R", "R", "F", "-", "E"],
+  payment: ["F", "R", "-", "R", "-", "E", "-", "E"], // sales: own deals only; ops/finance: no refund
+  task: ["F", "R", "E", "E", "E", "E", "A", "E"],
+  consent: ["F", "R", "R", "R", "E", "R", "-", "R"],
+  settings: ["F", "-", "-", "-", "-", "-", "-", "-"], // also covers app_user
   // §6 table and O13 (v1.12): super_admin only; §9.16's "+ management" is older.
-  audit_log: ["R", "-", "-", "-", "-", "-", "-"],
+  audit_log: ["R", "-", "-", "-", "-", "-", "-", "-"],
 };
 
 export type Action = "read" | "write" | "delete";

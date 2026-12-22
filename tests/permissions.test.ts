@@ -320,7 +320,7 @@ test("nav: sidebar shows only areas the role can read (§9 Shell)", () => {
 });
 
 // §9.18 reserved screen: the §6 matrix has no Reports row, so the link rides
-// on person read minus part_time's assigned-only kind (O62). Six roles in,
+// on person read minus part_time's assigned-only kind (O62). Seven roles in,
 // part_time out — the only non-trivial rule the reserved screen has.
 test("nav: Reports opens for person read that is not assigned-only", () => {
   const withReports: Role[] = [
@@ -330,6 +330,7 @@ test("nav: Reports opens for person read that is not assigned-only", () => {
     "sales",
     "support",
     "operations",
+    "finance",
   ];
   for (const role of ROLES)
     assert.equal(
@@ -366,10 +367,11 @@ test("only super_admin and operations export a class roster", () => {
     );
 });
 
-// §6 enrolment row: F R - R R F -. The two with F change an enrolment (§9.11);
-// management, sales and support read it; marketing and part_time see none.
-test("only super_admin and operations change an enrolment", () => {
-  const allowed: Role[] = ["super_admin", "operations"];
+// §6 enrolment row: F R - R R F - E. The two with F and finance's E change an
+// enrolment (§9.11); management, sales and support read it; marketing and
+// part_time see none.
+test("only super_admin, operations and finance change an enrolment", () => {
+  const allowed: Role[] = ["super_admin", "operations", "finance"];
   for (const role of ROLES)
     assert.equal(
       canWriteEnrolment({ id: "u", role }),
@@ -378,13 +380,14 @@ test("only super_admin and operations change an enrolment", () => {
     );
 });
 
-test("five roles read an enrolment, two have none", () => {
+test("six roles read an enrolment, two have none", () => {
   const readers: Role[] = [
     "super_admin",
     "management",
     "sales",
     "support",
     "operations",
+    "finance",
   ];
   for (const role of ROLES)
     assert.equal(
@@ -404,4 +407,26 @@ test("enrolment price: super_admin, operations and sales; no one else", () => {
     "part_time",
   ] as const)
     assert.equal(canEditEnrolmentPrice(as(role)), false);
+});
+
+// Finance role (22 Dec 2026): reads everything, writes payments and
+// enrolments, edits tasks; no export, merge, settings or audit log.
+test("finance: reads all, writes payments and enrolments, nothing admin", () => {
+  const fin = as("finance");
+  for (const r of ["person", "deal", "enquiry", "class", "consent"] as const) {
+    assert.equal(permissionFor(fin, r, "read").allowed, true, r);
+    assert.equal(permissionFor(fin, r, "write").allowed, false, r);
+  }
+  for (const r of ["payment", "enrolment", "task"] as const) {
+    assert.equal(permissionFor(fin, r, "write").allowed, true, r);
+    assert.equal(permissionFor(fin, r, "delete").allowed, false, r);
+  }
+  assert.equal(canWriteEnrolment(fin), true);
+  assert.equal(canEditEnrolmentPrice(fin), true);
+  assert.equal(canWriteDeal(fin), false);
+  assert.equal(canExportPeople("finance"), false);
+  assert.equal(canExportClassLists(fin), false);
+  assert.equal(mergeAccess("finance"), "none");
+  assert.equal(permissionFor(fin, "settings", "read").allowed, false);
+  assert.equal(permissionFor(fin, "audit_log", "read").allowed, false);
 });
