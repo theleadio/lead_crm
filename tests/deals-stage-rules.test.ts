@@ -8,7 +8,7 @@ import {
   moveErrorMessage,
   type DealForMove,
 } from "../lib/deals/stage-rules.ts";
-import { stageLabel } from "../lib/deals/types.ts";
+import { pipelineLabel, STAGES, stageLabel } from "../lib/deals/types.ts";
 
 const individual: DealForMove = {
   pipeline: "individual",
@@ -19,27 +19,25 @@ const individual: DealForMove = {
   hrdcGrantRef: null,
   hrdcApprovalDate: null,
   hrdcDeadlineDate: null,
+  jd14At: null,
+  claimedAt: null,
 };
 const corporate: DealForMove = {
   ...individual,
   pipeline: "corporate",
-  stage: "discovery",
+  stage: "new",
   companyId: "c1",
-  headcount: 10,
-  fundingType: "company",
-};
-const hrdc: DealForMove = {
-  ...corporate,
-  stage: "funding",
+  headcount: 5,
   fundingType: "hrdc",
   hrdcGrantRef: "G-1",
-  hrdcApprovalDate: "2026-10-01",
-  hrdcDeadlineDate: "2026-11-01",
+  hrdcApprovalDate: "2026-12-28",
+  jd14At: "2027-01-10T00:00:00Z",
+  claimedAt: "2027-01-12T00:00:00Z",
 };
 const active = { isActive: true };
 
 test("stage from the other pipeline, or unknown, is invalid_stage", () => {
-  assert.deepEqual(checkMove(individual, "discovery", null), {
+  assert.deepEqual(checkMove(individual, "submitted", null), {
     ok: false,
     code: "invalid_stage",
   });
@@ -66,66 +64,77 @@ test("lost needs an active reason", () => {
   });
 });
 
-test("corporate: each missing field blocks proposal_sent, funding, won", () => {
+test("HRDC board: company, headcount and funding block every stage past New", () => {
   const cases: [Partial<DealForMove>, string][] = [
     [{ companyId: null }, "companyId"],
     [{ headcount: null }, "headcount"],
     [{ fundingType: null }, "fundingType"],
   ];
   for (const [patch, field] of cases)
-    for (const to of ["proposal_sent", "funding", "won"])
+    for (const to of ["submitted", "approved", "claim", "won"])
       assert.deepEqual(
-        checkMove({ ...corporate, stage: "new", ...patch }, to, null),
+        checkMove({ ...corporate, ...patch }, to, null),
         { ok: false, code: "corporate_fields_missing", missing: [field] },
         `${field} → ${to}`,
       );
-  assert.deepEqual(
-    checkMove(
-      { ...corporate, companyId: null, headcount: null, fundingType: null },
-      "proposal_sent",
-      null,
-    ),
-    {
-      ok: false,
-      code: "corporate_fields_missing",
-      missing: ["companyId", "headcount", "fundingType"],
-    },
-  );
 });
 
-test("corporate: new, discovery and lost are not blocked by missing fields", () => {
-  const bare = { ...corporate, companyId: null, headcount: null };
+test("HRDC board: each stage names what is missing, earlier stages included", () => {
+  const miss = (p: Partial<DealForMove>, to: string) => {
+    const r = checkMove({ ...corporate, ...p }, to, null);
+    return r.ok ? [] : [r.code, ...(r.missing ?? [])];
+  };
+  const code = "hrdc_fields_missing";
+  assert.deepEqual(miss({ hrdcGrantRef: " " }, "submitted"), [
+    code,
+    "hrdcGrantRef",
+  ]);
+  assert.deepEqual(miss({ hrdcApprovalDate: null }, "submitted"), []);
+  assert.deepEqual(miss({ hrdcApprovalDate: null }, "approved"), [
+    code,
+    "hrdcApprovalDate",
+  ]);
+  assert.deepEqual(miss({ jd14At: null }, "approved"), []);
+  assert.deepEqual(miss({ jd14At: null }, "claim"), [code, "jd14At"]);
+  assert.deepEqual(miss({ claimedAt: null }, "claim"), []);
+  assert.deepEqual(miss({ claimedAt: null }, "won"), [code, "claimedAt"]);
+  assert.deepEqual(miss({ hrdcGrantRef: null }, "claim"), [
+    code,
+    "hrdcGrantRef",
+  ]);
+  assert.deepEqual(miss({ hrdcDeadlineDate: null }, "won"), []);
+});
+
+test("HRDC board: New and Lost are never blocked by missing fields", () => {
+  const bare = {
+    ...corporate,
+    stage: "submitted" as const,
+    companyId: null,
+    hrdcGrantRef: null,
+  };
   assert.equal(checkMove(bare, "lost", active).ok, true);
-  assert.equal(
-    checkMove({ ...bare, stage: "new" }, "discovery", null).ok,
-    true,
-  );
   assert.equal(checkMove(bare, "new", null).ok, true);
 });
 
-test("HRDC: won needs grant ref, approval date and deadline date", () => {
-  const cases: [Partial<DealForMove>, string][] = [
-    [{ hrdcGrantRef: null }, "hrdcGrantRef"],
-    [{ hrdcGrantRef: "  " }, "hrdcGrantRef"],
-    [{ hrdcApprovalDate: null }, "hrdcApprovalDate"],
-    [{ hrdcDeadlineDate: null }, "hrdcDeadlineDate"],
-  ];
-  for (const [patch, field] of cases)
-    assert.deepEqual(checkMove({ ...hrdc, ...patch }, "won", null), {
+test("Individual HRDC deal: won needs grant ref, approval date and deadline date", () => {
+  const hrdc: DealForMove = {
+    ...individual,
+    fundingType: "hrdc",
+    hrdcGrantRef: "G-1",
+    hrdcApprovalDate: "2026-10-01",
+    hrdcDeadlineDate: "2026-11-01",
+  };
+  for (const field of [
+    "hrdcGrantRef",
+    "hrdcApprovalDate",
+    "hrdcDeadlineDate",
+  ] as const)
+    assert.deepEqual(checkMove({ ...hrdc, [field]: null }, "won", null), {
       ok: false,
       code: "hrdc_fields_missing",
       missing: [field],
     });
   assert.deepEqual(checkMove(hrdc, "won", null), { ok: true, noop: false });
-  // Only won is guarded; funding with no HRDC details is fine.
-  assert.equal(
-    checkMove(
-      { ...hrdc, stage: "proposal_sent", hrdcGrantRef: null },
-      "funding",
-      null,
-    ).ok,
-    true,
-  );
 });
 
 test("same stage is a no-op, even for lost with no reason", () => {
@@ -152,19 +161,29 @@ test("reopening won or lost is allowed", () => {
 
 test("messages name the missing fields and the target stage", () => {
   assert.equal(
-    moveErrorMessage("corporate_fields_missing", "corporate", "proposal_sent", [
+    moveErrorMessage("corporate_fields_missing", "corporate", "submitted", [
       "headcount",
     ]),
-    "Add headcount on the deal before moving it to Funding.",
+    "Add headcount on the deal before moving it to Submitted.",
+  );
+  assert.equal(
+    moveErrorMessage("hrdc_fields_missing", "corporate", "claim", ["jd14At"]),
+    "Add JD14 received on the deal before moving it to Claim.",
+  );
+  assert.equal(
+    moveErrorMessage("finance_only", "corporate", "won"),
+    "Only Finance can mark the money as received.",
   );
 });
 
-test("corporate stages use sales' names; individual keeps its own", () => {
-  assert.equal(stageLabel("corporate", "discovery"), "Engaged");
-  assert.equal(stageLabel("corporate", "proposal_sent"), "Funding");
-  assert.equal(stageLabel("corporate", "funding"), "Submitted");
-  assert.equal(stageLabel("corporate", "won"), "Approved");
+test("the HRDC board says Money in, never Won; individual keeps Won", () => {
+  assert.deepEqual(
+    STAGES.corporate.map((s) => stageLabel("corporate", s)),
+    ["New", "Submitted", "Approved", "Claim", "Money in", "Lost"],
+  );
   assert.equal(stageLabel("individual", "won"), "Won");
+  assert.equal(pipelineLabel("corporate"), "HRDC");
+  assert.equal(pipelineLabel("individual"), "Individual");
 });
 
 test("a stage outside the pipeline is named as stored", () => {
@@ -176,8 +195,8 @@ test("a stage outside the pipeline is named as stored", () => {
 
 test("the keep-fields message uses the corporate names", () => {
   assert.equal(
-    keepCorporateFieldsMessage("funding", ["headcount"]),
-    "A corporate deal in Submitted needs headcount. Move it back to Engaged first if you need to clear that.",
+    keepCorporateFieldsMessage("submitted", ["headcount"]),
+    "An HRDC deal in Submitted needs headcount. Move it back to New first if you need to clear that.",
   );
 });
 

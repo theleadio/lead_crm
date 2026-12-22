@@ -726,7 +726,7 @@ function EditForm({
       </Field>
 
       <Field id="companyId" label="Company" error={fieldErrors.companyId}>
-        {/* A corporate deal needs one before it can leave discovery (§12.5),
+        {/* A corporate deal needs one before it can leave New (§12.5),
             so it must be possible to attach one here, not only clear it. */}
         <CompanySelect
           value={form.companyId}

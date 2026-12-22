@@ -324,8 +324,8 @@ test("open deals leave out won and lost", () => {
     owner: null,
   });
   assert.deepEqual(
-    openDeals(["new", "won", "lost", "funding"].map(deal)).map((d) => d.stage),
-    ["new", "funding"],
+    openDeals(["new", "won", "lost", "claim"].map(deal)).map((d) => d.stage),
+    ["new", "claim"],
   );
 });
 

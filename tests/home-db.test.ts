@@ -174,7 +174,7 @@ it("totals cover every owned deal, won and lost excluded", async () => {
   await newDeal(user, "engaged", "1000.00");
   await newDeal(user, "won", "9000.00");
   await newDeal(user, "lost", "4000.00");
-  await newDeal(user, "discovery", "500.00", "corporate");
+  await newDeal(user, "new", "500.00", "corporate");
 
   const [individual, corporate] = await myOpenDeals(user);
 

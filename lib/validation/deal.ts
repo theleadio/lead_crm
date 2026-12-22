@@ -29,7 +29,7 @@ export const dealListQuerySchema = z
       .enum(["true", "false"])
       .transform((v) => v === "true")
       .optional(),
-    // Corporate deals in new/discovery missing a §12.5 field (9.5).
+    // Corporate deals in New missing a §12.5 field (9.5).
     incomplete: z
       .enum(["true", "false"])
       .transform((v) => v === "true")

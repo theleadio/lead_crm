@@ -29,14 +29,14 @@ test("list: malformed owner/course id, bad date, unknown funding fail", () => {
 
 test("list: a stage from the other pipeline fails", () => {
   assert.equal(
-    parse("filter[pipeline]=individual&filter[stage]=discovery").success,
+    parse("filter[pipeline]=individual&filter[stage]=submitted").success,
     false,
   );
 });
 
 test("list: valid input passes with defaults", () => {
   const r = parse(
-    `filter[pipeline]=corporate&filter[stage]=funding&filter[owner]=${ID}` +
+    `filter[pipeline]=corporate&filter[stage]=claim&filter[owner]=${ID}` +
       `&filter[course]=${ID}&filter[funding]=hrdc&filter[createdFrom]=2026-09-01` +
       `&filter[createdTo]=2026-09-30&filter[mine]=true&limit=50`,
   );

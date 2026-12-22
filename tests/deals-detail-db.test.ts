@@ -21,6 +21,7 @@ const it = (name: string, fn: () => Promise<void>) =>
 const admin: Viewer = { id: SEED_USERS.admin, role: "super_admin" };
 const sales: Viewer = { id: SEED_USERS.weiPing, role: "sales" };
 const marketing: Viewer = { id: SEED_USERS.daphne, role: "marketing" };
+const finance: Viewer = { id: SEED_USERS.daphne, role: "finance" };
 const partTime: Viewer = { id: SEED_USERS.leeYee, role: "part_time" };
 const management: Viewer = { id: SEED_USERS.admin, role: "management" };
 const operations: Viewer = { id: SEED_USERS.admin, role: "operations" };
@@ -282,14 +283,14 @@ it("edit: a reference that names no live record is invalid, not a FK error", asy
 
 // -------------------------------------------------- corporate invariant (6.3)
 
-it("edit: clearing a corporate field past discovery is 422 and writes nothing", async () => {
+it("edit: clearing a corporate field past New is 422 and writes nothing", async () => {
   const company = await newCompany();
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "funding",
+    stage: "submitted",
     company,
     headcount: 12,
-    funding: "company",
+    funding: "hrdc",
   });
   const r = await edit(id, { companyId: null });
   assert.equal(r.kind, "corporate_fields_missing");
@@ -310,13 +311,13 @@ it("edit: clearing a corporate field past discovery is 422 and writes nothing", 
   );
 });
 
-it("edit: the same edit during discovery is allowed", async () => {
+it("edit: the same edit in New is allowed", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "discovery",
+    stage: "new",
     company: await newCompany(),
     headcount: 5,
-    funding: "company",
+    funding: "hrdc",
   });
   assert.equal((await edit(id, { companyId: null })).kind, "ok");
   const [row] = await db()`SELECT company_id FROM deal WHERE id = ${id}`;
@@ -325,10 +326,10 @@ it("edit: the same edit during discovery is allowed", async () => {
 
 // ------------------------------------------------------- HRDC task (6.4)
 
-it("edit: a deadline date on an HRDC deal in funding raises one task", async () => {
+it("edit: a deadline date on an HRDC deal in New raises one task", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "funding",
+    stage: "new",
     company: await newCompany(),
     headcount: 8,
     funding: "hrdc",
@@ -347,14 +348,13 @@ it("edit: a deadline date on an HRDC deal in funding raises one task", async () 
 it("edit: changing the deadline re-dates the one open task", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "funding",
+    stage: "new",
     company: await newCompany(),
     headcount: 8,
     funding: "hrdc",
     deadline: "2026-11-30",
   });
-  await moveDealStage(id, { toStage: "proposal_sent" }, admin);
-  await moveDealStage(id, { toStage: "funding" }, admin);
+  await edit(id, { hrdcDeadlineDate: "2026-11-29" });
   assert.equal((await openHrdcTask(id)).length, 1);
 
   assert.equal((await edit(id, { hrdcDeadlineDate: "2026-12-15" })).kind, "ok");
@@ -366,7 +366,7 @@ it("edit: changing the deadline re-dates the one open task", async () => {
 it("edit: setting the same deadline again writes nothing", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "funding",
+    stage: "new",
     company: await newCompany(),
     headcount: 8,
     funding: "hrdc",
@@ -385,7 +385,7 @@ it("edit: setting the same deadline again writes nothing", async () => {
 it("edit: clearing the deadline closes the open task", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "funding",
+    stage: "new",
     company: await newCompany(),
     headcount: 8,
     funding: "hrdc",
@@ -414,7 +414,7 @@ it("edit: clearing the deadline closes the open task", async () => {
 it("edit: funding type off hrdc clears the fields and closes the task", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "funding",
+    stage: "new",
     company: await newCompany(),
     headcount: 8,
     funding: "hrdc",
@@ -444,10 +444,10 @@ it("edit: funding type off hrdc clears the fields and closes the task", async ()
   assert.equal(closed[0].is_cancelled, true);
 });
 
-it("edit: a deadline before funding stores the date and raises no task", async () => {
+it("edit: a date on a deal past New stores it and raises no reminder", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "discovery",
+    stage: "submitted",
     company: await newCompany(),
     headcount: 8,
     funding: "hrdc",
@@ -462,7 +462,7 @@ it("edit: a deadline before funding stores the date and raises no task", async (
 it("edit: reassigning the owner leaves an open task where it was", async () => {
   const id = await insertDeal({
     pipeline: "corporate",
-    stage: "funding",
+    stage: "new",
     company: await newCompany(),
     headcount: 8,
     funding: "hrdc",
@@ -474,6 +474,110 @@ it("edit: reassigning the owner leaves an open task where it was", async () => {
     SELECT assigned_user_id FROM task
     WHERE deal_id = ${id} AND type = 'hrdc_deadline' AND done_at IS NULL`;
   assert.equal(t.assigned_user_id, SEED_USERS.weiPing);
+});
+
+// ------------------------------------------------ which board a deal is on
+
+const boardOf = async (id: string) => {
+  const [r] = await db()`
+    SELECT pipeline, stage, headcount, funding_type, hrdc_grant_ref FROM deal WHERE id = ${id}`;
+  return { ...r };
+};
+
+it("edit: funding set to HRDC moves an open Individual deal to the HRDC board", async () => {
+  const id = await insertDeal({ stage: "engaged" });
+  assert.equal((await edit(id, { fundingType: "hrdc" }, sales)).kind, "ok");
+  assert.deepEqual(await boardOf(id), {
+    pipeline: "corporate",
+    stage: "new",
+    headcount: 1,
+    funding_type: "hrdc",
+    hrdc_grant_ref: null,
+  });
+  const history = await db()`
+    SELECT from_stage, to_stage FROM deal_stage_history WHERE deal_id = ${id}`;
+  assert.deepEqual(
+    history.map((h) => ({ ...h })),
+    [{ from_stage: "engaged", to_stage: "new" }],
+  );
+  const audit = await db()`
+    SELECT after FROM audit_log
+    WHERE entity = 'deal' AND entity_id = ${id} AND after ? 'pipeline'`;
+  assert.equal(audit.length, 1);
+
+  const three = await insertDeal({ headcount: 3 });
+  await edit(three, { fundingType: "hrdc" });
+  assert.equal((await boardOf(three)).headcount, 3);
+});
+
+it("edit: a closed deal stays on its board when the funding changes", async () => {
+  const id = await insertDeal();
+  await moveDealStage(id, { toStage: "won" }, admin);
+  assert.equal((await edit(id, { fundingType: "hrdc" })).kind, "ok");
+  const b = await boardOf(id);
+  assert.equal(b.pipeline, "individual");
+  assert.equal(b.stage, "won");
+});
+
+it("edit: a deal with a live payment can't change to HRDC", async () => {
+  const id = await insertDeal({ stage: "checkout_sent" });
+  await db()`
+    INSERT INTO payment (deal_id, method, status, amount_myr)
+    VALUES (${id}, 'stripe_card', 'pending', 100)`;
+  const r = await edit(id, { fundingType: "hrdc" });
+  assert.ok(r.kind === "invalid");
+  assert.equal(
+    r.fields.fundingType,
+    "This deal already has a payment. Refund or cancel it first.",
+  );
+  assert.equal((await boardOf(id)).pipeline, "individual");
+  assert.equal((await boardOf(id)).funding_type, null);
+});
+
+it("edit: funding off HRDC sends a New deal back to Individual, and is refused later", async () => {
+  const id = await insertDeal({
+    pipeline: "corporate",
+    funding: "hrdc",
+    deadline: "2026-12-24",
+  });
+  assert.equal((await edit(id, { fundingType: "self" })).kind, "ok");
+  const b = await boardOf(id);
+  assert.equal(b.pipeline, "individual");
+  assert.equal(b.stage, "new");
+  assert.equal(b.funding_type, "self");
+
+  const later = await insertDeal({
+    pipeline: "corporate",
+    stage: "submitted",
+    company: await newCompany(),
+    headcount: 1,
+    funding: "hrdc",
+  });
+  const r = await edit(later, { fundingType: "self" });
+  assert.ok(r.kind === "invalid");
+  assert.equal(r.fields.fundingType, "Move the deal back to New first.");
+  assert.equal((await boardOf(later)).funding_type, "hrdc");
+});
+
+it("edit: the Grant ID can't be cleared once the deal is Submitted", async () => {
+  const id = await insertDeal({
+    pipeline: "corporate",
+    stage: "submitted",
+    company: await newCompany(),
+    headcount: 1,
+    funding: "hrdc",
+  });
+  await edit(id, { hrdcGrantRef: "G-1" });
+  const r = await edit(id, { hrdcGrantRef: null });
+  assert.ok(r.kind === "corporate_fields_missing");
+  assert.deepEqual(r.missing, ["hrdcGrantRef"]);
+});
+
+it("edit: Finance edits HRDC deals, not Individual ones", async () => {
+  const hrdc = await insertDeal({ pipeline: "corporate", funding: "hrdc" });
+  assert.equal((await edit(hrdc, { headcount: 4 }, finance)).kind, "ok");
+  const ind = await insertDeal();
+  assert.equal((await edit(ind, { headcount: 4 }, finance)).kind, "forbidden");
 });
 
 // ------------------------------------------------------ lost reason (6.5)

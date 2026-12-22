@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import {
-  canWriteDeal,
+  canWriteDealIn,
   permissionFor,
   type Viewer,
 } from "../auth/permissions.ts";
@@ -12,13 +12,16 @@ import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
 import {
   CORPORATE_GATED_STAGES,
   missingCorporateFields,
+  missingHrdcFields,
 } from "./stage-rules.ts";
+import { hasLivePayment, switchBoard } from "./stage-service.ts";
 import type {
   DealDetail,
   DealEnrolment,
   DealTask,
   DealUpdate,
   LinkedEnquiry,
+  Pipeline,
   StageHistoryEntry,
 } from "./types.ts";
 
@@ -200,7 +203,7 @@ export async function updateDeal(
   ifMatch: number,
   viewer: Viewer,
 ): Promise<UpdateResult> {
-  if (!canWriteDeal(viewer)) return { kind: "forbidden" };
+  if (!canWriteDealIn(viewer, "corporate")) return { kind: "forbidden" };
   if (!isUuid(id)) return { kind: "not_found" };
 
   return withTransaction(async (): Promise<UpdateResult> => {
@@ -210,16 +213,42 @@ export async function updateDeal(
              owner_user_id, headcount, amount_myr, funding_type, hrdc_grant_ref,
              lost_reason_id,
              hrdc_approval_date::text AS hrdc_approval_date,
-             hrdc_deadline_date::text AS hrdc_deadline_date
+             hrdc_deadline_date::text AS hrdc_deadline_date,
+             hrdc_jd14_at::text AS jd14_at, hrdc_claimed_at::text AS claimed_at
       FROM deal WHERE id = ${id} AND deleted_at IS NULL
       FOR UPDATE`;
     if (!deal) return { kind: "not_found" };
+    if (!canWriteDealIn(viewer, deal.pipeline)) return { kind: "forbidden" };
 
     const invalid = await checkReferences(body);
     if (invalid) return { kind: "invalid", fields: invalid };
 
     const lost = await checkLostReason(body, deal.stage);
     if (lost) return lost;
+
+    // The funding decides the board: HRDC deals have their own (22 Dec 2026).
+    // A closed deal stays where it was closed.
+    let board: Pipeline = deal.pipeline;
+    if (body.fundingType && body.fundingType !== deal.funding_type) {
+      const refuse = (message: string): UpdateResult => ({
+        kind: "invalid",
+        fields: { fundingType: message },
+      });
+      const closed = deal.stage === "won" || deal.stage === "lost";
+      if (body.fundingType === "hrdc") {
+        if (deal.pipeline === "individual" && !closed) {
+          if (await hasLivePayment(id))
+            return refuse(
+              "This deal already has a payment. Refund or cancel it first.",
+            );
+          board = "corporate";
+        }
+      } else if (deal.pipeline === "corporate") {
+        if (CORPORATE_GATED_STAGES.includes(deal.stage))
+          return refuse("Move the deal back to New first.");
+        if (deal.stage === "new") board = "individual";
+      }
+    }
 
     // Funding type off hrdc clears the three HRDC values in the same save
     // (§12.6 fields belong to hrdc funding only).
@@ -233,7 +262,7 @@ export async function updateDeal(
       patch.hrdc_deadline_date = null;
     }
 
-    // §12.5: a corporate deal past discovery keeps company, headcount and
+    // §12.5: a corporate deal past New keeps company, headcount and
     // funding type. Refused here so the 001 CHECK never reports it.
     const after = { ...deal, ...patch };
     if (CORPORATE_GATED_STAGES.includes(deal.stage)) {
@@ -243,6 +272,21 @@ export async function updateDeal(
         headcount: after.headcount,
         fundingType: after.funding_type,
       });
+      // Only what this edit clears: a deal already short of one stays editable.
+      if (deal.pipeline === "corporate") {
+        const short = (d: typeof after) =>
+          missingHrdcFields(
+            {
+              hrdcGrantRef: d.hrdc_grant_ref,
+              hrdcApprovalDate: d.hrdc_approval_date,
+              jd14At: d.jd14_at,
+              claimedAt: d.claimed_at,
+            },
+            deal.stage,
+          );
+        const already = short(deal);
+        missing.push(...short(after).filter((f) => !already.includes(f)));
+      }
       if (missing.length)
         return { kind: "corporate_fields_missing", stage: deal.stage, missing };
     }
@@ -275,12 +319,15 @@ export async function updateDeal(
         after: changed,
       });
 
+    if (board !== deal.pipeline) await switchBoard(id, board, viewer);
+
     await syncHrdcDeadlineTask(
       {
         id,
         personId: deal.person_id,
         ownerUserId: after.owner_user_id,
-        stage: deal.stage,
+        pipeline: board,
+        stage: board === deal.pipeline ? deal.stage : "new",
         fundingType: after.funding_type,
         hrdcDeadlineDate: after.hrdc_deadline_date,
       },
@@ -364,13 +411,15 @@ export type CreateResult =
 // only through POST /api/deals/:id/stage, which owns the history row and
 // DealStageChanged (§12.5); and `classId`, which the enrolment sets (§9.6).
 // §12.5's corporate gate is not checked here — it bites on the way out of
-// `discovery`, and a corporate deal is often opened before the company,
+// `new`, and a corporate deal is often opened before the company,
 // headcount and funding type are known.
 export async function createDeal(
   body: DealCreateBody,
   viewer: Viewer,
 ): Promise<CreateResult> {
-  if (!canWriteDeal(viewer)) return { kind: "forbidden" };
+  // HRDC funding and the HRDC board go together, whichever one was picked.
+  const pipeline = body.fundingType === "hrdc" ? "corporate" : body.pipeline;
+  if (!canWriteDealIn(viewer, pipeline)) return { kind: "forbidden" };
 
   return withTransaction(async (): Promise<CreateResult> => {
     const sql = db();
@@ -386,7 +435,7 @@ export async function createDeal(
     // Unowned is a choice the form can make (null), so only an absent
     // ownerId falls back to the person creating it.
     const row: Record<string, unknown> = {
-      pipeline: body.pipeline,
+      pipeline,
       stage: "new",
       person_id: body.personId,
       owner_user_id: body.ownerId === undefined ? viewer.id : body.ownerId,
@@ -397,6 +446,7 @@ export async function createDeal(
       const value = body[key as keyof DealCreateBody];
       if (value !== undefined) row[column] = value;
     }
+    if (pipeline === "corporate") row.funding_type = "hrdc";
 
     const [created] = await sql`INSERT INTO deal ${sql(row)} RETURNING id`;
 
@@ -411,6 +461,18 @@ export async function createDeal(
       before: null,
       after: row,
     });
+    await syncHrdcDeadlineTask(
+      {
+        id: created.id as string,
+        personId: body.personId,
+        ownerUserId: row.owner_user_id as string | null,
+        pipeline,
+        stage: "new",
+        fundingType: (row.funding_type as string | undefined) ?? null,
+        hrdcDeadlineDate: body.hrdcDeadlineDate ?? null,
+      },
+      viewer,
+    );
 
     const result = await getDealDetail(created.id as string, viewer);
     return result.kind === "ok"

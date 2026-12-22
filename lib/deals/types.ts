@@ -10,17 +10,20 @@ export type Pipeline = (typeof PIPELINES)[number];
 // In board column order.
 export const STAGES = {
   individual: ["new", "engaged", "qualified", "checkout_sent", "won", "lost"],
-  corporate: ["new", "discovery", "proposal_sent", "funding", "won", "lost"],
+  corporate: ["new", "submitted", "approved", "claim", "won", "lost"],
 } as const;
 export type Stage = (typeof STAGES)[Pipeline][number];
 export const ALL_STAGES = [
   ...new Set<Stage>([...STAGES.individual, ...STAGES.corporate]),
 ];
 
-// Corporate columns use the words sales already uses, so the label no longer
-// matches the stored value: discovery shows as Engaged, proposal_sent as
-// Funding, funding as Submitted and won as Approved. Labels only; the stage
-// values stay as migration 001 has them.
+// The corporate pipeline is the HRDC board (migration 039). Its closed stage is
+// stored as `won`, so open-deal counts work the same on both boards, but staff
+// only ever see "Money in".
+export function pipelineLabel(pipeline: Pipeline): "Individual" | "HRDC" {
+  return pipeline === "corporate" ? "HRDC" : "Individual";
+}
+
 const STAGE_LABELS: Record<Pipeline, Record<string, string>> = {
   individual: {
     new: "New",
@@ -32,10 +35,10 @@ const STAGE_LABELS: Record<Pipeline, Record<string, string>> = {
   },
   corporate: {
     new: "New",
-    discovery: "Engaged",
-    proposal_sent: "Funding",
-    funding: "Submitted",
-    won: "Approved",
+    submitted: "Submitted",
+    approved: "Approved",
+    claim: "Claim",
+    won: "Money in",
     lost: "Lost",
   },
 };

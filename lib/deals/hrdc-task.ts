@@ -2,10 +2,10 @@ import { writeAudit } from "../audit.ts";
 import type { Viewer } from "../auth/permissions.ts";
 import { db } from "../sql.ts";
 
-// Spec §12.6 (v1.6): the hrdc_deadline reminder task. Two callers raise it —
-// the stage move on entering `funding` (lib/deals/stage-service.ts) and the
-// deal edit when the deadline date arrives or moves (9.6). One copy of the
-// SQL here so they cannot drift. No worker creates this task (§11.1).
+// Spec §12.6: the hrdc_deadline reminder. It is open while an HRDC deal waits
+// in New with a submit-by date, so the owner checks on the day whether the
+// company has applied. Raised by the stage move, the deal edit, a new deal and
+// the grant email; completed when the deal leaves New.
 //
 // Migration 004 allows at most one open hrdc_deadline task per deal, so the
 // insert upserts on that partial unique index instead of checking first.
@@ -17,35 +17,36 @@ export type DealForHrdcTask = {
   id: string;
   personId: string;
   ownerUserId: string | null;
+  pipeline: string;
   stage: string;
   fundingType: string | null;
   // Plain YYYY-MM-DD, or null when there is no deadline (spec §4).
   hrdcDeadlineDate: string | null;
 };
 
-// The stage move's half: entering `funding` raises the task, and re-entering
-// it moves an open task's due date. Never closes anything — a move away from
-// funding leaves the reminder alone.
-export async function raiseHrdcDeadlineTask(
-  deal: DealForHrdcTask,
-  viewer: Viewer,
-): Promise<void> {
-  if (deal.fundingType !== "hrdc" || !deal.hrdcDeadlineDate) return;
-  await upsertTask(deal, viewer);
-}
-
-// The edit's half, given the deal as it is after the save:
-//  - hrdc, in funding, with a date  -> raise or re-date
-//  - date cleared, or funding off hrdc -> close the open task
-//  - hrdc with a date but not yet in funding -> nothing; entering funding
-//    raises it (spec: an edit does not raise the task before funding)
+// Opens, re-dates or withdraws the reminder to match the deal as it is now.
+// Past New it does nothing: completeHrdcDeadlineTask closed it on the way out.
 export async function syncHrdcDeadlineTask(
   deal: DealForHrdcTask,
   viewer: Viewer,
 ): Promise<void> {
-  const withdrawn = deal.fundingType !== "hrdc" || !deal.hrdcDeadlineDate;
-  if (withdrawn) await closeOpenTask(deal, viewer);
-  else if (deal.stage === "funding") await upsertTask(deal, viewer);
+  if (
+    deal.pipeline !== "corporate" ||
+    deal.fundingType !== "hrdc" ||
+    !deal.hrdcDeadlineDate
+  )
+    await closeOpenTask(deal.id, viewer, "hrdc deadline withdrawn");
+  else if (deal.stage === "new") await upsertTask(deal, viewer);
+}
+
+// The deal left New: the company applied, so the reminder is done. A lost deal
+// never applied, so its reminder is withdrawn instead.
+export async function completeHrdcDeadlineTask(
+  dealId: string,
+  toStage: string,
+  viewer: Viewer,
+): Promise<void> {
+  await closeOpenTask(dealId, viewer, toStage === "lost" ? "deal lost" : null);
 }
 
 // Due at the start of the deadline day in Kuala Lumpur, assigned to the deal
@@ -83,13 +84,17 @@ async function upsertTask(deal: DealForHrdcTask, viewer: Viewer) {
   });
 }
 
-// The deadline was withdrawn. The reminder is closed rather than left
-// pointing at a date that no longer exists (proposal Q2, decided 29 Sep),
-// and flagged is_cancelled (migration 009, S-10) so it doesn't read as done.
-async function closeOpenTask(deal: DealForHrdcTask, viewer: Viewer) {
+// Closes the open reminder. With a `withdrawn` reason it is flagged
+// is_cancelled (migration 009, S-10) so it doesn't read as done.
+async function closeOpenTask(
+  dealId: string,
+  viewer: Viewer,
+  withdrawn: string | null,
+) {
   const [task] = await db()`
-    UPDATE task SET done_at = now(), done_by = ${viewer.id}, is_cancelled = true
-    WHERE deal_id = ${deal.id} AND type = 'hrdc_deadline' AND done_at IS NULL
+    UPDATE task SET done_at = now(), done_by = ${viewer.id},
+                    is_cancelled = ${withdrawn !== null}
+    WHERE deal_id = ${dealId} AND type = 'hrdc_deadline' AND done_at IS NULL
     RETURNING id, due_at`;
   if (!task) return;
   await writeAudit({
@@ -100,9 +105,9 @@ async function closeOpenTask(deal: DealForHrdcTask, viewer: Viewer) {
     before: { due_at: task.due_at, done_at: null },
     after: {
       type: "hrdc_deadline",
-      dealId: deal.id,
-      closed: "hrdc deadline withdrawn",
-      is_cancelled: true,
+      dealId,
+      closed: withdrawn ?? "deal left New",
+      is_cancelled: withdrawn !== null,
     },
   });
 }

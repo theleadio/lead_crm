@@ -5,7 +5,9 @@ import {
   canReviewFlagged,
   canWriteCompany,
   canEditEnrolmentPrice,
+  canConfirmHrdcMoney,
   canWriteDeal,
+  canWriteDealIn,
   canWriteEnrolment,
   ROLES,
   canExportClassLists,
@@ -426,6 +428,9 @@ test("finance: edits people, payments and enrolments, nothing admin", () => {
   assert.equal(canWriteEnrolment(fin), true);
   assert.equal(canEditEnrolmentPrice(fin), true);
   assert.equal(canWriteDeal(fin), false);
+  assert.equal(canWriteDealIn(fin, "corporate"), true);
+  assert.equal(canWriteDealIn(fin, "individual"), false);
+  assert.equal(canConfirmHrdcMoney(fin), true);
   assert.equal(canAddPersonStandalone(fin), true);
   assert.equal(canWriteCompany(fin), true);
   assert.equal(canReviewFlagged(fin), true);
@@ -434,4 +439,22 @@ test("finance: edits people, payments and enrolments, nothing admin", () => {
   assert.equal(mergeAccess("finance"), "none");
   assert.equal(permissionFor(fin, "settings", "read").allowed, false);
   assert.equal(permissionFor(fin, "audit_log", "read").allowed, false);
+});
+
+test("HRDC board: deal writers keep both boards; only Finance and super admin confirm money", () => {
+  const roles = {
+    super_admin: [true, true],
+    sales: [true, false],
+    support: [true, false],
+    operations: [false, false],
+    management: [false, false],
+    marketing: [false, false],
+    part_time: [false, false],
+  } as const;
+  for (const [role, [write, money]] of Object.entries(roles)) {
+    const v = as(role as Parameters<typeof as>[0]);
+    assert.equal(canWriteDealIn(v, "corporate"), write, role);
+    assert.equal(canWriteDealIn(v, "individual"), write, role);
+    assert.equal(canConfirmHrdcMoney(v), money, role);
+  }
 });

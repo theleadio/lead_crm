@@ -1,10 +1,14 @@
-import { canWriteDeal, type Viewer } from "../auth/permissions.ts";
+import {
+  canConfirmHrdcMoney,
+  canWriteDealIn,
+  type Viewer,
+} from "../auth/permissions.ts";
 import { writeAudit } from "../audit.ts";
 import { raiseEvent } from "../events/raise.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealStageBody } from "../validation/deal.ts";
-import { raiseHrdcDeadlineTask } from "./hrdc-task.ts";
+import { completeHrdcDeadlineTask, syncHrdcDeadlineTask } from "./hrdc-task.ts";
 import { cardSql, toCard } from "./service.ts";
 import { checkMove, type MoveCode } from "./stage-rules.ts";
 import {
@@ -33,7 +37,8 @@ export async function moveDealStage(
   body: DealStageBody,
   viewer: Viewer,
 ): Promise<MoveResult> {
-  if (!canWriteDeal(viewer)) return { kind: "forbidden" };
+  // Finance writes one board only, so the real check needs the deal (below).
+  if (!canWriteDealIn(viewer, "corporate")) return { kind: "forbidden" };
   if (!isUuid(dealId)) return { kind: "not_found" };
 
   return withTransaction(async (): Promise<MoveResult> => {
@@ -42,10 +47,12 @@ export async function moveDealStage(
       SELECT id, pipeline, stage, person_id, owner_user_id, company_id, headcount,
              funding_type, hrdc_grant_ref, won_at, lost_at, lost_reason_id,
              hrdc_approval_date::text AS hrdc_approval_date,
-             hrdc_deadline_date::text AS hrdc_deadline_date
+             hrdc_deadline_date::text AS hrdc_deadline_date,
+             hrdc_jd14_at::text AS jd14_at, hrdc_claimed_at::text AS claimed_at
       FROM deal WHERE id = ${dealId} AND deleted_at IS NULL
       FOR UPDATE`;
     if (!deal) return { kind: "not_found" };
+    if (!canWriteDealIn(viewer, deal.pipeline)) return { kind: "forbidden" };
 
     const toStage = body.toStage;
     const reasonId =
@@ -67,6 +74,15 @@ export async function moveDealStage(
     if (leavingWon && (await hasLivePayment(dealId)))
       return { kind: "deal_has_payment" };
 
+    // Before the missing fields: filling them in wouldn't help this person.
+    if (
+      deal.pipeline === "corporate" &&
+      toStage === "won" &&
+      deal.stage !== "won" &&
+      !canConfirmHrdcMoney(viewer)
+    )
+      return { kind: "rule", code: "finance_only", pipeline: "corporate" };
+
     const check = checkMove(
       {
         pipeline: deal.pipeline,
@@ -77,6 +93,8 @@ export async function moveDealStage(
         hrdcGrantRef: deal.hrdc_grant_ref,
         hrdcApprovalDate: deal.hrdc_approval_date,
         hrdcDeadlineDate: deal.hrdc_deadline_date,
+        jd14At: deal.jd14_at,
+        claimedAt: deal.claimed_at,
       },
       toStage,
       reason ? { isActive: reason.is_active } : null,
@@ -123,12 +141,15 @@ export async function moveDealStage(
         },
         after: { stage: toStage, lost_reason_id: lostReasonId },
       });
-      if (toStage === "funding")
-        await raiseHrdcDeadlineTask(
+      if (deal.stage === "new")
+        await completeHrdcDeadlineTask(dealId, toStage, viewer);
+      else if (toStage === "new")
+        await syncHrdcDeadlineTask(
           {
             id: deal.id,
             personId: deal.person_id,
             ownerUserId: deal.owner_user_id,
+            pipeline: deal.pipeline,
             stage: toStage,
             fundingType: deal.funding_type,
             hrdcDeadlineDate: deal.hrdc_deadline_date,
@@ -153,10 +174,54 @@ export async function moveDealStage(
   });
 }
 
+// Puts an open deal on the other board, in New: its funding changed to or from
+// HRDC (22 Dec 2026). Called by updateDeal inside its transaction, with the
+// deal locked and the rules already checked. One statement, because the 039
+// CHECK ties the stage to the pipeline.
+export async function switchBoard(
+  dealId: string,
+  to: Pipeline,
+  viewer: Viewer,
+): Promise<void> {
+  const sql = db();
+  const [before] = await sql`
+    SELECT pipeline, stage, headcount FROM deal WHERE id = ${dealId}`;
+  const headcount =
+    to === "corporate" ? (before.headcount ?? 1) : before.headcount;
+  await sql`
+    UPDATE deal SET pipeline = ${to}, stage = 'new', headcount = ${headcount},
+                    stage_changed_at = now()
+    WHERE id = ${dealId}`;
+  if (before.stage !== "new") {
+    await sql`
+      INSERT INTO deal_stage_history (deal_id, from_stage, to_stage, changed_by, created_by)
+      VALUES (${dealId}, ${before.stage}, 'new', ${viewer.id}, ${viewer.id})`;
+    await raiseEvent(
+      "DealStageChanged",
+      dealId,
+      {
+        dealId,
+        fromStage: before.stage,
+        toStage: "new",
+        byUserId: viewer.id,
+      },
+      viewer.id,
+    );
+  }
+  await writeAudit({
+    userId: viewer.id,
+    action: "update",
+    entity: "deal",
+    entityId: dealId,
+    before: { ...before },
+    after: { pipeline: to, stage: "new", headcount },
+  });
+}
+
 // A payment on the deal, directly or through its enrolments, that isn't
 // failed or fully refunded. Pending counts: it can still be paid ("refund
 // or cancel the payment first").
-async function hasLivePayment(dealId: string): Promise<boolean> {
+export async function hasLivePayment(dealId: string): Promise<boolean> {
   const [row] = await db()`
     SELECT 1 FROM payment pay
     LEFT JOIN enrolment e ON e.id = pay.enrolment_id
