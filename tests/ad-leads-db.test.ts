@@ -26,7 +26,9 @@ async function adLead(channel: string, formName: string | null, ago: number) {
 }
 
 const dealOf = async (personId: string) =>
-  (await db()`SELECT id, stage, created_at FROM deal WHERE person_id = ${personId}`)[0];
+  (
+    await db()`SELECT id, stage, created_at FROM deal WHERE person_id = ${personId}`
+  )[0];
 
 async function age(dealId: string, hours: number) {
   await db()`UPDATE deal SET created_at = now() - ${hours} * interval '1 hour',
@@ -48,7 +50,11 @@ it("an ad lead opens one New deal and one follow-up task, once", async () => {
 });
 
 it("a free-event form, or a touch before the switch-on date, opens nothing", async () => {
-  const free = await adLead("lead_form", "LEAD - Claude Automations - 17 Dec 2026", 1);
+  const free = await adLead(
+    "lead_form",
+    "LEAD - Claude Automations - 17 Dec 2026",
+    1,
+  );
   const old = await adLead("ctwa", null, 24 * 60);
   await sweepAdLeads(new Date(), SINCE);
   assert.equal(await dealOf(free.personId), undefined);
@@ -62,7 +68,10 @@ it("no reply: 2nd task at 24 h, Lost (No response) at 48 h", async () => {
   await age(d.id, 25);
   await sweepAdLeads(new Date(), SINCE);
   assert.equal((await dealOf(personId)).stage, "new");
-  assert.equal((await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`).length, 2);
+  assert.equal(
+    (await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`).length,
+    2,
+  );
   await age(d.id, 49);
   await sweepAdLeads(new Date(), SINCE);
   const [lost] = await db()`
@@ -131,4 +140,18 @@ it("a deal staff marked Lost is never reopened by a new message", async () => {
              VALUES (${personId}, 'whatsapp', 'in', now())`;
   await sweepAdLeads(new Date(), SINCE);
   assert.equal((await dealOf(personId)).stage, "lost");
+});
+
+it("a deal on the HRDC board is never chased or closed by the clock", async () => {
+  const { personId, touchId } = await adLead("lead_form", "LEAD - HRDC", 1);
+  const [d] = await db()`
+    INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id, headcount, funding_type)
+    VALUES ('corporate', 'new', ${personId}, ${touchId}, 1, 'hrdc') RETURNING id`;
+  await age(d.id, 49);
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(personId)).stage, "new");
+  assert.equal(
+    (await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`).length,
+    0,
+  );
 });

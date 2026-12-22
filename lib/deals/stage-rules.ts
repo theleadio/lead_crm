@@ -151,7 +151,7 @@ export function moveErrorMessage(
     case "lost_reason_required":
       return "Pick an active lost reason to mark this deal lost.";
     case "finance_only":
-      return "Only Finance can mark the money as received.";
+      return "Only Finance can move a deal into or out of Money in.";
     case "corporate_fields_missing":
     case "hrdc_fields_missing":
       return `Add ${missing.map((f) => FIELD_LABELS[f] ?? f).join(", ")} on the deal before moving it to ${to}.`;

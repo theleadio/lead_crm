@@ -3,6 +3,16 @@ import { formatDate } from "../format/date.ts";
 // The HRDC grant email. The wording is fixed (Zixuan, 22 Dec 2026); staff
 // change the fields only, and see this same text as the preview.
 
+// HRD Corp's own titles, by course code (Zixuan, 22 Dec 2026). The applicant
+// has to pick this exact title, and our course names differ from it.
+export const HRDC_TITLES: Record<string, string> = {
+  "10001793155": "Data Science 360",
+  "10001792454": "AI Agentic Automation",
+  "10001793595": "AI Business Professional",
+  "10001796260": "Full Stack 360",
+  "10001800254": "Professional AI Engineering",
+};
+
 export type HrdcEmailFields = {
   name: string;
   programme: string;

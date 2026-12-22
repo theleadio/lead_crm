@@ -14,7 +14,7 @@ import {
   type ReplyResult,
   type WatiOpts,
 } from "../wati/send.ts";
-import { hrdcEmail, type HrdcEmailFields } from "./hrdc-email.ts";
+import { HRDC_TITLES, hrdcEmail, type HrdcEmailFields } from "./hrdc-email.ts";
 import { quotationPrefix } from "./hrdc-files.ts";
 import { submitBy } from "./hrdc-submit-by.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
@@ -70,6 +70,8 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
     LEFT JOIN course co ON co.id = d.course_id
     LEFT JOIN class c ON c.id = d.class_id
     WHERE d.id = ${id} AND d.deleted_at IS NULL AND d.pipeline = 'corporate'`;
+  if (deal)
+    deal.programme = HRDC_TITLES[deal.hrdc_programme_code] ?? deal.programme;
   return deal;
 }
 

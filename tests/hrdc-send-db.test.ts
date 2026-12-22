@@ -254,3 +254,20 @@ it("WhatsApp: no number, no email sent yet, or a number on another person sends 
   );
   assert.equal(w.calls.length, 0);
 });
+
+it("the email names the programme as HRD Corp does, not by our course name", async () => {
+  const sales = await newUser("sales");
+  const d = await setup();
+  await db()`
+    UPDATE course SET name_en = 'AI Agentic Automation Certification',
+                      hrdc_programme_code = '10001792454' WHERE id = ${d.courseId}`;
+  const draft = await hrdcEmailDraft(d.id, sales);
+  assert.ok(draft.kind === "ok");
+  assert.equal(draft.fields.programmeCode, "10001792454");
+  assert.equal(draft.fields.programme, "AI Agentic Automation");
+  // A code we have no title for keeps the course name.
+  await db()`UPDATE course SET hrdc_programme_code = '999' WHERE id = ${d.courseId}`;
+  const other = await hrdcEmailDraft(d.id, sales);
+  assert.ok(other.kind === "ok");
+  assert.equal(other.fields.programme, "AI Agentic Automation Certification");
+});

@@ -121,7 +121,9 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
         ))}
       </dl>
 
-      {(course.hrdcClaimable || course.hasBrochure) && (
+      {(course.hrdcClaimable ||
+        course.hrdcProgrammeCode ||
+        course.hasBrochure) && (
         <CourseBrochure
           courseId={course.id}
           hasFile={course.hasBrochure}

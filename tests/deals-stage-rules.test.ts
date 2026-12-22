@@ -172,7 +172,7 @@ test("messages name the missing fields and the target stage", () => {
   );
   assert.equal(
     moveErrorMessage("finance_only", "corporate", "won"),
-    "Only Finance can mark the money as received.",
+    "Only Finance can move a deal into or out of Money in.",
   );
 });
 

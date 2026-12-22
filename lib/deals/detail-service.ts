@@ -257,7 +257,9 @@ export async function updateDeal(
     // The funding decides the board: HRDC deals have their own (22 Dec 2026).
     // A closed deal stays where it was closed.
     let board: Pipeline = deal.pipeline;
-    if (body.fundingType && body.fundingType !== deal.funding_type) {
+    // An Individual deal already on HRDC funding moves when it is sent again.
+    const fundingChanged = body.fundingType !== deal.funding_type;
+    if (body.fundingType && (fundingChanged || body.fundingType === "hrdc")) {
       const refuse = (message: string): UpdateResult => ({
         kind: "invalid",
         fields: { fundingType: message },
@@ -265,11 +267,12 @@ export async function updateDeal(
       const closed = deal.stage === "won" || deal.stage === "lost";
       if (body.fundingType === "hrdc") {
         if (deal.pipeline === "individual" && !closed) {
-          if (await hasLivePayment(id))
+          const paid = await hasLivePayment(id);
+          if (paid && fundingChanged)
             return refuse(
               "This deal already has a payment. Refund or cancel it first.",
             );
-          board = "corporate";
+          if (!paid) board = "corporate";
         }
       } else if (deal.pipeline === "corporate") {
         if (CORPORATE_GATED_STAGES.includes(deal.stage))

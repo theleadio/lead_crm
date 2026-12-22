@@ -74,11 +74,11 @@ export async function moveDealStage(
     if (leavingWon && (await hasLivePayment(dealId)))
       return { kind: "deal_has_payment" };
 
-    // Before the missing fields: filling them in wouldn't help this person.
+    // Into or out of Money in. Before the missing fields: filling them in
+    // wouldn't help this person.
     if (
       deal.pipeline === "corporate" &&
-      toStage === "won" &&
-      deal.stage !== "won" &&
+      (toStage === "won") !== (deal.stage === "won") &&
       !canConfirmHrdcMoney(viewer)
     )
       return { kind: "rule", code: "finance_only", pipeline: "corporate" };

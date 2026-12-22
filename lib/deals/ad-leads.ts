@@ -68,7 +68,12 @@ export async function sweepAdLeads(
   sinceRaw = process.env.AD_LEADS_SINCE,
 ): Promise<SweepResult> {
   const since = sinceRaw ? new Date(sinceRaw) : null;
-  const out: SweepResult = { opened: 0, reopened: 0, secondFollowUps: 0, lost: 0 };
+  const out: SweepResult = {
+    opened: 0,
+    reopened: 0,
+    secondFollowUps: 0,
+    lost: 0,
+  };
   if (!since || Number.isNaN(since.getTime())) return out;
   out.opened = await openDeals(since);
   out.reopened = await reopenReplied(since);
@@ -135,7 +140,8 @@ async function reopenReplied(since: Date): Promise<number> {
   const rows = await sql`
     SELECT d.id, d.person_id FROM deal d
     JOIN lost_reason r ON r.id = d.lost_reason_id AND r.code = 'no_response'
-    WHERE d.deleted_at IS NULL AND d.stage = 'lost' AND d.created_at >= ${since}
+    WHERE d.deleted_at IS NULL AND d.pipeline = 'individual'
+      AND d.stage = 'lost' AND d.created_at >= ${since}
       AND (SELECT h.changed_by FROM deal_stage_history h
            WHERE h.deal_id = d.id AND h.to_stage = 'lost'
            ORDER BY h.changed_at DESC LIMIT 1) IS NULL
@@ -203,6 +209,8 @@ async function addTask(
   });
 }
 
+// Individual only: an HRDC deal waits in New while the company applies for its
+// grant, and has its own submit-by reminder (22 Dec 2026).
 async function runClock(
   since: Date,
   now: Date,
@@ -212,7 +220,8 @@ async function runClock(
      SELECT d.id, d.person_id, d.stage_changed_at AS clock_start, d.stage
      FROM deal d
      JOIN touchpoint t ON t.id = d.source_touchpoint_id
-     WHERE d.deleted_at IS NULL AND d.stage = 'new'
+     WHERE d.deleted_at IS NULL AND d.pipeline = 'individual'
+       AND d.stage = 'new'
        AND d.created_at >= ${since}
        AND d.stage_changed_at <= ${new Date(now.getTime() - 24 * HOUR)}
        AND ${adTouch(sql)}

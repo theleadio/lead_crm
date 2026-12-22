@@ -3,10 +3,11 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Viewer } from "../lib/auth/permissions.ts";
-import { getDealDetail } from "../lib/deals/detail-service.ts";
+import { getDealDetail, updateDeal } from "../lib/deals/detail-service.ts";
 import { setHrdcTick } from "../lib/deals/hrdc-ticks.ts";
 import { moveDealStage } from "../lib/deals/stage-service.ts";
 import { createEnrolment } from "../lib/enrolments/service.ts";
+import { stageSql } from "../lib/people/lifecycle.ts";
 import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
 import { SEED_USERS } from "../scripts/seed-ids.ts";
 
@@ -162,4 +163,52 @@ it("an HRDC deal takes a second person's seat; an Individual deal doesn't", asyn
 
   const ind = await deal("new", "individual", courseId);
   assert.equal((await seat(ind.id, await person())).kind, "not_found");
+});
+
+it("only Finance takes a deal out of Money in", async () => {
+  const d = await deal("claim");
+  await db()`UPDATE deal SET hrdc_jd14_at = now(), hrdc_claimed_at = now() WHERE id = ${d.id}`;
+  assert.equal(
+    (await moveDealStage(d.id, { toStage: "won" }, finance)).kind,
+    "ok",
+  );
+  const no = await moveDealStage(d.id, { toStage: "claim" }, sales);
+  assert.ok(no.kind === "rule" && no.code === "finance_only");
+  assert.equal((await read(d.id)).stage, "won");
+  assert.equal(
+    (await moveDealStage(d.id, { toStage: "claim" }, finance)).kind,
+    "ok",
+  );
+});
+
+it("saving an Individual deal already funded by HRDC moves it to the HRDC board", async () => {
+  const d = await deal("engaged", "individual");
+  const r = await updateDeal(d.id, { fundingType: "hrdc" }, d.version, sales);
+  assert.equal(r.kind, "ok");
+  const after = await read(d.id);
+  assert.equal(after.pipeline, "corporate");
+  assert.equal(after.stage, "new");
+});
+
+it("paying for a participant's seat makes them the student, not the contact", async () => {
+  const d = await deal("claim");
+  const staff = await person();
+  const [c] = await db()`
+    INSERT INTO class (course_id, code, start_date, end_date, capacity, price_myr, status, language,
+                       mode, online_url)
+    VALUES (${await course()}, ${`C-${crypto.randomUUID()}`}, '2027-02-01', '2027-02-01', 10, 3200, 'open', 'en',
+            'online', 'https://example.test')
+    RETURNING id`;
+  const [e] = await db()`
+    INSERT INTO enrolment (person_id, class_id, deal_id, status)
+    VALUES (${staff}, ${c.id}, ${d.id}, 'payment_pending') RETURNING id`;
+  await db()`
+    INSERT INTO payment (enrolment_id, deal_id, method, status, amount_myr, paid_at)
+    VALUES (${e.id}, ${d.id}, 'stripe_card', 'succeeded', 3200, now())`;
+  const stage = async (id: string) =>
+    (
+      await db()`SELECT ${stageSql(db())} AS s FROM person p WHERE p.id = ${id}`
+    )[0].s;
+  assert.equal(await stage(staff), "student");
+  assert.equal(await stage(d.personId), "lead");
 });

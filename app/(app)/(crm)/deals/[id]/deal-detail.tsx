@@ -510,7 +510,9 @@ function StageControl({
               key={s}
               value={s}
               disabled={
-                deal.pipeline === "corporate" && s === "won" && !canConfirmMoney
+                deal.pipeline === "corporate" &&
+                (s === "won" || deal.stage === "won") &&
+                !canConfirmMoney
               }
             >
               {stageLabel(deal.pipeline, s)}
@@ -646,6 +648,17 @@ function EditForm({
   const changed = (Object.keys(form) as (keyof Form)[]).filter(
     (k) => form[k] !== initial[k],
   );
+  // On the Individual board with HRDC funding already set (reopened, or older
+  // than the HRDC board): saving sends the funding again, which moves it.
+  const wrongBoard =
+    deal.pipeline === "individual" &&
+    deal.stage !== "won" &&
+    deal.stage !== "lost" &&
+    form.fundingType === "hrdc";
+  const toSave: (keyof Form)[] =
+    wrongBoard && !changed.includes("fundingType")
+      ? [...changed, "fundingType"]
+      : changed;
   const set = (key: keyof Form) => (value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
@@ -684,7 +697,7 @@ function EditForm({
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!changed.length) return;
+    if (!toSave.length) return;
     if (closesReminder) setConfirmClose(true);
     else void save();
   }
@@ -696,7 +709,7 @@ function EditForm({
 
     // Partial: only what changed (§7). "" means clear.
     const patch: Record<string, string | number | null> = {};
-    for (const k of changed) {
+    for (const k of toSave) {
       const v = form[k];
       if (k === "headcount") patch.headcount = v === "" ? null : Number(v);
       else patch[k] = v === "" ? null : v;
@@ -857,16 +870,17 @@ function EditForm({
             label: FUNDING_LABELS[f],
           }))}
         />
-        {deal.stage !== "won" &&
-          deal.stage !== "lost" &&
-          (deal.pipeline === "corporate") !== isHrdc &&
-          form.fundingType !== "" && (
-            <p className="text-ink-muted text-xs">
-              Saving moves this deal to the{" "}
-              {pipelineLabel(isHrdc ? "corporate" : "individual")} board, in
-              New.
-            </p>
-          )}
+        {(wrongBoard ||
+          (deal.pipeline === "corporate" &&
+            deal.stage === "new" &&
+            changed.includes("fundingType") &&
+            !isHrdc &&
+            form.fundingType !== "")) && (
+          <p className="text-ink-muted text-xs">
+            Saving moves this deal to the{" "}
+            {pipelineLabel(isHrdc ? "corporate" : "individual")} board, in New.
+          </p>
+        )}
       </Field>
 
       {/* §12.6: HRDC fields belong to HRDC funding. They appear as soon as
@@ -966,7 +980,7 @@ function EditForm({
       )}
 
       <div className="flex items-center gap-3 pt-1">
-        <Button type="submit" disabled={saving || !changed.length}>
+        <Button type="submit" disabled={saving || !toSave.length}>
           {saving ? "Saving…" : "Save changes"}
         </Button>
         <Button

@@ -9,6 +9,7 @@
 --                  hrdc_brochure_key: the brochure sent with the grant email.
 -- The quotation uses deal.hrdc_document_key (009).
 --
+-- Fills in HRD Corp's code on four courses.
 -- Moves data: open HRDC deals in New on the Individual board go to the HRDC
 -- board. On 22 Dec that is one deal; production has no corporate deals.
 -- Re-running is safe. Run this just BEFORE the code that reads it is deployed.
@@ -68,5 +69,25 @@ ALTER TABLE deal
 ALTER TABLE course
   ADD COLUMN IF NOT EXISTS hrdc_programme_code text,
   ADD COLUMN IF NOT EXISTS hrdc_brochure_key   text;
+
+-- HRD Corp's codes for the courses we run (Zixuan, 22 Dec 2026). A code staff
+-- already typed stays. "AI Business Professional" (10001793595) has no course
+-- in the CRM yet.
+WITH coded AS (
+  UPDATE course c SET hrdc_programme_code = v.programme_code
+  FROM (VALUES
+    ('lms-ai-for-data-science-certification',         '10001793155'),
+    ('lms-ai-agentic-automation-certification',       '10001792454'),
+    ('lms-ai-full-stack-building-certification',      '10001796260'),
+    ('lms-professional-ai-engineering-certification', '10001800254')
+  ) AS v(code, programme_code)
+  WHERE c.code = v.code AND c.hrdc_programme_code IS NULL
+  RETURNING c.id, c.hrdc_programme_code
+)
+INSERT INTO audit_log (action, entity, entity_id, before, after)
+SELECT 'update', 'course', id, '{"hrdc_programme_code":null}'::jsonb,
+       jsonb_build_object('hrdc_programme_code', hrdc_programme_code,
+                          'source', 'migration_039')
+FROM coded;
 
 COMMIT;
