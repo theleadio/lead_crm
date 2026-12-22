@@ -10,6 +10,7 @@ written for it. exceptions.json (private) lists people Shawn decided about:
 Class ids of the 11 sheet tabs are below; a class with open sign-ups that has no
 tab, and a tab with no class, are reported.
 """
+import collections
 import json
 import re
 import sys
@@ -46,6 +47,41 @@ def money(s):
     return float(m.group()) if m else None
 
 
+LABELS = {
+    "C29": "Mastery 29 Dec", "CN9": "Mastery CN 9 Jan", "EN13": "Mastery 13 Jan",
+    "JB": "Full-Stack 16-17 Jan JB", "AIJB": "AI Agents workshop 16 Jan JB",
+    "AIA20": "AI Agents 20-21 Jan", "AIA25": "AI Agents 25-26 Jan",
+    "PRO": "Pro AI Eng 27-28 Jan", "FS17": "Full-Stack 17-18 Feb",
+    "ENG22": "AI Eng CN 22-23 Feb", "N8N": "Agentic Automation 25-26 Feb",
+}
+
+
+def note_text(k, s, day):
+    """The standard staff note: status, company, comment, remarks (empty parts left out)."""
+    parts = []
+    if s["st"]:
+        parts.append(s["st"].strip() + ".")
+    if s["co"]:
+        parts.append("Company: " + s["co"].strip().title() + ".")
+    if s["cm"]:
+        parts.append("Comment: " + s["cm"].strip() + ".")
+    if s["r"]:
+        parts.append("Remarks: " + s["r"].strip())
+    if not parts:
+        return None, None
+    body = " ".join(parts).replace("..", ".")
+    return f"Sign-up sheet, {day}, {LABELS[k]}: {body}", f"{LABELS[k]}: {body}"
+
+
+def sheet_phone(p):
+    d = re.sub(r"\D", "", re.sub(r"\.0$", "", (p or "").strip()))
+    if not d:
+        return ""
+    if d.startswith("0"):
+        d = "60" + d[1:]
+    return "+" + d
+
+
 def expected_label(r):
     rem = r["r"]
     if re.search(r"grant approved", rem, re.I):
@@ -62,6 +98,10 @@ def main():
     crm = json.load(open(sys.argv[2]))
     detail = open(sys.argv[3], "w")
     exc = json.load(open(sys.argv[4])) if len(sys.argv) > 4 else {}
+    plan_path = sys.argv[5] if len(sys.argv) > 5 else None
+    ops = []
+    import datetime
+    day = datetime.date.today().strftime("%-d %b")
     ex = {k: {x.lower() for x in v} for k, v in exc.items()}
     by_class = defaultdict(list)
     for r in crm["rows"]:
@@ -111,6 +151,7 @@ def main():
                     else:
                         key = "add_confirmed" if s["c"] == "G" else "add_pending"
                         todo[key] += 1
+                        ops.append({"op": "enrol", "person": {"fullName": s["n"].strip().title() if s["n"].isupper() else s["n"].strip(), "email": s["e"], "phone": sheet_phone(s["p"])}, "classId": CLASS_ID[k], "status": "payment_pending", "payerType": "self", "hrdc": s["st"].strip().upper() == "HRDC", "note": note_text(k, s, day)[0]})
                         detail.write(f"{k}|{key.upper()}|{s['n']}|amount {s['a']}|remark {s['r'][:50]}\n")
                 continue
             if nm in ex.get("skip", set()):
@@ -120,6 +161,7 @@ def main():
                     todo["held"] += 1
                 else:
                     todo["confirm"] += 1
+                    ops.append({"op": "confirm", "enrolmentId": c["id"]})
                     detail.write(f"{k}|CONFIRM (green, CRM {c['status']})|{s['n']}\n")
             elif s["c"] == "O" and c["status"] in SOLD:
                 todo["doubtful"] += 1
@@ -128,6 +170,17 @@ def main():
                 todo["doubtful"] += 1
                 detail.write(f"{k}|CHECK not green/orange in sheet, CRM {c['status']}|{s['n']}\n")
             if counted:
+                t, tail = note_text(k, s, day)
+                have = c.get("notes") or ""
+                same = (
+                    f", {LABELS[k]}:" in have
+                    and (not s["r"].strip() or s["r"].strip() in have)
+                    and (not s["cm"].strip() or s["cm"].strip() in have)
+                )
+                if t and not same:
+                    ops.append({"op": "note", "personId": c["person_id"], "text": t})
+                if s["st"].strip().upper() == "HRDC" and c.get("payer_type") == "self" and c.get("funding_type") is None:
+                    ops.append({"op": "hrdc", "enrolmentId": c["id"]})
                 amt = money(s["a"])
                 pr = float(c["price"]) if c["price"] is not None else None
                 if amt is not None and pr != amt:
@@ -143,6 +196,10 @@ def main():
                 detail.write(f"{k}|CRM ONLY ({c['status']})|{c['full_name']}\n")
         totals[k] = (g, o, nsold, npend, todo)
         flagged += sum(todo[x] for x in ("add_confirmed", "add_pending", "confirm", "price", "label", "doubtful", "crm_only"))
+    if plan_path:
+        json.dump(ops, open(plan_path, "w"), ensure_ascii=False)
+        who = {o.get("personId") or o.get("enrolmentId") or (o.get("person") or {}).get("fullName") for o in ops}
+        print(f"PLAN: {len(ops)} operations, {len(who)} people ({collections.Counter(o['op'] for o in ops)})")
     print(f"CRM dump {crm['at']}: {len(crm['rows'])} open sign-ups")
     for k, (g, o, ns, npd, t) in totals.items():
         d = {a: b for a, b in t.items() if b}

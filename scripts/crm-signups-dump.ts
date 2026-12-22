@@ -28,7 +28,7 @@ const rows = await sql`
          e.price_paid_myr::text AS price, e.sheet_payment,
          e.booker_person_id IS NOT NULL AS companion,
          p.full_name, p.email_norm AS email, p.phone, p.phone_e164,
-         p.whatsapp_e164,
+         p.whatsapp_e164, p.notes, e.payer_type, e.funding_type,
          (SELECT coalesce(sum(pay.amount_myr), 0)::text FROM payment pay
           WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded') AS paid_myr,
          (SELECT count(*)::int FROM payment pay
