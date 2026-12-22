@@ -348,10 +348,11 @@ export function NewDeal({
                 ))}
                 <option value={-1}>Someone else…</option>
               </select>
-              <span className="text-ink-muted mt-1 block text-xs">
-                The first person in the list is the PIC, unless the message
-                names one. Change it here if it is someone else.
-              </span>
+              {!pasted.people.some((p) => p.pic) && (
+                <span className="text-ink-muted mt-1 block text-xs">
+                  The first person in the list is the PIC.
+                </span>
+              )}
             </label>
           ) : chosen ? (
             <p className="text-sm">
