@@ -30,10 +30,12 @@ export function ContextPanel({
   enquiry,
   closeHref,
   canConvert,
+  hrdcOnly,
 }: {
   enquiry: EnquiryRow;
   closeHref: string;
   canConvert: boolean;
+  hrdcOnly?: boolean;
 }) {
   const personId = enquiry.personId;
   const [state, setState] = useState<LoadState>({ status: "loading" });
@@ -133,6 +135,12 @@ export function ContextPanel({
         </Link>
       </div>
 
+      <ConvertControl
+        enquiry={enquiry}
+        canConvert={canConvert}
+        hrdcOnly={hrdcOnly}
+      />
+
       {/* The enquiry itself, so the panel reads alone when it sits below
           the queue on a narrow screen. */}
       <Panel title="Enquiry">
@@ -203,8 +211,6 @@ export function ContextPanel({
           ))}
         </Panel>
       )}
-
-      <ConvertControl enquiry={enquiry} canConvert={canConvert} />
     </aside>
   );
 }
@@ -216,12 +222,18 @@ export function ContextPanel({
 export function ConvertControl({
   enquiry,
   canConvert,
+  hrdcOnly = false,
 }: {
   enquiry: EnquiryRow;
   canConvert: boolean;
+  // Finance: no pipeline to pick, the deal is an HRDC one.
+  hrdcOnly?: boolean;
 }) {
   const router = useRouter();
-  const [pipeline, setPipeline] = useState("individual");
+  const [picked, setPicked] = useState<string | null>(null);
+  const pipeline =
+    picked ??
+    (hrdcOnly || enquiry.category === "hrdc" ? "corporate" : "individual");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   if (enquiry.status === "converted" && enquiry.dealId)
@@ -270,19 +282,25 @@ export function ConvertControl({
           {message}
         </p>
       )}
-      <label className="flex items-center gap-2">
-        <span>Pipeline</span>
-        <select
-          value={pipeline}
-          onChange={(e) => setPipeline(e.target.value)}
-          className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring h-8 rounded-sm border px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          <option value="individual">Individual</option>
-          <option value="corporate">HRDC</option>
-        </select>
-      </label>
+      {!hrdcOnly && (
+        <label className="flex items-center gap-2">
+          <span>Pipeline</span>
+          <select
+            value={pipeline}
+            onChange={(e) => setPicked(e.target.value)}
+            className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring h-8 rounded-sm border px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <option value="individual">Individual</option>
+            <option value="corporate">HRDC</option>
+          </select>
+        </label>
+      )}
       <Button type="submit" variant="outline" disabled={busy}>
-        {busy ? "Converting…" : "Convert to deal"}
+        {busy
+          ? "Converting…"
+          : hrdcOnly
+            ? "Convert to HRDC deal"
+            : "Convert to deal"}
       </Button>
     </form>
   );

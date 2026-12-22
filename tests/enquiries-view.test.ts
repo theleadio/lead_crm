@@ -350,3 +350,14 @@ test("convert is offered only with deal write, on a row still being worked", () 
   assert.equal(rowActions(row(), full).convert, false, "no deal write");
   assert.equal(rowActions(row({ status: "closed" }), withDeals).convert, false);
 });
+
+test("Finance is offered only the HRDC convert, on a row still being worked", () => {
+  const finance = { ...readOnly, hrdcConvertOnly: true };
+  assert.deepEqual(rowActions(row(), finance), {
+    assign: false,
+    category: false,
+    close: false,
+    convert: true,
+  });
+  assert.equal(rowActions(row({ status: "closed" }), finance).convert, false);
+});

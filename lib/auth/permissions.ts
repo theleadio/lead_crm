@@ -214,6 +214,12 @@ export function canWriteDealIn(viewer: Viewer, pipeline: Pipeline): boolean {
   );
 }
 
+// Finance may turn an enquiry they only read into an HRDC deal (22 Dec 2026,
+// Zixuan). Replying, assigning and closing stay with the enquiry's team.
+export function hrdcConvertOnly(viewer: Viewer): boolean {
+  return viewer.role === "finance";
+}
+
 // The "HRDC claim submitted" and "Money in" ticks.
 export function canConfirmHrdcMoney(viewer: Viewer): boolean {
   return viewer.role === "super_admin" || viewer.role === "finance";

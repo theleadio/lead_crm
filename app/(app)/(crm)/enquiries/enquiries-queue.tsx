@@ -697,6 +697,7 @@ export function EnquiriesQueue({
               enquiry={selectedRow}
               closeHref={closeHref}
               canConvert={rowActions(selectedRow, access).convert}
+              hrdcOnly={access.hrdcConvertOnly}
             />
           </div>
         )}

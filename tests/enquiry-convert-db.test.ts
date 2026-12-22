@@ -5,6 +5,7 @@ import { after } from "node:test";
 import assert from "node:assert/strict";
 import { createEnquiry } from "../lib/enquiries/create.ts";
 import { convertEnquiry } from "../lib/enquiries/convert.ts";
+import { closeEnquiry } from "../lib/enquiries/service.ts";
 import { closeDb, db } from "../lib/sql.ts";
 import { it, newPerson, newUser } from "./seed.ts";
 
@@ -149,4 +150,41 @@ it("a person deleted or merged away since is reported as such, and nothing chang
   assert.equal(r.kind, "person_gone");
   const [e] = await db()`SELECT status, version FROM enquiry WHERE id = ${id}`;
   assert.deepEqual([e.status, Number(e.version)], ["open", v]);
+});
+
+it("Finance converts an enquiry they only read, to an HRDC deal and nothing else", async () => {
+  const finance = await newUser("finance");
+  const id = await enquiry("hrdc");
+  const v = await versionOf(id);
+  assert.equal(
+    (await convertEnquiry(id, { pipeline: "individual" }, v, finance)).kind,
+    "forbidden",
+  );
+  assert.equal(
+    (await closeEnquiry(id, { status: "closed", note: "x" }, v, finance)).kind,
+    "forbidden",
+  );
+  const r = await convertEnquiry(id, { pipeline: "corporate" }, v, finance);
+  assert.equal(r.kind, "ok");
+  if (r.kind !== "ok") return;
+  assert.equal(r.enquiry.status, "converted");
+  const [d] = await db()`
+    SELECT pipeline, stage, funding_type, owner_user_id
+    FROM deal WHERE id = ${r.dealId}`;
+  assert.deepEqual(
+    [d.pipeline, d.stage, d.funding_type, d.owner_user_id],
+    ["corporate", "new", "hrdc", finance.id],
+  );
+});
+
+it("sales outside the team still can't convert to HRDC", async () => {
+  const sales = await newUser("sales");
+  const id = await enquiry("hrdc");
+  const r = await convertEnquiry(
+    id,
+    { pipeline: "corporate" },
+    await versionOf(id),
+    sales,
+  );
+  assert.equal(r.kind, "forbidden");
 });
