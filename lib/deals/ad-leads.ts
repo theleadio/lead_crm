@@ -80,11 +80,12 @@ export type SweepResult = {
 export async function sweepAdLeads(
   now = new Date(),
   sinceRaw = process.env.AD_LEADS_SINCE,
+  ownerRaw = process.env.AD_LEADS_OWNER_USER_ID,
 ): Promise<SweepResult> {
   const since = sinceRaw ? new Date(sinceRaw) : null;
   const out: SweepResult = { opened: 0, reopened: 0, secondFollowUps: 0, lost: 0 };
   if (!since || Number.isNaN(since.getTime())) return out;
-  out.opened = await openDeals(since);
+  out.opened = await openDeals(since, await activeOwner(ownerRaw));
   out.reopened = await reopenReplied(since);
   const r = await runClock(since, now);
   out.secondFollowUps = r.secondFollowUps;
@@ -94,7 +95,24 @@ export async function sweepAdLeads(
 
 // One deal per ad lead: the person's newest ad touch since `since`, when they
 // have no open deal and no deal made after that touch.
-async function openDeals(since: Date): Promise<number> {
+// The default owner of new ad-lead deals and their tasks: the CRM user named by
+// AD_LEADS_OWNER_USER_ID. Unset: no owner, quietly. Set but not an active user
+// (typo, deactivated): no owner and one line in the log, never a failed job.
+// The id is never printed (the repo and its logs are public).
+async function activeOwner(raw: string | undefined): Promise<string | null> {
+  const id = raw?.trim();
+  if (!id) return null;
+  const [u] = /^[0-9a-f-]{36}$/i.test(id)
+    ? await db()`SELECT id FROM app_user WHERE id = ${id} AND is_active`
+    : [];
+  if (!u)
+    console.warn(
+      "ad-leads: AD_LEADS_OWNER_USER_ID is not an active CRM user; new deals left without an owner",
+    );
+  return (u?.id as string | undefined) ?? null;
+}
+
+async function openDeals(since: Date, owner: string | null): Promise<number> {
   const sql = db();
   const rows = await sql`
      SELECT DISTINCT ON (t.person_id) t.id, t.person_id, t.form_name,
@@ -133,8 +151,9 @@ async function openDeals(since: Date): Promise<number> {
                OR source_touchpoint_id = ${r.id})`;
       if (open) return false;
       const [d] = await s`
-        INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id)
-        VALUES ('individual', 'new', ${r.person_id}, ${r.id})
+        INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id,
+                          owner_user_id)
+        VALUES ('individual', 'new', ${r.person_id}, ${r.id}, ${owner})
         RETURNING id`;
       await writeAudit({
         userId: null,
@@ -155,6 +174,7 @@ async function openDeals(since: Date): Promise<number> {
         }) === "unknown"
           ? REVIEW_NOTE
           : null,
+        owner,
       );
       return true;
     });
@@ -168,7 +188,7 @@ async function openDeals(since: Date): Promise<number> {
 async function reopenReplied(since: Date): Promise<number> {
   const sql = db();
   const rows = await sql`
-    SELECT d.id, d.person_id FROM deal d
+    SELECT d.id, d.person_id, d.owner_user_id FROM deal d
     JOIN lost_reason r ON r.id = d.lost_reason_id AND r.code = 'no_response'
     WHERE d.deleted_at IS NULL AND d.stage = 'lost' AND d.created_at >= ${since}
       AND (SELECT h.changed_by FROM deal_stage_history h
@@ -209,7 +229,14 @@ async function reopenReplied(since: Date): Promise<number> {
         before: { stage: "lost" },
         after: { stage: "new", reason: "lead wrote again" },
       });
-      await addTask(d.id, d.person_id as string, FOLLOW_UP_1, new Date());
+      await addTask(
+        d.id,
+        d.person_id as string,
+        FOLLOW_UP_1,
+        new Date(),
+        null,
+        d.owner_user_id as string | null,
+      );
       return true;
     });
     if (ok) n++;
@@ -223,11 +250,14 @@ async function addTask(
   title: string,
   due: Date,
   notes: string | null = null,
+  assignedTo: string | null = null,
 ) {
   const sql = db();
   const [t] = await sql`
-    INSERT INTO task (type, title, person_id, deal_id, due_at, notes)
-    VALUES ('follow_up', ${title}, ${personId}, ${dealId}, ${due}, ${notes})
+    INSERT INTO task (type, title, person_id, deal_id, due_at, notes,
+                      assigned_user_id)
+    VALUES ('follow_up', ${title}, ${personId}, ${dealId}, ${due}, ${notes},
+            ${assignedTo})
     RETURNING id`;
   await writeAudit({
     userId: null,
@@ -235,7 +265,12 @@ async function addTask(
     entity: "task",
     entityId: t.id,
     before: null,
-    after: { type: "follow_up", deal_id: dealId, person_id: personId },
+    after: {
+      type: "follow_up",
+      deal_id: dealId,
+      person_id: personId,
+      assigned_user_id: assignedTo,
+    },
   });
 }
 
@@ -245,7 +280,8 @@ async function runClock(
 ): Promise<{ secondFollowUps: number; lost: number }> {
   const sql = db();
   const deals = await sql`
-     SELECT d.id, d.person_id, d.stage_changed_at AS clock_start, d.stage
+     SELECT d.id, d.person_id, d.owner_user_id,
+            d.stage_changed_at AS clock_start, d.stage
      FROM deal d
      JOIN touchpoint t ON t.id = d.source_touchpoint_id
      WHERE d.deleted_at IS NULL AND d.stage = 'new'
@@ -276,7 +312,14 @@ async function runClock(
         SELECT 1 FROM task WHERE deal_id = ${d.id} AND title = ${FOLLOW_UP_2}
           AND created_at >= ${opened}`;
       if (!have) {
-        await addTask(d.id, d.person_id, FOLLOW_UP_2, new Date());
+        await addTask(
+          d.id,
+          d.person_id,
+          FOLLOW_UP_2,
+          new Date(),
+          null,
+          d.owner_user_id as string | null,
+        );
         secondFollowUps++;
       }
       if (step !== "lost") return;

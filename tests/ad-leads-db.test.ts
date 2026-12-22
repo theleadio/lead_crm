@@ -182,3 +182,29 @@ it("an unlinked campaign, or a class with no price, opens a deal marked for revi
     assert.match(await noteOf(d.id), /not linked to a priced class/);
   }
 });
+
+const OWNER = "00000000-0000-4000-8000-000000000001"; // seeded sales user
+
+it("a default owner owns the new deal and its tasks", async () => {
+  const { personId } = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE, OWNER);
+  const d = await dealOf(personId);
+  const [deal] = await db()`SELECT owner_user_id FROM deal WHERE id = ${d.id}`;
+  assert.equal(deal.owner_user_id, OWNER);
+  const [task] = await db()`SELECT assigned_user_id FROM task WHERE deal_id = ${d.id}`;
+  assert.equal(task.assigned_user_id, OWNER);
+});
+
+it("a wrong or inactive owner id leaves the deal unowned and the job running", async () => {
+  const a = await adLead("ctwa", null, 1);
+  await sweepAdLeads(new Date(), SINCE, "not-a-user-id");
+  const d = await dealOf(a.personId);
+  assert.equal(d.stage, "new");
+  const [deal] = await db()`SELECT owner_user_id FROM deal WHERE id = ${d.id}`;
+  assert.equal(deal.owner_user_id, null);
+  const b = await adLead("ctwa", null, 1);
+  await db()`UPDATE app_user SET is_active = false WHERE id = ${OWNER}`;
+  await sweepAdLeads(new Date(), SINCE, OWNER);
+  const [deal2] = await db()`SELECT owner_user_id FROM deal WHERE person_id = ${b.personId}`;
+  assert.equal(deal2.owner_user_id, null);
+});
