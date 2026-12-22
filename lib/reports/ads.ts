@@ -526,8 +526,12 @@ export function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
       FROM payment_net pn
       JOIN payment pm ON pm.id = pn.id
       LEFT JOIN enrolment e ON e.id = pn.enrolment_id
+      LEFT JOIN class tcl ON tcl.id = e.class_id
       LEFT JOIN deal d ON d.id = pn.deal_id
       WHERE pn.status IN ('succeeded', 'partially_refunded')
+        -- A test class (code TEST-...) is not revenue: the RM10 live-mode
+        -- payments of 9 to 11 Dec 2026 were tests on TEST-CRM-PAY-2026-12.
+        AND coalesce(tcl.code, '') NOT LIKE 'TEST-%'
         -- A card payment recorded from a SalesProcess charge (22 Dec 2026,
         -- charge-match.ts) is left out only when the SalesProcess table holds
         -- the same sale: same buyer, same net amount, paid within 2 days.

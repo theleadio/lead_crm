@@ -29,14 +29,14 @@ async function viewer(): Promise<Viewer> {
   return { id: u.id, role: "marketing" };
 }
 
-async function newClass(): Promise<string> {
+async function newClass(code = uid()): Promise<string> {
   const [co] = await db()`
     INSERT INTO course (code, name_en, track, duration_days, list_price_myr)
     VALUES (${uid()}, 'Revenue course', 'workshop', 1, 680) RETURNING id`;
   const [cl] = await db()`
     INSERT INTO class (course_id, code, start_date, end_date, language, mode,
                        online_url, capacity, price_myr, status)
-    VALUES (${co.id}, ${uid()}, current_date + 20, current_date + 20, 'en',
+    VALUES (${co.id}, ${code}, current_date + 20, current_date + 20, 'en',
             'online', 'https://lead.test/c', 50, 680, 'open')
     RETURNING id`;
   return cl.id;
@@ -280,4 +280,21 @@ it("paid in range: everything paid, credited or not, so the ROAS note can say wh
             '2031-03-16T04:00:00Z')`;
 
   assert.equal(await paidInRange(v, RANGE), "2224.00");
+});
+
+it("revenue: a payment on a test class (code TEST-...) is not revenue", async () => {
+  const v = await viewer();
+  const campaign = `c-${uid()}`;
+  const testClass = await newClass(`TEST-${uid()}`);
+  const realClass = await newClass();
+  const a = await lead(campaign);
+  const b = await lead(campaign);
+  await crmPayment({ enrolment: await seat(a, testClass), amount: 10 });
+  await crmPayment({ enrolment: await seat(b, realClass), amount: 680 });
+  assert.deepEqual(await revenueOf(v, campaign), {
+    campaignId: campaign,
+    revenue: "680.00",
+    orders: 1,
+  });
+  assert.equal(await paidInRange(v, RANGE), "680.00");
 });
