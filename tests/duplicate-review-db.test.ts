@@ -297,15 +297,15 @@ it("dismissing leaves the other record alone", async () => {
 });
 
 it("the queue roles may dismiss; the others may not", async () => {
-  // §6 person row: F for super_admin, E for sales and support. Operations
-  // and management read people without writing them, part_time's "A" covers
+  // §6 person row: F for super_admin, E for sales, support and operations.
+  // Management reads people without writing them, part_time's "A" covers
   // only their own records, and marketing has read alone.
-  for (const viewer of [admin, sales, support]) {
+  for (const viewer of [admin, sales, support, operations]) {
     const { flagged, version } = await seedFlaggedPair();
     const r = await clearReviewFlag(flagged, undefined, version, viewer);
     assert.equal(r.kind, "dismissed", `${viewer.role} should be able to`);
   }
-  for (const viewer of [operations, partTime, marketing, management]) {
+  for (const viewer of [partTime, marketing, management]) {
     const { flagged, version } = await seedFlaggedPair();
     const r = await clearReviewFlag(flagged, undefined, version, viewer);
     assert.equal(r.kind, "forbidden", `${viewer.role} should not`);

@@ -1,11 +1,11 @@
 import { z } from "zod";
-import type { Viewer } from "../auth/permissions.ts";
+import { mergeAccess, type Viewer } from "../auth/permissions.ts";
 import { writeAudit } from "../audit.ts";
 import { db, withTransaction } from "../sql.ts";
 import { isUuid } from "./service.ts";
 
 // POST /api/people/:id/merge — spec §7 / §9.3. The path person (source) is
-// merged INTO targetId (survivor). super_admin only, irreversible.
+// merged INTO targetId (survivor). super_admin and operations, irreversible.
 
 export const MERGE_FIELDS = [
   "fullName",
@@ -56,7 +56,7 @@ export async function mergePeople(
   input: MergeInput,
   viewer: Viewer,
 ): Promise<MergeResult> {
-  if (viewer.role !== "super_admin") return { kind: "forbidden" };
+  if (mergeAccess(viewer.role) !== "full") return { kind: "forbidden" };
   const { targetId } = input;
   if (!isUuid(sourceId) || !isUuid(targetId)) return { kind: "not_found" };
   if (sourceId === targetId)

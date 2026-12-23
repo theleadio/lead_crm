@@ -76,6 +76,7 @@ export function PersonDetailView({
   canExportData,
   canEditCompany,
   canMerge,
+  canDelete,
   canReview,
   canCreateDeal,
   taskAccess,
@@ -85,8 +86,9 @@ export function PersonDetailView({
   canWrite: boolean;
   canExportData: boolean;
   canEditCompany: boolean;
-  // §9.3 is super_admin's; the other queue roles may only propose (§6).
+  // §9.3: super_admin and operations; other queue roles may only propose (§6).
   canMerge: boolean;
+  canDelete: boolean;
   // §12.2: may clear a flag that was a false positive.
   canReview: boolean;
   // §9.2 quick action: the §6 deal row, not the person row.
@@ -253,9 +255,13 @@ export function PersonDetailView({
                     Export data (CSV)
                   </a>
                 </Button>
-                <DeletePerson id={p.id} name={name} counts={counts} />
-                <ErasePerson id={p.id} name={name} counts={counts} />
               </>
+            )}
+            {canDelete && (
+              <DeletePerson id={p.id} name={name} counts={counts} />
+            )}
+            {canExportData && (
+              <ErasePerson id={p.id} name={name} counts={counts} />
             )}
           </>
         }
@@ -276,7 +282,7 @@ export function PersonDetailView({
           <h2 className="mb-4 font-semibold">Details</h2>
           {canWrite && editing ? (
             <EditForm
-              canMerge={canExportData}
+              canMerge={canMerge}
               canEditCompany={canEditCompany}
               onNotice={setToast}
               key={p.version}
@@ -974,7 +980,7 @@ const plural = (n: number, one: string, many = `${one}s`) =>
 const countsText = (c: Counts) =>
   `${plural(c.deals, "deal")}, ${plural(c.enrolments, "enrolment")}, ${plural(c.payments, "payment")} and ${plural(c.enquiries, "enquiry", "enquiries")}`;
 
-// Soft delete, super_admin only (button is UX; DELETE re-checks). Reason is
+// Soft delete, super_admin and operations (button is UX; DELETE re-checks). Reason is
 // required and goes to the audit log.
 function DeletePerson({
   id,

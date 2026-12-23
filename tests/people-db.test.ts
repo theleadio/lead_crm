@@ -39,6 +39,7 @@ const it = (name: string, fn: () => Promise<void>) =>
 
 const admin: Viewer = { id: SEED_USERS.admin, role: "super_admin" };
 const sales: Viewer = { id: SEED_USERS.weiPing, role: "sales" };
+const operations: Viewer = { id: SEED_USERS.weiPing, role: "operations" };
 const marketing: Viewer = { id: SEED_USERS.daphne, role: "marketing" };
 const partTimer: Viewer = { id: SEED_USERS.leeYee, role: "part_time" };
 
@@ -608,7 +609,7 @@ it("merge: super_admin only; moves children, keeps chosen fields (§9.3)", async
   const r = await mergePeople(
     a,
     { targetId: b, fields: { fullName: "source", email: "source" } },
-    admin,
+    operations,
   );
   assert.equal(r.kind, "merged");
 
@@ -635,7 +636,7 @@ it("delete: super_admin only, reason audited", async () => {
 
   assert.equal((await deletePerson(free, "test", sales)).kind, "forbidden");
   assert.equal(
-    (await deletePerson(free, "made by mistake", admin)).kind,
+    (await deletePerson(free, "made by mistake", operations)).kind,
     "done",
   );
   const [gone] = await sql`SELECT deleted_at FROM person WHERE id = ${free}`;
@@ -660,6 +661,10 @@ it("erase: anonymises, keeps enrolments, super_admin only", async () => {
 
   assert.equal(
     (await erasePerson(id, "PDPA request", sales)).kind,
+    "forbidden",
+  );
+  assert.equal(
+    (await erasePerson(id, "PDPA request", operations)).kind,
     "forbidden",
   );
   assert.equal((await erasePerson(id, "PDPA request", admin)).kind, "done");
