@@ -121,7 +121,33 @@ export async function openPersonWhatsapp(
   const now = await personWhatsapp(viewer, personId);
   if (now?.threadId) return { kind: "ok", conversationId: now.threadId };
   if (!seesWholeInbox(viewer.role)) return { kind: "forbidden" };
-  return withTransaction(async (): Promise<OpenWhatsappResult> => {
+  return startThread(viewer, personId, "person_page");
+}
+
+type ThreadResult = Exclude<OpenWhatsappResult, { kind: "forbidden" }>;
+
+// The person's newest thread, or a new one, without the inbox's own access
+// rule: for a message sent from another record (an HRDC deal), whose caller
+// has checked who may send it.
+export async function personThread(
+  viewer: Viewer,
+  personId: string,
+): Promise<ThreadResult> {
+  const [c] = await db()`
+    SELECT id FROM conversation
+    WHERE person_id = ${personId} AND channel = 'whatsapp'
+    ORDER BY last_message_at DESC NULLS LAST, created_at DESC LIMIT 1`;
+  return c
+    ? { kind: "ok", conversationId: c.id as string }
+    : startThread(viewer, personId, "hrdc_deal");
+}
+
+function startThread(
+  viewer: Viewer,
+  personId: string,
+  startedBy: string,
+): Promise<ThreadResult> {
+  return withTransaction(async (): Promise<ThreadResult> => {
     const sql = db();
     const [p] = await sql`
       SELECT phone_e164 FROM person
@@ -149,7 +175,7 @@ export async function openPersonWhatsapp(
         after: {
           channel: "whatsapp",
           person_id: personId,
-          started_by: "person_page",
+          started_by: startedBy,
         },
       });
     return { kind: "ok", conversationId: c.id as string };

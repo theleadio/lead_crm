@@ -43,6 +43,13 @@ const listPriceMyr = z
   .nullable()
   .optional();
 
+// Blank clears it.
+const hrdcProgrammeCode = z
+  .string()
+  .trim()
+  .max(50, "HRD Corp code is too long")
+  .optional();
+
 // POST /api/courses — §9.7. A new course is active unless told otherwise.
 export const courseCreateSchema = z
   .object({
@@ -53,6 +60,7 @@ export const courseCreateSchema = z
     durationDays,
     listPriceMyr,
     hrdcClaimable: z.boolean().default(false),
+    hrdcProgrammeCode,
     isActive: z.boolean().default(true),
   })
   .strict();
@@ -69,6 +77,7 @@ export const courseUpdateSchema = z
     durationDays: durationDays.optional(),
     listPriceMyr,
     hrdcClaimable: z.boolean().optional(),
+    hrdcProgrammeCode,
     isActive: z.boolean().optional(),
   })
   .strict()

@@ -3,6 +3,7 @@ import { writeAudit } from "../audit.ts";
 import { raiseEvent } from "../events/raise.ts";
 import { normalizeEmail } from "../format/email.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
+import { holdRequest } from "../deals/hrdc-request.ts";
 import { parseWorkshopForm } from "../import/ghl-forms.ts";
 import { findDuplicate } from "../people/dedupe.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
@@ -306,8 +307,9 @@ async function insertLead(
     // same course. Class code wins over course interest; unknown codes, and
     // classes the public schedule does not show (private, draft, cancelled,
     // completed), are ignored: the lead is still worth capturing.
-    const [cls] = wantDeal && input.classCode
-      ? await sql`
+    const [cls] =
+      wantDeal && input.classCode
+        ? await sql`
           SELECT id, course_id FROM class
           WHERE lower(code) = lower(${input.classCode})
             AND is_public AND status IN ('open', 'few_seats', 'full')`
@@ -318,6 +320,20 @@ async function insertLead(
             SELECT id FROM course WHERE lower(code) = lower(${input.courseInterest})`
         : [];
     const courseId: string | null = cls?.course_id ?? crs?.id ?? null;
+    // Every HRDC request goes on the HRDC board, in New: a company's form and
+    // one person's seat alike (22 Dec 2026). It may still lack the company
+    // (staff link it from "From form"). The person's company is used only
+    // when the form linked exactly one.
+    const pipeline = input.hrdcIntended ? "corporate" : "individual";
+    const companies =
+      wantDeal && pipeline === "corporate"
+        ? await sql`
+            SELECT company_id FROM company_membership
+            WHERE person_id = ${personId} AND end_date IS NULL`
+        : [];
+    const companyId: string | null =
+      companies.length === 1 ? (companies[0].company_id as string) : null;
+    const fundingType = input.hrdcIntended ? "hrdc" : null;
 
     // Two submissions at once for one person must not both miss each other's
     // new deal. They cannot: step 4's UPDATE of the person row holds its lock
@@ -329,6 +345,10 @@ async function insertLead(
       SELECT id FROM deal
       WHERE person_id = ${personId} AND deleted_at IS NULL
         AND stage NOT IN ('won', 'lost')
+        AND pipeline = ${pipeline}
+        -- Past its quotation, an HRDC deal is a grant already under way: a new
+        -- request is a new deal, or it would be buried there.
+        AND (pipeline <> 'corporate' OR stage IN ('new', 'quotation_sent'))
         AND course_id IS NOT DISTINCT FROM ${courseId}::uuid
       ORDER BY created_at DESC LIMIT 1`
       : [];
@@ -337,12 +357,42 @@ async function insertLead(
       // no deal
     } else if (open) {
       dealId = open.id;
+      // A repeat request fills what the deal still lacks; what sales (or an
+      // earlier request) set stays.
+      const [filled] = await sql`
+        UPDATE deal d SET
+          class_id = coalesce(d.class_id, ${cls?.id ?? null}::uuid),
+          funding_type = coalesce(d.funding_type, ${fundingType}),
+          headcount = coalesce(d.headcount, ${input.headcount}::int),
+          company_id = coalesce(d.company_id, ${companyId}::uuid),
+          updated_at = now()
+        FROM deal o
+        WHERE d.id = ${dealId} AND o.id = d.id
+          AND ((o.class_id IS NULL AND ${cls?.id ?? null}::uuid IS NOT NULL)
+            OR (o.funding_type IS NULL AND ${fundingType}::text IS NOT NULL)
+            OR (o.headcount IS NULL AND ${input.headcount}::int IS NOT NULL)
+            OR (o.company_id IS NULL AND ${companyId}::uuid IS NOT NULL))
+        RETURNING json_build_object('class_id', o.class_id,
+                    'funding_type', o.funding_type, 'headcount', o.headcount,
+                    'company_id', o.company_id) AS before,
+                  json_build_object('class_id', d.class_id,
+                    'funding_type', d.funding_type, 'headcount', d.headcount,
+                    'company_id', d.company_id) AS after`;
+      if (filled)
+        await writeAudit({
+          userId: null,
+          action: "update",
+          entity: "deal",
+          entityId: dealId,
+          before: filled.before,
+          after: { source: "public_form", ...filled.after },
+        });
     } else {
       const [d] = await sql`
-        INSERT INTO deal (pipeline, stage, person_id, course_id, class_id,
-                          funding_type, source_touchpoint_id)
-        VALUES ('individual', 'new', ${personId}, ${courseId}, ${cls?.id ?? null},
-                ${input.hrdcIntended ? "hrdc" : null}, ${tp.id})
+        INSERT INTO deal (pipeline, stage, person_id, company_id, course_id,
+                          class_id, headcount, funding_type, source_touchpoint_id)
+        VALUES (${pipeline}, 'new', ${personId}, ${companyId}, ${courseId},
+                ${cls?.id ?? null}, ${input.headcount}, ${fundingType}, ${tp.id})
         RETURNING id`;
       dealId = d.id;
       await writeAudit({
@@ -351,9 +401,11 @@ async function insertLead(
         entity: "deal",
         entityId: dealId,
         before: null,
-        after: { source: "public_form", pipeline: "individual", stage: "new" },
+        after: { source: "public_form", pipeline, stage: "new" },
       });
     }
+
+    if (dealId && input.hrdcIntended) await holdRequest(dealId, input);
 
     // 7. LeadCaptured, in this transaction (§11.1). Not for a workshop sign-up.
     if (workshop) return { personId, dealId };

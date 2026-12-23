@@ -1,7 +1,11 @@
 import { NoAccess } from "../ui";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteDeal, permissionFor } from "@/lib/auth/permissions";
+import {
+  canWriteDeal,
+  hrdcConvertOnly,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { mayUseEnquiries, teamsOf } from "@/lib/enquiries/access";
 import { mayCreateEnquiries } from "@/lib/enquiries/create";
 import { canEditEnquirySettings } from "@/lib/enquiries/settings";
@@ -72,6 +76,7 @@ export default async function EnquiriesPage(props: PageProps<"/enquiries">) {
         assignedOnly: write.assignedOnly,
         teamIds,
         canWriteDeal: canWriteDeal(user),
+        hrdcConvertOnly: hrdcConvertOnly(user),
       }}
       users={users}
       categories={categories}

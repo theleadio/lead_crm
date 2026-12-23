@@ -1,6 +1,10 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
-import { permissionFor, type Viewer } from "../auth/permissions.ts";
+import {
+  permissionFor,
+  type Action,
+  type Viewer,
+} from "../auth/permissions.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import {
@@ -75,8 +79,10 @@ export async function writeEnquiry(
   ifMatch: number,
   viewer: Viewer,
   change: (before: postgres.Row) => Promise<Change | EnquiryWriteResult>,
+  // "read" only for Finance's HRDC convert (convert.ts).
+  access: Action = "write",
 ): Promise<EnquiryWriteResult> {
-  if (!(await mayUseEnquiries(viewer, "write"))) return { kind: "forbidden" };
+  if (!(await mayUseEnquiries(viewer, access))) return { kind: "forbidden" };
   if (!isUuid(id)) return { kind: "not_found" };
 
   return withTransaction(async (): Promise<EnquiryWriteResult> => {
@@ -86,7 +92,7 @@ export async function writeEnquiry(
     // say whether it exists.
     const [before] = await sql`
       SELECT e.* FROM enquiry e
-      WHERE e.id = ${id} AND ${enquiryAccessSql(sql, viewer, "write")}
+      WHERE e.id = ${id} AND ${enquiryAccessSql(sql, viewer, access)}
       FOR UPDATE`;
     if (!before) return { kind: "not_found" };
     // record-concurrency: a stale version is refused before any business

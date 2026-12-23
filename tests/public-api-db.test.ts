@@ -25,6 +25,11 @@ import {
   clearReviewFlag,
   openPairFor,
 } from "../lib/people/duplicate-review.ts";
+import type { Viewer } from "../lib/auth/permissions.ts";
+import { getDealDetail } from "../lib/deals/detail-service.ts";
+import { settleRequest } from "../lib/deals/hrdc-request.ts";
+import { erasePerson } from "../lib/people/delete-service.ts";
+import { SEED_USERS } from "../scripts/seed-ids.ts";
 import { closeDb, db, withTransaction } from "../lib/sql.ts";
 import { it, newCourse, newUser } from "./seed.ts";
 import { proxy } from "../proxy.ts";
@@ -616,6 +621,214 @@ it("lead: hrdcIntended true makes the new deal funding_type 'hrdc'; absent or fa
   assert.equal(await f(dflt.dealId), null);
 });
 
+it("lead: an HRDC request makes a Corporate deal in New with the headcount, HRDC funding and the person's company", async () => {
+  const name = `Hrdc${crypto.randomUUID().slice(0, 8).replace(/\d/g, "x")}`;
+  const [co] = await db()`
+    INSERT INTO company (legal_name) VALUES (${`${name} Sdn. Bhd.`}) RETURNING id`;
+  const linked = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        companyName: `${name} Sdn Bhd`,
+        headcount: 12,
+      }),
+    ),
+  );
+  const [d] = await db()`
+    SELECT pipeline, stage, headcount, funding_type, company_id
+    FROM deal WHERE id = ${linked.dealId}`;
+  assert.deepEqual(
+    { ...d },
+    {
+      pipeline: "corporate",
+      stage: "new",
+      headcount: 12,
+      funding_type: "hrdc",
+      company_id: co.id,
+    },
+  );
+
+  // No company in the CRM yet: still Corporate, company left for sales.
+  const unlinked = await ok(
+    await lead(
+      form({ hrdcIntended: true, companyName: "No Such Co Pte", headcount: 2 }),
+    ),
+  );
+  const [u] = await db()`
+    SELECT pipeline, company_id, headcount FROM deal WHERE id = ${unlinked.dealId}`;
+  assert.equal(u.pipeline, "corporate");
+  assert.equal(u.company_id, null);
+  assert.equal(u.headcount, 2);
+});
+
+it("lead: an HRDC request leaves an open Individual deal alone; a repeat reuses its Corporate deal and fills only empty fields", async () => {
+  const email = uniqueEmail();
+  const plain = await ok(await lead(form({ email })));
+  const first = await ok(await lead(form({ email, hrdcIntended: true })));
+  assert.notEqual(first.dealId, plain.dealId);
+  const [p] =
+    await db()`SELECT pipeline, funding_type FROM deal WHERE id = ${plain.dealId}`;
+  assert.equal(p.pipeline, "individual");
+  assert.equal(p.funding_type, null);
+
+  const second = await ok(
+    await lead(form({ email, hrdcIntended: true, headcount: 4 })),
+  );
+  assert.equal(second.dealId, first.dealId);
+  const third = await ok(
+    await lead(form({ email, hrdcIntended: true, headcount: 9 })),
+  );
+  assert.equal(third.dealId, first.dealId);
+  const [c] =
+    await db()`SELECT headcount, funding_type FROM deal WHERE id = ${first.dealId}`;
+  assert.equal(c.headcount, 4, "filled once, never overwritten");
+  assert.equal(c.funding_type, "hrdc");
+  const fills = await db()`
+    SELECT before->>'headcount' AS was, after->>'headcount' AS now
+    FROM audit_log
+    WHERE entity = 'deal' AND entity_id = ${first.dealId} AND action = 'update'`;
+  assert.deepEqual(
+    fills.map((f) => ({ ...f })),
+    [{ was: null, now: "4" }],
+    "one audit row, for the fill only",
+  );
+});
+
+const websitePerson = (o: Record<string, unknown> = {}) => ({
+  fullName: "Tan Mei Ling",
+  icNumber: "900101-14-5678",
+  designation: "HR Manager",
+  email: "mei@example.com",
+  phone: "012-345 6789",
+  ...o,
+});
+const finance: Viewer = { id: SEED_USERS.daphne, role: "finance" };
+const request = async (dealId: string, viewer = finance) => {
+  const r = await getDealDetail(dealId, viewer);
+  assert.ok(r.kind === "ok");
+  return r.deal.hrdc.request;
+};
+
+it("lead: the HRDC form's company and participants wait on the deal, with no person or seat made", async () => {
+  const { dealId } = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        companyName: "Contoh Baru Sdn Bhd",
+        companyAddress: "1 Jalan Contoh, 50450 Kuala Lumpur",
+        participants: [
+          websitePerson(),
+          websitePerson({ fullName: "Lim Ah Beng", email: "lim@example.com" }),
+        ],
+      }),
+    ),
+  );
+  const r = await request(dealId);
+  assert.equal(r?.companyName, "Contoh Baru Sdn Bhd");
+  assert.equal(r?.companyAddress, "1 Jalan Contoh, 50450 Kuala Lumpur");
+  assert.deepEqual(
+    r?.people.map(({ key, ...p }) => (assert.ok(key), p)),
+    [
+      websitePerson(),
+      websitePerson({ fullName: "Lim Ah Beng", email: "lim@example.com" }),
+    ],
+  );
+  assert.equal(await count("enrolment", "deal_id = $1", dealId), 0);
+  assert.equal(await count("person", "email = $1", "lim@example.com"), 0);
+  // The IC numbers are for Finance and super admin only, and never audited.
+  assert.equal(
+    await request(dealId, { id: SEED_USERS.weiPing, role: "sales" }),
+    null,
+  );
+  const [log] = await db()`
+    SELECT count(*)::int AS n FROM audit_log
+    WHERE coalesce(after::text, '') || coalesce(before::text, '') LIKE '%900101-14-5678%'
+      AND entity_id = ${dealId}`;
+  assert.equal(log.n, 0);
+});
+
+it("lead: a second HRDC form adds people and corrects those in both; without a list nothing waits", async () => {
+  const email = uniqueEmail();
+  const send = (participants?: unknown) =>
+    lead(form({ email, hrdcIntended: true, participants }));
+  const { dealId } = await ok(await send());
+  assert.equal(await request(dealId), null);
+  await ok(
+    await send([
+      websitePerson({ email: "a@example.com" }),
+      websitePerson({ fullName: "Bee", email: "b@example.com" }),
+    ]),
+  );
+  await ok(
+    await send([
+      websitePerson({ fullName: "BEE", email: "B@example.com" }),
+      websitePerson({ fullName: "See", email: "c@example.com" }),
+    ]),
+  );
+  assert.deepEqual(
+    (await request(dealId))?.people.map((p) => p.fullName),
+    ["Tan Mei Ling", "BEE", "See"],
+  );
+});
+
+it("lead: participants on a form that is not HRDC are not kept; overlong text is cut, not refused", async () => {
+  const plain = await ok(await lead(form({ participants: [websitePerson()] })));
+  assert.equal(await request(plain.dealId), null);
+  const long = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        participants: [websitePerson({ fullName: "x".repeat(500) })],
+      }),
+    ),
+  );
+  assert.equal((await request(long.dealId))?.people[0].fullName.length, 200);
+});
+
+it("the website list: Finance takes off who is done, the last one clears it, others may not", async () => {
+  const { dealId, personId } = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        participants: [
+          websitePerson(),
+          websitePerson({ fullName: "Lim Ah Beng", email: "lim@example.com" }),
+        ],
+      }),
+    ),
+  );
+  const [first, second] = (await request(dealId))!.people;
+  const sales: Viewer = { id: SEED_USERS.weiPing, role: "sales" };
+  assert.equal(
+    (await settleRequest(dealId, [first.key], sales)).kind,
+    "forbidden",
+  );
+  await settleRequest(dealId, [first.key], finance);
+  await settleRequest(dealId, [first.key], finance);
+  assert.deepEqual(
+    (await request(dealId))?.people.map((p) => p.key),
+    [second.key],
+  );
+  await settleRequest(dealId, [second.key], finance);
+  assert.equal(await request(dealId), null);
+
+  // Erasing the contact takes an unchecked list with it.
+  await db()`UPDATE deal SET hrdc_request = '{"people":[]}' WHERE id = ${dealId}`;
+  const admin: Viewer = { id: SEED_USERS.admin, role: "super_admin" };
+  assert.equal((await erasePerson(personId, "PDPA", admin)).kind, "done");
+  const [d] = await db()`SELECT hrdc_request FROM deal WHERE id = ${dealId}`;
+  assert.equal(d.hrdc_request, null);
+});
+
+it("lead: headcount must be a whole number from 1", async () => {
+  for (const headcount of [0, 2.5, "5"])
+    assert.equal(
+      (await lead(form({ headcount }))).status,
+      400,
+      String(headcount),
+    );
+});
+
 it("lead: classCode sets class and course on the deal; an unknown code or course is ignored, not an error", async () => {
   const courseId = await newCourse();
   const code = `K-${crypto.randomUUID().slice(0, 8)}`;
@@ -1070,7 +1283,9 @@ it("attribution: a first visit carrying only a click id, utm_id or utm_ad_id is 
   for (const [name, first, now] of cases) {
     const r = await ok(
       await lead(
-        form({ attribution: { ...now, firstTouch: { ...first, occurredAt: at } } }),
+        form({
+          attribution: { ...now, firstTouch: { ...first, occurredAt: at } },
+        }),
       ),
     );
     const rows = await db()`
@@ -1084,11 +1299,15 @@ it("attribution: a first visit carrying only a click id, utm_id or utm_ad_id is 
   const same = await ok(
     await lead(
       form({
-        attribution: { fbclid: "fb1", firstTouch: { fbclid: "fb1", occurredAt: at } },
+        attribution: {
+          fbclid: "fb1",
+          firstTouch: { fbclid: "fb1", occurredAt: at },
+        },
       }),
     ),
   );
-  const [n] = await db()`SELECT count(*)::int AS n FROM touchpoint WHERE person_id = ${same.personId}`;
+  const [n] =
+    await db()`SELECT count(*)::int AS n FROM touchpoint WHERE person_id = ${same.personId}`;
   assert.equal(n.n, 1);
 });
 
@@ -1210,8 +1429,11 @@ it("failure: an internal error is a generic 500 and the log holds no personal da
   });
   const email = uniqueEmail();
   try {
-    // A NUL byte passes validation but Postgres refuses it in text.
-    const res = await lead(form({ email, fullName: "Secret\u0000Name" }));
+    // Postgres names the refused row, person and all, in its error. Rolled back.
+    await db()`
+      ALTER TABLE person ADD CONSTRAINT refuse_test
+      CHECK (full_name <> 'Secret Name') NOT VALID`;
+    const res = await lead(form({ email, fullName: "Secret Name" }));
     assert.equal(res.status, 500);
     const text = await res.text();
     assert.ok(!text.includes("Secret"));
@@ -1703,4 +1925,70 @@ it("schedule: bad filters are 400 and not cached; the default and maximum page s
   }
   const capped = await (await schedule("?limit=100")).json();
   assert.ok(capped.classes.length <= 100);
+});
+
+it("lead: a second HRDC form never drops someone else who shares the email", async () => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  const hr = "hr@example.com";
+  const send = async (participants: unknown[]) =>
+    ok(await lead(form({ email, hrdcIntended: true, participants })));
+  const p = (fullName: string, o = {}) =>
+    websitePerson({ fullName, email: hr, ...o });
+  await send([p("Ali"), p("Bee"), p("Chong")]);
+  await send([p("Devi")]);
+  // Sent again: corrected, not listed twice.
+  const { dealId } = await send([p("ALI", { designation: "Manager" })]);
+  const people = (await request(dealId))!.people;
+  assert.deepEqual(
+    people.map((x) => x.fullName),
+    ["Bee", "Chong", "Devi", "ALI"],
+  );
+
+  // With no email, only the very same details are the same person.
+  const bare = (icNumber: string) =>
+    websitePerson({ fullName: "Tan", email: "", phone: "", icNumber });
+  await send([bare("900101-14-5678")]);
+  await send([bare("900101-14-5678")]);
+  await send([bare("850202-10-1234")]);
+  const tans = (await request(dealId))!.people.filter(
+    (x) => x.fullName === "Tan",
+  );
+  assert.equal(tans.length, 2);
+});
+
+it("lead: odd values in the participants never lose the request", async () => {
+  const { dealId } = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        fullName: "Siti\0 Aminah",
+        companyName: "Abc\0 Sdn Bhd",
+        participants: [
+          websitePerson({ icNumber: 900101145678, fullName: "Tan\0 Mei" }),
+          websitePerson({
+            fullName: "x".repeat(199) + "\u{1F600}",
+            email: "b@example.com",
+          }),
+        ],
+      }),
+    ),
+  );
+  const [a, b] = (await request(dealId))!.people;
+  assert.equal(a.icNumber, "900101145678");
+  assert.equal(a.fullName, "Tan Mei");
+  assert.equal(b.fullName, "x".repeat(199));
+});
+
+it("lead: a new HRDC request opens its own deal once the last one's grant is approved", async () => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  const send = async () =>
+    (await ok(await lead(form({ email, hrdcIntended: true, headcount: 3 }))))
+      .dealId;
+  const first = await send();
+  assert.equal(await send(), first);
+  const [co] =
+    await db()`INSERT INTO company (legal_name) VALUES ('Co') RETURNING id`;
+  await db()`
+    UPDATE deal SET stage = 'claim', company_id = ${co.id} WHERE id = ${first}`;
+  assert.notEqual(await send(), first);
 });

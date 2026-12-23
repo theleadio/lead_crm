@@ -16,6 +16,8 @@ import { addMyr } from "@/lib/deals/format";
 import {
   stageLabel,
   STAGES,
+  pipelineLabel,
+  type Pipeline,
   type DealCard as Deal,
   type DealListResponse,
   type Stage,
@@ -102,11 +104,15 @@ function placeCard(board: Board, card: Deal): Board {
 export function DealsBoard({
   initial,
   initialBoard,
-  canWrite,
+  canWriteIn,
+  canPaste,
 }: {
   initial: BoardFilters;
   initialBoard: Extract<Board, { status: "ready" }> | null;
-  canWrite: boolean;
+  // Finance writes the HRDC board only.
+  canWriteIn: Record<Pipeline, boolean>;
+  // Finance and super admin start an HRDC deal from a pasted message.
+  canPaste: boolean;
 }) {
   const [filters, setFilters] = useState(initial);
   const [board, setBoard] = useState<Board>(
@@ -131,6 +137,7 @@ export function DealsBoard({
   });
 
   const stages = STAGES[filters.pipeline];
+  const canWrite = canWriteIn[filters.pipeline];
 
   // Filter options. A failure only leaves a select empty.
   useEffect(() => {
@@ -337,7 +344,13 @@ export function DealsBoard({
   return (
     <div className="space-y-4">
       <ListHeader title="Deals">
-        {canWrite && <NewDeal pipeline={filters.pipeline} />}
+        {canWrite && (
+          <NewDeal
+            key={filters.pipeline}
+            pipeline={filters.pipeline}
+            canPaste={canPaste && filters.pipeline === "corporate"}
+          />
+        )}
       </ListHeader>
 
       <div
@@ -364,7 +377,7 @@ export function DealsBoard({
                 : "text-ink-muted hover:text-ink border-transparent"
             }`}
           >
-            {p === "individual" ? "Individual" : "Corporate"}
+            {pipelineLabel(p)}
           </button>
         ))}
       </div>

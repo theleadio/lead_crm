@@ -255,6 +255,16 @@ Tested on an empty PostgreSQL 18 database with 001–023 applied (12 Nov): 023 1
 
 Migration 019 left `conversation`, `conversation_message`, `enquiry_category`, `enquiry_event`, `enquiry_rule`, `holiday`, `team` and `team_member` readable by Supabase's `anon` and `authenticated` roles, so the public anon key could read customer WhatsApp text through the REST API. 024 revokes them, as 014 and 023 do for their tables, and the views `consent_current` and `payment_net` too (owned by `postgres`, not `security_invoker`, so they read past the RLS on `consent` and `payment`); both apps use the direct connection, so nothing reads them that way. Applied to production by hand on 12 Nov, the day it was found.
 
+## Migration 042 — the HRDC board (22 Dec)
+
+Corporate deals move through `new`, `quotation_sent`, `approved`, `claim`, `won`, `lost`; `discovery`, `proposal_sent` and `funding` are gone. The screen calls the pipeline HRDC and its `won` stage "Money in".
+
+- **`deal.hrdc_jd14_at` / `_by`, `hrdc_claimed_at` / `_by`**: the JD14 and claim ticks. Money in has no column: it is the move to `won`.
+- **`deal.hrdc_email_sent_at`**: when the grant email last went out. The quotation it attaches is `hrdc_document_key` (009).
+- **`deal.hrdc_request`**: the website form's company and participants, IC numbers included, until Finance checks and saves them. Shown to Finance and super admin only.
+- **`course.hrdc_programme_code`, `hrdc_brochure_key`**: HRD Corp's course code and the brochure for the same email.
+- Open HRDC deals in New on the individual pipeline are moved to corporate, with an audit row each.
+
 ## Migration 025 — `guest` seat funding (13 Nov)
 
 Adds `guest` to `enrolment_funding_type_check` (023). The LMS records it on one seat; before 025 the sync left that seat empty with a warning. Shawn's call on #76: widen the CHECK rather than store it as `internal`. Widens only, same constraint name; every 023 value still passes. Rollback is in the file header (clear `guest` seats first).
@@ -274,7 +284,7 @@ Match these in your mock layer so nothing surprises you when the real schema lan
 | enrolment                                                                    | double-booking index also excludes `transferred` rows                                                                                     | Otherwise a person transferred out of a class could never re-book it                      |
 | enrolment                                                                    | `transferred` requires `transferred_to_enrolment_id`; `completed` requires `completed_at`                                                 |                                                                                           |
 | deal                                                                         | stage must belong to the pipeline; `lost` needs `lost_reason_id` and `lost_at`; `won` needs `won_at`                                      | Spec 12.5                                                                                 |
-| deal                                                                         | corporate deals past `discovery` need company, headcount and funding type                                                                 | Spec 12.5                                                                                 |
+| deal                                                                         | corporate deals (the HRDC board) need, from `approved` on, company, headcount, funding                                                    | Spec 12.5                                                                                 |
 | deal                                                                         | has `deleted_at`                                                                                                                          | Not listed in Section 5, but deals are user-facing and the soft-delete convention applies |
 | payment                                                                      | manual methods need `reference_no` **and** `proof_file_key`                                                                               | Spec 9.12 makes both required                                                             |
 | payment                                                                      | only Stripe payments can be `unmatched`                                                                                                   | Bank/HRDC payments are always recorded against an enrolment                               |

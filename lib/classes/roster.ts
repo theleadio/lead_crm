@@ -41,7 +41,7 @@ export async function listRoster(
     SELECT e.id, e.person_id, e.status, e.payer_type, e.price_paid_myr,
            e.seat_reserved_until, e.created_at,
            e.remark, e.version, e.funding_type,
-           p.email, p.phone AS contact_phone,
+           p.ic_number, p.email, p.phone AS contact_phone,
            -- The phone is read to stand in for a missing name (§11.2) and is
            -- never reported: displayName() below decides what leaves here.
            p.full_name, p.phone, b.full_name AS booker_full_name, b.phone AS booker_phone,
@@ -77,6 +77,7 @@ export async function listRoster(
     id: r.id as string,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
+    icNumber: r.ic_number as string | null,
     status: r.status as string,
     payerType: r.payer_type as string,
     bookerName:

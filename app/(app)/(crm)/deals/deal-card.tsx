@@ -73,7 +73,7 @@ export function DealCard({
       <p className="text-ink-muted truncate text-xs">
         {deal.course?.name ?? "No course"}
       </p>
-      {/* §12.5: this corporate deal cannot leave discovery yet. Muted, not
+      {/* §12.5: this corporate deal cannot leave New yet. Muted, not
           amber or red — those mean stage aging, and this deal is not late. */}
       {deal.missingFields.length > 0 && (
         <p

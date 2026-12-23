@@ -1,4 +1,8 @@
-import { canWriteDeal, type Viewer } from "../auth/permissions.ts";
+import {
+  canWriteDealIn,
+  hrdcConvertOnly,
+  type Viewer,
+} from "../auth/permissions.ts";
 import { createDeal } from "../deals/detail-service.ts";
 import type { Pipeline } from "../deals/types.ts";
 import { raiseEvent } from "../events/raise.ts";
@@ -35,37 +39,44 @@ export async function convertEnquiry(
   viewer: Viewer,
 ): Promise<ConvertResult> {
   // Converting opens a deal: §6 deal write, as well as working the enquiry
-  // (which writeEnquiry checks).
-  if (!canWriteDeal(viewer)) return { kind: "forbidden" };
+  // (which writeEnquiry checks). Finance needs only to read it, and past this
+  // line their deal is an HRDC one.
+  if (!canWriteDealIn(viewer, input.pipeline)) return { kind: "forbidden" };
 
   return withTransaction(async (): Promise<ConvertResult> => {
     let dealId: string | null = null;
-    const r = await writeEnquiry(id, ifMatch, viewer, async (before) => {
-      const status = before.status as EnquiryStatus;
-      if (!isActiveStatus(status)) return { kind: "not_open", status };
-      const made = await createDeal(
-        {
-          pipeline: input.pipeline,
-          personId: before.person_id as string,
-          ...(input.courseId ? { courseId: input.courseId } : {}),
-        },
-        viewer,
-      );
-      if (made.kind === "invalid")
-        return { kind: "deal_refused", fields: made.fields };
-      if (made.kind === "not_found") return { kind: "person_gone" };
-      if (made.kind === "forbidden") return { kind: "forbidden" };
-      dealId = made.deal.id;
-      return {
-        set: { status: "converted", deal_id: dealId, handled_by: "user" },
-        closing: true,
-        event: {
-          kind: "status",
-          before: { status },
-          after: { status: "converted", dealId },
-        },
-      };
-    });
+    const r = await writeEnquiry(
+      id,
+      ifMatch,
+      viewer,
+      async (before) => {
+        const status = before.status as EnquiryStatus;
+        if (!isActiveStatus(status)) return { kind: "not_open", status };
+        const made = await createDeal(
+          {
+            pipeline: input.pipeline,
+            personId: before.person_id as string,
+            ...(input.courseId ? { courseId: input.courseId } : {}),
+          },
+          viewer,
+        );
+        if (made.kind === "invalid")
+          return { kind: "deal_refused", fields: made.fields };
+        if (made.kind === "not_found") return { kind: "person_gone" };
+        if (made.kind === "forbidden") return { kind: "forbidden" };
+        dealId = made.deal.id;
+        return {
+          set: { status: "converted", deal_id: dealId, handled_by: "user" },
+          closing: true,
+          event: {
+            kind: "status",
+            before: { status },
+            after: { status: "converted", dealId },
+          },
+        };
+      },
+      hrdcConvertOnly(viewer) ? "read" : "write",
+    );
     if (r.kind !== "ok") {
       // A deal opened but the enquiry not closed would be an orphan: undo
       // both. writeEnquiry cannot get here today (the row is locked at the

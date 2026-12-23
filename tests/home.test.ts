@@ -35,7 +35,7 @@ test("each pipeline keeps its own stages", () => {
   const totals = openStageTotals("corporate", totalsFor("corporate"));
   assert.deepEqual(
     totals.stages.map((s) => s.stage),
-    ["new", "discovery", "proposal_sent", "funding"],
+    ["new", "quotation_sent", "approved", "claim"],
   );
 });
 

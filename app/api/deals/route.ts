@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteDeal, permissionFor } from "@/lib/auth/permissions";
+import { canWriteDealIn, permissionFor } from "@/lib/auth/permissions";
 import { apiError, forbidden, validationError } from "@/lib/api/errors";
 import { createDeal } from "@/lib/deals/detail-service";
 import { listDeals } from "@/lib/deals/service";
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const viewer = await getCurrentUser();
   if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
-  if (!canWriteDeal(viewer))
+  if (!canWriteDealIn(viewer, "corporate"))
     return forbidden(viewer, request, {
       what: "add deals",
       resource: "deal",

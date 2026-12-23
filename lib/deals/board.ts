@@ -10,7 +10,7 @@ export type BoardFilters = {
   from: string;
   to: string;
   mine: boolean;
-  // Corporate only: deals that can't leave discovery yet (§12.5).
+  // Corporate only: deals that can't leave New yet (§12.5).
   incomplete: boolean;
 };
 

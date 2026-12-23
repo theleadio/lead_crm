@@ -1,6 +1,8 @@
 // Spec 6 permission matrix, as code. One place, used by every API route.
 // F = full, E = create/edit, R = read, A = assigned records only, - = none.
 
+import type { Pipeline } from "../deals/types.ts";
+
 export type Role =
   | "super_admin"
   | "management"
@@ -169,6 +171,12 @@ export function canWriteCourse(viewer: Viewer): boolean {
   return viewer.role === "super_admin" || viewer.role === "operations";
 }
 
+// The brochure sent with HRDC emails: Finance keeps it too (22 Dec 2026,
+// Zixuan), and nothing else on the course.
+export function canWriteBrochure(viewer: Viewer): boolean {
+  return canWriteCourse(viewer) || viewer.role === "finance";
+}
+
 // Spec §6 course/class row again, for classes (§9.9). Same two roles as
 // courses today; kept separate so the two can diverge without hunting
 // callers.
@@ -195,4 +203,24 @@ export function canEditEnrolmentPrice(viewer: Viewer): boolean {
 // management, marketing and operations read; part_time has no access.
 export function canWriteDeal(viewer: Viewer): boolean {
   return permissionFor(viewer, "deal", "write").allowed;
+}
+
+// Finance runs the HRDC board (22 Dec 2026, Zixuan): they write its deals and
+// only read Individual ones, which the matrix above can't say.
+export function canWriteDealIn(viewer: Viewer, pipeline: Pipeline): boolean {
+  return (
+    canWriteDeal(viewer) ||
+    (viewer.role === "finance" && pipeline === "corporate")
+  );
+}
+
+// Finance may turn an enquiry they only read into an HRDC deal (22 Dec 2026,
+// Zixuan). Replying, assigning and closing stay with the enquiry's team.
+export function hrdcConvertOnly(viewer: Viewer): boolean {
+  return viewer.role === "finance";
+}
+
+// The "HRDC claim submitted" and "Money in" ticks.
+export function canConfirmHrdcMoney(viewer: Viewer): boolean {
+  return viewer.role === "super_admin" || viewer.role === "finance";
 }

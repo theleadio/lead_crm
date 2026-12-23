@@ -98,6 +98,7 @@ export function RosterTab({
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
+              {!pendingOnly && <TableHead>IC number</TableHead>}
               <TableHead>Status</TableHead>
               {!pendingOnly && <TableHead>Seat</TableHead>}
               {!pendingOnly && <TableHead>Level</TableHead>}
@@ -111,7 +112,7 @@ export function RosterTab({
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyRow columns={pendingOnly ? 6 : 9}>
+              <EmptyRow columns={pendingOnly ? 6 : 10}>
                 {pendingOnly
                   ? "Nobody is waiting to pay."
                   : "Nobody is enrolled in this class yet."}
@@ -134,6 +135,11 @@ export function RosterTab({
                     </Badge>
                   )}
                 </TableCell>
+                {!pendingOnly && (
+                  <TableCell className="text-ink-muted">
+                    {row.icNumber ?? "—"}
+                  </TableCell>
+                )}
                 <TableCell>{enumLabel(row.status)}</TableCell>
                 {!pendingOnly && (
                   <TableCell>
