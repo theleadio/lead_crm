@@ -395,7 +395,7 @@ For the email, assert:
 
 ## Release order
 
-0. Zixuan runs `038_ic_number_remark.sql` on production **before** `feat/roster-remark-ic` merges to main. Without it the roster, person and enrolment pages break. That branch merges first: this one contains it.
+0. Done 23 Dec: `041_ic_number.sql` ran on production, then `feat/roster-remark-ic` merged (#214).
 1. Shawn hears about migration 042 and the landing-page change before either goes live.
 2. Zixuan runs 042 on production, then PR 1 is deployed straight after. In between, only moves on the Corporate board fail, and it has 0 deals.
 3. PR 2, PR 3, PR 4 in order.
