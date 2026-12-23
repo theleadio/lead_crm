@@ -45,4 +45,4 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --omit=dev --ignore-scripts
       - name: Apply the plan
-        run: node --import=./scripts/ci-errors.mjs scripts/sheet-apply.ts "$PUBKEY"
+        run: node --import=./scripts/ci-errors.mjs scripts/payment-backfill.ts "$PUBKEY"
