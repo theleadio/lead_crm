@@ -35,6 +35,13 @@ export const personUpdateSchema = z.object({
   whatsapp: clearable.optional(),
   preferredLanguage: z.enum(["en", "zh"]).optional(),
   jobTitle: clearable.optional(),
+  // A Malaysian IC or, for foreigners, a passport number.
+  icNumber: z
+    .string()
+    .trim()
+    .max(30, "The IC number is too long")
+    .regex(/^[A-Za-z0-9 -]*$/, "Use letters, numbers and dashes only")
+    .optional(),
   notes: z.string().max(10_000).optional(),
   ownerId: z.string().nullable().optional(),
 });

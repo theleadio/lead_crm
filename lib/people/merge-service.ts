@@ -15,6 +15,7 @@ export const MERGE_FIELDS = [
   "whatsapp",
   "preferredLanguage",
   "jobTitle",
+  "icNumber",
   "ownerId",
   "notes",
 ] as const;
@@ -45,6 +46,7 @@ const COLUMNS: Record<MergeField, string[]> = {
   whatsapp: ["whatsapp_e164"],
   preferredLanguage: ["preferred_language"],
   jobTitle: ["job_title"],
+  icNumber: ["ic_number"],
   ownerId: ["owner_user_id"],
   notes: ["notes"],
 };
@@ -99,6 +101,13 @@ export async function mergePeople(
           after: { mergeFieldsFrom: sourceId, fields: input.fields },
         });
       }
+      // No choice made (the bulk merge never makes one): a kept person without
+      // an IC number takes the other's rather than losing it.
+      if (!input.fields.icNumber)
+        await sql`
+          UPDATE person t SET ic_number = s.ic_number FROM person s
+          WHERE t.id = ${targetId} AND s.id = ${sourceId}
+            AND t.ic_number IS NULL AND s.ic_number IS NOT NULL`;
       return { kind: "merged", targetId, moved };
     });
   } catch (e) {

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { PersonSearch } from "@/components/person-search";
 import { Toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,8 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import type { ListResponse, PersonListItem } from "@/lib/people/types";
+import type { PersonListItem } from "@/lib/people/types";
 
 // §9.10 Roster Add, §9.11: enrol someone by hand. The person comes from the
 // §9.1 search (no route of its own, design 7); the price and a reservation's
@@ -26,8 +26,6 @@ const STATUSES = [
 export function AddEnrolment({ classId }: { classId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const [results, setResults] = useState<PersonListItem[] | null>(null);
   const [person, setPerson] = useState<PersonListItem | null>(null);
   const [status, setStatus] = useState<string>("reserved");
   const [payerType, setPayerType] = useState("self");
@@ -35,29 +33,6 @@ export function AddEnrolment({ classId }: { classId: string }) {
   const [error, setError] = useState<string | null>(null);
   // §13: the roster refreshes in place, so the outcome is named here.
   const [done, setDone] = useState<string | null>(null);
-
-  // §9.1: 300ms debounce, the same as the people list search.
-  useEffect(() => {
-    if (!open || person) return;
-    let ignore = false;
-    const t = setTimeout(() => {
-      const params = new URLSearchParams({ limit: "8" });
-      if (q.trim()) params.set("q", q.trim());
-      fetch(`/api/people?${params}`)
-        .then(async (res) => {
-          const body = await res.json();
-          if (!res.ok) throw new Error(body.error?.message);
-          if (!ignore) setResults((body as ListResponse<PersonListItem>).data);
-        })
-        .catch((err: Error) => {
-          if (!ignore) setError(err.message || "Couldn't search people.");
-        });
-    }, 300);
-    return () => {
-      ignore = true;
-      clearTimeout(t);
-    };
-  }, [open, person, q]);
 
   async function save() {
     if (!person) return;
@@ -91,8 +66,6 @@ export function AddEnrolment({ classId }: { classId: string }) {
 
   function close() {
     setOpen(false);
-    setQ("");
-    setResults(null);
     setPerson(null);
     setStatus("reserved");
     setPayerType("self");
@@ -117,44 +90,13 @@ export function AddEnrolment({ classId }: { classId: string }) {
               <button
                 type="button"
                 className="text-blue-ink underline"
-                onClick={() => {
-                  setPerson(null);
-                  setResults(null);
-                }}
+                onClick={() => setPerson(null)}
               >
                 Change
               </button>
             </p>
           ) : (
-            <>
-              <Input
-                aria-label="Search people by name, email or phone"
-                placeholder="Search people…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-              <div className="max-h-48 space-y-1 overflow-y-auto">
-                {results?.length === 0 && (
-                  <p className="text-ink-muted text-sm">
-                    Nobody found. Add the person on the People screen first.
-                  </p>
-                )}
-                {results?.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className="hover:bg-surface-sunken w-full rounded-sm p-2 text-left text-sm"
-                    onClick={() => setPerson(r)}
-                  >
-                    <span className="font-semibold">{r.fullName}</span>
-                    <span className="text-ink-muted">
-                      {" "}
-                      {r.email ?? r.phone}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
+            <PersonSearch onPick={setPerson} />
           )}
 
           <label className="text-sm">

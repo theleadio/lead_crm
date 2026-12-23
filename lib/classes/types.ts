@@ -121,6 +121,7 @@ export type RosterRow = {
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;
+  icNumber: string | null;
   status: string;
   payerType: string;
   bookerName: string | null;
