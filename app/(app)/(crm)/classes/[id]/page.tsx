@@ -26,7 +26,7 @@ import { classLabel, classStatusBadge } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { ClassForm } from "../class-form";
 import { ClassBrochure } from "./brochure";
-import { ClassMoney } from "./class-money";
+import { ClassLandingPage, ClassProfitPanel } from "./class-money";
 import { ClassControls } from "./class-controls";
 import { DetailsTab } from "./details-tab";
 import { NoticesTab } from "./notices-tab";
@@ -113,7 +113,7 @@ export default async function ClassDetailPage(
           />
         )}
       {tab === "details" && !editing && (
-        <ClassMoney classId={id} classCode={cls.code} viewer={user} />
+        <ClassLandingPage classCode={cls.code} viewer={user} />
       )}
       {tab === "details" && !editing && (
         <DetailsTab
@@ -126,6 +126,9 @@ export default async function ClassDetailPage(
           campaigns={await classCampaigns(id, user)}
           canLinkCampaigns={canLinkCampaigns(user)}
         />
+      )}
+      {tab === "details" && !editing && (
+        <ClassProfitPanel classId={id} viewer={user} />
       )}
       {tab === "roster" && (
         <RosterTab

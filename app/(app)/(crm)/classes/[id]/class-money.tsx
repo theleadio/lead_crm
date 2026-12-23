@@ -7,33 +7,39 @@ import { canReadClassProfit, classProfit } from "@/lib/classes/profit";
 import { formatMoneyMyr } from "@/lib/format/money";
 import { CopyButton } from "../../social/copy-button";
 
-// The class's public sign-up link and, right below it, what the class made
-// after ads. Each part loads and fails on its own, so a slow or broken read
-// never takes the class page down with it.
-export function ClassMoney({
-  classId,
+// The class's public sign-up link (top of the Details tab) and what the class
+// made after ads (bottom). Each loads and fails on its own, so a slow or broken
+// read never takes the class page down with it.
+export function ClassLandingPage({
   classCode,
   viewer,
 }: {
-  classId: string;
   classCode: string;
   viewer: Viewer;
 }) {
   return (
-    <div className="space-y-6">
-      <Panel title="thelead.io landing page">
-        <Suspense fallback={<Note>Loading…</Note>}>
-          <LandingPages classCode={classCode} viewer={viewer} />
-        </Suspense>
-      </Panel>
-      {canReadClassProfit(viewer) && (
-        <Panel title="Profit and loss (after ads)">
-          <Suspense fallback={<Note>Loading…</Note>}>
-            <Profit classId={classId} viewer={viewer} />
-          </Suspense>
-        </Panel>
-      )}
-    </div>
+    <Panel title="thelead.io landing page">
+      <Suspense fallback={<Note>Loading…</Note>}>
+        <LandingPages classCode={classCode} viewer={viewer} />
+      </Suspense>
+    </Panel>
+  );
+}
+
+export function ClassProfitPanel({
+  classId,
+  viewer,
+}: {
+  classId: string;
+  viewer: Viewer;
+}) {
+  if (!canReadClassProfit(viewer)) return null;
+  return (
+    <Panel title="Profit and loss (after ads)">
+      <Suspense fallback={<Note>Loading…</Note>}>
+        <Profit classId={classId} viewer={viewer} />
+      </Suspense>
+    </Panel>
   );
 }
 
