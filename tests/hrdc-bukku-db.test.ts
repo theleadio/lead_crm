@@ -46,6 +46,9 @@ function fakeBukku(f: Fake) {
       const body = JSON.parse(String(init.body));
       posts.push({ path, body });
       if (path === "/contacts") {
+        // Bukku requires it of a Malaysian company.
+        if (!body.reg_no || body.reg_no_type !== "BRN")
+          return json({ errors: { reg_no: ["required"] } }, 400);
         const contact = { id: 77, legal_name: body.legal_name };
         f.contacts.push(contact);
         return json({ contact });
@@ -104,8 +107,8 @@ async function setup(o: { value?: string; headcount?: number } = {}) {
   const personId = await newPerson("Kim Yeng");
   await db()`UPDATE person SET email = ${`${crypto.randomUUID()}@lead.test`} WHERE id = ${personId}`;
   const [co] = await db()`
-    INSERT INTO company (legal_name, billing_address)
-    VALUES (${name}, '1 Jalan Satu') RETURNING id`;
+    INSERT INTO company (legal_name, billing_address, registration_no)
+    VALUES (${name}, '1 Jalan Satu', ' 202601000001 ') RETURNING id`;
   const [c] = await db()`
     INSERT INTO course (code, name_en, track, duration_days, hrdc_programme_code)
     VALUES (${`T-${crypto.randomUUID()}`}, 'Any name', 'workshop', 1, '10001793595')
@@ -163,6 +166,7 @@ it("Create: a new customer, one line with SST inside, nothing emailed; number, l
     ["/contacts", "/sales/quotes"],
   );
   assert.equal(posts[0].body.legal_name, name);
+  assert.equal(posts[0].body.reg_no, "202601000001");
   assert.ok(posts[0].body.contact_code.length <= 15);
   const q = posts[1].body;
   assert.equal(q.contact_id, 77);
@@ -190,6 +194,29 @@ it("Create: a new customer, one line with SST inside, nothing emailed; number, l
   const again = await save(id, null, bukku, v);
   assert.equal(again.kind, "invalid");
   assert.equal(posts.length, 2);
+});
+
+it("a company new to Bukku needs its registration number; one Bukku has doesn't", async () => {
+  const v = await newUser("finance");
+  const { id, name } = await setup();
+  await db()`UPDATE company SET registration_no = NULL WHERE legal_name = ${name}`;
+  const fresh = fakeBukku({ contacts: [], quotes: [] });
+  const draft = await quotationDraft(id, v, fresh.bukku);
+  assert.ok(draft.kind === "ok");
+  assert.match(draft.missing.join(), /registration number/);
+  const r = await save(id, null, fresh.bukku, v);
+  assert.ok(r.kind === "invalid");
+  assert.match(r.message, /registration number/);
+  assert.equal(fresh.posts.length, 0);
+
+  const known = fakeBukku({
+    contacts: [{ id: 5, legal_name: name }],
+    quotes: [],
+  });
+  const ok = await quotationDraft(id, v, known.bukku);
+  assert.ok(ok.kind === "ok");
+  assert.deepEqual(ok.missing, []);
+  assert.equal((await save(id, null, known.bukku, v)).kind, "ok");
 });
 
 it("a company Bukku writes another way is reused; two presses make one quotation", async () => {

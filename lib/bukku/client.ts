@@ -136,11 +136,20 @@ export async function findContacts(
 
 export async function addContact(
   b: Bukku,
-  c: { code: string; name: string; email: string | null; phone: string | null },
+  c: {
+    code: string;
+    name: string;
+    // Bukku refuses a Malaysian company without it.
+    regNo: string;
+    email: string | null;
+    phone: string | null;
+  },
 ): Promise<BukkuContact> {
   const { contact } = await call<{ contact: BukkuContact }>(b, "/contacts", {
     entity_type: "MALAYSIAN_COMPANY",
     legal_name: c.name,
+    reg_no_type: "BRN",
+    reg_no: c.regNo,
     contact_code: c.code,
     types: ["customer"],
     ...(c.email && { emails: [c.email] }),
