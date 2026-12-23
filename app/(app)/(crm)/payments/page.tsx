@@ -143,12 +143,12 @@ function PaymentTable({
       <table className={t.table}>
         <thead>
           <tr>
-            <th className={t.th}>Paid</th>
+            <th className={`${t.th} w-[172px]`}>Paid</th>
             <th className={t.th}>Who</th>
             <th className={t.th}>For</th>
-            <th className={t.th}>Method</th>
-            <th className={t.th}>Status</th>
-            <th className={`${t.th} text-right`}>Amount</th>
+            <th className={`${t.th} w-[120px]`}>Method</th>
+            <th className={`${t.th} w-[96px]`}>Status</th>
+            <th className={`${t.th} w-[110px] text-right`}>Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -159,8 +159,10 @@ function PaymentTable({
                 key={r.id}
                 className={`${t.row} ${isNew && !recordedFirst ? "bg-blue-soft/40" : ""}`}
               >
-                <td className={`${t.td} whitespace-nowrap`}>
-                  {myt(r.paidAt ?? r.createdAt)}
+                <td className={t.td}>
+                  <span className="whitespace-nowrap">
+                    {myt(r.paidAt ?? r.createdAt)}
+                  </span>
                   {r.addedLate && (
                     <span className={t.sub}>
                       Added to the CRM {myt(r.createdAt)}
@@ -172,18 +174,26 @@ function PaymentTable({
                     </span>
                   )}
                 </td>
-                <td className={t.td}>
+                <td className={`${t.td} [overflow-wrap:anywhere]`}>
                   <Who row={r} />
                 </td>
-                <td className={`${t.td} whitespace-nowrap`}>
+                <td className={t.td}>
                   {r.enrolmentId && r.classCode ? (
-                    <Link
-                      href={`/enrolments/${r.enrolmentId}`}
-                      prefetch={false}
-                      className="font-medium hover:underline"
-                    >
-                      {r.classCode}
-                    </Link>
+                    <>
+                      {/* The class's own name and dates, not its code
+                          (Dr Lau, 22 Dec); the code is kept for hover. */}
+                      <Link
+                        href={`/enrolments/${r.enrolmentId}`}
+                        prefetch={false}
+                        title={r.classCode}
+                        className="font-medium hover:underline"
+                      >
+                        {r.className ?? r.classCode}
+                      </Link>
+                      {r.classDetail && (
+                        <span className={t.sub}>{r.classDetail}</span>
+                      )}
+                    </>
                   ) : (
                     <span className="text-ink-muted">—</span>
                   )}
@@ -196,7 +206,7 @@ function PaymentTable({
                 <td className={t.td}>
                   {METHOD_LABEL[r.method] ?? r.method}
                   {(r.reference ?? (r.matched ? null : r.notes)) && (
-                    <span className={`${t.sub} max-w-56 break-words`}>
+                    <span className={`${t.sub} break-words`}>
                       {r.reference ?? r.notes}
                     </span>
                   )}

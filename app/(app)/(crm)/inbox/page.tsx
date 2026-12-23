@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +46,8 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function InboxPage(props: PageProps<"/inbox">) {
   const user = await getCurrentUser();
-  if (!user || !(await mayUseInbox(user))) notFound();
+  if (!user) notFound();
+  if (!(await mayUseInbox(user))) return <NoAccess />;
   const q = await props.searchParams;
 
   const channel =

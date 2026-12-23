@@ -211,6 +211,8 @@ export type ClassWriteResult =
   | { kind: "lms_owned"; fields: LmsLockedField[] }
   // §9.9: capacity may never drop under the seats already taken (§12.1).
   | { kind: "capacity_below_seats"; taken: number }
+  // The class is full and only a super_admin may raise its capacity.
+  | { kind: "capacity_admin_only"; taken: number; capacity: number }
   // §7.1: the edit touches a notice field on a class with students and the
   // request carried no choice. Nothing was written.
   | { kind: "notice_required"; recipientCount: number }
@@ -450,6 +452,20 @@ export async function updateClass(
       const taken = await seatsTaken(id);
       if ((merged.capacity as number) < taken)
         return { kind: "capacity_below_seats", taken };
+      // A full class is closed: the only way in is more seats, and only an
+      // admin may add them (Dr Lau, 22 Dec 2026: "oversold classes must close,
+      // only admin may add people"). Before it is full, operations raise the
+      // capacity as before; lowering it stays open to them too.
+      if (
+        (merged.capacity as number) > (before.capacity as number) &&
+        taken >= (before.capacity as number) &&
+        viewer.role !== "super_admin"
+      )
+        return {
+          kind: "capacity_admin_only",
+          taken,
+          capacity: before.capacity as number,
+        };
     }
 
     const changes = noticeWorthyChanges(

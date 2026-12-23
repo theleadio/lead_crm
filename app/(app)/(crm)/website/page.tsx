@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
@@ -13,7 +14,8 @@ const BUTTON =
 // Sites & funnels editor (/sites), opened in this tab.
 export default async function WebsitePage() {
   const user = await getCurrentUser();
-  if (!user || !mayHandOff("website", user.role)) notFound();
+  if (!user) notFound();
+  if (!mayHandOff("website", user.role)) return <NoAccess />;
   // The admin on the site the code goes back to (HANDOFF_RETURN_WEBSITE), so a
   // preview under test gets its own admin; no settings, no button.
   const website = handoffConfig("website");

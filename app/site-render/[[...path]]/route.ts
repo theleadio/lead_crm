@@ -13,6 +13,7 @@ async function handle(
   return handleRender(
     requestHost(req.headers, process.env),
     "/" + (path ?? []).join("/"),
+    new URL(req.url).search,
   );
 }
 

@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LinkRow } from "@/components/link-row";
@@ -32,7 +33,8 @@ import { EditCourse } from "./edit-course";
 export default async function CoursePage(props: PageProps<"/courses/[id]">) {
   const user = await getCurrentUser();
   // Every signed-in role reads courses and classes (§6 course/class row).
-  if (!user || !permissionFor(user, "class", "read").allowed) notFound();
+  if (!user) notFound();
+  if (!permissionFor(user, "class", "read").allowed) return <NoAccess />;
 
   const { id } = await props.params;
   const course = await getCourse(id);

@@ -89,6 +89,23 @@ export function classStatusBadge(status: string) {
   );
 }
 
+// The tag on the dashboard cards and the Classes list (Shawn, 23 Dec 2026:
+// "no point on this, just show full"): only Full, when the seats held reach
+// the capacity whatever the stored status, and Cancelled or Completed so
+// those stay recognisable. Draft, Open and Few seats show no tag. The stored
+// status is unchanged and still set on the class page.
+export function classListBadge(
+  status: string,
+  held: number,
+  capacity: number,
+): { label: string; variant: BadgeVariant } | null {
+  if (status === "cancelled" || status === "completed")
+    return classStatusBadge(status);
+  if (status === "full" || (capacity > 0 && held >= capacity))
+    return CLASS_STATUS_BADGE.full;
+  return null;
+}
+
 export function seatBarColor(status: string): string {
   if (status === "full") return "bg-primary";
   if (status === "few_seats") return "bg-warning";

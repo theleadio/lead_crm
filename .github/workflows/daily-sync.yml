@@ -72,7 +72,12 @@ jobs:
         env:
           LMS_DATABASE_URL: ${{ secrets.LMS_DATABASE_URL }}
 
+  # SalesProcess closes on 31 Dec 2026. After that its API token stops
+  # working and these steps would fail every night. Set the Actions variable
+  # SALESPROCESS_ENDED to true (Settings > Secrets and variables > Actions >
+  # Variables) once it is closed, and this job is skipped.
   ghl:
+    if: ${{ vars.SALESPROCESS_ENDED != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
