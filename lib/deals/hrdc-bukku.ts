@@ -37,6 +37,8 @@ export type QuotationDraft = {
   address: string | null;
   // The company is a customer in Bukku already.
   known: boolean;
+  // New to Bukku, and we have no registration number to give it.
+  noRegNo: boolean;
   title: string;
   headcount: number;
   unitPrice: string;
@@ -89,7 +91,7 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
 }
 
 const NO_REG_NO =
-  "This company is new to Bukku, which needs its registration number (SSM). Add it on the company's page: press Edit there.";
+  "Bukku wants this company's registration number (SSM). Add it on the company's page: press Edit there.";
 
 function missingFor(deal: postgres.Row): string[] {
   const { headcount, amount_myr: value } = deal;
@@ -112,6 +114,8 @@ function missingFor(deal: postgres.Row): string[] {
 function failed(e: unknown): QuotationFailure {
   if (!(e instanceof BukkuError)) throw e;
   console.error(e.message);
+  if (e.refused && e.fields.includes("reg_no"))
+    return { kind: "invalid", message: NO_REG_NO };
   return { kind: e.refused ? "refused" : "no_answer" };
 }
 
@@ -159,6 +163,7 @@ export async function quotationDraft(
     company: deal.company ?? "",
     address: deal.address,
     known: false,
+    noRegNo: false,
     title: HRDC_TITLES[deal.hrdc_programme_code] ?? "",
     headcount: deal.headcount ?? 0,
     unitPrice: myr(total / (deal.headcount || 1)),
@@ -170,10 +175,7 @@ export async function quotationDraft(
   try {
     const contacts = await findContacts(bukku, deal.company);
     if (contacts.length > 1) return several(deal.company);
-    if (!contacts.length)
-      return deal.reg_no
-        ? draft
-        : { ...draft, missing: [...missing, NO_REG_NO] };
+    if (!contacts.length) return { ...draft, noRegNo: !deal.reg_no };
     return {
       ...draft,
       known: true,
@@ -251,7 +253,6 @@ export async function saveBukkuQuotation(
         );
       quote = found;
     } else {
-      if (!contacts.length && !deal.reg_no) return invalid(NO_REG_NO);
       const title = HRDC_TITLES[deal.hrdc_programme_code];
       const name = BUKKU_PRODUCTS[deal.hrdc_programme_code];
       const product = await findProduct(bukku, name);

@@ -205,6 +205,12 @@ function CreateDialog({
                   Not in Bukku by this name, so it is added as a new customer.
                 </span>
               )}
+              {draft.noRegNo && (
+                <span className="text-ink-muted block text-xs">
+                  No registration number. Add it on the company&apos;s page if
+                  you have it.
+                </span>
+              )}
             </dd>
             <dt className="text-ink-muted">Address</dt>
             <dd className="whitespace-pre-line">
