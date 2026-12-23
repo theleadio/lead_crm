@@ -77,7 +77,8 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
            d.hrdc_quote_id::float8 AS quote_id, d.hrdc_quote_number,
            d.course_id, co.hrdc_programme_code,
            comp.id AS company_id, comp.legal_name AS company,
-           comp.billing_address AS address, p.email, p.phone_e164,
+           comp.billing_address AS address,
+           nullif(btrim(comp.registration_no), '') AS reg_no, p.email, p.phone_e164,
            (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS today
     FROM deal d
     JOIN person p ON p.id = d.person_id
@@ -86,6 +87,9 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
     WHERE d.id = ${id} AND d.deleted_at IS NULL AND d.pipeline = 'corporate'`;
   return deal;
 }
+
+const NO_REG_NO =
+  "This company is new to Bukku, which needs its registration number (SSM). Add it on the company's page: press Edit there.";
 
 function missingFor(deal: postgres.Row): string[] {
   const { headcount, amount_myr: value } = deal;
@@ -166,7 +170,10 @@ export async function quotationDraft(
   try {
     const contacts = await findContacts(bukku, deal.company);
     if (contacts.length > 1) return several(deal.company);
-    if (!contacts.length) return draft;
+    if (!contacts.length)
+      return deal.reg_no
+        ? draft
+        : { ...draft, missing: [...missing, NO_REG_NO] };
     return {
       ...draft,
       known: true,
@@ -244,6 +251,7 @@ export async function saveBukkuQuotation(
         );
       quote = found;
     } else {
+      if (!contacts.length && !deal.reg_no) return invalid(NO_REG_NO);
       const title = HRDC_TITLES[deal.hrdc_programme_code];
       const name = BUKKU_PRODUCTS[deal.hrdc_programme_code];
       const product = await findProduct(bukku, name);
@@ -268,6 +276,7 @@ export async function saveBukkuQuotation(
           // Unique, and the same on a retry. Bukku allows 15 characters.
           code: `CRM-${deal.company_id.slice(0, 8).toUpperCase()}`,
           name: deal.company,
+          regNo: deal.reg_no,
           email: deal.email,
           phone: deal.phone_e164,
         }));
