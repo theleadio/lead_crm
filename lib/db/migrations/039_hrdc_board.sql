@@ -6,6 +6,9 @@
 --                  (discovery, proposal_sent and funding go).
 --   deal           hrdc_jd14_at / _by, hrdc_claimed_at / _by: the JD14 and claim
 --                  ticks; hrdc_email_sent_at: when the grant email last went out.
+--                  hrdc_request: company and participants from the website's
+--                  HRDC form, until Finance checks and saves them. It holds IC
+--                  numbers; the app removes each person as they are saved.
 --   course         hrdc_programme_code: HRD Corp's code for the course;
 --                  hrdc_brochure_key: the brochure sent with the grant email.
 -- The quotation uses deal.hrdc_document_key (009).
@@ -15,7 +18,7 @@
 -- board. On 22 Dec that is one deal; production has no corporate deals.
 -- Re-running is safe. Run this just BEFORE the code that reads it is deployed.
 -- Rollback: put corporate deals back in new/lost/won, restore both CHECKs from
--- 001, then drop the seven columns.
+-- 001, then drop the eight columns.
 -- =============================================================================
 
 BEGIN;
@@ -65,7 +68,8 @@ ALTER TABLE deal
   ADD COLUMN IF NOT EXISTS hrdc_jd14_by       uuid REFERENCES app_user(id),
   ADD COLUMN IF NOT EXISTS hrdc_claimed_at    timestamptz,
   ADD COLUMN IF NOT EXISTS hrdc_claimed_by    uuid REFERENCES app_user(id),
-  ADD COLUMN IF NOT EXISTS hrdc_email_sent_at timestamptz;
+  ADD COLUMN IF NOT EXISTS hrdc_email_sent_at timestamptz,
+  ADD COLUMN IF NOT EXISTS hrdc_request       jsonb;
 
 ALTER TABLE course
   ADD COLUMN IF NOT EXISTS hrdc_programme_code text,

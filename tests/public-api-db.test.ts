@@ -25,6 +25,11 @@ import {
   clearReviewFlag,
   openPairFor,
 } from "../lib/people/duplicate-review.ts";
+import type { Viewer } from "../lib/auth/permissions.ts";
+import { getDealDetail } from "../lib/deals/detail-service.ts";
+import { settleRequest } from "../lib/deals/hrdc-request.ts";
+import { erasePerson } from "../lib/people/delete-service.ts";
+import { SEED_USERS } from "../scripts/seed-ids.ts";
 import { closeDb, db, withTransaction } from "../lib/sql.ts";
 import { it, newCourse, newUser } from "./seed.ts";
 import { proxy } from "../proxy.ts";
@@ -622,7 +627,11 @@ it("lead: an HRDC request makes a Corporate deal in New with the headcount, HRDC
     INSERT INTO company (legal_name) VALUES (${`${name} Sdn. Bhd.`}) RETURNING id`;
   const linked = await ok(
     await lead(
-      form({ hrdcIntended: true, companyName: `${name} Sdn Bhd`, headcount: 12 }),
+      form({
+        hrdcIntended: true,
+        companyName: `${name} Sdn Bhd`,
+        headcount: 12,
+      }),
     ),
   );
   const [d] = await db()`
@@ -685,9 +694,139 @@ it("lead: an HRDC request leaves an open Individual deal alone; a repeat reuses 
   );
 });
 
+const websitePerson = (o: Record<string, string> = {}) => ({
+  fullName: "Tan Mei Ling",
+  icNumber: "900101-14-5678",
+  designation: "HR Manager",
+  email: "mei@example.com",
+  phone: "012-345 6789",
+  ...o,
+});
+const finance: Viewer = { id: SEED_USERS.daphne, role: "finance" };
+const request = async (dealId: string, viewer = finance) => {
+  const r = await getDealDetail(dealId, viewer);
+  assert.ok(r.kind === "ok");
+  return r.deal.hrdc.request;
+};
+
+it("lead: the HRDC form's company and participants wait on the deal, with no person or seat made", async () => {
+  const { dealId } = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        companyName: "Contoh Baru Sdn Bhd",
+        companyAddress: "1 Jalan Contoh, 50450 Kuala Lumpur",
+        participants: [
+          websitePerson(),
+          websitePerson({ fullName: "Lim Ah Beng", email: "lim@example.com" }),
+        ],
+      }),
+    ),
+  );
+  const r = await request(dealId);
+  assert.equal(r?.companyName, "Contoh Baru Sdn Bhd");
+  assert.equal(r?.companyAddress, "1 Jalan Contoh, 50450 Kuala Lumpur");
+  assert.deepEqual(
+    r?.people.map(({ key, ...p }) => (assert.ok(key), p)),
+    [
+      websitePerson(),
+      websitePerson({ fullName: "Lim Ah Beng", email: "lim@example.com" }),
+    ],
+  );
+  assert.equal(await count("enrolment", "deal_id = $1", dealId), 0);
+  assert.equal(await count("person", "email = $1", "lim@example.com"), 0);
+  // The IC numbers are for Finance and super admin only, and never audited.
+  assert.equal(
+    await request(dealId, { id: SEED_USERS.weiPing, role: "sales" }),
+    null,
+  );
+  const [log] = await db()`
+    SELECT count(*)::int AS n FROM audit_log
+    WHERE coalesce(after::text, '') || coalesce(before::text, '') LIKE '%900101-14-5678%'
+      AND entity_id = ${dealId}`;
+  assert.equal(log.n, 0);
+});
+
+it("lead: a second HRDC form adds people and corrects those in both; without a list nothing waits", async () => {
+  const email = uniqueEmail();
+  const send = (participants?: unknown) =>
+    lead(form({ email, hrdcIntended: true, participants }));
+  const { dealId } = await ok(await send());
+  assert.equal(await request(dealId), null);
+  await ok(
+    await send([
+      websitePerson({ email: "a@example.com" }),
+      websitePerson({ fullName: "Bee", email: "b@example.com" }),
+    ]),
+  );
+  await ok(
+    await send([
+      websitePerson({ fullName: "Bee Contoh", email: "B@example.com" }),
+      websitePerson({ fullName: "See", email: "c@example.com" }),
+    ]),
+  );
+  assert.deepEqual(
+    (await request(dealId))?.people.map((p) => p.fullName),
+    ["Tan Mei Ling", "Bee Contoh", "See"],
+  );
+});
+
+it("lead: participants on a form that is not HRDC are not kept; overlong text is cut, not refused", async () => {
+  const plain = await ok(await lead(form({ participants: [websitePerson()] })));
+  assert.equal(await request(plain.dealId), null);
+  const long = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        participants: [websitePerson({ fullName: "x".repeat(500) })],
+      }),
+    ),
+  );
+  assert.equal((await request(long.dealId))?.people[0].fullName.length, 200);
+});
+
+it("the website list: Finance takes off who is done, the last one clears it, others may not", async () => {
+  const { dealId, personId } = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        participants: [
+          websitePerson(),
+          websitePerson({ fullName: "Lim Ah Beng", email: "lim@example.com" }),
+        ],
+      }),
+    ),
+  );
+  const [first, second] = (await request(dealId))!.people;
+  const sales: Viewer = { id: SEED_USERS.weiPing, role: "sales" };
+  assert.equal(
+    (await settleRequest(dealId, [first.key], sales)).kind,
+    "forbidden",
+  );
+  await settleRequest(dealId, [first.key], finance);
+  await settleRequest(dealId, [first.key], finance);
+  assert.deepEqual(
+    (await request(dealId))?.people.map((p) => p.key),
+    [second.key],
+  );
+  await settleRequest(dealId, [second.key], finance);
+  assert.equal(await request(dealId), null);
+
+  // Erasing the contact takes an unchecked list with it.
+  await db()`UPDATE deal SET hrdc_request = '{"people":[]}' WHERE id = ${dealId}`;
+  const admin: Viewer = { id: SEED_USERS.admin, role: "super_admin" };
+  assert.equal((await erasePerson(personId, "PDPA", admin)).kind, "done");
+  const [d] = await db()`SELECT hrdc_request FROM deal WHERE id = ${dealId}`;
+  assert.equal(d.hrdc_request, null);
+});
+
 it("lead: headcount must be a whole number from 1", async () => {
   for (const headcount of [0, 2.5, "5"])
-    assert.equal((await lead(form({ headcount }))).status, 400, String(headcount));
+    assert.equal(
+      (await lead(form({ headcount }))).status,
+      400,
+      String(headcount),
+    );
 });
 
 it("lead: classCode sets class and course on the deal; an unknown code or course is ignored, not an error", async () => {
@@ -1144,7 +1283,9 @@ it("attribution: a first visit carrying only a click id, utm_id or utm_ad_id is 
   for (const [name, first, now] of cases) {
     const r = await ok(
       await lead(
-        form({ attribution: { ...now, firstTouch: { ...first, occurredAt: at } } }),
+        form({
+          attribution: { ...now, firstTouch: { ...first, occurredAt: at } },
+        }),
       ),
     );
     const rows = await db()`
@@ -1158,11 +1299,15 @@ it("attribution: a first visit carrying only a click id, utm_id or utm_ad_id is 
   const same = await ok(
     await lead(
       form({
-        attribution: { fbclid: "fb1", firstTouch: { fbclid: "fb1", occurredAt: at } },
+        attribution: {
+          fbclid: "fb1",
+          firstTouch: { fbclid: "fb1", occurredAt: at },
+        },
       }),
     ),
   );
-  const [n] = await db()`SELECT count(*)::int AS n FROM touchpoint WHERE person_id = ${same.personId}`;
+  const [n] =
+    await db()`SELECT count(*)::int AS n FROM touchpoint WHERE person_id = ${same.personId}`;
   assert.equal(n.n, 1);
 });
 

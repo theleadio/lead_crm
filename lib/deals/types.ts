@@ -139,6 +139,19 @@ export type LinkedEnquiry = {
   firstMessageAt: string | null;
 };
 
+export type HrdcRequest = {
+  companyName: string;
+  companyAddress: string;
+  people: {
+    key: string;
+    fullName: string;
+    icNumber: string;
+    designation: string;
+    email: string;
+    phone: string;
+  }[];
+};
+
 export type DealDetail = {
   id: string;
   pipeline: Pipeline;
@@ -164,6 +177,8 @@ export type DealDetail = {
     hasQuotation: boolean;
     hasBrochure: boolean;
     emailSentAt: string | null;
+    // From the website's form, not checked yet. Finance and super admin only.
+    request: HrdcRequest | null;
   };
   lostReason: LostReasonOption | null;
   wonAt: string | null;

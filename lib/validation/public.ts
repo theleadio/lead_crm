@@ -12,6 +12,13 @@ const text = (max: number) =>
     .nullish()
     .transform((v) => v || null);
 
+// Too long is cut, not refused: staff check it, and the request still arrives.
+const clipped = (max: number) =>
+  z
+    .string()
+    .nullish()
+    .transform((v) => (v ?? "").trim().slice(0, max));
+
 // GET /api/public/schedule (§8.1). All optional; never more than 100 rows (§14).
 export const scheduleQuerySchema = z.object({
   language: z.enum(["en", "zh"]).optional(),
@@ -110,6 +117,22 @@ export const leadSchema = z
       .max(1000)
       .nullish()
       .transform((v) => v ?? null),
+    // The HRDC form's company address and participants. Kept on the deal until
+    // Finance checks them (lib/deals/hrdc-request.ts).
+    companyAddress: clipped(1000).transform((v) => v || null),
+    participants: z
+      .array(
+        z.object({
+          fullName: clipped(200),
+          icNumber: clipped(40),
+          designation: clipped(200),
+          email: clipped(254),
+          phone: clipped(40),
+        }),
+      )
+      .max(100)
+      .nullish()
+      .transform((v) => v ?? []),
     // false = capture the person and touchpoint only; no deal made or attached.
     createDeal: z
       .boolean()

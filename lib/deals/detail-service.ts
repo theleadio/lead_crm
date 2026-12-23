@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import {
+  canConfirmHrdcMoney,
   canWriteDealIn,
   masksContactDetails,
   permissionFor,
@@ -92,6 +93,7 @@ export async function getDealDetail(
       enrolments,
       enquiries[0],
       masksContactDetails(viewer.role),
+      canConfirmHrdcMoney(viewer),
     ),
   };
 }
@@ -106,7 +108,7 @@ function dealSql(sql: postgres.Sql) {
     d.hrdc_jd14_at, jd.full_name AS jd14_by, d.hrdc_claimed_at,
     cb.full_name AS claimed_by, d.hrdc_document_key IS NOT NULL AS has_quotation,
     co.hrdc_brochure_key IS NOT NULL AS has_brochure,
-    d.hrdc_email_sent_at,
+    d.hrdc_email_sent_at, d.hrdc_request,
     d.won_at, d.lost_at, d.stage_changed_at, d.created_at,
     d.checkout_url, d.checkout_sent_at,
     d.version::int AS version,
@@ -136,6 +138,7 @@ function toDetail(
   enrolments: postgres.Row[],
   enquiry: postgres.Row | undefined,
   masked: boolean,
+  seesRequest: boolean,
 ): DealDetail {
   return {
     id: r.id,
@@ -165,6 +168,7 @@ function toDetail(
       hasQuotation: r.has_quotation,
       hasBrochure: r.has_brochure,
       emailSentAt: iso(r.hrdc_email_sent_at),
+      request: seesRequest ? r.hrdc_request : null,
     },
     lostReason: r.lost_reason_id
       ? {

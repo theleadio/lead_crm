@@ -280,3 +280,15 @@ test("an address without a label never becomes the next person's name", () => {
     "abu",
   );
 });
+
+test("the website form's list, as our own email shows it", () => {
+  assert.deepEqual(
+    sortPasted(`HRDC quotation request
+Pax: 2
+Participants:
+1. Tan Mei Ling · IC 900101-14-5678 · HR Manager · mei@example.com · 012-345 6789
+2. Lim Ah Beng · IC 880303-08-4321 · Engineer · lim@example.com · 013-456 7890`)
+      .people,
+    two,
+  );
+});

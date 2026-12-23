@@ -34,10 +34,10 @@ SELECT pg_temp.check('individual still takes engaged', pg_temp.takes('individual
 SELECT pg_temp.check('individual refuses quotation_sent', NOT pg_temp.takes('individual', 'quotation_sent', true));
 
 SELECT pg_temp.check('the new columns exist', (
-  SELECT count(*) = 7 FROM information_schema.columns
+  SELECT count(*) = 8 FROM information_schema.columns
   WHERE table_schema = 'public' AND (table_name, column_name) IN (
     ('deal','hrdc_jd14_at'), ('deal','hrdc_jd14_by'), ('deal','hrdc_claimed_at'),
-    ('deal','hrdc_claimed_by'), ('deal','hrdc_email_sent_at'),
+    ('deal','hrdc_claimed_by'), ('deal','hrdc_email_sent_at'), ('deal','hrdc_request'),
     ('course','hrdc_programme_code'), ('course','hrdc_brochure_key'))));
 
 SELECT CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result, name FROM results;

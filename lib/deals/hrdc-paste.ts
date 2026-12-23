@@ -157,7 +157,7 @@ export function sortPasted(text: string): {
 
     const parts = line
       .replace(INNER_LABEL, "\t")
-      .split(/[\t|;,]+|\s\/\s/)
+      .split(/[\t|;,]+|\s[/·•]\s/)
       .map((p) => p.trim())
       .filter(Boolean);
     const labels = parts.map(labelOf);
