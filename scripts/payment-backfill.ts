@@ -441,7 +441,8 @@ for (const r of input.rows) {
             !claimedSp.has(p.id),
         );
   const cand = fits(pids.flatMap((id) => spByPerson.get(id) ?? []));
-  if (cand.length === 0 && r.tick && !(r.hrdc || s.funding === "hrdc")) {
+  if (cand.length === 0 && r.tick) {
+    const hr = r.hrdc || s.funding === "hrdc" ? "HRDC-marked " : "";
     // Counts only: a ticked row with no charge of its own buyer. Look at every
     // unclaimed payment of the same class and amount for the same phone or full name.
     const key = !want
@@ -466,7 +467,7 @@ for (const r of input.rows) {
             return "ticked, found by full name";
           return "ticked, not found";
         })();
-    search[key] = (search[key] ?? 0) + 1;
+    search[hr + key] = (search[hr + key] ?? 0) + 1;
   }
   {
     // A grant (HRDC) seat stays "price only". A row the sheet shows as paid
