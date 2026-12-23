@@ -1,3 +1,4 @@
+import { isValidPhoneNumber } from "libphonenumber-js/max";
 import { verifyProof } from "../uploads/verify.ts";
 
 // Bukku, the accounting system (developers.bukku.my). Only what an HRDC
@@ -153,7 +154,9 @@ export async function addContact(
     contact_code: c.code,
     types: ["customer"],
     ...(c.email && { emails: [c.email] }),
-    ...(c.phone && { phones: [c.phone.replace("+", "")] }),
+    // Bukku refuses the customer over a mistyped number, so leave it out.
+    ...(c.phone &&
+      isValidPhoneNumber(c.phone) && { phones: [c.phone.replace("+", "")] }),
   });
   return contact;
 }
