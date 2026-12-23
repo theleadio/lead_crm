@@ -8,6 +8,7 @@ import {
 } from "../../lib/sales/sites/embed.ts";
 import { addChromeMounts } from "../../lib/website/chrome.ts";
 import { createHash } from "node:crypto";
+import { runInNewContext } from "node:vm";
 import {
   AUTO_HEIGHT,
   withAutoHeight,
@@ -17,6 +18,7 @@ import {
   csp,
   pageResponse,
   type SiteRow,
+  WHOLE_JS,
 } from "../../lib/sales/sites/serve.ts";
 import { parsePage } from "../../lib/sales/sites/tree-server.ts";
 import { el, pageOf } from "./sites-fixtures.ts";
@@ -160,8 +162,14 @@ test("whole page with a Meta pixel: the pixel fires once in the real page, the c
   assert.ok(html.includes(`sandbox="${WHOLE_SANDBOX}"`));
   assert.ok(!WHOLE_SANDBOX.includes("allow-same-origin"));
   assert.ok(WHOLE_SANDBOX.includes("allow-top-navigation-by-user-activation"));
-  // The visitor's query goes to the frame.
-  assert.ok(html.includes("location.search"));
+  // The visitor's query and #part go to the frame.
+  assert.ok(html.includes(WHOLE_JS));
+  // One scrollbar: the outer page (shell + site footer) hides its own.
+  assert.ok(
+    html.includes(
+      "html{scrollbar-width:none}html::-webkit-scrollbar{display:none}",
+    ),
+  );
   // SEO and view counting as on any page.
   assert.ok(html.includes("<title>Gemini Mastery</title>"));
   assert.ok(
@@ -217,4 +225,36 @@ test("a whole page with its own top bar gets no website header, but keeps the fo
   });
   assert.ok(!bare.includes('id="lead-site-header"'));
   assert.ok(bare.includes('<div id="lead-site-footer"></div></body>'));
+});
+
+test("whole page wrapper: the frame gets the query and #part, and follows a later #part", () => {
+  const frame = { src: "", getAttribute: () => "/api/site/embed/p/e_full" };
+  const handlers: Record<string, () => void> = {};
+  const location = {
+    search: "?utm_source=fb&utm_campaign=jan",
+    hash: "#pricing",
+  };
+  runInNewContext(WHOLE_JS, {
+    document: {
+      getElementById: (id: string) => (id === "lp-whole" ? frame : null),
+    },
+    location,
+    addEventListener: (type: string, fn: () => void) => (handlers[type] = fn),
+  });
+  assert.equal(
+    frame.src,
+    "/api/site/embed/p/e_full?utm_source=fb&utm_campaign=jan#pricing",
+  );
+  location.hash = "#faq";
+  handlers.hashchange();
+  assert.equal(
+    frame.src,
+    "/api/site/embed/p/e_full?utm_source=fb&utm_campaign=jan#faq",
+  );
+  location.hash = "";
+  handlers.hashchange();
+  assert.equal(
+    frame.src,
+    "/api/site/embed/p/e_full?utm_source=fb&utm_campaign=jan",
+  );
 });

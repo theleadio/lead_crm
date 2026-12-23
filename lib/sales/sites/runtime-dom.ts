@@ -1034,6 +1034,33 @@ function autoFrames() {
   }
 }
 
+// Opened at /<page>/#pricing: the browser jumps before lazy images, forms
+// and embeds above the section have their height, so the section slides
+// away. Keep it in view while the page settles, until the visitor scrolls.
+function keepHashInView() {
+  let id = "";
+  try {
+    id = decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return;
+  }
+  const target = id ? document.getElementById(id) : null;
+  if (!target || typeof ResizeObserver === "undefined") return;
+  let done = false;
+  const stop = () => {
+    done = true;
+    ro.disconnect();
+  };
+  const ro = new ResizeObserver(() => {
+    if (!done) target.scrollIntoView({ block: "start" });
+  });
+  ro.observe(document.body);
+  for (const t of ["wheel", "touchstart", "keydown", "mousedown"])
+    window.addEventListener(t, stop, { once: true, passive: true });
+  window.addEventListener("hashchange", stop, { once: true });
+  setTimeout(stop, 5000);
+}
+
 function init() {
   autoFrames();
   attribution();
@@ -1047,6 +1074,7 @@ function init() {
   actions();
   popups();
   anims();
+  keepHashInView();
 }
 if (document.readyState === "loading")
   document.addEventListener("DOMContentLoaded", init);

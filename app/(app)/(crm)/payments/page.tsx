@@ -438,7 +438,7 @@ export default async function PaymentsPage({
         <StatTile
           label="Paid this month"
           value={rm(summary.receivedThisMonthMyr)}
-          note={plural(summary.receivedThisMonthCount, "payment")}
+          note={`${plural(summary.receivedThisMonthCount, "payment")} · CRM payments only; Reports also counts SalesProcess`}
         />
         <StatTile
           label="Unmatched"
