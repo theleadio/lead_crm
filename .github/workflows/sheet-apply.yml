@@ -45,4 +45,6 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci --omit=dev --ignore-scripts
       - name: Apply the plan
-        run: node --import=./scripts/ci-errors.mjs scripts/sheet-apply.ts "$PUBKEY"
+        run: |
+          if [ "$APPLY" = "true" ]; then A="--apply"; else A=""; fi
+          node --import=./scripts/ci-errors.mjs scripts/import-ghl-form-entries.ts --dropbox "$DROPBOX_ISSUE" $A
