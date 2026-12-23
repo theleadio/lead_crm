@@ -30,6 +30,16 @@ export const HOME_VENUE = {
 };
 // When they run. Free events have their own times.
 export const CLASS_HOURS = { start: "09:00", end: "17:00" };
+// The start and end time choices: every 30 minutes. A stored time off the half
+// hour (9:15) is added, so opening the form never changes it.
+export function timeChoices(current: string): string[] {
+  const all = Array.from(
+    { length: 48 },
+    (_, i) =>
+      `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`,
+  );
+  return !current || all.includes(current) ? all : [...all, current].sort();
+}
 export const CLASS_MODES = ["in_person", "online", "hybrid"] as const;
 export type ClassMode = (typeof CLASS_MODES)[number];
 

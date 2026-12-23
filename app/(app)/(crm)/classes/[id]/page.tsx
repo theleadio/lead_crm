@@ -26,6 +26,7 @@ import { classLabel, classStatusBadge } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { ClassForm } from "../class-form";
 import { ClassBrochure } from "./brochure";
+import { ClassMoney } from "./class-money";
 import { ClassControls } from "./class-controls";
 import { DetailsTab } from "./details-tab";
 import { NoticesTab } from "./notices-tab";
@@ -111,6 +112,9 @@ export default async function ClassDetailPage(
             canWrite={canWriteBrochure(user)}
           />
         )}
+      {tab === "details" && !editing && (
+        <ClassMoney classId={id} classCode={cls.code} viewer={user} />
+      )}
       {tab === "details" && !editing && (
         <DetailsTab
           cls={cls}
