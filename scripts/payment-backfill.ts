@@ -55,7 +55,12 @@ type Row = {
   hrdc: boolean;
   tick?: unknown;
 };
-type Input = { rows: Row[]; exclude: string[]; onlyClass?: string };
+type Input = {
+  rows: Row[];
+  exclude: string[];
+  onlyClass?: string;
+  pair?: string;
+};
 
 const resultKeyArg = process.argv[2];
 if (!resultKeyArg) throw new Error("Pass the base64 public key for the result");
@@ -308,6 +313,16 @@ type Out = {
 const out: Out[] = [];
 const why: Record<string, number> = {};
 const held: Record<string, number> = {};
+const search: Record<string, number> = {};
+const peopleById = new Map(
+  people.map((p) => [
+    p.id,
+    {
+      name: p.full_name.trim().toLowerCase(),
+      phones: [p.phone_e164, p.whatsapp_e164].filter(Boolean) as string[],
+    },
+  ]),
+);
 const heldRm: Record<string, number> = {};
 const claimedSp = new Set<string>();
 const claimedSeat = new Set<string>();
@@ -426,6 +441,33 @@ for (const r of input.rows) {
             !claimedSp.has(p.id),
         );
   const cand = fits(pids.flatMap((id) => spByPerson.get(id) ?? []));
+  if (cand.length === 0 && r.tick && !(r.hrdc || s.funding === "hrdc")) {
+    // Counts only: a ticked row with no charge of its own buyer. Look at every
+    // unclaimed payment of the same class and amount for the same phone or full name.
+    const key = !want
+      ? "ticked, no amount to search by"
+      : (() => {
+          const pool = sps.filter(
+            (p) =>
+              (!re || re.test(p.product)) &&
+              Math.abs(p.net - want) < 0.01 &&
+              p.refunded === 0 &&
+              p.paid_at.getTime() >= start - 180 * DAY &&
+              p.paid_at.getTime() <= start + 14 * DAY &&
+              !usedNotes.has(`SalesProcess charge sp:${p.id}`) &&
+              !claimedSp.has(p.id),
+          );
+          const ph = r.phone ? normalizePhoneE164(r.phone) : null;
+          const nm = r.name.trim().toLowerCase();
+          const owner = (p: Sp) => peopleById.get(p.person_id);
+          if (ph && pool.some((p) => owner(p)?.phones.includes(ph)))
+            return "ticked, found by phone";
+          if (nm && pool.some((p) => owner(p)?.name === nm))
+            return "ticked, found by full name";
+          return "ticked, not found";
+        })();
+    search[key] = (search[key] ?? 0) + 1;
+  }
   {
     // A grant (HRDC) seat stays "price only". A row the sheet shows as paid
     // (tick) or with an SP:/Stripe remark and no grant remark is self-paid.
@@ -467,6 +509,92 @@ for (const r of input.rows) {
 }
 
 console.log("WHY", JSON.stringify(why));
+{
+  // Read-only counts for two classes that look like the same class (env PAIR=codeA,codeB).
+  const [ca, cb] = (input.pair ?? "").split(",");
+  if (ca && cb) {
+    const A = seats.filter((x) => x.code === ca);
+    const B = seats.filter((x) => x.code === cb);
+    const inB = new Set(B.map((x) => x.person_id));
+    const inA = new Set(A.map((x) => x.person_id));
+    const date = A[0]?.start ?? "";
+    const [, mm, dd] = date.split("-").map(Number);
+    const rowsOnDay = input.rows.filter(
+      (r) =>
+        r.month === mm && Math.abs(r.day - dd) <= 1 && /agent/i.test(r.tab),
+    );
+    const sheetPeople = new Set<string>();
+    let rowsNoPerson = 0;
+    for (const r of rowsOnDay) {
+      let ids: string[] = [];
+      if (r.email) ids = byEmail.get(r.email.toLowerCase()) ?? [];
+      if (!ids.length && r.phone) {
+        const e = normalizePhoneE164(r.phone);
+        if (e) ids = byPhone.get(e) ?? [];
+      }
+      if (!ids.length) rowsNoPerson++;
+      ids.forEach((i) => sheetPeople.add(i));
+    }
+    const spAgent = (pid: string) =>
+      (spByPerson.get(pid) ?? []).some(
+        (q) =>
+          /agent/i.test(q.product) &&
+          q.paid_at.getTime() >
+            new Date(`${date}T00:00:00Z`).getTime() - 120 * DAY &&
+          q.paid_at.getTime() <
+            new Date(`${date}T00:00:00Z`).getTime() + 14 * DAY,
+      );
+    const otherSeat = (pid: string) =>
+      seats.some(
+        (x) =>
+          x.person_id === pid &&
+          x.code !== ca &&
+          x.code !== cb &&
+          /agent/i.test(x.code),
+      );
+    const split = (own: Seat[], other: Set<string>) => {
+      const c: Record<string, number> = {};
+      for (const x of own) {
+        if (other.has(x.person_id)) continue;
+        const k = sheetPeople.has(x.person_id)
+          ? "in sheet 14 Dec tab"
+          : spAgent(x.person_id)
+            ? "not in sheet, has SalesProcess agent payment"
+            : otherSeat(x.person_id)
+              ? "not in sheet, seat in another agents class"
+              : "nowhere else";
+        c[k] = (c[k] ?? 0) + 1;
+      }
+      return c;
+    };
+    const sheetNoSeatB = [...sheetPeople].filter((i) => !inB.has(i)).length;
+    const sheetNoSeatA = [...sheetPeople].filter((i) => !inA.has(i)).length;
+    console.log(
+      "PAIR",
+      JSON.stringify({
+        A: {
+          seats: A.length,
+          paid: A.filter((x) => x.paid).length,
+          priced: A.filter((x) => x.price && Number(x.price) > 0).length,
+        },
+        B: {
+          seats: B.length,
+          paid: B.filter((x) => x.paid).length,
+          priced: B.filter((x) => x.price && Number(x.price) > 0).length,
+        },
+        both: [...inA].filter((i) => inB.has(i)).length,
+        onlyA: split(A, inB),
+        onlyB: split(B, inA),
+        sheetRows: rowsOnDay.length,
+        sheetPeople: sheetPeople.size,
+        sheetRowsNoPerson: rowsNoPerson,
+        sheetPeopleNoSeatInB: sheetNoSeatB,
+        sheetPeopleNoSeatInA: sheetNoSeatA,
+      }),
+    );
+  }
+}
+console.log("SEARCH", JSON.stringify(search));
 console.log("HELD", JSON.stringify(held), JSON.stringify(heldRm));
 const written = { prices: 0, payments: 0, labels: 0 };
 const undo: { priceSeatId?: string; paymentId?: string }[] = [];
