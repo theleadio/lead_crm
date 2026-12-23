@@ -346,6 +346,9 @@ async function insertLead(
       WHERE person_id = ${personId} AND deleted_at IS NULL
         AND stage NOT IN ('won', 'lost')
         AND pipeline = ${pipeline}
+        -- Past its quotation, an HRDC deal is a grant already under way: a new
+        -- request is a new deal, or it would be buried there.
+        AND (pipeline <> 'corporate' OR stage IN ('new', 'quotation_sent'))
         AND course_id IS NOT DISTINCT FROM ${courseId}::uuid
       ORDER BY created_at DESC LIMIT 1`
       : [];

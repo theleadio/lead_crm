@@ -277,3 +277,45 @@ it("the email names the programme as HRD Corp does, not by our course name", asy
   assert.ok(other.kind === "ok");
   assert.equal(other.fields.programme, "AI Agentic Automation Certification");
 });
+
+it("email: no IC or passport number gets out, however it is written", async () => {
+  const v = await newUser("sales");
+  const { id } = await setup();
+  const tries: Record<string, string>[] = [
+    "Tan 900101 14 5678",
+    "Tan 900101 - 14 - 5678",
+    "Tan 900101\u201314\u20135678",
+    "Tan 900101145678",
+    "Tan A12345678",
+  ].map((participants) => ({ participants }));
+  tries.push(
+    { name: "Tan 900101 14 5678" },
+    { programme: "AI 900101-14-5678" },
+    { programmeCode: "900101-14-5678" },
+  );
+  for (const fields of tries) {
+    const r = resend();
+    assert.equal(
+      (await send(id, v, r, { fields })).kind,
+      "invalid",
+      JSON.stringify(fields),
+    );
+    assert.equal(r.calls.length, 0);
+  }
+});
+
+it("WhatsApp: not once the date has passed or the deal is closed", async () => {
+  const v = await newUser("sales");
+  const { id } = await setup({ phone: phoneNo() });
+  await send(id, v);
+  const w = wati();
+  await db()`UPDATE deal SET hrdc_deadline_date = '2020-01-01' WHERE id = ${id}`;
+  assert.equal((await sendHrdcWhatsApp(id, v, w.o)).kind, "invalid");
+  const [reason] = await db()`SELECT id FROM lost_reason LIMIT 1`;
+  await db()`
+    UPDATE deal SET hrdc_deadline_date = '2099-01-05', stage = 'lost',
+                    lost_at = now(), lost_reason_id = ${reason.id}
+    WHERE id = ${id}`;
+  assert.equal((await sendHrdcWhatsApp(id, v, w.o)).kind, "invalid");
+  assert.equal(w.calls.length, 0);
+});

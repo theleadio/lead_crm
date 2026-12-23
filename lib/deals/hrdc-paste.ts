@@ -113,6 +113,21 @@ export const sameName = (a: string | null, b: string) => {
   return plain(b) !== "" && plain(a ?? "") === plain(b);
 };
 
+const digits = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-8);
+
+// Is this row the deal's contact? Companies often give one office phone or
+// email for everybody, so without the same name it is only "maybe".
+export function contactMatch(
+  p: PastedPerson,
+  contact: { name: string; email: string | null; phone: string | null },
+): "same" | "maybe" | null {
+  const shared =
+    (p.email && p.email.toLowerCase() === contact.email?.toLowerCase()) ||
+    (digits(p.phone) && digits(p.phone) === digits(contact.phone));
+  if (!shared) return null;
+  return sameName(contact.name, p.fullName) ? "same" : "maybe";
+}
+
 export function sortPasted(text: string): {
   grantId: string;
   company: string;

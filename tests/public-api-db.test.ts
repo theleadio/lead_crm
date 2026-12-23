@@ -694,7 +694,7 @@ it("lead: an HRDC request leaves an open Individual deal alone; a repeat reuses 
   );
 });
 
-const websitePerson = (o: Record<string, string> = {}) => ({
+const websitePerson = (o: Record<string, unknown> = {}) => ({
   fullName: "Tan Mei Ling",
   icNumber: "900101-14-5678",
   designation: "HR Manager",
@@ -761,13 +761,13 @@ it("lead: a second HRDC form adds people and corrects those in both; without a l
   );
   await ok(
     await send([
-      websitePerson({ fullName: "Bee Contoh", email: "B@example.com" }),
+      websitePerson({ fullName: "BEE", email: "B@example.com" }),
       websitePerson({ fullName: "See", email: "c@example.com" }),
     ]),
   );
   assert.deepEqual(
     (await request(dealId))?.people.map((p) => p.fullName),
-    ["Tan Mei Ling", "Bee Contoh", "See"],
+    ["Tan Mei Ling", "BEE", "See"],
   );
 });
 
@@ -1922,4 +1922,68 @@ it("schedule: bad filters are 400 and not cached; the default and maximum page s
   }
   const capped = await (await schedule("?limit=100")).json();
   assert.ok(capped.classes.length <= 100);
+});
+
+it("lead: a second HRDC form never drops someone else who shares the email", async () => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  const hr = "hr@example.com";
+  const send = async (participants: unknown[]) =>
+    ok(await lead(form({ email, hrdcIntended: true, participants })));
+  const p = (fullName: string, o = {}) =>
+    websitePerson({ fullName, email: hr, ...o });
+  await send([p("Ali"), p("Bee"), p("Chong")]);
+  await send([p("Devi")]);
+  // Sent again: corrected, not listed twice.
+  const { dealId } = await send([p("ALI", { designation: "Manager" })]);
+  const people = (await request(dealId))!.people;
+  assert.deepEqual(
+    people.map((x) => x.fullName),
+    ["Bee", "Chong", "Devi", "ALI"],
+  );
+
+  // With no email, only the very same details are the same person.
+  const bare = (icNumber: string) =>
+    websitePerson({ fullName: "Tan", email: "", phone: "", icNumber });
+  await send([bare("900101-14-5678")]);
+  await send([bare("900101-14-5678")]);
+  await send([bare("850202-10-1234")]);
+  const tans = (await request(dealId))!.people.filter(
+    (x) => x.fullName === "Tan",
+  );
+  assert.equal(tans.length, 2);
+});
+
+it("lead: odd values in the participants never lose the request", async () => {
+  const { dealId } = await ok(
+    await lead(
+      form({
+        hrdcIntended: true,
+        participants: [
+          websitePerson({ icNumber: 900101145678, fullName: "Tan\0 Mei" }),
+          websitePerson({
+            fullName: "x".repeat(199) + "\u{1F600}",
+            email: "b@example.com",
+          }),
+        ],
+      }),
+    ),
+  );
+  const [a, b] = (await request(dealId))!.people;
+  assert.equal(a.icNumber, "900101145678");
+  assert.equal(a.fullName, "Tan Mei");
+  assert.equal(b.fullName, "x".repeat(199));
+});
+
+it("lead: a new HRDC request opens its own deal once the last one's grant is approved", async () => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  const send = async () =>
+    (await ok(await lead(form({ email, hrdcIntended: true, headcount: 3 }))))
+      .dealId;
+  const first = await send();
+  assert.equal(await send(), first);
+  const [co] =
+    await db()`INSERT INTO company (legal_name) VALUES ('Co') RETURNING id`;
+  await db()`
+    UPDATE deal SET stage = 'claim', company_id = ${co.id} WHERE id = ${first}`;
+  assert.notEqual(await send(), first);
 });

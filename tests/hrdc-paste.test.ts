@@ -1,7 +1,7 @@
 // The paste box on an HRDC deal: a customer's reply sorted into people.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sameName, sortPasted } from "../lib/deals/hrdc-paste.ts";
+import { contactMatch, sameName, sortPasted } from "../lib/deals/hrdc-paste.ts";
 
 const mei = {
   fullName: "Tan Mei Ling",
@@ -290,5 +290,33 @@ Participants:
 2. Lim Ah Beng · IC 880303-08-4321 · Engineer · lim@example.com · 013-456 7890`)
       .people,
     two,
+  );
+});
+
+test("a row is the deal's contact only when the name matches too", () => {
+  const contact = {
+    name: "Siti Aminah",
+    email: "hr@abc.com",
+    phone: "+60123456789",
+  };
+  const row = { fullName: "", icNumber: "", phone: "", email: "" };
+  const match = (p: Partial<typeof row>) =>
+    contactMatch({ ...row, ...p }, contact);
+  assert.equal(
+    match({ fullName: "SITI AMINAH", phone: "012-345 6789" }),
+    "same",
+  );
+  assert.equal(match({ fullName: "Siti Aminah", email: "HR@abc.com" }), "same");
+  // The office's shared phone or email: staff decide.
+  assert.equal(match({ fullName: "Ali", phone: "012-345 6789" }), "maybe");
+  assert.equal(match({ fullName: "Ali", email: "hr@abc.com" }), "maybe");
+  assert.equal(match({ fullName: "Ali", email: "ali@abc.com" }), null);
+  // "-" is not a phone number, so it matches nobody.
+  assert.equal(
+    contactMatch(
+      { ...row, fullName: "Ali", phone: "-" },
+      { ...contact, phone: null },
+    ),
+    null,
   );
 });

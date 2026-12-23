@@ -257,10 +257,11 @@ Migration 019 left `conversation`, `conversation_message`, `enquiry_category`, `
 
 ## Migration 039 — the HRDC board (22 Dec)
 
-Corporate deals move through `new`, `submitted`, `approved`, `claim`, `won`, `lost`; `discovery`, `proposal_sent` and `funding` are gone. The screen calls the pipeline HRDC and its `won` stage "Money in".
+Corporate deals move through `new`, `quotation_sent`, `approved`, `claim`, `won`, `lost`; `discovery`, `proposal_sent` and `funding` are gone. The screen calls the pipeline HRDC and its `won` stage "Money in".
 
 - **`deal.hrdc_jd14_at` / `_by`, `hrdc_claimed_at` / `_by`**: the JD14 and claim ticks. Money in has no column: it is the move to `won`.
 - **`deal.hrdc_email_sent_at`**: when the grant email last went out. The quotation it attaches is `hrdc_document_key` (009).
+- **`deal.hrdc_request`**: the website form's company and participants, IC numbers included, until Finance checks and saves them. Shown to Finance and super admin only.
 - **`course.hrdc_programme_code`, `hrdc_brochure_key`**: HRD Corp's course code and the brochure for the same email.
 - Open HRDC deals in New on the individual pipeline are moved to corporate, with an audit row each.
 
@@ -283,7 +284,7 @@ Match these in your mock layer so nothing surprises you when the real schema lan
 | enrolment                                                                    | double-booking index also excludes `transferred` rows                                                                                     | Otherwise a person transferred out of a class could never re-book it                      |
 | enrolment                                                                    | `transferred` requires `transferred_to_enrolment_id`; `completed` requires `completed_at`                                                 |                                                                                           |
 | deal                                                                         | stage must belong to the pipeline; `lost` needs `lost_reason_id` and `lost_at`; `won` needs `won_at`                                      | Spec 12.5                                                                                 |
-| deal                                                                         | corporate deals (the HRDC board) past `new` need company, headcount, funding                                                              | Spec 12.5                                                                                 |
+| deal                                                                         | corporate deals (the HRDC board) need, from `approved` on, company, headcount, funding                                                    | Spec 12.5                                                                                 |
 | deal                                                                         | has `deleted_at`                                                                                                                          | Not listed in Section 5, but deals are user-facing and the soft-delete convention applies |
 | payment                                                                      | manual methods need `reference_no` **and** `proof_file_key`                                                                               | Spec 9.12 makes both required                                                             |
 | payment                                                                      | only Stripe payments can be `unmatched`                                                                                                   | Bank/HRDC payments are always recorded against an enrolment                               |

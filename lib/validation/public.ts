@@ -13,11 +13,19 @@ const text = (max: number) =>
     .transform((v) => v || null);
 
 // Too long is cut, not refused: staff check it, and the request still arrives.
+// So does one with characters the database can't store (a zero character, half
+// an emoji), which are taken out.
 const clipped = (max: number) =>
   z
-    .string()
+    .union([z.string(), z.number()])
     .nullish()
-    .transform((v) => (v ?? "").trim().slice(0, max));
+    .transform((v) =>
+      String(v ?? "")
+        .replaceAll("\0", "")
+        .trim()
+        .slice(0, max)
+        .replace(/\p{Cs}/gu, ""),
+    );
 
 // GET /api/public/schedule (§8.1). All optional; never more than 100 rows (§14).
 export const scheduleQuerySchema = z.object({

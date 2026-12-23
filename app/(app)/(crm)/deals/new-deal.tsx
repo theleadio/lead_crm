@@ -186,6 +186,7 @@ export function NewDeal({
     if (!chosen && !pasted?.people.length) return;
     setSaving(true);
     setError(null);
+    let leaving = false;
     try {
       const personId = pasted?.people.length
         ? await contactId(pasted)
@@ -219,6 +220,7 @@ export function NewDeal({
         });
       // Straight to the new deal: company, funding type and the HRDC fields
       // are edited there, and a board column would hide it below the fold.
+      leaving = true;
       router.push(`/deals/${body.id}`);
     } catch (e) {
       setError(
@@ -227,7 +229,8 @@ export function NewDeal({
           : "Couldn't save — check your connection.",
       );
     } finally {
-      setSaving(false);
+      // Stays off while the deal opens: a second press would make a second one.
+      if (!leaving) setSaving(false);
     }
   }
 

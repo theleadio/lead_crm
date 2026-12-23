@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { versionHeaders } from "@/lib/api/version-headers";
 import {
+  contactMatch,
   sameName,
   sortPasted,
   type PastedPerson,
@@ -58,7 +59,8 @@ export function carryPaste(dealId: string, paste: Carried) {
   carried = { dealId, ...paste };
 }
 
-const digits = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-8);
+const inUse = (name: string | null) =>
+  `${name || "Someone"} already has this email or phone. If this is another person, remove the shared one here.`;
 
 // The deal's contact is in the CRM already, so their row starts on that record.
 const toRows = (
@@ -66,18 +68,14 @@ const toRows = (
   deal: DealDetail,
 ): Row[] =>
   people.map((p, key) => {
-    const { email, phone } = deal.contact;
-    const isContact =
-      (p.email && p.email.toLowerCase() === email?.toLowerCase()) ||
-      (p.phone && digits(p.phone) === digits(phone));
+    const { id, name } = deal.person;
+    const match = contactMatch(p, { name, ...deal.contact });
     return {
       ...p,
       key,
-      personId: isContact ? deal.person.id : null,
-      existing: isContact
-        ? { id: deal.person.id, fullName: deal.person.name }
-        : null,
-      error: null,
+      personId: match === "same" ? id : null,
+      existing: match && { id, fullName: name },
+      error: match === "maybe" ? inUse(name) : null,
       added: false,
     };
   });
@@ -122,6 +120,8 @@ export function PasteDetails({
   // Companies already here by that name; "" adds it as new.
   const [companies, setCompanies] = useState<CompanyListItem[]>([]);
   const [companyId, setCompanyId] = useState("");
+  // The name looked up: until then "Add new" could make a duplicate.
+  const [companyChecked, setCompanyChecked] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const [classes, setClasses] = useState<TransferTarget[]>([]);
   const [classId, setClassId] = useState(start.classId);
@@ -156,10 +156,14 @@ export function PasteDetails({
         const { data } = (await res.json()) as ListResponse<CompanyListItem>;
         if (ignore) return;
         setCompanies(data);
+        setCompanyChecked(newCompany);
         setCompanyId((picked) => picked || (data[0]?.id ?? ""));
       })
       .catch(() => {
-        if (!ignore) setError("Couldn't check the company list.");
+        if (!ignore)
+          setError(
+            "Couldn't check the company list. Cancel, then open it again.",
+          );
       });
     return () => {
       ignore = true;
@@ -253,12 +257,12 @@ export function PasteDetails({
         return existing
           ? {
               existing,
-              error: `${existing.fullName || "Someone"} already has this email or phone.`,
+              error: inUse(existing.fullName),
             }
           : { error: await messageOf(res, "Couldn't add this person.") };
       }
       personId = (await res.json()).id as string;
-    } else if (row.existing && row.icNumber) {
+    } else if (row.icNumber) {
       // Someone already in the CRM: only a missing IC number is filled in.
       const res = await fetch(`/api/people/${personId}`);
       if (!res.ok)
@@ -289,7 +293,10 @@ export function PasteDetails({
         status: "payment_pending",
         payerType: "company",
       }),
-    });
+    }).catch(() => null);
+    // No answer: their record is kept, so a retry doesn't add them twice.
+    if (!res)
+      return { personId, error: "Couldn't save — check your connection." };
     return res.ok
       ? { personId, added: true, error: null }
       : { personId, error: await messageOf(res, "Couldn't add their seat.") };
@@ -596,6 +603,7 @@ export function PasteDetails({
           disabled={
             saving ||
             needsClass ||
+            (newCompany && companyChecked !== newCompany) ||
             (!form && !waiting.length && !grantId.trim())
           }
           onClick={save}

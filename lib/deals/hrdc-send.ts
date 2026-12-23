@@ -118,8 +118,9 @@ const isDate = (s: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) &&
   !Number.isNaN(Date.parse(s)) &&
   new Date(s).toISOString().startsWith(s);
-// 900101-14-5678, with or without the dashes.
-const IC_NUMBER = /(?<!\d)\d{6}-?\d{2}-?\d{4}(?!\d)/;
+// 900101-14-5678, with any dashes or spaces, or none.
+const IC_NUMBER =
+  /(?<!\d)\d{6}[\s\p{Pd}\u2212]*\d{2}[\s\p{Pd}\u2212]*\d{4}(?!\d)/u;
 
 function fieldProblem(f: HrdcEmailFields, today: string): string | null {
   if (!f.name.trim()) return "Fill in the name.";
@@ -129,8 +130,11 @@ function fieldProblem(f: HrdcEmailFields, today: string): string | null {
     return "Pick a submit-by date from today on.";
   if (f.trainingDate && !isDate(f.trainingDate))
     return "Pick a valid training date, or leave it blank.";
-  if (IC_NUMBER.test(f.participants))
-    return "Leave IC numbers out of the email: write names only.";
+  // Any digit here: a passport number has no fixed form.
+  if (/\d/.test(f.participants))
+    return "Write names only under Participants, with no numbers.";
+  if ([f.name, f.programme, f.programmeCode].some((s) => IC_NUMBER.test(s)))
+    return "Leave IC numbers out of the email.";
   return null;
 }
 
@@ -269,6 +273,12 @@ export async function sendHrdcWhatsApp(
   });
   if (!deal.hrdc_email_sent_at || !deal.deadline)
     return invalid("Send the grant email first.");
+  if (deal.stage === "won" || deal.stage === "lost")
+    return invalid("This deal is closed.");
+  if (deal.deadline < deal.today)
+    return invalid(
+      "The submit-by date has passed. Send the grant email again with a new date.",
+    );
   if (!deal.programme) return invalid("Set the course on this deal first.");
   const thread = await personThread(viewer, deal.person_id);
   if (thread.kind === "no_phone")
