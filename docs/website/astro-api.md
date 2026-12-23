@@ -112,7 +112,9 @@ with its own header and footer (server-side string replace is enough):
   Every other step is `full`.
 - `<div id="lead-site-footer"></div>` last in `<body>`.
 
-Left alone they are empty and invisible. A "whole page" HTML page gets them too.
+Left alone they are empty and invisible. A "whole page" HTML page gets them too, except
+that a whole page marked as having its own top bar ("thelead.io top bar: Hide" in the
+editor) has no header mount, only the footer: draw no header when the mount is missing.
 
 ## What the browser calls on thelead.io
 

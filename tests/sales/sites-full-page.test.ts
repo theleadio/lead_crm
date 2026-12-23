@@ -85,8 +85,9 @@ const site = (pixels: SiteRow["settings"]["pixels"]): SiteRow => ({
     seo: { title: "Gemini Mastery", description: "One day" },
   } as SiteRow["settings"],
 });
-const whole = (pixels: SiteRow["settings"]["pixels"]) =>
+const whole = (pixels: SiteRow["settings"]["pixels"], codeOwnHeader = false) =>
   pageResponse({
+    codeOwnHeader,
     kind: "page",
     pageId: "11111111-1111-4111-8111-111111111111",
     html: "",
@@ -115,7 +116,25 @@ test("fullPageBlock gives the block's id with its code", () => {
       ),
     ),
   );
-  assert.deepEqual(b, { id: "e_w", html: "<p>x</p>" });
+  assert.deepEqual(b, { id: "e_w", html: "<p>x</p>", ownHeader: false });
+  const own = fullPageBlock(
+    pageOf(
+      el(
+        "embed",
+        {
+          mode: "html",
+          url: "",
+          html: "<p>x</p>",
+          height: 480,
+          title: "t",
+          full: true,
+          ownHeader: true,
+        },
+        "e_w",
+      ),
+    ),
+  );
+  assert.equal(own?.ownHeader, true);
 });
 
 test("whole page with a Meta pixel: the pixel fires once in the real page, the code stays in a sandboxed frame", async () => {
@@ -183,4 +202,19 @@ test("framed whole page: links to other pages open in the top window, #sections 
   assert.ok(out.startsWith("<a href='#fees'>Fees</a><script>"));
   assert.ok(out.includes('a.target="_top"'));
   assert.ok(out.includes('h.charAt(0)==="#"'));
+});
+
+test("a whole page with its own top bar gets no website header, but keeps the footer", async () => {
+  const html = await whole({ meta: "613351752149959" }, true).text();
+  assert.ok(!html.includes('id="lead-site-header"'));
+  assert.ok(html.includes('id="lp-whole"'));
+  const out = addChromeMounts(html, "full", { header: false });
+  assert.ok(!out.includes('id="lead-site-header"'));
+  assert.equal(out.match(/id="lead-site-footer"/g)?.length, 1);
+  // Without a pixel the code is the document; the website then gets the footer only.
+  const bare = addChromeMounts(await whole({}, true).text(), "full", {
+    header: false,
+  });
+  assert.ok(!bare.includes('id="lead-site-header"'));
+  assert.ok(bare.includes('<div id="lead-site-footer"></div></body>'));
 });

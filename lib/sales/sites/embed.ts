@@ -45,7 +45,7 @@ export const withTopLinks = (html: string) =>
 // The HTML block marked "whole page", if the page has one.
 export function fullPageBlock(
   project: unknown,
-): { id: string; html: string } | null {
+): { id: string; html: string; ownHeader: boolean } | null {
   const parsed = parsePage(project);
   if (!parsed.ok) return null;
   for (const sec of parsed.page.sections)
@@ -53,9 +53,14 @@ export function fullPageBlock(
       for (const c of r.cols)
         for (const e of c.els) {
           if (e.type !== "embed") continue;
-          const p = e.props as { mode: string; html: string; full?: boolean };
+          const p = e.props as {
+            mode: string;
+            html: string;
+            full?: boolean;
+            ownHeader?: boolean;
+          };
           if (p.mode === "html" && p.full && p.html.trim())
-            return { id: e.id, html: p.html };
+            return { id: e.id, html: p.html, ownHeader: p.ownHeader === true };
         }
   return null;
 }

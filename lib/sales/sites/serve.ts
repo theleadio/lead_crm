@@ -41,6 +41,8 @@ export type Resolved =
       code?: string | null;
       // The whole-page block's element id, for its framed address.
       codeId?: string | null;
+      // The whole page has its own top bar: no website header mount.
+      codeOwnHeader?: boolean;
       path?: string;
       pageKind?: string;
     }
@@ -94,6 +96,7 @@ export async function resolve(
         values: await loadValues(`${p.html}${p.css ?? ""}`),
         code: whole?.html ?? null,
         codeId: whole?.id ?? null,
+        codeOwnHeader: whole?.ownHeader ?? false,
         path,
         pageKind: p.page_kind as string,
       };
@@ -249,6 +252,7 @@ export function wholePageDocument(
   page: {
     pageId: string;
     codeId: string;
+    codeOwnHeader?: boolean;
     path?: string;
     pageKind?: string;
     values?: Map<string, string>;
@@ -256,10 +260,15 @@ export function wholePageDocument(
   site: Pick<SiteRow, "language" | "settings">,
   nonce: string,
 ): string {
+  // A design with its own top bar gets no header mount, so the website
+  // draws none (it fills the mounts by string replace). The footer stays.
+  const header = page.codeOwnHeader
+    ? ""
+    : `<div id="lead-site-header" data-variant="${page.pageKind === "checkout" ? "logo" : "full"}"></div>`;
   const title = site.settings.seo.title || "Page";
   const src = `/api/site/embed/${encodeURIComponent(page.pageId)}/${encodeURIComponent(page.codeId)}`;
   const css = `html,body{margin:0}.lp-shell{display:flex;flex-direction:column;height:100vh;height:100dvh}.lp-shell>#lead-site-header,.lp-shell>header{flex:none}#lp-whole{flex:1;min-height:0;width:100%;border:0;display:block}`;
-  return `<!doctype html><html lang="${site.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site)}<style>${css}</style>${pixels(site.settings.pixels, nonce)}</head><body><div class="lp-shell"><div id="lead-site-header" data-variant="${page.pageKind === "checkout" ? "logo" : "full"}"></div><iframe id="lp-whole" title="${esc(title)}" data-src="${esc(src)}" sandbox="${WHOLE_SANDBOX}" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen"></iframe></div><div id="lead-site-footer"></div><script nonce="${nonce}">${WHOLE_JS}</script><script src="/site/runtime.js" defer></script></body></html>`;
+  return `<!doctype html><html lang="${site.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site)}<style>${css}</style>${pixels(site.settings.pixels, nonce)}</head><body><div class="lp-shell">${header}<iframe id="lp-whole" title="${esc(title)}" data-src="${esc(src)}" sandbox="${WHOLE_SANDBOX}" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen"></iframe></div><div id="lead-site-footer"></div><script nonce="${nonce}">${WHOLE_JS}</script><script src="/site/runtime.js" defer></script></body></html>`;
 }
 
 const hasPixel = (p: SiteSettings["pixels"]) =>
