@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import { canWriteDealIn, type Viewer } from "../auth/permissions.ts";
-import { brochurePrefix } from "../courses/service.ts";
+import { brochureClassJoin, brochurePrefix } from "../classes/brochure.ts";
 import { loadHolidays } from "../enquiries/routing.ts";
 import { formatDate } from "../format/date.ts";
 import { personThread } from "../inbox/service.ts";
@@ -28,6 +28,8 @@ const WHATSAPP_TEMPLATE = "hrdc_grant_reminder";
 
 export type HrdcEmailDraft = {
   to: string | null;
+  // Sent in place of the quotation PDF when there is none.
+  quotationLink: string | null;
   fields: HrdcEmailFields;
   // What stops it being sent, in words for the screen.
   missing: string[];
@@ -48,42 +50,40 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
   if (!isUuid(id)) return undefined;
   const [deal] = await db()`
     SELECT d.id, d.stage, d.version::int AS version, d.person_id, d.course_id,
-           d.funding_type, d.hrdc_document_key, d.hrdc_email_sent_at,
+           d.funding_type, d.hrdc_document_key, d.hrdc_quote_link,
+           d.hrdc_email_sent_at,
            d.hrdc_deadline_date::text AS deadline,
            coalesce(nullif(btrim(p.preferred_name), ''), p.full_name) AS name,
            p.email, co.name_en AS programme, co.hrdc_programme_code,
-           co.hrdc_brochure_key,
+           bc.id AS class_id, bc.hrdc_brochure_key,
+           bc.start_date::text AS class_start,
            (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS today,
            (SELECT string_agg(pp.full_name, ', ' ORDER BY e.created_at)
             FROM enrolment e JOIN person pp ON pp.id = e.person_id
             WHERE e.deal_id = d.id
               AND e.status NOT IN ('cancelled', 'refunded', 'transferred')
-           ) AS participants,
-           coalesce(c.start_date,
-             (SELECT min(ec.start_date) FROM enrolment e
-              JOIN class ec ON ec.id = e.class_id
-              WHERE e.deal_id = d.id
-                AND e.status NOT IN ('cancelled', 'refunded', 'transferred'))
-           )::text AS class_start
+           ) AS participants
     FROM deal d
     JOIN person p ON p.id = d.person_id
     LEFT JOIN course co ON co.id = d.course_id
-    LEFT JOIN class c ON c.id = d.class_id
+    ${brochureClassJoin(db())}
     WHERE d.id = ${id} AND d.deleted_at IS NULL AND d.pipeline = 'corporate'`;
   if (deal)
     deal.programme = HRDC_TITLES[deal.hrdc_programme_code] ?? deal.programme;
   return deal;
 }
 
+const linkFor = (deal: postgres.Row): string | null =>
+  deal.hrdc_document_key ? null : deal.hrdc_quote_link;
+
 function missingFor(deal: postgres.Row): string[] {
   return [
     !deal.email && "an email address on the contact's page",
     deal.funding_type !== "hrdc" && "the funding type set to HRDC",
     !deal.course_id && "a course on this deal",
-    !deal.hrdc_document_key && "the quotation PDF",
-    deal.course_id &&
-      !deal.hrdc_brochure_key &&
-      "the brochure on the course page",
+    !deal.hrdc_document_key && !deal.hrdc_quote_link && "the quotation PDF",
+    !deal.class_id && "a class on this deal, for its brochure",
+    deal.class_id && !deal.hrdc_brochure_key && "the brochure of this class",
   ].filter((m): m is string => Boolean(m));
 }
 
@@ -101,6 +101,7 @@ export async function hrdcEmailDraft(
   return {
     kind: "ok",
     to: deal.email,
+    quotationLink: linkFor(deal),
     fields: {
       name: deal.name ?? "",
       programme: deal.programme ?? "",
@@ -168,10 +169,13 @@ export async function sendHrdcEmail(
   if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return { kind: "not_configured" };
 
   const [quotation, brochure] = await Promise.all([
-    checkPdf(deal.hrdc_document_key, quotationPrefix(dealId), deps.read),
-    checkPdf(deal.hrdc_brochure_key, brochurePrefix(deal.course_id), deps.read),
+    deal.hrdc_document_key
+      ? checkPdf(deal.hrdc_document_key, quotationPrefix(dealId), deps.read)
+      : null,
+    checkPdf(deal.hrdc_brochure_key, brochurePrefix(deal.class_id), deps.read),
   ]);
-  if (!quotation.ok) return invalid(`Quotation: ${quotation.message}`);
+  if (quotation && !quotation.ok)
+    return invalid(`Quotation: ${quotation.message}`);
   if (!brochure.ok) return invalid(`Brochure: ${brochure.message}`);
 
   const pdf = (filename: string, bytes: Uint8Array) => ({
@@ -193,9 +197,9 @@ export async function sendHrdcEmail(
           from: env.EMAIL_FROM,
           to: [deal.email],
           reply_to: REPLY_TO,
-          ...hrdcEmail(fields),
+          ...hrdcEmail(fields, linkFor(deal)),
           attachments: [
-            pdf("Quotation.pdf", quotation.bytes),
+            ...(quotation ? [pdf("Quotation.pdf", quotation.bytes)] : []),
             pdf("Brochure.pdf", brochure.bytes),
           ],
         }),

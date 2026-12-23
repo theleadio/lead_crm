@@ -6,12 +6,12 @@ import {
   brochureKey,
   brochurePrefix,
   saveBrochure,
-} from "@/lib/courses/service";
+} from "@/lib/classes/brochure";
 import { finishUpload, openFile, startUpload } from "@/lib/uploads/pdf-routes";
 
-// The brochure PDF on a course, sent with every HRDC grant email for it.
-type Ctx = RouteContext<"/api/courses/[id]/brochure">;
-const WHAT = { what: "edit courses", resource: "course" } as const;
+// The brochure PDF on a class, sent with the HRDC grant emails for it.
+type Ctx = RouteContext<"/api/classes/[id]/brochure">;
+const WHAT = { what: "edit classes", resource: "class" } as const;
 const signIn = () => apiError(401, "unauthenticated", "Sign in to continue.");
 
 export async function PUT(request: NextRequest, ctx: Ctx) {
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest, ctx: Ctx) {
   );
 }
 
-// Every signed-in role reads courses (§6 course/class row).
+// Every signed-in role reads classes (§6 course/class row).
 export async function GET(_request: NextRequest, ctx: Ctx) {
   const viewer = await getCurrentUser();
   if (!viewer) return signIn();

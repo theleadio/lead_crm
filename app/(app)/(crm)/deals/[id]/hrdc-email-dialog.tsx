@@ -86,7 +86,7 @@ export function HrdcEmailDialog({
 
   const set = (patch: Partial<HrdcEmailFields>) =>
     setFields((f) => f && { ...f, ...patch });
-  const mail = fields && hrdcEmail(fields);
+  const mail = fields && hrdcEmail(fields, draft?.quotationLink);
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -94,9 +94,11 @@ export function HrdcEmailDialog({
         <DialogHeader>
           <DialogTitle>HRDC grant email</DialogTitle>
           <DialogDescription>
-            {draft?.to
-              ? `To ${draft.to}, with the quotation and the brochure attached.`
-              : "The quotation and the brochure go with it."}
+            {draft?.quotationLink
+              ? `To ${draft.to ?? "the contact"}, with the brochure attached and a link to the quotation.`
+              : draft?.to
+                ? `To ${draft.to}, with the quotation and the brochure attached.`
+                : "The quotation and the brochure go with it."}
           </DialogDescription>
         </DialogHeader>
 

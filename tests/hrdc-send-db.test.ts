@@ -10,7 +10,7 @@ import {
   sendHrdcWhatsApp,
 } from "../lib/deals/hrdc-send.ts";
 import { closeDb, db } from "../lib/sql.ts";
-import { it, newPerson, newUser } from "./seed.ts";
+import { it, newClass, newPerson, newUser } from "./seed.ts";
 
 after(closeDb);
 
@@ -39,16 +39,23 @@ async function setup(
     INSERT INTO course (code, name_en, track, duration_days, hrdc_programme_code)
     VALUES (${`T-${crypto.randomUUID()}`}, 'AI Business Professional', 'workshop', 1,
             '10001793595') RETURNING id`;
+  const classId = await newClass({ courseId: c.id });
   if (o.brochure !== false)
-    await db()`UPDATE course SET hrdc_brochure_key = ${`course/${c.id}/b`} WHERE id = ${c.id}`;
+    await db()`UPDATE class SET hrdc_brochure_key = ${`class/${classId}/b`} WHERE id = ${classId}`;
   const [d] = await db()`
-    INSERT INTO deal (pipeline, stage, person_id, course_id, headcount, funding_type,
+    INSERT INTO deal (pipeline, stage, class_id, person_id, course_id, headcount, funding_type,
                       owner_user_id)
-    VALUES ('corporate', 'new', ${personId}, ${c.id}, 1, 'hrdc', ${o.owner ?? null})
+    VALUES ('corporate', 'new', ${classId}, ${personId}, ${c.id}, 1, 'hrdc', ${o.owner ?? null})
     RETURNING id`;
   if (o.quotation !== false)
     await db()`UPDATE deal SET hrdc_document_key = ${`deal/${d.id}/q`} WHERE id = ${d.id}`;
-  return { id: d.id as string, email, personId, courseId: c.id as string };
+  return {
+    id: d.id as string,
+    email,
+    personId,
+    courseId: c.id as string,
+    classId,
+  };
 }
 
 const version = async (id: string) =>
@@ -318,4 +325,33 @@ it("WhatsApp: not once the date has passed or the deal is closed", async () => {
     WHERE id = ${id}`;
   assert.equal((await sendHrdcWhatsApp(id, v, w.o)).kind, "invalid");
   assert.equal(w.calls.length, 0);
+});
+
+it("brochure: the deal's own class only; with no class on the deal, its participants'", async () => {
+  const v = await newUser("finance");
+  const { id, courseId, classId, personId } = await setup();
+  const other = await newClass({ courseId, startOffsetDays: 3 });
+  const missing = async () => {
+    const d = await hrdcEmailDraft(id, v);
+    assert.ok(d.kind === "ok");
+    return d.missing;
+  };
+  assert.deepEqual(await missing(), []);
+  // Another date of the same course: its own brochure is asked for.
+  await db()`UPDATE deal SET class_id = ${other} WHERE id = ${id}`;
+  assert.deepEqual(await missing(), ["the brochure of this class"]);
+  await db()`UPDATE deal SET class_id = NULL WHERE id = ${id}`;
+  assert.deepEqual(await missing(), ["a class on this deal, for its brochure"]);
+  await db()`
+    INSERT INTO enrolment (person_id, class_id, deal_id, status, funding_type)
+    VALUES (${personId}, ${classId}, ${id}, 'payment_pending', 'hrdc')`;
+  assert.deepEqual(await missing(), []);
+  const keys: string[] = [];
+  await send(id, v, resend(), {
+    read: async (k) => {
+      keys.push(k);
+      return PDF;
+    },
+  });
+  assert.ok(keys.includes(`class/${classId}/b`));
 });

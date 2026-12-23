@@ -95,6 +95,7 @@ export function DealDetailView({
   id,
   access,
   whatsappReady,
+  bukkuReady,
   taskAccess,
 }: {
   id: string;
@@ -107,6 +108,7 @@ export function DealDetailView({
     enrol: boolean;
   };
   whatsappReady: boolean;
+  bukkuReady: boolean;
   // §9.14: who may add a task here, or null for no Add task (§6 task row).
   taskAccess: { viewerId: string; assignedOnly: boolean } | null;
 }) {
@@ -300,6 +302,7 @@ export function DealDetailView({
               canWriteBrochure={access.brochure}
               canConfirmMoney={access.confirmMoney}
               whatsappReady={whatsappReady}
+              bukkuReady={bukkuReady}
               onChanged={refresh}
               onNotice={setToast}
             />
@@ -638,7 +641,7 @@ function EditForm({
   }
   const [owners, setOwners] = useState<OwnerOption[]>([]);
   const [courses, setCourses] = useState<
-    (Ref & { listPriceMyr: string | null })[]
+    (Ref & { listPriceMyr: string | null; hrdcFeeMyr: string | null })[]
   >([]);
   const [reasons, setReasons] = useState<{ id: string; labelEn: string }[]>([]);
   const [saving, setSaving] = useState(false);
@@ -667,11 +670,13 @@ function EditForm({
               id: string;
               nameEn: string;
               listPriceMyr: string | null;
+              hrdcFeeMyr: string | null;
             }[]
           ).map((c) => ({
             id: c.id,
             name: c.nameEn,
             listPriceMyr: c.listPriceMyr,
+            hrdcFeeMyr: c.hrdcFeeMyr,
           })),
         ),
       )
@@ -726,10 +731,12 @@ function EditForm({
     setForm((f) => ({ ...f, [key]: value }));
 
   // A starting number for an empty Value field (§12.7).
+  const pickedCourse = courses.find((c) => c.id === form.courseId);
+  const hrdcValue = form.fundingType === "hrdc";
   const suggestedValue = form.amountMyr.trim()
     ? null
     : suggestDealValue(
-        courses.find((c) => c.id === form.courseId)?.listPriceMyr,
+        hrdcValue ? pickedCourse?.hrdcFeeMyr : pickedCourse?.listPriceMyr,
         form.headcount,
       );
 
@@ -951,8 +958,10 @@ function EditForm({
             </button>{" "}
             —{" "}
             {suggestedValue.seats > 1
-              ? `list price × ${suggestedValue.seats} seats`
-              : "the course list price, before any discount"}
+              ? `${hrdcValue ? "HRDC fee" : "list price"} × ${suggestedValue.seats} seats`
+              : hrdcValue
+                ? "the course's HRDC fee"
+                : "the course list price, before any discount"}
           </p>
         )}
       </Field>

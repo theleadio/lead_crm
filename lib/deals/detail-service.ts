@@ -7,10 +7,13 @@ import {
   permissionFor,
   type Viewer,
 } from "../auth/permissions.ts";
+import { brochureClassJoin } from "../classes/brochure.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealCreateBody } from "../validation/deal.ts";
+import { NO_QUOTATION } from "./hrdc-files.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
+import { fillHrdcValue, hrdcValue } from "./hrdc-value.ts";
 import {
   CORPORATE_GATED_STAGES,
   missingCorporateFields,
@@ -107,7 +110,10 @@ function dealSql(sql: postgres.Sql) {
     d.hrdc_deadline_date::text AS hrdc_deadline_date,
     d.hrdc_jd14_at, jd.full_name AS jd14_by, d.hrdc_claimed_at,
     cb.full_name AS claimed_by, d.hrdc_document_key IS NOT NULL AS has_quotation,
-    co.hrdc_brochure_key IS NOT NULL AS has_brochure,
+    d.hrdc_quote_id::float8 AS quote_id, d.hrdc_quote_number, d.hrdc_quote_link,
+    bc.id AS brochure_class_id, bc.start_date::text AS brochure_start,
+    bc.end_date::text AS brochure_end,
+    bc.hrdc_brochure_key IS NOT NULL AS has_brochure,
     d.hrdc_email_sent_at, d.hrdc_request,
     d.won_at, d.lost_at, d.stage_changed_at, d.created_at,
     d.checkout_url, d.checkout_sent_at,
@@ -125,6 +131,7 @@ function dealSql(sql: postgres.Sql) {
   LEFT JOIN company comp ON comp.id = d.company_id
   LEFT JOIN course co ON co.id = d.course_id
   LEFT JOIN class cl ON cl.id = d.class_id
+  ${brochureClassJoin(sql)}
   LEFT JOIN app_user u ON u.id = d.owner_user_id
   LEFT JOIN app_user jd ON jd.id = d.hrdc_jd14_by
   LEFT JOIN app_user cb ON cb.id = d.hrdc_claimed_by
@@ -166,7 +173,17 @@ function toDetail(
       jd14: tickState(r.hrdc_jd14_at, r.jd14_by),
       claimed: tickState(r.hrdc_claimed_at, r.claimed_by),
       hasQuotation: r.has_quotation,
+      quote: r.quote_id && {
+        id: r.quote_id,
+        number: r.hrdc_quote_number,
+        link: r.hrdc_quote_link,
+      },
       hasBrochure: r.has_brochure,
+      brochureClass: r.brochure_class_id && {
+        id: r.brochure_class_id,
+        startDate: r.brochure_start,
+        endDate: r.brochure_end,
+      },
       emailSentAt: iso(r.hrdc_email_sent_at),
       request: seesRequest ? r.hrdc_request : null,
     },
@@ -266,7 +283,8 @@ export async function updateDeal(
     const [deal] = await sql`
       SELECT id, pipeline, stage, person_id, company_id, course_id, class_id,
              owner_user_id, headcount, amount_myr, funding_type, hrdc_grant_ref,
-             lost_reason_id,
+             lost_reason_id, hrdc_quote_id, hrdc_quote_number, hrdc_quote_link,
+             hrdc_document_key,
              hrdc_approval_date::text AS hrdc_approval_date,
              hrdc_deadline_date::text AS hrdc_deadline_date,
              hrdc_jd14_at::text AS jd14_at, hrdc_claimed_at::text AS claimed_at
@@ -332,6 +350,36 @@ export async function updateDeal(
       patch.hrdc_deadline_date = null;
     }
 
+    // A quotation is made out to one company: another must never be sent it.
+    if (
+      deal.company_id &&
+      body.companyId !== undefined &&
+      body.companyId !== deal.company_id
+    )
+      Object.assign(patch, NO_QUOTATION);
+
+    // Value follows the HRDC fee while it is blank or still that figure; one
+    // that staff typed stays.
+    const onHrdc = (pipeline: string, funding: unknown) =>
+      pipeline === "corporate" && funding === "hrdc";
+    const now = { ...deal, ...patch };
+    const was = onHrdc(deal.pipeline, deal.funding_type);
+    const is = onHrdc(board, now.funding_type);
+    if (
+      body.amountMyr === undefined &&
+      deal.stage !== "won" &&
+      deal.stage !== "lost" &&
+      (was !== is ||
+        now.course_id !== deal.course_id ||
+        now.headcount !== deal.headcount)
+    ) {
+      const old = was ? await hrdcValue(deal.course_id, deal.headcount) : null;
+      if (deal.amount_myr === null || deal.amount_myr === old) {
+        const value = is ? await hrdcValue(now.course_id, now.headcount) : null;
+        if (value !== deal.amount_myr) patch.amount_myr = value;
+      }
+    }
+
     // §12.5: a corporate deal from Grant approved on keeps company, headcount and
     // funding type. Refused here so the 001 CHECK never reports it.
     const after = { ...deal, ...patch };
@@ -387,7 +435,11 @@ export async function updateDeal(
         after: changed,
       });
 
-    if (board !== deal.pipeline) await switchBoard(id, board, viewer);
+    if (board !== deal.pipeline) {
+      await switchBoard(id, board, viewer);
+      // The switch may have set the headcount.
+      if (body.amountMyr === undefined) await fillHrdcValue(id, viewer.id);
+    }
 
     await syncHrdcDeadlineTask(
       {
@@ -570,6 +622,7 @@ export async function createDeal(
       before: null,
       after: row,
     });
+    await fillHrdcValue(created.id as string, viewer.id);
     await syncHrdcDeadlineTask(
       {
         id: created.id as string,

@@ -43,6 +43,11 @@ const listPriceMyr = z
   .nullable()
   .optional();
 
+// Zero is refused: a blank fee means "not set".
+const hrdcFeeMyr = listPriceMyr.refine((v) => !v || /[1-9]/.test(v), {
+  message: "Leave it blank if there is no HRDC fee",
+});
+
 // Blank clears it.
 const hrdcProgrammeCode = z
   .string()
@@ -61,6 +66,7 @@ export const courseCreateSchema = z
     listPriceMyr,
     hrdcClaimable: z.boolean().default(false),
     hrdcProgrammeCode,
+    hrdcFeeMyr,
     isActive: z.boolean().default(true),
   })
   .strict();
@@ -78,6 +84,7 @@ export const courseUpdateSchema = z
     listPriceMyr,
     hrdcClaimable: z.boolean().optional(),
     hrdcProgrammeCode,
+    hrdcFeeMyr,
     isActive: z.boolean().optional(),
   })
   .strict()

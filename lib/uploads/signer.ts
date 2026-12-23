@@ -95,6 +95,15 @@ export async function readObject(key: string): Promise<Uint8Array | null> {
   return new Uint8Array(await data.arrayBuffer());
 }
 
+// A PDF the server fetched itself (the quotation from Bukku).
+export async function putPdf(key: string, bytes: Uint8Array): Promise<void> {
+  const { error } = await bucket().upload(key, bytes, {
+    contentType: "application/pdf",
+    upsert: false,
+  });
+  if (error) throw error;
+}
+
 // A file from the public support form (a receipt, an HRDC letter). The server
 // stores the bytes it was given, after verifyProof read their type, under
 // `support/<uuid>`: unlike a payment proof there is no enrolment to prefix it

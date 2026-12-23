@@ -14,11 +14,7 @@ import {
   TableHeader,
 } from "@/components/ui/table";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import {
-  canWriteBrochure,
-  canWriteCourse,
-  permissionFor,
-} from "@/lib/auth/permissions";
+import { canWriteCourse, permissionFor } from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
 import {
   classStatusBadge,
@@ -29,7 +25,6 @@ import { getCourse } from "@/lib/courses/service";
 import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
 import { classListQuerySchema } from "@/lib/validation/class-query";
-import { CourseBrochure } from "./brochure";
 import { EditCourse } from "./edit-course";
 
 // A course's own page, like every other record: what the course is, then its
@@ -94,6 +89,10 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
     ],
     ["HRDC claimable", course.hrdcClaimable ? "Yes" : "No"],
     ["HRD Corp course code", course.hrdcProgrammeCode ?? "Not set"],
+    [
+      "HRDC fee (with SST)",
+      course.hrdcFeeMyr ? formatMoneyMyr(course.hrdcFeeMyr) : "Not set",
+    ],
   ];
 
   return (
@@ -118,7 +117,7 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
 
       {/* One strip, label over value, so long values never wrap into a
           narrow column. */}
-      <dl className="border-line bg-surface-raised grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-5 text-sm sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="border-line bg-surface-raised grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-5 text-sm sm:grid-cols-4 lg:grid-cols-7">
         {facts.map(([k, v]) => (
           <div key={k} className="min-w-0">
             <dt className="text-ink-muted text-xs">{k}</dt>
@@ -126,16 +125,6 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
           </div>
         ))}
       </dl>
-
-      {(course.hrdcClaimable ||
-        course.hrdcProgrammeCode ||
-        course.hasBrochure) && (
-        <CourseBrochure
-          courseId={course.id}
-          hasFile={course.hasBrochure}
-          canWrite={canWriteBrochure(user)}
-        />
-      )}
 
       <ClassTable
         title="Upcoming classes"

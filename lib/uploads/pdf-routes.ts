@@ -28,7 +28,7 @@ const saveSchema = z.strictObject({ key: z.string().min(1).max(200) });
 export async function finishUpload(
   request: NextRequest,
   viewer: Viewer,
-  what: { what: string; resource: "deal" | "course" },
+  what: { what: string; resource: "deal" | "class" },
   save: (key: string) => Promise<FileSaveResult>,
 ): Promise<Response> {
   const parsed = saveSchema.safeParse(await request.json().catch(() => null));

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { PdfUpload } from "@/components/pdf-upload";
 import { Panel } from "@/components/detail-kit";
@@ -13,7 +14,8 @@ import {
   type DealUpdate,
   type HrdcTickState,
 } from "@/lib/deals/types";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, formatDateRange } from "@/lib/format/date";
+import { BukkuQuotation } from "./bukku-quotation";
 import { CompanySelect } from "./company-select";
 import { HrdcEmailDialog } from "./hrdc-email-dialog";
 import { PasteDetails } from "./paste-details";
@@ -29,6 +31,7 @@ export function HrdcPanel({
   canWriteBrochure,
   canConfirmMoney,
   whatsappReady,
+  bukkuReady,
   onChanged,
   onNotice,
 }: {
@@ -39,6 +42,8 @@ export function HrdcPanel({
   canConfirmMoney: boolean;
   // WhatsApp sending is set up on this site.
   whatsappReady: boolean;
+  // So is Bukku.
+  bukkuReady: boolean;
   onChanged: () => void;
   onNotice: (message: React.ReactNode) => void;
 }) {
@@ -48,14 +53,16 @@ export function HrdcPanel({
   const moneyIn = deal.stage === "won";
   const closed = moneyIn || deal.stage === "lost";
   const emailedAt = deal.hrdc.emailSentAt;
+  const { brochureClass } = deal.hrdc;
   const [changingCompany, setChangingCompany] = useState(false);
 
   // Its own tick is the stage, so it is never stored twice.
   const approved = ["approved", "claim", "won"].includes(deal.stage);
   const approvedAt = deal.stageHistory.find((h) => h.toStage === "approved");
-  const seats = deal.enrolments.filter(
+  const participants = deal.enrolments.filter(
     (e) => !["cancelled", "refunded", "transferred"].includes(e.status),
-  ).length;
+  );
+  const seats = participants.length;
   const done = [
     Boolean(
       deal.company &&
@@ -63,7 +70,8 @@ export function HrdcPanel({
       deal.headcount &&
       deal.fundingType === "hrdc",
     ),
-    deal.hrdc.hasQuotation && deal.hrdc.hasBrochure,
+    Boolean(deal.hrdc.hasQuotation || deal.hrdc.quote?.link) &&
+      deal.hrdc.hasBrochure,
     Boolean(emailedAt),
     seats > 0 && seats >= (deal.headcount ?? 1),
     approved,
@@ -260,26 +268,40 @@ export function HrdcPanel({
               onChanged();
             }}
           />
-          {deal.course ? (
+          <BukkuQuotation
+            deal={deal}
+            canCreate={canConfirmMoney && bukkuReady && !closed}
+            onChanged={onChanged}
+            onSaved={(message) => {
+              onNotice(message);
+              onChanged();
+            }}
+          />
+          {brochureClass ? (
             <>
               <PdfUpload
                 label="Brochure"
-                endpoint={`/api/courses/${deal.course.id}/brochure`}
+                endpoint={`/api/classes/${brochureClass.id}/brochure`}
                 hasFile={deal.hrdc.hasBrochure}
                 canWrite={canWriteBrochure}
                 onSaved={() => {
-                  onNotice("Brochure saved for this course.");
+                  onNotice("Brochure saved for this class.");
                   onChanged();
                 }}
               />
               <p className="text-ink-muted text-xs">
-                The brochure is shared by every HRDC deal for {deal.course.name}
-                .
+                This brochure is for the class of{" "}
+                {formatDateRange(
+                  brochureClass.startDate,
+                  brochureClass.endDate,
+                )}
+                {", shared by every HRDC deal for it."}
               </p>
             </>
           ) : (
             <p className="text-warning text-sm">
-              This deal has no course yet. Press Edit to set it.
+              This deal has no class yet. Press Edit to set it: each class has
+              its own brochure.
             </p>
           )}
         </Step>
@@ -322,6 +344,20 @@ export function HrdcPanel({
           <p className="text-ink-muted text-sm">
             {seats} of {deal.headcount ?? "?"} participants added
           </p>
+          {seats > 0 && (
+            <ul className="list-disc pl-5 text-sm">
+              {participants.map((e) => (
+                <li key={e.id}>
+                  <Link
+                    href={`/people/${e.personId}`}
+                    className="text-blue-ink hover:underline"
+                  >
+                    {e.personName}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
           {/* Finance and super admin add seats; the claim is theirs too. */}
           {canConfirmMoney && !closed && (
             <PasteDetails

@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { PdfUpload } from "@/components/pdf-upload";
 
-export function CourseBrochure({
-  courseId,
+export function ClassBrochure({
+  classId,
   hasFile,
   canWrite,
 }: {
-  courseId: string;
+  classId: string;
   hasFile: boolean;
   canWrite: boolean;
 }) {
@@ -17,7 +17,7 @@ export function CourseBrochure({
     <div className="border-line bg-surface-raised rounded-md border p-4">
       <PdfUpload
         label="Brochure for HRDC emails"
-        endpoint={`/api/courses/${courseId}/brochure`}
+        endpoint={`/api/classes/${classId}/brochure`}
         hasFile={hasFile}
         canWrite={canWrite}
         onSaved={() => router.refresh()}

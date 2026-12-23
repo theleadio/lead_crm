@@ -116,10 +116,12 @@ export function NewDeal({
 
   // §12.7: a number to start from, not the money. The same offer the §9.6
   // Value field makes.
+  const hrdc = pipeline === "corporate";
+  const course = courses.find((c) => c.id === courseId);
   const suggested = amount.trim()
     ? null
     : suggestDealValue(
-        courses.find((c) => c.id === courseId)?.listPriceMyr,
+        hrdc ? course?.hrdcFeeMyr : course?.listPriceMyr,
         headcount,
       );
 
@@ -414,8 +416,10 @@ export function NewDeal({
                 </button>{" "}
                 —{" "}
                 {suggested.seats > 1
-                  ? `list price × ${suggested.seats} seats`
-                  : "the course list price, before any discount"}
+                  ? `${hrdc ? "HRDC fee" : "list price"} × ${suggested.seats} seats`
+                  : hrdc
+                    ? "the course's HRDC fee"
+                    : "the course list price, before any discount"}
               </p>
             )}
           </label>

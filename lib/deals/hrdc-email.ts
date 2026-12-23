@@ -38,7 +38,12 @@ const longDate = (d: string) =>
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function hrdcEmail(f: HrdcEmailFields): {
+// `quotationLink` is where the customer opens the quotation when its PDF
+// couldn't be fetched to attach.
+export function hrdcEmail(
+  f: HrdcEmailFields,
+  quotationLink: string | null = null,
+): {
   subject: string;
   text: string;
   html: string;
@@ -48,7 +53,11 @@ export function hrdcEmail(f: HrdcEmailFields): {
   const submitBy = f.submitBy ? formatDate(f.submitBy) : "…";
   const blocks = [
     `Hi ${f.name},`,
-    `Please find attached the programme brochure and quotation for your HRD Corp grant application.
+    `${
+      quotationLink
+        ? `Please find attached the programme brochure for your HRD Corp grant application. The quotation is here: ${quotationLink}`
+        : "Please find attached the programme brochure and quotation for your HRD Corp grant application."
+    }
 Kindly ensure that you select the correct ${code}`,
     `Please submit your applications by ${submitBy} to allow sufficient time for HRDC approval at least three (3) days before the training date.
 The approval timeline is subject to HRDC's review process.`,
