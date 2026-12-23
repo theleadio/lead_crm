@@ -305,6 +305,7 @@ type Out = {
   note?: string;
 };
 const out: Out[] = [];
+const why: Record<string, number> = {};
 const claimedSp = new Set<string>();
 const claimedSeat = new Set<string>();
 const priceFill: { seat: Seat; amount: number }[] = [];
@@ -374,6 +375,34 @@ for (const r of input.rows) {
     out.push({ ...o, cat: "ALREADY" });
     continue;
   }
+  {
+    // counts only: why a buyer's SalesProcess payment is or is not a proven match
+    const sps = pids.flatMap((id) => spByPerson.get(id) ?? []);
+    const w = amount ?? (s.price ? Number(s.price) : null);
+    const st = new Date(`${s.start}T00:00:00Z`).getTime();
+    const rx = courseRe(s.code);
+    let k: string;
+    if (sps.length === 0) k = "no SalesProcess payment for this person";
+    else if (w == null) k = "has SP payment, but no sheet amount or price";
+    else {
+      const a = sps.filter((p) => Math.abs(p.net - w) < 0.01);
+      if (a.length === 0) k = "has SP payment, amount differs";
+      else {
+        const b = a.filter((p) => !rx || rx.test(p.product));
+        if (b.length === 0) k = "amount ok, product text differs";
+        else {
+          const c = b.filter(
+            (p) =>
+              p.paid_at.getTime() >= st - 180 * DAY &&
+              p.paid_at.getTime() <= st + 14 * DAY,
+          );
+          k = c.length === 0 ? "amount+product ok, outside window" : "fits";
+        }
+      }
+    }
+    why[(r.hrdc || s.funding === "hrdc" ? "HRDC row: " : "") + k] =
+      (why[(r.hrdc || s.funding === "hrdc" ? "HRDC row: " : "") + k] ?? 0) + 1;
+  }
   const lab = labelOf(r);
   if (process.env.LABELS === "true" && lab && !s.sheetPayment)
     labels.push({ seat: s, label: lab });
@@ -417,6 +446,7 @@ for (const r of input.rows) {
   }
 }
 
+console.log("WHY", JSON.stringify(why));
 const written = { prices: 0, payments: 0, labels: 0 };
 const undo: { priceSeatId?: string; paymentId?: string }[] = [];
 if (apply) {
