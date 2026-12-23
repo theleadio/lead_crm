@@ -23,11 +23,17 @@ type Fake = {
   answer?: number;
 };
 
+// Today in Kuala Lumpur, as the code under test reads it: a fixed date made
+// these tests fail every day after 00:00 there.
+const TODAY_KL = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kuala_Lumpur",
+}).format(new Date());
+
 function fakeBukku(f: Fake) {
   const posts: { path: string; body: any }[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
   const quote = (q: Fake["quotes"][number]) => ({
     number: `QT-${q.id}`,
-    date: "2026-12-23",
+    date: TODAY_KL,
     status: "ready",
     short_link: LINK,
     ...q,
@@ -442,7 +448,7 @@ test("the PDF is only fetched from Bukku itself; settings need all three", async
   const quote = {
     id: 1,
     number: "QT-1",
-    date: "2026-12-23",
+    date: TODAY_KL,
     amount: 1,
     status: "ready",
     contact_id: 1,
