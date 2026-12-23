@@ -55,6 +55,12 @@ import { db, withTransaction } from "../sql.ts";
 
 export const SOURCE = "wati";
 export const MAX_ATTEMPTS = 5;
+// A delivered/read receipt for a message the CRM does not hold gets this many
+// tries in all (the first one, then two retries: after 1 and 5 minutes). Of
+// 22 Dec 2026's integration_event rows, receipts that were saved on a second
+// try numbered 1,106 and none on a third or later, while 1,326 ran all five
+// tries for nothing, each try a database claim and a connection.
+export const NOT_YET_ATTEMPTS = 3;
 export const BACKOFF_SECONDS = [60, 300, 1800, 7200];
 const LEASE_SECONDS = 300;
 
@@ -113,6 +119,9 @@ function kept(e: WatiEvent): Record<string, unknown> {
     whatsappMessageId: str(e.whatsappMessageId),
     failedCode: str(e.failedCode),
     failedDetail: str(e.failedDetail),
+    // Staff's WATI login, not the customer's data.
+    operatorEmail: str(e.operatorEmail),
+    operatorName: str(e.operatorName),
     // The ad, for tracing an opt-in back to its event (an id, not text).
     adId: referralOf(e)?.adId ?? null,
   };
@@ -224,6 +233,23 @@ function bodyOf(e: WatiEvent): string {
   return `[${type ?? "message"}]`;
 }
 
+// Who in the WATI app sent a message: WATI puts their login in
+// `operatorEmail`, on the sent echo and on delivered/read events (21 Dec).
+// Their CRM user by that email, else by the
+// part before the @: Dr Lau's WATI login is drlau@thelead.io, his CRM one
+// drlau@ucan.my. No CRM user: null, and the inbox shows "LEAD".
+async function operatorUserId(e: WatiEvent): Promise<string | null> {
+  const email = str(e.operatorEmail)?.toLowerCase();
+  if (!email) return null;
+  const [u] = await db()`
+    SELECT id FROM app_user
+    WHERE lower(email) = ${email}
+       OR split_part(lower(email), '@', 1) = ${email.split("@")[0]}
+    ORDER BY lower(email) = ${email} DESC, created_at
+    LIMIT 1`;
+  return (u?.id as string | undefined) ?? null;
+}
+
 // One WhatsApp thread per customer: their WhatsApp number is the thread id.
 async function saveMessage(
   e: WatiEvent,
@@ -251,12 +277,19 @@ async function saveMessage(
       SET last_message_at = greatest(conversation.last_message_at, ${at}),
           last_inbound_at = greatest(conversation.last_inbound_at, ${inboundAt})
     RETURNING id`;
+  // Sent from WATI with no operator name: its bot, an automation or a
+  // broadcast. `automated`, so the inbox shows "Bot". The AI bot sends
+  // through WATI's API on Dr Lau's login: its echo has his operatorEmail but
+  // no operatorName; a reply typed in the WATI app has both (21 Dec).
+  const bot = direction === "out" && !str(e.operatorName);
+  const sentBy = direction === "out" && !bot ? await operatorUserId(e) : null;
   const [added] = await sql`
     INSERT INTO conversation_message (conversation_id, person_id, channel, direction,
-                               external_message_id, body, sent_at, status)
+                               external_message_id, body, sent_at, status,
+                               sent_by_user_id, automated)
     VALUES (${conv.id}, ${personId}, 'whatsapp', ${direction},
             ${str(e.whatsappMessageId) ?? str(e.id)}, ${bodyOf(e)}, ${at},
-            ${direction === "in" ? "received" : "sent"})
+            ${direction === "in" ? "received" : "sent"}, ${sentBy}, ${bot})
     ON CONFLICT (channel, external_message_id) DO NOTHING
     RETURNING id`;
   if (direction === "in") {
@@ -270,7 +303,7 @@ async function saveMessage(
       await asideFromMessage("ad touchpoint", () =>
         saveCtwaTouch(str(e.waId) ?? "", str(e.senderName), ad, at),
       );
-    else if (added && person.created)
+    else if (added)
       await asideFromMessage("touchpoint", () =>
         recordWhatsAppTouch(personId, at, e),
       );
@@ -297,19 +330,33 @@ async function asideFromMessage(what: string, fn: () => Promise<unknown>) {
 
 // ---- Attribution -----------------------------------------------------------------
 
-// A person this message created, with no ad behind it: `whatsapp` as their
-// first touch. (An ad's `ctwa` touch is saveCtwaTouch's, recorded first.)
+// A customer's message with no ad behind it: a `whatsapp` touch, unless the
+// person already has one that says where they came from. A person made by an
+// import or the sheet holds only a bare `import` row, which says nothing, so
+// their first direct message is still recorded (it was skipped for anyone who
+// already had a touchpoint, leaving them "no source" on the Weekly tab). An
+// ad's `ctwa` touch is saveCtwaTouch's, recorded first.
 async function recordWhatsAppTouch(personId: string, at: Date, e: WatiEvent) {
   const sql = db();
-  const [{ n }] = await sql`
-    SELECT count(*)::int AS n FROM touchpoint WHERE person_id = ${personId}`;
-  if (n > 0) return;
+  const [{ n, known }] = await sql`
+    SELECT count(*)::int AS n,
+           count(*) FILTER (
+             WHERE channel NOT IN ('import', 'payment_link')
+                OR utm_source IS NOT NULL OR utm_campaign IS NOT NULL
+                OR fbclid IS NOT NULL OR ctwa_clid IS NOT NULL
+                OR gclid IS NOT NULL)::int AS known
+    FROM touchpoint WHERE person_id = ${personId}`;
+  if (known > 0) return;
   const [tp] = await sql`
     INSERT INTO touchpoint (person_id, channel, occurred_at, is_first_touch,
                             external_ref)
-    VALUES (${personId}, 'whatsapp', ${at}, true,
+    VALUES (${personId}, 'whatsapp', ${at}, ${n === 0},
             ${`wati:${str(e.whatsappMessageId) ?? str(e.id)}`})
+    -- Only a redelivery is skipped: a clash on the one-first-touch index (a
+    -- web form writing its first touch at the same moment) must still raise.
+    ON CONFLICT (channel, external_ref) WHERE external_ref IS NOT NULL DO NOTHING
     RETURNING id`;
+  if (!tp) return; // this message was already recorded
   // §12.9: a touchpoint counts as activity.
   await sql`
     UPDATE person
@@ -410,10 +457,16 @@ async function moveStatus(
   const wamid = str(e.whatsappMessageId);
   // Found by our own id (local_message_id): keep WATI's id beside it
   // (migration 022), so events that carry only WATI's id find it later.
+  // The operator too, if the message has none yet: delivered and read
+  // events name them, so a reply whose echo didn't still gets its sender.
+  // Never on the bot's: its events carry Dr Lau's login too.
+  const sentBy = await operatorUserId(e);
   const found = await sql`
     UPDATE conversation_message
     SET provider_message_id = coalesce(provider_message_id,
-      CASE WHEN external_message_id <> ${wamid} THEN ${wamid} END)
+      CASE WHEN external_message_id <> ${wamid} THEN ${wamid} END),
+        sent_by_user_id = CASE WHEN automated THEN sent_by_user_id
+          ELSE coalesce(sent_by_user_id, ${sentBy}::uuid) END
     WHERE channel = 'whatsapp' AND direction = 'out'
       AND (external_message_id = ANY(${ids})
            OR provider_message_id = ANY(${ids}))
@@ -559,7 +612,9 @@ export async function processWatiEvent(key: string): Promise<ProcessResult> {
     return done;
   } catch (err) {
     const attempts = row.attempts + 1;
-    const final = err instanceof NotUsable || attempts >= MAX_ATTEMPTS;
+    const final =
+      err instanceof NotUsable ||
+      attempts >= (err instanceof NotYet ? NOT_YET_ATTEMPTS : MAX_ATTEMPTS);
     // After the last try nothing reads the payload again, so it shrinks to
     // ids like a finished one: erase_person() does not reach this table.
     const payload = sql.json(

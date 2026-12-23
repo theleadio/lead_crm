@@ -7,6 +7,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_ATTEMPTS,
+  NOT_YET_ATTEMPTS,
   eventKey,
   isReaction,
   processWatiEvent,
@@ -229,7 +230,12 @@ it("a status that arrives before its message waits, then moves the message on; o
   // No message ever turns up: ignored on the last try, never a failure.
   const lost: WatiEvent = { ...read, id: "lost", whatsappMessageId: "wamid.x" };
   await handle(lost);
-  await due(eventKey(lost)!, MAX_ATTEMPTS - 1);
+  // Tried once, waits for a second try; the second still finds nothing, so a
+  // third would be the last, not a fifth (NOT_YET_ATTEMPTS).
+  await due(eventKey(lost)!, 1);
+  assert.deepEqual(await runWatiQueue(), { saved: 0, failed: 0, lost: 0 });
+  assert.equal((await row(eventKey(lost)!)).status, "received");
+  await due(eventKey(lost)!, NOT_YET_ATTEMPTS - 1);
   assert.deepEqual(await runWatiQueue(), { saved: 0, failed: 0, lost: 0 });
   const end = await row(eventKey(lost)!);
   assert.equal(end.status, "ignored");
@@ -765,7 +771,7 @@ it("a first message opens an enquiry, uncategorised for the default team unless 
   assert.deepEqual([f.category, f.team], ["einvoice", "finance"]);
 });
 
-it("a new contact's first message is their first touch; a known person's adds none", async () => {
+it("a new contact's first message is their first touch; a known person with no source gets one, one with a source gets none", async () => {
   const wa = phone();
   await handle(inbound(wa));
   const [t] = await touchesOf(wa);
@@ -774,12 +780,25 @@ it("a new contact's first message is their first touch; a known person's adds no
     ["whatsapp", true, true],
   );
 
+  // A known person with no touchpoint says nothing about where they came
+  // from, so their first message is recorded (and is their first touch).
   const known = phone();
   await newPerson("Known", `+${known}`);
   await db()`UPDATE person SET phone_e164 = ${`+${known}`} WHERE phone = ${`+${known}`}`;
   await handle(inbound(known));
-  assert.equal((await touchesOf(known)).length, 0);
-  assert.equal((await enquiriesOf(known)).length, 1, "but still an enquiry");
+  const [k] = await touchesOf(known);
+  assert.deepEqual([k.channel, k.is_first_touch], ["whatsapp", true]);
+  assert.equal((await enquiriesOf(known)).length, 1, "and an enquiry");
+
+  // A person who already has a touch that says where they came from gets none.
+  const tagged = phone();
+  const taggedId = await newPerson("Tagged", `+${tagged}`);
+  await db()`UPDATE person SET phone_e164 = ${`+${tagged}`} WHERE phone = ${`+${tagged}`}`;
+  await db()`
+    INSERT INTO touchpoint (person_id, channel, utm_source, is_first_touch)
+    VALUES (${taggedId}, 'web_form', 'facebook', true)`;
+  await handle(inbound(tagged));
+  assert.equal((await touchesOf(tagged)).length, 1, "no second touch");
 });
 
 it("a message from a click-to-WhatsApp ad records the ad and click, and the enquiry is ctwa", async () => {
@@ -922,4 +941,62 @@ it("a send found by our local id keeps it and takes WATI's id, so later events w
       `${type}: one row, our key kept`,
     );
   }
+});
+
+it("a message sent from WATI names its sender: the CRM user by operator email, else Bot when it has no operator name", async () => {
+  const wa = phone();
+  await handle(inbound(wa));
+  // Signs in to WATI on another domain than the CRM, as Dr Lau does.
+  const login = `op${rnd()}`;
+  const [u] = await db()`
+    INSERT INTO app_user (email, full_name, role_code)
+    VALUES (${`${login}@crm.test`}, 'Daphne Test', 'sales') RETURNING id`;
+  const echo = (over: Partial<WatiEvent>): WatiEvent => ({
+    eventType: "sessionMessageSent_v2",
+    id: `rec-${rnd()}`,
+    whatsappMessageId: `wamid.${rnd()}`,
+    waId: wa,
+    text: `reply ${rnd()}`,
+    timestamp: "1767225660",
+    ...over,
+  });
+  const row = async (wamid: string) =>
+    (
+      await db()`SELECT sent_by_user_id, automated FROM conversation_message
+                 WHERE external_message_id = ${wamid}`
+    )[0];
+
+  const byStaff = echo({
+    operatorEmail: `${login.toUpperCase()}@wati.test`,
+    operatorName: "Daphne Test",
+  });
+  await handle(byStaff);
+  assert.deepEqual(await row(byStaff.whatsappMessageId as string), {
+    sent_by_user_id: u.id,
+    automated: false,
+  });
+
+  // The AI bot sends on a staff login, with no operator name.
+  const byBot = echo({
+    operatorEmail: `${login}@wati.test`,
+    operatorName: null,
+  });
+  await handle(byBot);
+  assert.deepEqual(await row(byBot.whatsappMessageId as string), {
+    sent_by_user_id: null,
+    automated: true,
+  });
+
+  // A read event naming the login does not make the bot's reply theirs.
+  await handle({
+    eventType: "sentMessageREAD",
+    id: `rec-${rnd()}`,
+    whatsappMessageId: byBot.whatsappMessageId,
+    waId: wa,
+    operatorEmail: `${login}@crm.test`,
+  });
+  assert.equal(
+    (await row(byBot.whatsappMessageId as string)).sent_by_user_id,
+    null,
+  );
 });

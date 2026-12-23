@@ -42,6 +42,7 @@ type Form = {
   whatsapp: string;
   preferredLanguage: "en" | "zh";
   jobTitle: string;
+  icNumber: string;
   ownerId: string;
   notes: string;
 };
@@ -58,6 +59,7 @@ function toForm(p: Person): Form {
     whatsapp: p.whatsapp ?? "",
     preferredLanguage: p.preferredLanguage,
     jobTitle: p.jobTitle ?? "",
+    icNumber: p.icNumber ?? "",
     ownerId: p.owner?.id ?? "",
     notes: p.notes ?? "",
   };
@@ -74,6 +76,7 @@ export function PersonDetailView({
   canExportData,
   canEditCompany,
   canMerge,
+  canDelete,
   canReview,
   canCreateDeal,
   taskAccess,
@@ -83,8 +86,9 @@ export function PersonDetailView({
   canWrite: boolean;
   canExportData: boolean;
   canEditCompany: boolean;
-  // §9.3 is super_admin's; the other queue roles may only propose (§6).
+  // §9.3: super_admin and operations; other queue roles may only propose (§6).
   canMerge: boolean;
+  canDelete: boolean;
   // §12.2: may clear a flag that was a false positive.
   canReview: boolean;
   // §9.2 quick action: the §6 deal row, not the person row.
@@ -191,13 +195,7 @@ export function PersonDetailView({
         meta={
           <>
             <Badge
-              variant={
-                p.stage === "customer"
-                  ? "default"
-                  : p.stage === "student"
-                    ? "secondary"
-                    : "outline"
-              }
+              variant={p.stage === "student" ? "secondary" : "outline"}
               className="capitalize"
             >
               {p.stage}
@@ -257,9 +255,13 @@ export function PersonDetailView({
                     Export data (CSV)
                   </a>
                 </Button>
-                <DeletePerson id={p.id} name={name} counts={counts} />
-                <ErasePerson id={p.id} name={name} counts={counts} />
               </>
+            )}
+            {canDelete && (
+              <DeletePerson id={p.id} name={name} counts={counts} />
+            )}
+            {canExportData && (
+              <ErasePerson id={p.id} name={name} counts={counts} />
             )}
           </>
         }
@@ -280,7 +282,7 @@ export function PersonDetailView({
           <h2 className="mb-4 font-semibold">Details</h2>
           {canWrite && editing ? (
             <EditForm
-              canMerge={canExportData}
+              canMerge={canMerge}
               canEditCompany={canEditCompany}
               onNotice={setToast}
               key={p.version}
@@ -349,7 +351,7 @@ export function PersonDetailView({
                   <span>
                     {e.pricePaidMyr
                       ? formatMoneyMyr(e.pricePaidMyr)
-                      : "Not paid"}
+                      : "No payment record"}
                   </span>
                 </Row>
               ))}
@@ -537,6 +539,15 @@ function EditForm({
           onChange={(e) => set("preferredName")(e.target.value)}
         />
       </Field>
+      <Field id="icNumber" label="IC number" error={fieldErrors.icNumber}>
+        <Input
+          id="icNumber"
+          autoComplete="off"
+          placeholder="900101-14-5678 or passport number"
+          value={form.icNumber}
+          onChange={(e) => set("icNumber")(e.target.value)}
+        />
+      </Field>
       <Field id="email" label="Email" error={fieldErrors.email}>
         <Input
           id="email"
@@ -654,6 +665,7 @@ function ReadOnlyDetails({ person: p }: { person: Person }) {
   const rows: [string, string | null][] = [
     ["Full name", p.fullName || null],
     ["Preferred name", p.preferredName],
+    ["IC number", p.icNumber],
     ["Email", p.email],
     ["Phone", p.phone],
     ["WhatsApp", p.whatsapp],
@@ -968,7 +980,7 @@ const plural = (n: number, one: string, many = `${one}s`) =>
 const countsText = (c: Counts) =>
   `${plural(c.deals, "deal")}, ${plural(c.enrolments, "enrolment")}, ${plural(c.payments, "payment")} and ${plural(c.enquiries, "enquiry", "enquiries")}`;
 
-// Soft delete, super_admin only (button is UX; DELETE re-checks). Reason is
+// Soft delete, super_admin and operations (button is UX; DELETE re-checks). Reason is
 // required and goes to the audit log.
 function DeletePerson({
   id,

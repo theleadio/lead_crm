@@ -136,7 +136,9 @@ it("backfill dates the entry by its class and flags it approximate", async () =>
   );
 });
 
-it("the report counts a sheet signup, and not one the CRM already holds a seat for", async () => {
+// The participant sheet was retired on 11 Dec (lib/reports/weekly.ts): its rows
+// were imported as enrolments, so the report counts CRM seats only.
+it("the report counts the CRM seat and no longer reads the retired sheet", async () => {
   const date = day(10);
   const cls = await newClass(date);
   const only = row({ classes: labelFor(date), latestClassDate: date });
@@ -152,9 +154,8 @@ it("the report counts a sheet signup, and not one the CRM already holds a seat f
     VALUES (${`${crypto.randomUUID()}@lead.test`}, 'Sheet reader', 'marketing') RETURNING id`;
   const s = await weeklySummary({ id: u.id, role: "marketing" }, RANGE);
   const klass = s.classes.find((c) => c.key === cls);
-  // One signup is the confirmed seat, one is the sheet-only person.
-  assert.equal(klass?.signups, 2);
-  assert.equal(s.sources.sheet >= 1, true);
+  assert.equal(klass?.signups, 1);
+  assert.equal(s.sources.sheet, 0);
 });
 
 it("a label with no class is listed, then counted once someone maps it", async () => {
@@ -176,4 +177,47 @@ it("a label with no class is listed, then counted once someone maps it", async (
     dryRun: false,
   });
   assert.equal(again.unmappedLabels, 0);
+});
+
+it("a Source typed in after the first sync is recorded, dated before the signup", async () => {
+  const date = day(10);
+  await newClass(date);
+  const r = row({ classes: labelFor(date), latestClassDate: date });
+  // First sync: the sheet's Source column is still empty.
+  await syncParticipants({ rows: [r], mode: "sync", dryRun: false });
+  // Later Ops fill it in.
+  await syncParticipants({
+    rows: [{ ...r, source: "Referral" }],
+    mode: "sync",
+    dryRun: false,
+  });
+  const rows = await db()`
+    SELECT t.utm_source, t.occurred_at <= e.first_seen_at AS before_signup
+    FROM touchpoint t
+    JOIN person p ON p.id = t.person_id
+    JOIN participant_entry e ON e.person_id = p.id
+    WHERE p.email_norm = ${r.email.toLowerCase()}
+      AND t.form_name = 'participant-sheet' AND t.utm_source LIKE 'self:%'`;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].before_signup, true);
+});
+
+it("an existing person's Source on their first sheet sync is dated before the signup, not now", async () => {
+  const date = day(-30);
+  await newClass(date);
+  const r = row({
+    classes: labelFor(date),
+    latestClassDate: date,
+    source: "Referral",
+  });
+  await db()`INSERT INTO person (full_name, email) VALUES ('Existing', ${r.email})`;
+  await syncParticipants({ rows: [r], mode: "backfill", dryRun: false });
+  const [t] = await db()`
+    SELECT t.occurred_at <= e.first_seen_at AS before_signup
+    FROM touchpoint t
+    JOIN person p ON p.id = t.person_id
+    JOIN participant_entry e ON e.person_id = p.id
+    WHERE p.email_norm = ${r.email.toLowerCase()}
+      AND t.form_name = 'participant-sheet' AND t.utm_source LIKE 'self:%'`;
+  assert.equal(t.before_signup, true);
 });

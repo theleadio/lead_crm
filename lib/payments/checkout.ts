@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Env } from "../public/guard.ts";
 
 // The Stripe Checkout session (§8.3 step 4, §7.1's checkout-link route).
@@ -38,7 +39,9 @@ export type CheckoutInput = {
 
 export type EmbeddedMode = "embedded_page" | "embedded";
 export const embeddedMode = (env: Env): EmbeddedMode =>
-  (env.STRIPE_EMBEDDED_UI_MODE ?? "").trim() === "embedded" ? "embedded" : "embedded_page";
+  (env.STRIPE_EMBEDDED_UI_MODE ?? "").trim() === "embedded"
+    ? "embedded"
+    : "embedded_page";
 // The publishable key (pk_test_ / pk_live_) is public by design; it is what
 // lets the browser show Stripe's card form. Without it the page redirects.
 export function publishableKey(env: Env): string | null {
@@ -156,8 +159,13 @@ export function sessionBody(
 // collide across two enrolments.
 // A different coupon is a different request, so it gets its own key (Stripe
 // refuses one key reused with other parameters).
-export const idempotencyKey = (enrolmentId: string, promotionCodeId?: string) =>
-  promotionCodeId ? `enrolment:${enrolmentId}:${promotionCodeId}` : `enrolment:${enrolmentId}`;
+export const idempotencyKey = (
+  enrolmentId: string,
+  promotionCodeId?: string,
+) =>
+  promotionCodeId
+    ? `enrolment:${enrolmentId}:${promotionCodeId}`
+    : `enrolment:${enrolmentId}`;
 
 // §8.3's session call, named as the spec names it (v1.24, #13), because it is
 // shared: `POST /api/public/register` injects it and `POST /api/deals/:id/
@@ -182,7 +190,11 @@ export function createCheckoutSession(
         headers: {
           authorization: `Bearer ${secret}`,
           "content-type": "application/x-www-form-urlencoded",
-          "idempotency-key": key,
+          // Stripe refuses one key reused with other parameters (a retry for
+          // the same seat after the return address or price changed). A hash
+          // of the body in the key keeps true retries idempotent and lets a
+          // changed request through as its own.
+          "idempotency-key": `${key}:${createHash("sha256").update(body.toString()).digest("hex").slice(0, 10)}`,
         },
         body,
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -202,12 +214,23 @@ export function createCheckoutSession(
     const baseKey = idempotencyKey(input.enrolmentId, input.promotionCodeId);
     try {
       if (input.embedded) {
-        const r = await post(sessionBody(input, sen), `${baseKey}:${input.embedded}`);
+        const r = await post(
+          sessionBody(input, sen),
+          `${baseKey}:${input.embedded}`,
+        );
         if (r.res.ok && r.json?.id && r.json.client_secret)
-          return { kind: "ok", id: r.json.id, url: null, clientSecret: r.json.client_secret };
+          return {
+            kind: "ok",
+            id: r.json.id,
+            url: null,
+            clientSecret: r.json.client_secret,
+          };
         // Stripe refused the embedded form (an API version that wants the other
         // ui_mode, say): log why and make the ordinary payment page instead.
-        console.error("embedded checkout refused; using the hosted page", failed(r));
+        console.error(
+          "embedded checkout refused; using the hosted page",
+          failed(r),
+        );
       }
       const hosted = { ...input, embedded: undefined };
       const r = await post(sessionBody(hosted, sen), baseKey);

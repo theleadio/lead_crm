@@ -10,13 +10,13 @@ import { db } from "../sql.ts";
 // A same-site path only. Resolved like a browser would (which drops tab, CR and
 // LF, so "/\t/evil.com" means //evil.com), then the origin must still be ours.
 export function safeNext(next: unknown): string {
-  if (typeof next !== "string" || !next.startsWith("/")) return "/people";
+  if (typeof next !== "string" || !next.startsWith("/")) return "/dashboard";
   const base = "https://crm.invalid";
   try {
     const u = new URL(next, base);
-    return u.origin === base ? u.pathname + u.search + u.hash : "/people";
+    return u.origin === base ? u.pathname + u.search + u.hash : "/dashboard";
   } catch {
-    return "/people";
+    return "/dashboard";
   }
 }
 

@@ -200,3 +200,15 @@ it("month tiles add this month's money, refunds and unmatched payments", async (
   assert.equal(after.unmatchedCount - before.unmatchedCount, 1);
   assert.equal(diff(after.unmatchedMyr, before.unmatchedMyr), "320.00");
 });
+
+it("month tiles leave out a payment on a test class (TEST-...)", async () => {
+  const admin = await newUser("super_admin");
+  const before = await paymentSummary(admin);
+  const cls = await newClass();
+  await db()`UPDATE class SET code = ${"TEST-" + crypto.randomUUID().slice(0, 8)}
+             WHERE id = ${cls}`;
+  await pay(await enrol(cls, "confirmed"), { amount: "10.00" });
+  const after = await paymentSummary(admin);
+  assert.equal(after.receivedThisMonthCount, before.receivedThisMonthCount);
+  assert.equal(after.receivedThisMonthMyr, before.receivedThisMonthMyr);
+});

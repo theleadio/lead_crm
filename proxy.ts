@@ -6,6 +6,7 @@ import {
 } from "./lib/auth/session.ts";
 import { isGatedPath } from "./lib/auth/gated-routes.ts";
 import { requestHost, routeFor } from "./lib/sales/sites/host.ts";
+import { crossSiteWrite } from "./lib/auth/same-origin.ts";
 
 // Gates the CRM screens on a validly signed, unexpired session cookie
 // (lib/auth/session.ts). No database call here: a deactivated user with a
@@ -15,20 +16,22 @@ import { requestHost, routeFor } from "./lib/sales/sites/host.ts";
 // nothing lets the request through.
 export async function proxy(request: NextRequest) {
   const { pathname } = new URL(request.url);
+  // A write to the staff API from another page on *.thelead.io would carry a
+  // signed-in user's cookie (SameSite=Lax treats subdomains as the same site).
+  if (crossSiteWrite(request.method, pathname, request.headers))
+    return Response.json(
+      {
+        error: {
+          code: "cross_site",
+          message: "This request must come from the CRM itself.",
+        },
+      },
+      { status: 403 },
+    );
   // Public host first (sites and funnels on ai.thelead.io): marketing-authored
   // pages are served or rewritten here and must never meet a session cookie.
   const host = requestHost(request.headers, process.env);
   const route = routeFor(host, pathname, process.env);
-  // TEMPORARY: find which Host a proxied /certifications/ request carries.
-  if (route.action === "app" && pathname.startsWith("/certifications/"))
-    console.log(
-      "certifications probe",
-      JSON.stringify({
-        host: request.headers.get("host"),
-        xfh: request.headers.get("x-forwarded-host"),
-        url: request.url,
-      }),
-    );
   if (route.action === "notfound") return new Response(null, { status: 404 });
   if (route.action === "pass") return;
   if (route.action === "rewrite") {

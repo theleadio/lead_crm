@@ -10,6 +10,7 @@ import {
 } from "../crm/seats.ts";
 import { canChangeTo } from "../crm/status-rules.ts";
 import { db, withTransaction } from "../sql.ts";
+import { planCharge, recordCharge, type SpCharge } from "./charge-match.ts";
 
 // lead_sales owns this webhook (decided 4 Nov, evening; first built in
 // lead_crm PR #41, closed). It writes the CRM's payment and enrolment rows
@@ -35,6 +36,8 @@ import { db, withTransaction } from "../sql.ts";
 //       not move the enrolment itself: a refund can be a goodwill partial
 //       refund as easily as a cancellation. A full refund of an `unmatched`
 //       payment withdraws its `match_payment` task: nothing is left to match.
+//   charge.succeeded, only for SalesProcess charges (metadata contactId)
+//     → record the payment against the one matching sign-up (charge-match.ts).
 //   anything else → acknowledged and ignored.
 //
 // Idempotency: each Stripe event id is claimed once in `integration_event`
@@ -164,6 +167,29 @@ async function settle(
     WHERE source = 'stripe' AND external_event_id = ${event.id}`;
 }
 
+// SalesProcess charges (22 Dec 2026): card payments made on the old checkout
+// reach the same Stripe account as plain charges with SalesProcess metadata
+// (contactId, orderId), not as Checkout sessions. A CRM checkout also emits
+// charge.succeeded; those carry no such metadata, so they are left to the
+// session events and are never recorded twice. A charge is linked only on an
+// exact match (see charge-match.ts); the rest is left for the catch-up job
+// (scripts/stripe-charges-match.ts), since the sign-up may reach the CRM later.
+async function onSalesProcessCharge(event: StripeEvent): Promise<StripeResult> {
+  const o = event.data.object;
+  if (!str(obj(o.metadata).contactId))
+    return { kind: "ignored", reason: "charge is not from SalesProcess" };
+  const v = await planCharge(o as unknown as SpCharge, new Map());
+  if (!v?.enrolmentId)
+    return { kind: "ignored", reason: v ? v.verdict : "not a class charge" };
+  const paymentId = await recordCharge(
+    o as unknown as SpCharge,
+    v.enrolmentId,
+    "stripe_webhook_charge",
+  );
+  if (!paymentId) return { kind: "duplicate" };
+  return { kind: "recorded", paymentId, matched: true, statusMoved: false };
+}
+
 // ---- Entry point -------------------------------------------------------------
 
 export async function processStripeEvent(
@@ -206,6 +232,8 @@ async function dispatch(
       return onPaid(event, deps);
     case "charge.refunded":
       return onRefund(event);
+    case "charge.succeeded":
+      return onSalesProcessCharge(event);
     default:
       // async_payment_failed and expired need nothing: the reservation runs
       // out on its own (expire_reservations(), §12.1).
@@ -221,7 +249,11 @@ async function dispatch(
 async function methodOf(
   paymentIntent: string,
   deps: StripeDeps,
-): Promise<{ method: "stripe_card" | "stripe_fpx"; type: string }> {
+): Promise<{
+  method: "stripe_card" | "stripe_fpx";
+  type: string;
+  receiptUrl: string | null;
+}> {
   if (!deps.secretKey)
     throw new Error(
       "STRIPE_SECRET_KEY is not set: cannot read the payment method",
@@ -235,12 +267,24 @@ async function methodOf(
   });
   if (!res.ok) throw new Error(`Stripe charges lookup failed: ${res.status}`);
   const body = (await res.json()) as {
-    data?: { payment_method_details?: { type?: string } | null }[];
+    data?: {
+      payment_method_details?: { type?: string } | null;
+      receipt_url?: string | null;
+    }[];
   };
   const type = body.data?.[0]?.payment_method_details?.type;
+  const receipt = body.data?.[0]?.receipt_url;
+  const receiptUrl =
+    typeof receipt === "string" && receipt.startsWith("https://")
+      ? receipt
+      : null;
   if (!type)
     throw new Error("Stripe charges lookup: no charge for this payment yet");
-  return { method: type === "fpx" ? "stripe_fpx" : "stripe_card", type };
+  return {
+    method: type === "fpx" ? "stripe_fpx" : "stripe_card",
+    type,
+    receiptUrl,
+  };
 }
 
 // ---- Paid session → payment --------------------------------------------------
@@ -252,6 +296,7 @@ type PaidSession = {
   paidAt: Date;
   method: "stripe_card" | "stripe_fpx";
   methodType: string;
+  receiptUrl: string | null;
   enrolmentId: string | null;
   metadata: Record<string, unknown>;
   customer: { name: string | null; email: string | null };
@@ -280,7 +325,7 @@ async function onPaid(
 
   const metadata = obj(o.metadata);
   const customer = obj(o.customer_details);
-  const { method, type } = await methodOf(paymentIntent, deps);
+  const { method, type, receiptUrl } = await methodOf(paymentIntent, deps);
   const paid: PaidSession = {
     sessionId,
     paymentIntent,
@@ -288,6 +333,7 @@ async function onPaid(
     paidAt: new Date((event.created ?? Math.floor(Date.now() / 1000)) * 1000),
     method,
     methodType: type,
+    receiptUrl,
     enrolmentId: str(metadata.enrolment_id) ?? str(o.client_reference_id),
     metadata,
     customer: { name: str(customer.name), email: str(customer.email) },
@@ -368,10 +414,11 @@ async function recordMatched(
     const [payment] = await sql`
       INSERT INTO payment (enrolment_id, deal_id, match_status, method, status,
                            amount_myr, stripe_payment_intent_id,
-                           stripe_checkout_session_id, paid_at, notes)
+                           stripe_checkout_session_id, paid_at, receipt_url,
+                           notes)
       VALUES (${enrolmentId}, ${enrolment.deal_id}, 'matched', ${paid.method},
               'succeeded', ${paid.amountMyr}, ${paid.paymentIntent},
-              ${paid.sessionId}, ${paid.paidAt},
+              ${paid.sessionId}, ${paid.paidAt}, ${paid.receiptUrl},
               ${`Stripe ${paid.methodType} payment`})
       RETURNING id`;
 
@@ -434,7 +481,13 @@ async function recordMatched(
     // is still confirmed and Ops get a task to seat the second person by hand.
     const companionId = str(paid.metadata.companion_enrolment_id);
     if (companionId && isUuid(companionId))
-      await confirmCompanion(companionId, enrolment, enrolmentId, paid, payment.id as string);
+      await confirmCompanion(
+        companionId,
+        enrolment,
+        enrolmentId,
+        paid,
+        payment.id as string,
+      );
 
     return {
       kind: "recorded" as const,
@@ -476,7 +529,11 @@ async function confirmCompanion(
       entity: "enrolment",
       entityId: companionId,
       before: { status: "reserved" },
-      after: { status: "confirmed", payment_id: paymentId, booked_by: buyer.person_id },
+      after: {
+        status: "confirmed",
+        payment_id: paymentId,
+        booked_by: buyer.person_id,
+      },
     });
     return;
   }
@@ -502,9 +559,10 @@ async function recordUnmatched(
     const [payment] = await sql`
       INSERT INTO payment (match_status, method, status, amount_myr,
                            stripe_payment_intent_id, stripe_checkout_session_id,
-                           paid_at, notes)
+                           paid_at, receipt_url, notes)
       VALUES ('unmatched', ${paid.method}, 'succeeded', ${paid.amountMyr},
               ${paid.paymentIntent}, ${paid.sessionId}, ${paid.paidAt},
+              ${paid.receiptUrl},
               ${`Unmatched Stripe ${paid.methodType} payment: ${reason}`})
       RETURNING id`;
 

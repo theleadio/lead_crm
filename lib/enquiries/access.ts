@@ -15,13 +15,18 @@ import { db } from "../sql.ts";
 //      enquiry; management, sales and operations read; part_time only what
 //      is assigned to them; marketing nothing.
 //   2. A restricted team's enquiries (Finance: invoice data) are hidden from
-//      rule 1 unless the viewer is super_admin or management.
+//      rule 1 unless the viewer is super_admin, management or finance
+//      (finance role, 22 Dec 2026: reads them without joining the team).
 //   3. A team's members read and work their team's enquiries, whatever their
 //      role. This is how Finance, Tech and Operations get their work.
 
 type Fragment = postgres.PendingQuery<postgres.Row[]>;
 
-const SEES_RESTRICTED: readonly Role[] = ["super_admin", "management"];
+const SEES_RESTRICTED: readonly Role[] = [
+  "super_admin",
+  "management",
+  "finance",
+];
 export const seesRestricted = (role: Role) => SEES_RESTRICTED.includes(role);
 
 export async function teamsOf(userId: string): Promise<string[]> {

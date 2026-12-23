@@ -10,6 +10,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const value = (v: number | undefined) => (v === undefined ? {} : { value: v });
+
 const str = (v: unknown, max: number) =>
   typeof v === "string" ? v.slice(0, max) : undefined;
 
@@ -52,6 +54,7 @@ export async function POST(req: NextRequest) {
       classCode: str(b.classCode, 60),
       answers: b.answers,
       companion: b.companion,
+      pax: b.pax,
       consentMarketing: b.consentMarketing === true,
       idempotencyKey: b.idempotencyKey.slice(0, 100),
       captchaToken: str(b.captchaToken, 4000),
@@ -74,7 +77,7 @@ export async function POST(req: NextRequest) {
   );
   switch (r.kind) {
     case "redirect":
-      return Response.json({ redirect: r.url });
+      return Response.json({ redirect: r.url, ...value(r.valueMyr) });
     case "embedded":
       return Response.json({
         embedded: {
@@ -82,6 +85,7 @@ export async function POST(req: NextRequest) {
           publishableKey: r.publishableKey,
           uiMode: r.uiMode,
         },
+        ...value(r.valueMyr),
       });
     case "full":
     case "closed":

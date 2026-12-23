@@ -33,6 +33,8 @@ passed 38 of 38 checks against it. The test script rolls itself back.
     psql -d <db> -v ON_ERROR_STOP=1 -f lib/db/migrations/024_revoke_inbox_browser.sql
     psql -d <db> -v ON_ERROR_STOP=1 -f lib/db/migrations/025_enrolment_funding_guest.sql
     psql -d <db> -v ON_ERROR_STOP=1 -f lib/db/migrations/026_participant_sheet.sql
+    # 027–032 as their files say; then, on Supabase only (it needs the anon role):
+    psql -d <db> -v ON_ERROR_STOP=1 -f lib/db/migrations/033_close_browser_roles.sql
     psql -d <db> -f lib/db/tests/schema_constraints.sql
     psql -d <db> -f lib/db/tests/002_merge_erase_tests.sql
     psql -d <db> -f lib/db/tests/003_company_from_form_tests.sql
@@ -253,6 +255,22 @@ Tested on an empty PostgreSQL 18 database with 001–023 applied (12 Nov): 023 1
 
 Migration 019 left `conversation`, `conversation_message`, `enquiry_category`, `enquiry_event`, `enquiry_rule`, `holiday`, `team` and `team_member` readable by Supabase's `anon` and `authenticated` roles, so the public anon key could read customer WhatsApp text through the REST API. 024 revokes them, as 014 and 023 do for their tables, and the views `consent_current` and `payment_net` too (owned by `postgres`, not `security_invoker`, so they read past the RLS on `consent` and `payment`); both apps use the direct connection, so nothing reads them that way. Applied to production by hand on 12 Nov, the day it was found.
 
+## Migration 042 — the HRDC board (22 Dec)
+
+Corporate deals move through `new`, `quotation_sent`, `approved`, `claim`, `won`, `lost`; `discovery`, `proposal_sent` and `funding` are gone. The screen calls the pipeline HRDC and its `won` stage "Money in".
+
+- **`deal.hrdc_jd14_at` / `_by`, `hrdc_claimed_at` / `_by`**: the JD14 and claim ticks. Money in has no column: it is the move to `won`.
+- **`deal.hrdc_email_sent_at`**: when the grant email last went out. The quotation it attaches is `hrdc_document_key` (009).
+- **`deal.hrdc_request`**: the website form's company and participants, IC numbers included, until Finance checks and saves them. Shown to Finance and super admin only.
+- **`course.hrdc_programme_code`, `hrdc_brochure_key`**: HRD Corp's course code and the brochure for the same email.
+- Open HRDC deals in New on the individual pipeline are moved to corporate, with an audit row each.
+
+## Migration 043 — HRDC fee and the Bukku quotation (23 Dec)
+
+- **`course.hrdc_fee_myr`**: what HRD Corp is charged per person, SST included. `list_price_myr` stays the self-paid rate. Filled for eight courses, with an audit row each; a fee already typed stays. An HRDC deal's Value is this times the headcount until staff type their own. Open HRDC deals with a blank Value are filled too.
+- **`class.hrdc_brochure_key`**: the brochure for the grant email, one per class. `course.hrdc_brochure_key` (042) is no longer read.
+- **`deal.hrdc_quote_id`, `hrdc_quote_number`, `hrdc_quote_link`**: the quotation in Bukku. Its PDF is `hrdc_document_key` (009); the grant email carries the link when there is no PDF.
+
 ## Migration 025 — `guest` seat funding (13 Nov)
 
 Adds `guest` to `enrolment_funding_type_check` (023). The LMS records it on one seat; before 025 the sync left that seat empty with a warning. Shawn's call on #76: widen the CHECK rather than store it as `internal`. Widens only, same constraint name; every 023 value still passes. Rollback is in the file header (clear `guest` seats first).
@@ -272,7 +290,7 @@ Match these in your mock layer so nothing surprises you when the real schema lan
 | enrolment                                                                    | double-booking index also excludes `transferred` rows                                                                                     | Otherwise a person transferred out of a class could never re-book it                      |
 | enrolment                                                                    | `transferred` requires `transferred_to_enrolment_id`; `completed` requires `completed_at`                                                 |                                                                                           |
 | deal                                                                         | stage must belong to the pipeline; `lost` needs `lost_reason_id` and `lost_at`; `won` needs `won_at`                                      | Spec 12.5                                                                                 |
-| deal                                                                         | corporate deals past `discovery` need company, headcount and funding type                                                                 | Spec 12.5                                                                                 |
+| deal                                                                         | corporate deals (the HRDC board) need, from `approved` on, company, headcount, funding                                                    | Spec 12.5                                                                                 |
 | deal                                                                         | has `deleted_at`                                                                                                                          | Not listed in Section 5, but deals are user-facing and the soft-delete convention applies |
 | payment                                                                      | manual methods need `reference_no` **and** `proof_file_key`                                                                               | Spec 9.12 makes both required                                                             |
 | payment                                                                      | only Stripe payments can be `unmatched`                                                                                                   | Bank/HRDC payments are always recorded against an enrolment                               |
@@ -302,3 +320,7 @@ Finance supplies them (open item O7).
 ## Migration 026 — participant sheet sync (18 Nov)
 
 Two tables for the ops team's Google Sheet "LEAD Participant List 2026", which holds some signups the CRM does not. `participant_class_label` maps a sheet class label and date to a CRM class (`class_id` NULL until matched; `source` auto or manual). `participant_entry` is one insert-only row per person and label: `first_seen_at` is the signup date (the hour the row reached the CRM), and `approx_date` marks rows loaded by the history backfill, dated by their class. Written by `POST /api/sync/participants` (own key `PARTICIPANT_SYNC_KEY`), read by the weekly ads report. Entries stay on a merged-away person and the report follows `merged_into_id`, so `merge_person` is unchanged. Not reachable from the browser. Setup: `docs/superpowers/notes/2026-11-18-participant-sheet-setup.md`. Rollback is in the file header.
+
+## Migration 033 — browser roles closed on everything (12 Dec 2026)
+
+RLS on (no policies) for every CRM table and every `sales` table, all privileges revoked from `anon` and `authenticated` on those tables and views, EXECUTE revoked from them (and PUBLIC) on the CRM's own functions, and Supabase's default grants turned off for new tables and functions in `public`. The app is not affected: it connects as the table owner, which RLS does not limit; the migration skips RLS on any table the running role neither owns nor bypasses. Run the read-only check first (`/mnt/project-files/security-review/1-check-browser-access-READ-ONLY.sql`). CI applies it to its throwaway database with the rest (`scripts/ci/setup-test-db.sh`).

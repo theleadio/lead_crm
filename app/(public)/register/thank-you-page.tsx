@@ -6,15 +6,16 @@ import {
   websiteUrl,
 } from "@/lib/public/links";
 import type { Locale } from "../locale";
+import { secretKey } from "@/lib/payments/checkout";
+import { confirmSessionId } from "@/lib/sales/payments/stripe-reconcile";
 
-// §10.4's last step: the page Stripe returns a payer to. It confirms in plain
-// words and creates nothing — the enrolment is confirmed by the payment
-// webhook (§11.2, Shawn's), never by a page a visitor can open twice.
-//
-// `session_id` is read only to tell the two cases apart. It is not verified
-// against Stripe and nothing is looked up with it: a page that said "paid"
-// because a URL carried an id would be lying, and one that checked would
-// still be the webhook's job done in the wrong place.
+// §10.4's last step: the page Stripe returns a payer to. The enrolment is
+// confirmed by the payment webhook (§11.2); as a second route that does not
+// depend on the webhook, a `session_id` that looks like Stripe's is looked up
+// AT STRIPE with the secret key and recorded if Stripe says it is paid
+// (lib/sales/payments/stripe-reconcile.ts, idempotent with the webhook). The
+// page's own words still rest only on the URL carrying an id, never on what a
+// visitor typed into the lookup.
 
 export async function ThankYouPage({
   locale,
@@ -35,6 +36,18 @@ export async function ThankYouPage({
   // Stripe leaves the placeholder in place if the success URL was built
   // wrongly, which is a misconfiguration, not a payment.
   const paid = !hrdc && Boolean(raw?.trim()) && raw !== "{CHECKOUT_SESSION_ID}";
+  if (paid && raw) {
+    try {
+      const key = secretKey(process.env);
+      if (key) await confirmSessionId(raw.trim(), key);
+    } catch (e) {
+      // The reconcile job picks it up; the visitor still sees the thank-you.
+      console.error(
+        "thank-you confirm failed:",
+        e instanceof Error ? e.message : String(e),
+      );
+    }
+  }
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6">

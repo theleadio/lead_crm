@@ -7,7 +7,10 @@
   gap: 14px;
   max-width: 480px;
   margin-inline: auto;
-  font: 16px/1.5 Inter, system-ui, sans-serif;
+  font:
+    16px/1.5 Inter,
+    system-ui,
+    sans-serif;
   color: #0a0a0a;
   text-align: left;
 }
@@ -104,17 +107,68 @@
 }
 
 /* Scroll animations: hidden only when runtime.js set html.lead-anim (IntersectionObserver present, motion allowed). */
-html.lead-anim [data-anim]{opacity:0;transition:opacity .6s ease,transform .6s ease}
-html.lead-anim [data-anim="up"]{transform:translateY(28px)}
-html.lead-anim [data-anim="left"]{transform:translateX(-28px)}
-html.lead-anim [data-anim="zoom"]{transform:scale(.94)}
-html.lead-anim [data-anim].in{opacity:1;transform:none}
+html.lead-anim [data-anim] {
+  opacity: 0;
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s ease;
+}
+html.lead-anim [data-anim="up"] {
+  transform: translateY(28px);
+}
+html.lead-anim [data-anim="left"] {
+  transform: translateX(-28px);
+}
+html.lead-anim [data-anim="zoom"] {
+  transform: scale(0.94);
+}
+html.lead-anim [data-anim].in {
+  opacity: 1;
+  transform: none;
+}
 
 /* Popups */
-.lead-pop{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}
-.lead-pop-dlg{position:relative;box-sizing:border-box;width:min(560px,100%);max-height:90vh;overflow:auto;background:#fff;color:#0a0a0a;border-radius:12px;outline:none}
-.lead-pop-x{position:absolute;top:6px;right:6px;z-index:1;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.9);color:#0a0a0a;font:400 28px/1 system-ui,sans-serif;cursor:pointer}
-.lead-pop-x:focus-visible{outline:2px solid #0a0a0a;outline-offset:2px}
+.lead-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.lead-pop-dlg {
+  position: relative;
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  background: #fff;
+  color: #0a0a0a;
+  border-radius: 12px;
+  outline: none;
+}
+.lead-pop-x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0a0a0a;
+  font:
+    400 28px/1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.lead-pop-x:focus-visible {
+  outline: 2px solid #0a0a0a;
+  outline-offset: 2px;
+}
 
 /* Menu items and buttons that link to a section anchor glide there. */
 @media (prefers-reduced-motion: no-preference) {
@@ -137,6 +191,11 @@ html.lead-anim [data-anim].in{opacity:1;transform:none}
   margin-bottom: 6px;
   font-size: 14px;
   font-weight: 600;
+}
+/* A box the form hides (the second participant on a 1-person order) stays
+   hidden: the display rules above would otherwise show it. */
+:where(.lead-form) [hidden] {
+  display: none;
 }
 :where(.lead-form) fieldset label {
   flex-direction: row;
@@ -178,7 +237,10 @@ html.lead-anim [data-anim].in{opacity:1;transform:none}
   margin: 0;
   max-width: none;
   gap: 15px;
-  font: 13px/1.5 Inter, system-ui, sans-serif;
+  font:
+    13px/1.5 Inter,
+    system-ui,
+    sans-serif;
 }
 :where(.lead-order) .lead-sr {
   position: absolute;
@@ -193,7 +255,8 @@ html.lead-anim [data-anim].in{opacity:1;transform:none}
   font-size: 13px;
   font-weight: 400;
 }
-:where(.lead-order) :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+:where(.lead-order)
+  :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
   min-height: 42px;
   padding: 8px 12px;
   border: 1px solid #d1d5db;
@@ -251,6 +314,14 @@ html.lead-anim [data-anim].in{opacity:1;transform:none}
 }
 :where(.lead-order) .lead-tq {
   text-align: center;
+}
+/* 1 or 2 people, on a ticket that offers a 2-pax price */
+:where(.lead-order) .lead-tq select.lead-pax {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 4px;
+  font-size: inherit;
 }
 :where(.lead-order) .lead-tickets {
   display: flex;

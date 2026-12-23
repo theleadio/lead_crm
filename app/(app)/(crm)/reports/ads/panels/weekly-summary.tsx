@@ -67,7 +67,7 @@ function Delta({
   );
 }
 
-function Stat({
+export function Stat({
   label,
   value,
   children,
@@ -85,16 +85,7 @@ function Stat({
   );
 }
 
-const formatSeen = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Kuala_Lumpur",
-  });
-
-const pct = (part: number, whole: number) =>
+export const pct = (part: number, whole: number) =>
   whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
 
 // `week`: the Weekly tab, where the range is exactly one week and `current`
@@ -170,17 +161,12 @@ export function WeeklyCards({
       )}
       {!week && (
         <p className="text-ink-muted text-sm">
-          In the whole date range: {summary.sources.seat} paid seats in the CRM,{" "}
-          {summary.sources.order} paid SalesProcess orders with no seat yet, and{" "}
-          {summary.sources.sheet} people only on the participant sheet. One
-          person in one class counts once.
+          In the whole date range: {summary.sources.seat} paid seats in the CRM
+          and {summary.sources.order} paid SalesProcess orders with no seat yet.
+          One person in one class counts once. Free classes (priced RM0, such as
+          masterclasses) are not counted as sign-ups.
         </p>
       )}
-      <p className="text-ink-muted text-sm">
-        {summary.sheetLastSeen
-          ? `The participant sheet last reached the CRM ${formatSeen(summary.sheetLastSeen)}.`
-          : "The participant sheet hasn't reached the CRM yet, so sign-ups only on the sheet aren't counted."}
-      </p>
     </PanelCard>
   );
 }
@@ -345,7 +331,7 @@ function SignupsByClassCompact({ summary }: { summary: WeeklySummary }) {
   );
 }
 
-const SOURCE_TEXT: Record<SourceBucket, string> = {
+export const SOURCE_TEXT: Record<SourceBucket, string> = {
   whatsapp_ad: "WhatsApp ad opt-in",
   lead_form: "Meta Lead Ads form",
   web_form: "Website form",
@@ -443,12 +429,22 @@ export function SignupSources({ summary }: { summary: WeeklySummary }) {
 
 // Folded shut: the counts above answer the weekly question, the list is for
 // following one up.
+const SIGNUP_ROWS_SHOWN = 200;
+
 export function SignupPeople({ summary }: { summary: WeeklySummary }) {
+  // Every row is sent to the browser even while the card is folded, so a long
+  // date range made this page several MB. Show the newest rows only.
+  const shown = summary.people.slice(0, SIGNUP_ROWS_SHOWN);
+  const hidden = summary.people.length - shown.length;
   return (
     <PanelCard
       eyebrow="SIGNUPS"
       title={`Each signup (${summary.people.length})`}
-      description="Newest first. Each name opens the person's page."
+      description={
+        hidden > 0
+          ? `Newest ${shown.length} of ${summary.people.length}, newest first. Each name opens the person's page.`
+          : "Newest first. Each name opens the person's page."
+      }
       defaultOpen={false}
     >
       <TableCard>
@@ -466,7 +462,7 @@ export function SignupPeople({ summary }: { summary: WeeklySummary }) {
             {summary.people.length === 0 ? (
               <EmptyRow columns={5}>Nobody signed up this week.</EmptyRow>
             ) : (
-              summary.people.map((p, i) => (
+              shown.map((p, i) => (
                 <TableRow key={`${p.personId}-${i}`}>
                   <TableCell>
                     <Link

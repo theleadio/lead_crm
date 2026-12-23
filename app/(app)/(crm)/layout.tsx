@@ -2,9 +2,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { FlashToast } from "@/components/flash-toast";
+import { JobTicker } from "@/components/job-ticker";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { tickEnabled } from "@/lib/jobs/tick";
 import { navFor } from "@/lib/auth/nav";
-import { teamsOf } from "@/lib/enquiries/access";
 import { attentionCount, COUNTED } from "@/lib/sales/home/attention";
 import { TopNav } from "./top-nav";
 import { UserMenu } from "./user-menu";
@@ -32,7 +33,7 @@ export default async function CrmLayout({
   const sidebarCollapsed =
     (await cookies()).get(SIDEBAR_COOKIE)?.value === SIDEBAR_COLLAPSED;
   // A team member sees Inbox and Enquiries whatever their role (019).
-  const inTeam = (await teamsOf(user.id)).length > 0;
+  const inTeam = user.inTeam;
 
   const nav = navFor(user, inTeam);
   const of = (g: string) => nav.filter((i) => i.group === g);
@@ -103,6 +104,8 @@ export default async function CrmLayout({
         </header>
         <main className="text-ink min-w-0 flex-1">{children}</main>
         <FlashToast />
+        {/* Starts overdue background jobs; absent until the token is set. */}
+        {tickEnabled(process.env) ? <JobTicker /> : null}
       </div>
     </div>
   );

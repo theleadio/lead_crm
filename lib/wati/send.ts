@@ -114,6 +114,18 @@ export async function sendInboxTemplate(
     };
   if (!(await conversationDetail(viewer, conversationId)))
     return { kind: "not_found" };
+  return deliverTemplate(o, viewer, conversationId, name, params);
+}
+
+// The sending itself, for callers that checked access their own way: the
+// inbox above, and the HRDC deal's reminder.
+export async function deliverTemplate(
+  o: WatiOpts,
+  viewer: Viewer,
+  conversationId: string,
+  name: string,
+  params: { name: string; value: string }[],
+): Promise<ReplyResult> {
   const [c] = await db()`
     SELECT person_id, channel, external_thread_id
     FROM conversation WHERE id = ${conversationId}`;

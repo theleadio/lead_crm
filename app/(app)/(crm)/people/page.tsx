@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
   canAddPersonStandalone,
@@ -48,14 +49,23 @@ export default async function PeoplePage({
       : null;
 
   return (
-    <PeopleList
-      key={`${initialQ}|${initialFilters.needsReview}`}
-      initialQ={initialQ}
-      initialFilters={initialFilters}
-      initial={initial}
-      canWrite={canWrite}
-      canExport={canExport}
-      canAdd={canAdd}
-    />
+    <>
+      {user?.role === "super_admin" && (
+        <p className="mb-2 text-right text-sm">
+          <Link href="/people/duplicates" className="underline">
+            Merge duplicates
+          </Link>
+        </p>
+      )}
+      <PeopleList
+        key={`${initialQ}|${initialFilters.needsReview}`}
+        initialQ={initialQ}
+        initialFilters={initialFilters}
+        initial={initial}
+        canWrite={canWrite}
+        canExport={canExport}
+        canAdd={canAdd}
+      />
+    </>
   );
 }

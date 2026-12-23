@@ -29,7 +29,7 @@ export type EventPayloads = {
     dealId: string;
     fromStage: string;
     toStage: string;
-    byUserId: string;
+    byUserId: string | null;
   };
   EnrolmentCreated: {
     enrolmentId: string;

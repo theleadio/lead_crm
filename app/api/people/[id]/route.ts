@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { permissionFor } from "@/lib/auth/permissions";
 import {
   apiError,
   forbidden,
@@ -34,14 +35,14 @@ export async function GET(
   return Response.json(result.detail);
 }
 
-// DELETE /api/people/:id — soft delete, super_admin only, reason required.
+// DELETE /api/people/:id — soft delete, super_admin and operations, reason required.
 export async function DELETE(
   request: NextRequest,
   ctx: RouteContext<"/api/people/[id]">,
 ) {
   const viewer = await getCurrentUser();
   if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
-  if (viewer.role !== "super_admin")
+  if (!permissionFor(viewer, "person", "delete").allowed)
     return forbidden(viewer, request, {
       what: "delete people",
       resource: "person",

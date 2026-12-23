@@ -1,6 +1,8 @@
 // Spec 6 permission matrix, as code. One place, used by every API route.
 // F = full, E = create/edit, R = read, A = assigned records only, - = none.
 
+import type { Pipeline } from "../deals/types.ts";
+
 export type Role =
   | "super_admin"
   | "management"
@@ -8,7 +10,8 @@ export type Role =
   | "sales"
   | "support"
   | "operations"
-  | "part_time";
+  | "part_time"
+  | "finance";
 
 export const ROLES: Role[] = [
   "super_admin",
@@ -18,6 +21,7 @@ export const ROLES: Role[] = [
   "support",
   "operations",
   "part_time",
+  "finance",
 ];
 
 export type Resource =
@@ -34,22 +38,27 @@ export type Resource =
 
 type Access = "F" | "E" | "R" | "A" | "-";
 
-// Columns: super_admin, management, marketing, sales, support, operations, part_time
+// Columns: super_admin, management, marketing, sales, support, operations, part_time, finance
+// finance (22 Dec 2026, Zixuan): edits people and companies, writes payments
+// and enrolments like operations, edits tasks, reads the rest; no export,
+// merge or settings.
+// operations edits, merges and deletes people and edits companies since
+// 23 Dec 2026 (Zixuan); no erase, data export or company delete.
 const MATRIX: Record<
   Resource,
-  [Access, Access, Access, Access, Access, Access, Access]
+  [Access, Access, Access, Access, Access, Access, Access, Access]
 > = {
-  person: ["F", "R", "R", "E", "E", "R", "A"], // also covers company
-  deal: ["F", "R", "R", "E", "E", "R", "-"],
-  enquiry: ["F", "R", "-", "R", "E", "R", "A"],
-  class: ["F", "R", "R", "R", "R", "F", "R"], // also covers course
-  enrolment: ["F", "R", "-", "R", "R", "F", "-"],
-  payment: ["F", "R", "-", "R", "-", "E", "-"], // sales: own deals only; ops: manual only, no refund
-  task: ["F", "R", "E", "E", "E", "E", "A"],
-  consent: ["F", "R", "R", "R", "E", "R", "-"],
-  settings: ["F", "-", "-", "-", "-", "-", "-"], // also covers app_user
+  person: ["F", "R", "R", "E", "E", "F", "A", "E"], // also covers company
+  deal: ["F", "R", "R", "E", "E", "R", "-", "R"],
+  enquiry: ["F", "R", "-", "R", "E", "R", "A", "R"],
+  class: ["F", "R", "R", "R", "R", "F", "R", "R"], // also covers course
+  enrolment: ["F", "R", "-", "R", "R", "F", "-", "E"],
+  payment: ["F", "R", "-", "R", "-", "E", "-", "E"], // sales: own deals only; ops/finance: no refund
+  task: ["F", "R", "E", "E", "E", "E", "A", "E"],
+  consent: ["F", "R", "R", "R", "E", "R", "-", "R"],
+  settings: ["F", "-", "-", "-", "-", "-", "-", "-"], // also covers app_user
   // §6 table and O13 (v1.12): super_admin only; §9.16's "+ management" is older.
-  audit_log: ["R", "-", "-", "-", "-", "-", "-"],
+  audit_log: ["R", "-", "-", "-", "-", "-", "-", "-"],
 };
 
 export type Action = "read" | "write" | "delete";
@@ -137,21 +146,23 @@ export function canReviewFlagged(viewer: Viewer): boolean {
   return write.allowed && !write.assignedOnly;
 }
 
-// Merge person row: super_admin merges; sales/support/operations may propose.
+// Merge person row: super_admin and operations merge; sales/support may propose.
 export function mergeAccess(role: Role): "full" | "propose" | "none" {
-  if (role === "super_admin") return "full";
-  if (role === "sales" || role === "support" || role === "operations")
-    return "propose";
+  if (role === "super_admin" || role === "operations") return "full";
+  if (role === "sales" || role === "support") return "propose";
   return "none";
 }
 
 // Spec §7 / §9.4 (v1.5): creating and editing companies, and their
-// memberships, is super_admin, sales and support. Other roles read only.
+// memberships, is super_admin, sales and support; finance (22 Dec 2026) and
+// operations (23 Dec 2026) too, Zixuan. Other roles read only.
 export function canWriteCompany(viewer: Viewer): boolean {
   return (
     viewer.role === "super_admin" ||
     viewer.role === "sales" ||
-    viewer.role === "support"
+    viewer.role === "support" ||
+    viewer.role === "operations" ||
+    viewer.role === "finance"
   );
 }
 
@@ -160,6 +171,12 @@ export function canWriteCompany(viewer: Viewer): boolean {
 // one, and so the two resources can diverge without hunting callers (§9.7).
 export function canWriteCourse(viewer: Viewer): boolean {
   return viewer.role === "super_admin" || viewer.role === "operations";
+}
+
+// The brochure sent with HRDC emails: Finance keeps it too (22 Dec 2026,
+// Zixuan), and nothing else on the course.
+export function canWriteBrochure(viewer: Viewer): boolean {
+  return canWriteCourse(viewer) || viewer.role === "finance";
 }
 
 // Spec §6 course/class row again, for classes (§9.9). Same two roles as
@@ -177,8 +194,35 @@ export function canWriteEnrolment(viewer: Viewer): boolean {
   return permissionFor(viewer, "enrolment", "write").allowed;
 }
 
+// Price paid on an enrolment, for special discounts (18 Dec 2026): whoever
+// writes enrolments, plus sales on any enrolment, with or without a deal
+// (Zixuan, 18 Dec). Sales get no other enrolment write.
+export function canEditEnrolmentPrice(viewer: Viewer): boolean {
+  return canWriteEnrolment(viewer) || viewer.role === "sales";
+}
+
 // Spec 6 deal row: super_admin, sales and support move and edit deals;
 // management, marketing and operations read; part_time has no access.
 export function canWriteDeal(viewer: Viewer): boolean {
   return permissionFor(viewer, "deal", "write").allowed;
+}
+
+// Finance runs the HRDC board (22 Dec 2026, Zixuan): they write its deals and
+// only read Individual ones, which the matrix above can't say.
+export function canWriteDealIn(viewer: Viewer, pipeline: Pipeline): boolean {
+  return (
+    canWriteDeal(viewer) ||
+    (viewer.role === "finance" && pipeline === "corporate")
+  );
+}
+
+// Finance may turn an enquiry they only read into an HRDC deal (22 Dec 2026,
+// Zixuan). Replying, assigning and closing stay with the enquiry's team.
+export function hrdcConvertOnly(viewer: Viewer): boolean {
+  return viewer.role === "finance";
+}
+
+// The "HRDC claim submitted" and "Money in" ticks.
+export function canConfirmHrdcMoney(viewer: Viewer): boolean {
+  return viewer.role === "super_admin" || viewer.role === "finance";
 }

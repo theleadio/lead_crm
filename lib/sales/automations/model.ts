@@ -29,10 +29,13 @@ export const CRM_TRIGGERS = {
 //   LmsAccountReady   the LMS accepted enrolment.confirmed (lms_notice
 //                     sent_at): the account and temp-password email exist,
 //                     so onboarding can start (spec §5.1)
+//   ClassReminder     a confirmed student's class starts in 7, 3 or 1 days
+//                     (event.daysBefore); one run per student per day count
 export const SALES_TRIGGERS = [
   "EnquiryCreated",
   "MessageReceived",
   "LmsAccountReady",
+  "ClassReminder",
 ] as const;
 
 export type TriggerName =
@@ -56,6 +59,7 @@ export const TRIGGER_LABEL: Record<TriggerName, string> = {
   EnquiryCreated: "Enquiry created",
   MessageReceived: "Customer message received",
   LmsAccountReady: "LMS account ready (onboarding)",
+  ClassReminder: "Class reminder (7, 3 and 1 days before)",
 };
 
 // ---- Conditions -----------------------------------------------------------------
@@ -131,6 +135,9 @@ const sendSettings = z.object({
   // service: course messages to students (onboarding, reminders), sent
   // without marketing consent (decided 4 Nov). marketing: needs it.
   purpose: z.enum(["service", "marketing"]),
+  // Skip the message when the student's seat is no longer waiting on payment
+  // (paid, cancelled or moved since the run started): for payment reminders.
+  onlyIfUnpaid: z.boolean().optional(),
 });
 
 export const stepSchema = z.discriminatedUnion("kind", [

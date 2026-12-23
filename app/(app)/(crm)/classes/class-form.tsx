@@ -7,7 +7,13 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ClassRecord } from "@/lib/classes/service";
-import { CLASS_MODES, ROOM_SEATS } from "@/lib/classes/types";
+import {
+  CLASS_HOURS,
+  CLASS_MODES,
+  HOME_VENUE,
+  ROOM_SEATS,
+  timeChoices,
+} from "@/lib/classes/types";
 import { NoticeDialog } from "./notice-dialog";
 import { versionHeaders } from "@/lib/api/version-headers";
 
@@ -37,13 +43,13 @@ const EMPTY: Values = {
   code: "",
   startDate: "",
   endDate: "",
-  startTime: "",
-  endTime: "",
+  startTime: CLASS_HOURS.start,
+  endTime: CLASS_HOURS.end,
   language: "en",
   mode: "in_person",
-  venueName: "",
-  venueAddress: "",
-  city: "",
+  venueName: HOME_VENUE.name,
+  venueAddress: HOME_VENUE.address,
+  city: HOME_VENUE.city,
   onlineUrl: "",
   // LEAD runs classes of up to 30 (user, 4 Nov 2026); staff can still change it.
   capacity: String(ROOM_SEATS),
@@ -57,6 +63,11 @@ const MODE_LABELS: Record<string, string> = {
   online: "Online",
   hybrid: "Hybrid — both",
 };
+
+const timeOptions = (current: string): [string, string][] => [
+  ["", "Not set"],
+  ...timeChoices(current).map((t) => [t, t] as [string, string]),
+];
 
 function valuesFrom(cls: ClassRecord): Values {
   return {
@@ -251,10 +262,7 @@ export function ClassForm({
                 onChange={(v) => set("courseId", v)}
                 options={[
                   ["", "Pick a course"],
-                  ...courses.map(
-                    (c) =>
-                      [c.id, `${c.code} — ${c.nameEn}`] as [string, string],
-                  ),
+                  ...courses.map((c) => [c.id, c.nameEn] as [string, string]),
                 ]}
               />
             )}
@@ -312,21 +320,21 @@ export function ClassForm({
           </Field>
           <Field label="Start time" error={fieldErrors.startTime}>
             {(id) => (
-              <Input
+              <Select
                 id={id}
-                type="time"
                 value={form.startTime}
-                onChange={(e) => set("startTime", e.target.value)}
+                onChange={(v) => set("startTime", v)}
+                options={timeOptions(form.startTime)}
               />
             )}
           </Field>
           <Field label="End time" error={fieldErrors.endTime}>
             {(id) => (
-              <Input
+              <Select
                 id={id}
-                type="time"
                 value={form.endTime}
-                onChange={(e) => set("endTime", e.target.value)}
+                onChange={(v) => set("endTime", v)}
+                options={timeOptions(form.endTime)}
               />
             )}
           </Field>
@@ -470,8 +478,8 @@ export function ClassForm({
 
         {!existing && (
           <p className="text-ink-muted text-sm">
-            A new class is saved as a draft and stays off the website until you
-            publish it.
+            A new class is saved as a draft and takes no public sign-ups until
+            you publish it.
           </p>
         )}
 

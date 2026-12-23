@@ -50,6 +50,7 @@ type PersonRow = {
   whatsapp_e164: string | null;
   preferred_language: "en" | "zh";
   job_title: string | null;
+  ic_number: string | null;
   notes: string | null;
   needs_review: boolean;
   needs_review_reason: string | null;
@@ -61,7 +62,7 @@ type PersonRow = {
   company_id: string | null;
   company_name: string | null;
   company_name_given: string | null;
-  stage: "lead" | "student" | "customer";
+  stage: "lead" | "student";
 };
 
 function selectPerson(sql: postgres.Sql) {
@@ -70,7 +71,7 @@ function selectPerson(sql: postgres.Sql) {
   // string, which would make `version + 1` concatenate.
   return sql`
     SELECT p.id, p.full_name, p.preferred_name, p.email, p.phone, p.phone_e164,
-           p.whatsapp_e164, p.preferred_language, p.job_title, p.notes,
+           p.whatsapp_e164, p.preferred_language, p.job_title, p.ic_number, p.notes,
            p.needs_review, p.needs_review_reason, p.last_activity_at, p.created_at,
            p.version::int AS version,
            u.id AS owner_id, u.full_name AS owner_name,
@@ -120,6 +121,7 @@ function toDetailPerson(
     whatsapp: masked ? maskPhone(p.whatsapp_e164) : p.whatsapp_e164,
     preferredLanguage: p.preferred_language,
     jobTitle: p.job_title,
+    icNumber: masked && p.ic_number ? "••••" : p.ic_number,
     notes: p.notes,
     stage: p.stage,
     owner: p.owner_id ? { id: p.owner_id, fullName: p.owner_name ?? "" } : null,
@@ -304,7 +306,10 @@ export async function getPersonTimeline(
   const task = can(viewer, "task");
   const branches = [
     sql`SELECT occurred_at AS at, 'touchpoint' AS kind, channel AS a, utm_source AS b,
-               NULL::numeric AS amount, NULL::uuid AS record_id, NULL::text AS pipeline,
+               NULL::numeric AS amount, NULL::uuid AS record_id,
+               -- The form-entry import (ghl-fb / ghl-widget / ghl-li / ghl-sp)
+               -- keeps what staff should read in form_name.
+               CASE WHEN external_ref ~ '^ghl-(fb|widget|li|sp):' THEN form_name END AS pipeline,
                NULL::jsonb AS class
         FROM touchpoint WHERE person_id = ${pid}`,
     sql`SELECT coalesce(sent_at, created_at), 'message', channel, direction, NULL, id, NULL, NULL
@@ -355,6 +360,7 @@ export async function getPersonTimeline(
   const text = (r: (typeof rows)[number]): string => {
     switch (r.kind) {
       case "touchpoint":
+        if (r.pipeline) return `Form entry: ${r.pipeline}`;
         return `Came in via ${words(r.a)}${r.b ? ` (${r.b})` : ""}`;
       case "message":
         return `${r.a === "whatsapp" ? "WhatsApp message" : "Email"} ${r.b === "in" ? "received" : "sent"}`;
@@ -467,6 +473,8 @@ export async function updatePerson(
       set.preferred_language = patch.preferredLanguage;
     if (patch.jobTitle !== undefined)
       set.job_title = blankToNull(patch.jobTitle);
+    if (patch.icNumber !== undefined)
+      set.ic_number = blankToNull(patch.icNumber);
     if (patch.notes !== undefined) set.notes = blankToNull(patch.notes);
     if (patch.email !== undefined) set.email = blankToNull(patch.email);
 
@@ -548,13 +556,19 @@ export async function updatePerson(
     // §12.9: editing a field never touches last_activity_at.
 
     const row = p as unknown as Record<string, unknown>;
+    // The audit log can't be erased, so it records that the IC number changed,
+    // never the number.
+    const auditValue = (c: string, v: unknown) =>
+      c === "ic_number" && v ? "••••" : (v ?? null);
     await writeAudit({
       userId: viewer.id,
       action: "update",
       entity: "person",
       entityId: id,
-      before: Object.fromEntries(columns.map((c) => [c, row[c] ?? null])),
-      after: set,
+      before: Object.fromEntries(
+        columns.map((c) => [c, auditValue(c, row[c])]),
+      ),
+      after: Object.fromEntries(columns.map((c) => [c, auditValue(c, set[c])])),
     });
 
     const [fresh] = await sql<
@@ -591,6 +605,7 @@ export async function exportPersonData(
       whatsapp: p.whatsapp_e164,
       preferredLanguage: p.preferred_language,
       jobTitle: p.job_title,
+      icNumber: p.ic_number,
       notes: p.notes,
       company: p.company_name,
       createdAt: p.created_at.toISOString(),
@@ -603,7 +618,7 @@ export async function exportPersonData(
       FROM deal d LEFT JOIN course c ON c.id = d.course_id
       WHERE d.person_id = ${p.id} AND d.deleted_at IS NULL ORDER BY d.created_at`,
     enrolments: await sql`
-      SELECT e.id, cl.code AS class, e.status, e.price_paid_myr, e.created_at
+      SELECT e.id, cl.code AS class, e.status, e.price_paid_myr, e.remark, e.created_at
       FROM enrolment e JOIN class cl ON cl.id = e.class_id
       WHERE e.person_id = ${p.id} ORDER BY e.created_at`,
     payments: await sql`

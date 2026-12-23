@@ -162,6 +162,25 @@ async function runStep(
           AND status <> 'failed'`;
       if (already)
         return { kind: "next", log: "skipped", detail: "Already sent" };
+      if (step.settings.onlyIfUnpaid) {
+        const [e] =
+          typeof ctx.enrolmentId === "string"
+            ? await sql`
+                SELECT status, sheet_payment FROM enrolment
+                WHERE id = ${ctx.enrolmentId}`
+            : [];
+        // Paid per the sign-up sheet (card / paid) counts as covered too.
+        if (
+          !e ||
+          !["payment_pending", "reserved"].includes(e.status as string) ||
+          ["card", "paid"].includes(e.sheet_payment as string)
+        )
+          return {
+            kind: "next",
+            log: "skipped",
+            detail: "The seat is no longer waiting for payment",
+          };
+      }
       const [p] = await sql`
         SELECT email, coalesce(whatsapp_e164, phone_e164) AS phone, preferred_language
         FROM person WHERE id = ${run.person_id}`;

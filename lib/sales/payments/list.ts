@@ -1,4 +1,5 @@
 import type { Role } from "../auth/roles.ts";
+import { formatDateRange } from "../../format/date.ts";
 import { db } from "../sql.ts";
 
 // The Payments screen (build plan §3, phase 2b): a read-only list of the CRM's
@@ -7,11 +8,16 @@ import { db } from "../sql.ts";
 // built in lead_crm (branch feat/match-payment), so this screen links there.
 //
 // Who sees what follows the CRM's permission table (lead_crm
-// lib/auth/permissions.ts, spec §6): super_admin, management and operations
-// see every payment; sales only payments on deals they own (footnote ²);
+// lib/auth/permissions.ts, spec §6): super_admin, management, operations and
+// finance see every payment; sales only payments on deals they own (footnote ²);
 // marketing, support and part_time none.
 
-const ALL: readonly Role[] = ["super_admin", "management", "operations"];
+const ALL: readonly Role[] = [
+  "super_admin",
+  "management",
+  "operations",
+  "finance",
+];
 export const canSeePayments = (role: Role) =>
   ALL.includes(role) || role === "sales";
 const seesOwnDealsOnly = (role: Role) => role === "sales";
@@ -38,9 +44,18 @@ export type PaymentRow = {
   enrolmentId: string | null;
   dealId: string | null;
   classCode: string | null;
+  // The class as people read it, from the class's own fields (22 Dec, Dr
+  // Lau): course name, then "16 Jan 2027 · 中文 · Johor Bahru".
+  className: string | null;
+  classDetail: string | null;
   reference: string | null;
   notes: string | null;
   openMatchTaskId: string | null;
+  // On a TEST-... class: a test payment, not revenue (as Reports, PR 220).
+  isTest: boolean;
+  // Recorded more than an hour after it was paid: a late arrival, such as a
+  // SalesProcess charge linked by the 2:30 AM nightly check.
+  addedLate: boolean;
 };
 
 export type PaymentSummary = {
@@ -85,17 +100,37 @@ function searchFilter(q: string) {
 
 export async function listPayments(
   viewer: Viewer,
-  opts: { view: PaymentView; q?: string; page?: number },
+  opts: {
+    view: PaymentView;
+    q?: string;
+    page?: number;
+    // Only payments the CRM recorded after this time, newest recorded first
+    // (the "New since your last visit" box). Not paged: at most PAGE_SIZE.
+    recordedAfter?: Date;
+    // false: the caller writes the audit rows itself (auditViews), so a page
+    // that shows two lists writes one insert, not two.
+    audit?: boolean;
+  },
 ): Promise<{ rows: PaymentRow[]; hasMore: boolean }> {
   if (!canSeePayments(viewer.role)) return { rows: [], hasMore: false };
   const sql = db();
-  const page = Math.max(1, Math.floor(opts.page ?? 1));
+  const page = opts.recordedAfter ? 1 : Math.max(1, Math.floor(opts.page ?? 1));
+  const recorded = opts.recordedAfter
+    ? sql`AND p.created_at > ${opts.recordedAfter}`
+    : sql``;
+  const order = opts.recordedAfter
+    ? sql`ORDER BY p.created_at DESC, p.id`
+    : sql`ORDER BY coalesce(p.paid_at, p.created_at) DESC, p.id`;
   const rows = await sql`
     SELECT p.id, p.paid_at, p.created_at, p.amount_myr::text AS amount_myr,
            p.refunded_amount_myr::text AS refunded_myr, p.method, p.status,
            p.match_status, p.enrolment_id, p.reference_no, p.notes,
            coalesce(p.deal_id, e.deal_id) AS deal_id,
            per.id AS person_id, per.full_name, per.email, c.code AS class_code,
+           co.name_en AS course_name, c.start_date::text AS start_date,
+           c.end_date::text AS end_date, c.language, c.mode, c.city,
+           (p.paid_at IS NOT NULL
+             AND p.created_at > p.paid_at + interval '1 hour') AS added_late,
            (SELECT t.id FROM task t
              WHERE t.payment_id = p.id AND t.type = 'match_payment'
                AND t.done_at IS NULL
@@ -105,19 +140,18 @@ export async function listPayments(
     LEFT JOIN deal d ON d.id = coalesce(p.deal_id, e.deal_id)
     LEFT JOIN person per ON per.id = coalesce(e.person_id, d.person_id)
     LEFT JOIN class c ON c.id = e.class_id
+    LEFT JOIN course co ON co.id = c.course_id
     WHERE true ${scope(viewer)} ${viewFilter(opts.view)}
-          ${searchFilter(opts.q ?? "")}
-    ORDER BY coalesce(p.paid_at, p.created_at) DESC, p.id
+          ${searchFilter(opts.q ?? "")} ${recorded}
+    ${order}
     LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
 
   const shown = rows.slice(0, PAGE_SIZE);
-  // §6: every sight of a payment record is audit-logged, as the CRM's
-  // enrolment screen does per payment. One insert for the page, not 50.
-  if (shown.length)
-    await sql`
-      INSERT INTO audit_log (user_id, action, entity, entity_id)
-      SELECT ${viewer.id}, 'view', 'payment', id
-      FROM unnest(${shown.map((r) => r.id as string)}::uuid[]) AS id`;
+  if (opts.audit !== false)
+    await auditViews(
+      viewer,
+      shown.map((r) => r.id as string),
+    );
 
   return {
     hasMore: rows.length > PAGE_SIZE,
@@ -136,16 +170,58 @@ export async function listPayments(
       enrolmentId: (r.enrolment_id as string | null) ?? null,
       dealId: (r.deal_id as string | null) ?? null,
       classCode: (r.class_code as string | null) ?? null,
+      className: (r.course_name as string | null) ?? null,
+      classDetail: r.start_date
+        ? classDetail({
+            start: r.start_date as string,
+            end: (r.end_date as string | null) ?? (r.start_date as string),
+            language: r.language as string | null,
+            mode: r.mode as string | null,
+            city: r.city as string | null,
+          })
+        : null,
       reference: (r.reference_no as string | null) ?? null,
       notes: (r.notes as string | null) ?? null,
       openMatchTaskId: (r.open_task_id as string | null) ?? null,
+      isTest: ((r.class_code as string | null) ?? "").startsWith("TEST-"),
+      addedLate: r.added_late === true,
     })),
   };
 }
 
+// "16 Jan 2027 · 中文 · Johor Bahru": the dates, the language and where.
+export function classDetail(c: {
+  start: string;
+  end: string;
+  language: string | null;
+  mode: string | null;
+  city: string | null;
+}): string {
+  const where = c.mode === "online" ? "Online" : c.city?.trim() || null;
+  return [
+    formatDateRange(c.start, c.end),
+    c.language === "zh" ? "中文" : c.language === "en" ? "English" : null,
+    where,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+// §6: every sight of a payment record is audit-logged, as the CRM's
+// enrolment screen does per payment. One insert per page, not one per row.
+export async function auditViews(viewer: Viewer, ids: string[]): Promise<void> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return;
+  await db()`
+    INSERT INTO audit_log (user_id, action, entity, entity_id)
+    SELECT ${viewer.id}, 'view', 'payment', id
+    FROM unnest(${unique}::uuid[]) AS id`;
+}
+
 // Totals for the tiles above the list, in Malaysia time months. "Received"
-// counts money that arrived (succeeded, or later refunded in part or full);
-// refunds count by when they were last refunded.
+// counts money that arrived (succeeded, or later refunded in part or full),
+// leaving out test classes (TEST-...) as Reports does; refunds count by when
+// they were last refunded.
 export async function paymentSummary(
   viewer: Viewer,
   now: Date = new Date(),
@@ -165,19 +241,23 @@ export async function paymentSummary(
       SELECT date_trunc('month', ${now}::timestamptz AT TIME ZONE 'Asia/Kuala_Lumpur')
                AT TIME ZONE 'Asia/Kuala_Lumpur' AS start
     ), scoped AS (
-      SELECT p.* FROM payment p
+      SELECT p.*, coalesce(c.code, '') LIKE 'TEST-%' AS is_test
+      FROM payment p
       LEFT JOIN enrolment e ON e.id = p.enrolment_id
       LEFT JOIN deal d ON d.id = coalesce(p.deal_id, e.deal_id)
+      LEFT JOIN class c ON c.id = e.class_id
       WHERE true ${scope(viewer)}
     )
     SELECT
       coalesce(sum(amount_myr) FILTER (
         WHERE status IN ('succeeded','refunded','partially_refunded')
+          AND NOT is_test
           AND coalesce(paid_at, created_at) >= (SELECT start FROM bounds)
           AND coalesce(paid_at, created_at) <= ${now}), 0)::numeric(12,2)::text
         AS received,
       count(*) FILTER (
         WHERE status IN ('succeeded','refunded','partially_refunded')
+          AND NOT is_test
           AND coalesce(paid_at, created_at) >= (SELECT start FROM bounds)
           AND coalesce(paid_at, created_at) <= ${now})::int AS received_count,
       count(*) FILTER (WHERE refunded_at >= (SELECT start FROM bounds)
@@ -222,7 +302,9 @@ export async function receivedByDay(
       FROM payment p
       LEFT JOIN enrolment e ON e.id = p.enrolment_id
       LEFT JOIN deal d ON d.id = coalesce(p.deal_id, e.deal_id)
-      WHERE p.status IN ('succeeded','refunded','partially_refunded')
+      LEFT JOIN class tcl ON tcl.id = e.class_id
+      WHERE coalesce(tcl.code, '') NOT LIKE 'TEST-%'
+        AND p.status IN ('succeeded','refunded','partially_refunded')
         AND coalesce(p.paid_at, p.created_at) <= ${now}
         AND coalesce(p.paid_at, p.created_at)
             >= ${new Date(now.getTime() - (days + 1) * 86_400_000)}

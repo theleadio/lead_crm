@@ -1,8 +1,17 @@
-import { requirePermission, type Viewer } from "../auth/permissions.ts";
+import {
+  permissionFor,
+  requirePermission,
+  type Viewer,
+} from "../auth/permissions.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { lmsLeadersClubEnrollmentIds } from "../lms/read.ts";
 import { db } from "../sql.ts";
+import {
+  mayReadPaymentStatus,
+  paymentStatusSql,
+  type PaymentStatus,
+} from "../enrolments/payment-status.ts";
 import { seatTakenSql } from "./seats.ts";
 import type { RosterRow } from "./types.ts";
 
@@ -24,14 +33,20 @@ export async function listRoster(
   // Synced CRM enrolments carry the LMS id, so the LMS ids match here. An LMS
   // that cannot be reached leaves LC unknown (null), not "nobody". Started
   // before the CRM read and awaited after, so the two run side by side.
+  // Contact is shown only to a viewer who may read people (follow-up of unpaid
+  // sign-ups, 22 Dec 2026); the roster otherwise says who, not how to reach.
+  const mayContact = permissionFor(viewer, "person", "read").allowed;
   const lcPending = lmsLeadersClubEnrollmentIds().catch(() => null);
   const rows = await sql`
     SELECT e.id, e.person_id, e.status, e.payer_type, e.price_paid_myr,
            e.seat_reserved_until, e.created_at,
+           e.remark, e.version, e.funding_type,
+           p.ic_number, p.email, p.phone AS contact_phone,
            -- The phone is read to stand in for a missing name (§11.2) and is
            -- never reported: displayName() below decides what leaves here.
            p.full_name, p.phone, b.full_name AS booker_full_name, b.phone AS booker_phone,
            ${seatTakenSql(sql)} AS holds_seat,
+           ${mayReadPaymentStatus(viewer) ? paymentStatusSql(sql) : sql`NULL`} AS payment_status,
            prior.any_track, prior.mastery, prior.certification,
            ARRAY(SELECT x.id FROM enrolment x
                  WHERE x.person_id = e.person_id) AS person_seat_ids
@@ -62,6 +77,7 @@ export async function listRoster(
     id: r.id as string,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
+    icNumber: r.ic_number as string | null,
     status: r.status as string,
     payerType: r.payer_type as string,
     bookerName:
@@ -79,9 +95,15 @@ export async function listRoster(
         : new Date(r.seat_reserved_until as string).toISOString(),
     createdAt: new Date(r.created_at as string).toISOString(),
     holdsSeat: r.holds_seat as boolean,
+    paymentStatus: r.payment_status as PaymentStatus | null,
     firstTimer: !(r.any_track as boolean),
     priorMastery: r.mastery as boolean,
     priorCertification: r.certification as boolean,
+    remark: (r.remark as string | null) ?? null,
+    version: Number(r.version),
+    fundingType: (r.funding_type as string | null) ?? null,
+    email: mayContact ? ((r.email as string | null) ?? null) : null,
+    phone: mayContact ? ((r.contact_phone as string | null) ?? null) : null,
     leadersClub:
       lcIds === null
         ? null

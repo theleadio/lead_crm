@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
-import { isDay, parseMyt, dayStart } from "@/lib/sales/social/planner";
+import { isDay, parseMyt } from "@/lib/sales/social/planner";
 import {
   createPost,
   deletePost,
@@ -48,25 +48,44 @@ const code = (e: SocialError) =>
 // shows that rule's sentence.
 const detail = (e: SocialError) => (e.reason ? `&why=${e.reason}` : "");
 
-// A new draft. From a calendar day it starts at 10:00 that day.
+// "New post" opens an empty form without saving anything: the draft is only
+// created when the person saves, so abandoned forms leave nothing behind.
+// From a calendar day it starts at 10:00 that day.
 export async function newPostAction(form: FormData) {
-  const a = await actor();
+  await actor();
   const day = String(form.get("day") ?? "");
-  const at = isDay(day)
-    ? new Date(dayStart(day).getTime() + 10 * 60 * 60 * 1000)
-    : null;
+  redirect(isDay(day) ? `/social/new?day=${day}` : "/social/new");
+}
+
+// A copy of a post as a new draft: same words, link, images and channels,
+// no time.
+export async function duplicatePostAction(form: FormData) {
+  const a = await actor();
+  const p = z.object({ id: uuid }).safeParse({ id: form.get("id") });
+  if (!p.success) redirect("/social?result=invalid");
   let id: string;
   try {
-    id = await createPost(a, at && at > new Date() ? at : null);
+    const src = await getPost(p.data.id);
+    if (!src) throw new SocialError("not_found", "That post is gone.");
+    id = await createPost(a, null);
+    await savePost(a, {
+      id,
+      body: src.body,
+      link: src.link ?? "",
+      mediaIds: src.media.map((m) => m.id),
+      channels: src.channels.map((c) => c.channel),
+      scheduledAt: null,
+      intent: "draft",
+    });
   } catch (e) {
     if (!(e instanceof SocialError)) throw e;
-    redirect(`/social?result=${code(e)}`);
+    redirect(`/social/${p.data.id}?result=${code(e)}${detail(e)}`);
   }
-  done(`/social/${id}`);
+  done(`/social/${id}?result=saved`);
 }
 
 const saveSchema = z.object({
-  id: uuid,
+  id: z.union([uuid, z.literal("new")]),
   body: z.string().max(20000),
   link: z.string().max(2000),
   when: z.string().max(40),
@@ -83,13 +102,21 @@ export async function savePostAction(form: FormData) {
     intent: form.get("intent"),
   });
   if (!p.success) redirect("/social?result=invalid");
+  // A post that was never saved yet is created now, with what was typed.
+  if (p.data.id === "new") {
+    try {
+      p.data.id = await createPost(a, null);
+    } catch (e) {
+      if (!(e instanceof SocialError)) throw e;
+      redirect(`/social?result=${code(e)}`);
+    }
+  }
   const when = p.data.when.trim();
   const scheduledAt = when ? parseMyt(when) : null;
   let result = p.data.intent === "schedule" ? "scheduled" : "saved";
   let why = "";
   try {
-    if (when && !scheduledAt)
-      throw new SocialError("invalid", "bad_time");
+    if (when && !scheduledAt) throw new SocialError("invalid", "bad_time");
     const input = {
       id: p.data.id,
       body: p.data.body,
@@ -145,7 +172,9 @@ const channelSchema = z.object({
 });
 
 const backTo = (id: string, back: string | undefined, result: string) =>
-  back === "planner" ? `/social?result=${result}` : `/social/${id}?result=${result}`;
+  back === "planner"
+    ? `/social?result=${result}`
+    : `/social/${id}?result=${result}`;
 
 export async function markPostedAction(form: FormData) {
   const a = await actor();

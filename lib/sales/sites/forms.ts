@@ -65,7 +65,7 @@ export function chosenLanguage(
 
 export async function submitForm(
   raw: FormRaw,
-  ctx: { clientIp: string | null; crm?: typeof crmLead },
+  ctx: { clientIp: string | null; crm?: typeof crmLead; host?: string },
 ): Promise<FormResult> {
   if (!isUuid(raw.pageId)) return { kind: "not_found" };
   if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(raw.idempotencyKey))
@@ -86,7 +86,7 @@ export async function submitForm(
   const answers = checkAnswers(f.custom, raw.answers);
   if (!answers.ok) return { kind: "invalid", fields: answers.fields };
 
-  const { landing, q, attribution } = landingAndAttribution(page.path, raw);
+  const { landing, q, attribution } = landingAndAttribution(page.path, raw, ctx.host);
 
   const input: CrmLeadInput = {
     idempotencyKey: raw.idempotencyKey,

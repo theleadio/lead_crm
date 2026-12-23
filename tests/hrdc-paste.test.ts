@@ -1,0 +1,322 @@
+// The paste box on an HRDC deal: a customer's reply sorted into people.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { contactMatch, sameName, sortPasted } from "../lib/deals/hrdc-paste.ts";
+
+const mei = {
+  fullName: "Tan Mei Ling",
+  icNumber: "900101-14-5678",
+  phone: "012-345 6789",
+  email: "mei@example.com",
+};
+const ali = {
+  fullName: "Ali bin Hassan",
+  icNumber: "850202-10-1234",
+  phone: "+60 11-1234 5678",
+  email: "ali@example.com",
+};
+
+test("the list from our email, answered with labels", () => {
+  assert.deepEqual(
+    sortPasted(`Hi, please find our details below.
+
+- Grant ID: HRD/2026/0398
+- Full Name: Tan Mei Ling
+- IC Number: 900101-14-5678
+- Contact Number: 012-345 6789
+- Email Address: mei@example.com
+
+Thanks and regards`),
+    { grantId: "HRD/2026/0398", company: "", address: "", people: [mei] },
+  );
+});
+
+test("several people, one label block each", () => {
+  const block = (p: typeof mei) =>
+    `Name : ${p.fullName}\nIC No. : ${p.icNumber}\nPhone : ${p.phone}\nEmail : ${p.email}\n`;
+  assert.deepEqual(sortPasted(`${block(mei)}\n${block(ali)}`).people, [
+    mei,
+    ali,
+  ]);
+});
+
+test("one person per line, with commas, tabs or only spaces", () => {
+  const row = (p: typeof mei, sep: string) =>
+    [p.fullName, p.icNumber, p.phone, p.email].join(sep);
+  for (const sep of [", ", "\t", " | ", "  "])
+    assert.deepEqual(
+      sortPasted(`1. ${row(mei, sep)}\n2. ${row(ali, sep)}`).people,
+      [mei, ali],
+      JSON.stringify(sep),
+    );
+});
+
+test("a table copied from Excel: the heading row is not a person", () => {
+  assert.deepEqual(
+    sortPasted(
+      `No\tFull Name\tIC Number\tContact Number\tEmail Address\n1\tTan Mei Ling\t900101-14-5678\t012-345 6789\tmei@example.com`,
+    ).people,
+    [mei],
+  );
+});
+
+test("no labels, one value a line", () => {
+  const lines = (p: typeof mei) => Object.values(p).join("\n");
+  assert.deepEqual(sortPasted(`${lines(mei)}\n${lines(ali)}`).people, [
+    mei,
+    ali,
+  ]);
+});
+
+test("labels on one line, and a value under its label", () => {
+  assert.deepEqual(
+    sortPasted(
+      "Full Name: Tan Mei Ling IC: 900101-14-5678 Phone: 012-345 6789 Email: mei@example.com",
+    ).people,
+    [mei],
+  );
+  assert.deepEqual(sortPasted("Grant ID:\n12345678\nFull Name:\nLim Ah Beng"), {
+    grantId: "12345678",
+    company: "",
+    address: "",
+    people: [{ fullName: "Lim Ah Beng", icNumber: "", phone: "", email: "" }],
+  });
+});
+
+test("an IC without dashes is not a phone; a 6011 number is not an IC", () => {
+  const { people } = sortPasted("Tan Mei Ling 900101145678 601112345678");
+  assert.equal(people[0].icNumber, "900101145678");
+  assert.equal(people[0].phone, "601112345678");
+});
+
+test("a passport keeps its label; names keep A/L and apostrophes", () => {
+  const { people } = sortPasted(
+    "Name: Siva A/L Raj D'Cruz\nPassport No: A1234567",
+  );
+  assert.equal(people[0].fullName, "Siva A/L Raj D'Cruz");
+  assert.equal(people[0].icNumber, "A1234567");
+});
+
+test("a company or course line is nobody's name; plain chat finds nothing", () => {
+  assert.deepEqual(
+    sortPasted("Company Name: Acme Sdn Bhd\nCourse: AI\nName: Tan Mei Ling")
+      .people,
+    [{ fullName: "Tan Mei Ling", icNumber: "", phone: "", email: "" }],
+  );
+  assert.deepEqual(sortPasted("Ok noted, will send tomorrow. Thanks"), {
+    grantId: "",
+    company: "",
+    address: "",
+    people: [],
+  });
+});
+
+const person = (fullName: string, phone = "", email = "", icNumber = "") => ({
+  fullName,
+  icNumber,
+  phone,
+  email,
+});
+
+test("a real reply: company, address over three lines, numbered people", () => {
+  assert.deepEqual(
+    sortPasted(`Company Name : Contoh Industries Sdn Bhd
+Address : No 12, Jalan Contoh 7, 
+Taman Perindustrian Contoh, 
+81800 Ulu Tiram, Johor
+
+Participant’s Name :-
+1)    Ong Ming Contoh
+Email : ong_c@example.com
+Phone No : 012-000 0200
+
+2)    Yam Chee Contoh
+Email : it@example.com
+Phone No :  010-0006100`),
+    {
+      grantId: "",
+      company: "Contoh Industries Sdn Bhd",
+      address:
+        "No 12, Jalan Contoh 7, Taman Perindustrian Contoh, 81800 Ulu Tiram, Johor",
+      people: [
+        person("Ong Ming Contoh", "012-000 0200", "ong_c@example.com"),
+        person("Yam Chee Contoh", "010-0006100", "it@example.com"),
+      ],
+    },
+  );
+});
+
+const two = [
+  person("Tan Mei Ling", "012-345 6789", "mei@example.com", "900101-14-5678"),
+  person("Lim Ah Beng", "013-456 7890", "lim@example.com", "880303-08-4321"),
+];
+const formats: Record<string, string> = {
+  "numbered labels": `Participant 1: Tan Mei Ling
+NRIC: 900101-14-5678
+H/P: 012-345 6789
+E-mail: mei@example.com
+Participant 2: Lim Ah Beng
+NRIC: 880303-08-4321
+H/P: 013-456 7890
+E-mail: lim@example.com`,
+  "dashes for colons, extra fields": `Name (as per IC) - Tan Mei Ling
+I/C No. - 900101-14-5678
+Designation - HR Manager
+Mobile No. - 012-345 6789
+Email add - mei@example.com
+
+Name (as per IC) - Lim Ah Beng
+I/C No. - 880303-08-4321
+Designation - Engineer
+Mobile No. - 013-456 7890
+Email add - lim@example.com`,
+  "slashes on one line": `1) Tan Mei Ling / 900101-14-5678 / 012-345 6789 / mei@example.com
+2) Lim Ah Beng / 880303-08-4321 / 013-456 7890 / lim@example.com`,
+  "Chinese labels": `姓名：Tan Mei Ling
+身份证号码：900101-14-5678
+电话：012-345 6789
+邮箱：mei@example.com
+姓名：Lim Ah Beng
+身份证号码：880303-08-4321
+电话：013-456 7890
+邮箱：lim@example.com`,
+  "WhatsApp stars and brackets": `*Name:* Tan Mei Ling (900101-14-5678)
+*Contact:* 012-345 6789
+*Email:* <mei@example.com>
+*Name:* Lim Ah Beng (880303-08-4321)
+*Contact:* 013-456 7890
+*Email:* <lim@example.com>`,
+};
+for (const [name, text] of Object.entries(formats))
+  test(`other formats: ${name}`, () => {
+    assert.deepEqual(sortPasted(text).people, two);
+  });
+
+test("a company without a label is known by Sdn Bhd", () => {
+  const r = sortPasted("Contoh Tech (M) Sdn. Bhd.\nName: Tan Mei Ling");
+  assert.equal(r.company, "Contoh Tech (M) Sdn. Bhd.");
+  assert.deepEqual(r.people, [person("Tan Mei Ling")]);
+});
+
+test("an address stops at the next label, even without a blank line", () => {
+  const r = sortPasted(
+    "Address: 5, Jalan Satu\n50000 KL\nName: Tan Mei Ling\nPhone: 012-345 6789",
+  );
+  assert.equal(r.address, "5, Jalan Satu, 50000 KL");
+  assert.deepEqual(r.people, [person("Tan Mei Ling", "012-345 6789")]);
+});
+
+test("the same name, whatever its capitals and spaces", () => {
+  assert.equal(sameName("TAN  Mei-Ling", "Tan Mei Ling"), true);
+  assert.equal(sameName("Tan Mei Ling", "Tan Mei Lin"), false);
+  // A name the viewer may not see, or none at all, matches nobody.
+  assert.equal(sameName(null, "Tan Mei Ling"), false);
+  assert.equal(sameName("", ""), false);
+});
+
+const goh = {
+  ...person("Ms. Goh", "07-000 1234", "admin@example.com"),
+  pic: true,
+};
+const list = `Participants:
+1) Tan Mei Ling
+IC: 900101-14-5678
+Phone: 012-345 6789
+Email: mei@example.com
+2) Lim Ah Beng
+IC: 880303-08-4321
+Phone: 013-456 7890
+Email: lim@example.com`;
+for (const [name, text] of Object.entries({
+  "one line": `PIC: Ms. Goh, 07-000 1234, admin@example.com\n\n${list}`,
+  "own labels": `PIC Name: Ms. Goh\nPIC Contact No: 07-000 1234\nPIC Email: admin@example.com\n${list}`,
+  "a heading": `Person in charge:\nName: Ms. Goh\nPhone: 07-000 1234\nEmail: admin@example.com\n\n${list}`,
+  "a heading, plain name": `Contact Person\nMs. Goh\nPhone: 07-000 1234\nEmail: admin@example.com\n\n${list}`,
+}))
+  test(`the PIC is marked, the participants are not: ${name}`, () => {
+    assert.deepEqual(sortPasted(text).people, [goh, ...two]);
+  });
+
+test("a PIC named after the participants; a PIC alone is the participant", () => {
+  assert.deepEqual(
+    sortPasted(
+      `${list}\n\nPIC: Ms. Goh\nPhone: 07-000 1234\nEmail: admin@example.com`,
+    ).people,
+    [...two, goh],
+  );
+  assert.deepEqual(
+    sortPasted("Contact person: Tan Mei Ling\nPhone: 012-345 6789").people,
+    [person("Tan Mei Ling", "012-345 6789")],
+  );
+});
+
+test("an IC with dashes or spaces, even with a mistyped date", () => {
+  const ic = (written: string) =>
+    sortPasted(`Abu ${written} abu@example.com`).people;
+  for (const written of [
+    "900101-14-5678",
+    "900101 14 5678",
+    "900101 - 14 - 5678",
+    "999998-10-1012",
+  ])
+    assert.deepEqual(ic(written), [
+      person("Abu", "", "abu@example.com", written),
+    ]);
+});
+
+test("an address without a label never becomes the next person's name", () => {
+  assert.deepEqual(
+    sortPasted(
+      "12,jln123,999,kl\n\nabu fff@example.com 999998-10-1012\nsiti s@example.com 020201101013\n0123654798",
+    ).people,
+    [
+      person("abu", "", "fff@example.com", "999998-10-1012"),
+      person("siti", "0123654798", "s@example.com", "020201101013"),
+    ],
+  );
+  // A number nobody can read leaves the name empty, not someone else's.
+  assert.equal(
+    sortPasted("5, jln satu, kl\nabu fff@example.com 99-1").people[0].fullName,
+    "abu",
+  );
+});
+
+test("the website form's list, as our own email shows it", () => {
+  assert.deepEqual(
+    sortPasted(`HRDC quotation request
+Pax: 2
+Participants:
+1. Tan Mei Ling · IC 900101-14-5678 · HR Manager · mei@example.com · 012-345 6789
+2. Lim Ah Beng · IC 880303-08-4321 · Engineer · lim@example.com · 013-456 7890`)
+      .people,
+    two,
+  );
+});
+
+test("a row is the deal's contact only when the name matches too", () => {
+  const contact = {
+    name: "Siti Aminah",
+    email: "hr@abc.com",
+    phone: "+60123456789",
+  };
+  const row = { fullName: "", icNumber: "", phone: "", email: "" };
+  const match = (p: Partial<typeof row>) =>
+    contactMatch({ ...row, ...p }, contact);
+  assert.equal(
+    match({ fullName: "SITI AMINAH", phone: "012-345 6789" }),
+    "same",
+  );
+  assert.equal(match({ fullName: "Siti Aminah", email: "HR@abc.com" }), "same");
+  // The office's shared phone or email: staff decide.
+  assert.equal(match({ fullName: "Ali", phone: "012-345 6789" }), "maybe");
+  assert.equal(match({ fullName: "Ali", email: "hr@abc.com" }), "maybe");
+  assert.equal(match({ fullName: "Ali", email: "ali@abc.com" }), null);
+  // "-" is not a phone number, so it matches nobody.
+  assert.equal(
+    contactMatch(
+      { ...row, fullName: "Ali", phone: "-" },
+      { ...contact, phone: null },
+    ),
+    null,
+  );
+});

@@ -25,8 +25,27 @@ export const SANDBOX_CSP = [
 ];
 const EMBED_CSP = [...SANDBOX_CSP, "frame-ancestors 'self'"].join("; ");
 
-// The code of an HTML block marked "whole page", if the page has one.
-export function fullPageCode(project: unknown): string | null {
+// A "whole page" block framed by its page (serve.ts wholePageDocument): its
+// links to other pages must open in the top window, on a click only.
+export const WHOLE_SANDBOX = `${SANDBOX_CSP[0].slice("sandbox ".length)} allow-top-navigation-by-user-activation`;
+const WHOLE_CSP = [
+  `sandbox ${WHOLE_SANDBOX}`,
+  ...SANDBOX_CSP.slice(1),
+  "frame-ancestors 'self'",
+].join("; ");
+
+// In the framed whole page, a click on a link to another page (not a #section
+// of this one, and with no target of its own) opens it in the top window, as
+// it would if the page were the document itself.
+export const TOP_LINKS = `document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a||a.target)return;var h=a.getAttribute("href")||"";if(h.charAt(0)==="#"||/^(javascript|mailto|tel):/i.test(h))return;a.target="_top"},true)`;
+
+export const withTopLinks = (html: string) =>
+  `${html}<script>${TOP_LINKS}</script>`;
+
+// The HTML block marked "whole page", if the page has one.
+export function fullPageBlock(
+  project: unknown,
+): { id: string; html: string; ownHeader: boolean } | null {
   const parsed = parsePage(project);
   if (!parsed.ok) return null;
   for (const sec of parsed.page.sections)
@@ -34,11 +53,20 @@ export function fullPageCode(project: unknown): string | null {
       for (const c of r.cols)
         for (const e of c.els) {
           if (e.type !== "embed") continue;
-          const p = e.props as { mode: string; html: string; full?: boolean };
-          if (p.mode === "html" && p.full && p.html.trim()) return p.html;
+          const p = e.props as {
+            mode: string;
+            html: string;
+            full?: boolean;
+            ownHeader?: boolean;
+          };
+          if (p.mode === "html" && p.full && p.html.trim())
+            return { id: e.id, html: p.html, ownHeader: p.ownHeader === true };
         }
   return null;
 }
+
+export const fullPageCode = (project: unknown): string | null =>
+  fullPageBlock(project)?.html ?? null;
 
 const notFound = () => new Response("Not found", { status: 404 });
 
@@ -74,14 +102,26 @@ export async function handleEmbed(
       for (const c of r.cols)
         for (const e of c.els) {
           if (e.id !== elementId || e.type !== "embed") continue;
-          const p = e.props as { mode: string; html: string; auto?: boolean };
+          const p = e.props as {
+            mode: string;
+            html: string;
+            auto?: boolean;
+            full?: boolean;
+          };
           if (p.mode !== "html" || !p.html.trim()) return notFound();
+          const whole = p.full === true;
           return new Response(
-            embedDocument(p.auto ? withAutoHeight(p.html) : p.html),
+            embedDocument(
+              whole
+                ? withTopLinks(p.html)
+                : p.auto
+                  ? withAutoHeight(p.html)
+                  : p.html,
+            ),
             {
               headers: {
                 "Content-Type": "text/html; charset=utf-8",
-                "Content-Security-Policy": EMBED_CSP,
+                "Content-Security-Policy": whole ? WHOLE_CSP : EMBED_CSP,
                 "X-Content-Type-Options": "nosniff",
                 "X-Robots-Tag": "noindex",
                 "Referrer-Policy": "no-referrer",

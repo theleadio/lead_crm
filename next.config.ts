@@ -21,7 +21,31 @@ const moved: [string, string][] = [
   ["/zh", "/"],
 ];
 
+// Baseline browser protections on every response (review of 12 Dec 2026).
+// Pages that need more set their own (the public pages send a full CSP).
+//   nosniff         — a file is only run as what its Content-Type says.
+//   Referrer-Policy — the browser default, stated so a change can't widen it.
+//   X-Frame-Options — no other site may show a CRM screen in a frame
+//                     (clickjacking). Embed blocks are left out: their own CSP
+//                     already says which pages may frame them.
+const SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
 const nextConfig: NextConfig = {
+  // The help form's optional receipt or HRDC letter goes up with the form: up
+  // to 5MB (lib/public/help.ts), so the action's body limit is a little more.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  async headers() {
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      {
+        source: "/:path((?!api/site/embed/|api/website/embed/).*)",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
+    ];
+  },
   async redirects() {
     return moved.map(([source, to]) => ({
       source,

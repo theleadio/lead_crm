@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ENROLMENT_STATUSES } from "../enrolments/status-rules.ts";
+import { personUpdateSchema } from "./person.ts";
 
 // Bodies for the §9.11 writes: POST /api/enrolments, POST /api/enrolments/:id/
 // status and POST /api/enrolments/:id/transfer (§7.1).
@@ -59,6 +60,40 @@ export const enrolmentStatusSchema = z
   });
 
 export type EnrolmentStatusBody = z.infer<typeof enrolmentStatusSchema>;
+
+// Price paid edit (18 Dec 2026). numeric(12,2) as a string, like `amountMyr`
+// in validation/payment.ts, but zero is allowed: a free seat is RM 0 and the
+// column's CHECK is `>= 0`. The reason goes to the audit row.
+export const enrolmentPriceSchema = z.object({
+  pricePaidMyr: z
+    .string()
+    .trim()
+    .regex(/^\d{1,10}(\.\d{1,2})?$/, "Enter an amount like 3200 or 3200.00"),
+  reason,
+});
+
+export type EnrolmentPriceBody = z.infer<typeof enrolmentPriceSchema>;
+
+// PATCH /api/enrolments/:id — the Edit dialog. A part left out is unchanged.
+export const enrolmentDetailsSchema = z.object({
+  // Saved on the person, so it carries the person's own row version.
+  ic: z
+    .object({
+      icNumber: personUpdateSchema.shape.icNumber.unwrap(),
+      personVersion: z.number().int().positive(),
+    })
+    .optional(),
+  bookerPersonId: uuid.nullable().optional(),
+  price: enrolmentPriceSchema.optional(),
+  // An empty string clears it.
+  remark: z
+    .string()
+    .trim()
+    .max(500, "Keep the remark under 500 characters")
+    .optional(),
+});
+
+export type EnrolmentDetailsBody = z.infer<typeof enrolmentDetailsSchema>;
 
 export const enrolmentTransferSchema = z.object({
   toClassId: uuid,

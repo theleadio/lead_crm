@@ -1,6 +1,59 @@
 import type { Row, Sql, TransactionSql } from "postgres";
 import { CANCELLABLE_STATUSES } from "../classes/seats.ts";
+import { CLASS_HOURS, HOME_VENUE, ROOM_SEATS } from "../classes/types.ts";
 import { pickClass } from "./salesprocess-enrolments.ts";
+
+// An LMS date column (read as a Date at UTC midnight) as YYYY-MM-DD.
+export const lmsDay = (d: Date) => d.toISOString().slice(0, 10);
+
+// The LMS writes "cn" for Chinese; the CRM's class.language is "zh".
+export const lmsLanguage = (v: unknown): "en" | "zh" =>
+  v === "cn" || v === "zh" ? "zh" : "en";
+
+// The CRM class row for an LMS cohort `k` (a row of the LMS cohorts table),
+// as inserted. Shared by the nightly sync and the class.created notice
+// (lib/sales/lms/receive.ts), so both make the same class. Venue, capacity
+// and mode are not in the LMS: online if the slug says so, else in_person at
+// the usual venue, or TBC when the slug names Penang or JB. Capacity: ROOM_SEATS for a class still to
+// run, the seats taken for one already run (min 1 either way).
+export function lmsClassRow(
+  k: Row,
+  o: {
+    id: string;
+    code: string;
+    seats: number; // LMS seats on the cohort, 1 when none
+    completed: boolean;
+    status: string | null; // syncClassStatus(); null = "open"
+  },
+): Record<string, unknown> {
+  const online = /online/i.test(k.slug);
+  const away = /(^|-)(jb|johor|penang|pg)(-|$)/i.test(k.slug);
+  return {
+    id: o.id,
+    course_id: k.course_id,
+    code: o.code,
+    start_date: lmsDay(k.start_date),
+    end_date: lmsDay(k.end_date),
+    // Not in the LMS either. A free class is often an evening event.
+    start_time: k.price_cents ? CLASS_HOURS.start : null,
+    end_time: k.price_cents ? CLASS_HOURS.end : null,
+    language: lmsLanguage(k.language),
+    mode: online ? "online" : "in_person",
+    venue_name: online ? null : away ? "TBC" : HOME_VENUE.name,
+    venue_address: online ? null : away ? "TBC" : HOME_VENUE.address,
+    city: online ? null : away ? "TBC" : HOME_VENUE.city,
+    online_url: online ? (k.board_url ?? "https://thelead.io") : null,
+    capacity: Math.max(o.seats, o.completed ? 1 : ROOM_SEATS),
+    // 0 is "no price", not RM 0 (as for seats).
+    price_myr: k.price_cents ? k.price_cents / 100 : null,
+    status: o.status ?? "open", // used on insert only; never in the update list
+    notes: online
+      ? "Imported from LMS."
+      : away
+        ? "Imported from LMS. Venue still TBC."
+        : "Imported from LMS with the usual venue. Change it if the class is in Penang or JB.",
+  };
+}
 
 export type Cohort = {
   id: string;

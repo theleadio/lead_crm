@@ -104,6 +104,7 @@ async function created(res: Response) {
     ok: true;
     next: "checkout" | "hrdc_contact";
     checkoutUrl?: string;
+    amountMyr?: string;
     personId: string;
     dealId: string;
   };
@@ -124,6 +125,8 @@ it("a registration reserves a seat for 24 hours and answers with the payment pag
   );
   assert.equal(out.next, "checkout");
   assert.equal(out.checkoutUrl, "https://pay.test/1");
+  // The amount the session charges, for the page's InitiateCheckout value.
+  assert.equal(out.amountMyr, "3200.00");
 
   const [e] = await db()`
     SELECT status, seat_reserved_until, price_paid_myr, deal_id, payer_type
@@ -161,12 +164,20 @@ it("a registration reserves a seat for 24 hours and answers with the payment pag
   assert.equal(events, 1);
 });
 
-const pal = () => ({ fullName: "Lim Wei", email: uniqueEmail(), phone: uniquePhone() });
+const pal = () => ({
+  fullName: "Lim Wei",
+  email: uniqueEmail(),
+  phone: uniquePhone(),
+});
 
 it("a two-person ticket holds two seats and passes the second seat to the payment", async () => {
   const classId = await newClass({ capacity: 5, priceMyr: "368.00" });
   const stripe = fakeCheckout();
-  const out = await created(await post(form(await classCode(classId), { companion: pal() }), { checkout: stripe.port }));
+  const out = await created(
+    await post(form(await classCode(classId), { companion: pal() }), {
+      checkout: stripe.port,
+    }),
+  );
   const rows = await db()`
     SELECT id, person_id, status, booker_person_id, price_paid_myr FROM enrolment WHERE class_id = ${classId}`;
   assert.equal(rows.length, 2);
@@ -185,22 +196,34 @@ it("a two-person ticket needs two free seats", async () => {
   const classId = await newClass({ capacity: 1, priceMyr: "368.00" });
   const res = await post(form(await classCode(classId), { companion: pal() }));
   await refused(res, 409, "no_seats");
-  const [{ n: held }] = await db()`SELECT count(*)::int AS n FROM enrolment WHERE class_id = ${classId}`;
+  const [{ n: held }] =
+    await db()`SELECT count(*)::int AS n FROM enrolment WHERE class_id = ${classId}`;
   assert.equal(held, 0);
 });
 
 it("the second participant cannot be the buyer", async () => {
   const classId = await newClass({ capacity: 5, priceMyr: "368.00" });
   const email = uniqueEmail();
-  const res = await post(form(await classCode(classId), { email, companion: { fullName: "Same", email, phone: uniquePhone() } }));
+  const res = await post(
+    form(await classCode(classId), {
+      email,
+      companion: { fullName: "Same", email, phone: uniquePhone() },
+    }),
+  );
   await refused(res, 409, "companion_unavailable");
-  const [{ n: held }] = await db()`SELECT count(*)::int AS n FROM enrolment WHERE class_id = ${classId}`;
+  const [{ n: held }] =
+    await db()`SELECT count(*)::int AS n FROM enrolment WHERE class_id = ${classId}`;
   assert.equal(held, 0);
 });
 
 it("embedded: with a publishable key the answer carries the client secret, not a URL", async () => {
   const classId = await newClass({ capacity: 5, priceMyr: "100.00" });
-  const stripe = fakeCheckout({ kind: "ok", id: "cs_test_emb", url: null, clientSecret: "cs_test_emb_secret_x" });
+  const stripe = fakeCheckout({
+    kind: "ok",
+    id: "cs_test_emb",
+    url: null,
+    clientSecret: "cs_test_emb_secret_x",
+  });
   const res = await post(form(await classCode(classId), { embedded: true }), {
     checkout: stripe.port,
     env: { ...ENV, STRIPE_PUBLISHABLE_KEY: "pk_test_abc123" },
@@ -213,7 +236,8 @@ it("embedded: with a publishable key the answer carries the client secret, not a
   assert.equal(out.uiMode, "embedded_page");
   assert.equal(out.checkoutUrl, undefined);
   assert.equal(stripe.calls[0].embedded, "embedded_page");
-  const [d] = await db()`SELECT checkout_url, checkout_session_id FROM deal WHERE id = ${out.dealId as string}`;
+  const [d] =
+    await db()`SELECT checkout_url, checkout_session_id FROM deal WHERE id = ${out.dealId as string}`;
   assert.equal(d.checkout_url, null);
   assert.equal(d.checkout_session_id, "cs_test_emb");
 });
@@ -221,7 +245,11 @@ it("embedded: with a publishable key the answer carries the client secret, not a
 it("embedded is ignored without a publishable key: the usual payment page", async () => {
   const classId = await newClass({ capacity: 5, priceMyr: "100.00" });
   const stripe = fakeCheckout();
-  const out = await created(await post(form(await classCode(classId), { embedded: true }), { checkout: stripe.port }));
+  const out = await created(
+    await post(form(await classCode(classId), { embedded: true }), {
+      checkout: stripe.port,
+    }),
+  );
   assert.equal(out.next, "checkout");
   assert.equal(stripe.calls[0].embedded, undefined);
 });
@@ -319,8 +347,33 @@ it("HRDC never reaches the provider and reserves no seat", async () => {
   assert.equal(n, 0);
   // The deal is the HRDC one §8.2 creates, so Ops can see what was asked for.
   const [d] =
-    await db()`SELECT funding_type FROM deal WHERE id = ${out.dealId}`;
-  assert.equal(d.funding_type, "hrdc");
+    await db()`SELECT funding_type, pipeline, stage, headcount FROM deal WHERE id = ${out.dealId}`;
+  assert.deepEqual(
+    { ...d },
+    { funding_type: "hrdc", pipeline: "corporate", stage: "new", headcount: 1 },
+  );
+});
+
+it("one person asking again with HRDC gets a second deal; the Individual one is untouched", async () => {
+  const code = await classCode(await newClass({}));
+  const email = uniqueEmail();
+  const plain = await created(await post(form(code, { email })));
+  const read = async () => ({
+    ...(await db()`SELECT * FROM deal WHERE id = ${plain.dealId}`)[0],
+  });
+  const before = await read();
+  assert.equal(before.pipeline, "individual");
+  const hrdc = await created(
+    await post(form(code, { email, hrdcIntended: true })),
+  );
+  assert.equal(hrdc.personId, plain.personId);
+  assert.notEqual(hrdc.dealId, plain.dealId);
+  assert.deepEqual(await read(), before);
+  // The same HRDC request once more is the same deal.
+  const again = await created(
+    await post(form(code, { email, hrdcIntended: true })),
+  );
+  assert.equal(again.dealId, hrdc.dealId);
 });
 
 it("HRDC still works with no payment provider configured", async () => {
@@ -584,9 +637,13 @@ it("a replayed key answers with the same payment page and reserves nothing new",
   const stripe = fakeCheckout();
   const first = await created(await post(body, { checkout: stripe.port }));
   const again = await created(await post(body, { checkout: stripe.port }));
+  // The replay answers without the amount (it only reads the deal back).
+  const firstPage = { ...first };
+  delete firstPage.amountMyr;
+  assert.equal(again.amountMyr, undefined);
   assert.deepEqual(
     { ...again, next: again.next },
-    { ...first, next: first.next },
+    { ...firstPage, next: first.next },
     "same ids, same page",
   );
   assert.equal(stripe.calls.length, 1, "the provider is not called twice");

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getClass, updateClass } from "@/lib/classes/service";
+import { purgePagesUsingClassId } from "@/lib/sales/sites/class-values";
 import { classWriteResponse } from "@/lib/classes/write-response";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canWriteClass, permissionFor } from "@/lib/auth/permissions";
@@ -78,5 +79,7 @@ export async function PATCH(
     choice.data,
     viewer,
   );
+  // A live page may show this class's date or price: serve it fresh.
+  if (result.kind === "ok") await purgePagesUsingClassId(id);
   return classWriteResponse(result, viewer, request, "edit classes");
 }

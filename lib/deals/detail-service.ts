@@ -1,24 +1,33 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import {
-  canWriteDeal,
+  canConfirmHrdcMoney,
+  canWriteDealIn,
+  masksContactDetails,
   permissionFor,
   type Viewer,
 } from "../auth/permissions.ts";
+import { brochureClassJoin } from "../classes/brochure.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealCreateBody } from "../validation/deal.ts";
+import { NO_QUOTATION } from "./hrdc-files.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
+import { fillHrdcValue, hrdcValue } from "./hrdc-value.ts";
 import {
   CORPORATE_GATED_STAGES,
   missingCorporateFields,
+  missingHrdcFields,
 } from "./stage-rules.ts";
+import { maskEmail, maskPhone } from "../format/mask.ts";
+import { advanceHrdc, hasLivePayment, switchBoard } from "./stage-service.ts";
 import type {
   DealDetail,
   DealEnrolment,
   DealTask,
   DealUpdate,
   LinkedEnquiry,
+  Pipeline,
   StageHistoryEntry,
 } from "./types.ts";
 
@@ -67,8 +76,11 @@ export async function getDealDetail(
         FROM task t LEFT JOIN app_user u ON u.id = t.assigned_user_id
         WHERE t.deal_id = ${id}
         ORDER BY (t.done_at IS NOT NULL), t.due_at NULLS LAST, t.id`,
-    sql`SELECT e.id, e.status, e.price_paid_myr, c.code AS class_code
-        FROM enrolment e LEFT JOIN class c ON c.id = e.class_id
+    sql`SELECT e.id, e.status, e.price_paid_myr, c.code AS class_code,
+               e.person_id, p.full_name AS person_name, p.ic_number,
+               p.version::int AS person_version
+        FROM enrolment e JOIN person p ON p.id = e.person_id
+        LEFT JOIN class c ON c.id = e.class_id
         WHERE e.deal_id = ${id} ORDER BY e.created_at`,
     sql`SELECT id, channel, category, status, first_message_at
         FROM enquiry WHERE deal_id = ${id}
@@ -77,7 +89,15 @@ export async function getDealDetail(
 
   return {
     kind: "ok",
-    deal: toDetail(row, history, tasks, enrolments, enquiries[0]),
+    deal: toDetail(
+      row,
+      history,
+      tasks,
+      enrolments,
+      enquiries[0],
+      masksContactDetails(viewer.role),
+      canConfirmHrdcMoney(viewer),
+    ),
   };
 }
 
@@ -88,10 +108,19 @@ function dealSql(sql: postgres.Sql) {
     d.hrdc_grant_ref,
     d.hrdc_approval_date::text AS hrdc_approval_date,
     d.hrdc_deadline_date::text AS hrdc_deadline_date,
+    d.hrdc_jd14_at, jd.full_name AS jd14_by, d.hrdc_claimed_at,
+    cb.full_name AS claimed_by, d.hrdc_document_key IS NOT NULL AS has_quotation,
+    d.hrdc_quote_id::float8 AS quote_id, d.hrdc_quote_number, d.hrdc_quote_link,
+    bc.id AS brochure_class_id, bc.start_date::text AS brochure_start,
+    bc.end_date::text AS brochure_end,
+    bc.hrdc_brochure_key IS NOT NULL AS has_brochure,
+    d.hrdc_email_sent_at, d.hrdc_request,
     d.won_at, d.lost_at, d.stage_changed_at, d.created_at,
     d.checkout_url, d.checkout_sent_at,
     d.version::int AS version,
-    p.id AS person_id, p.full_name AS person_name,
+    p.id AS person_id, p.full_name AS person_name, p.email AS person_email,
+    p.phone AS person_phone, p.phone_e164 AS person_phone_e164,
+    p.version::int AS person_version,
     comp.id AS company_id, comp.legal_name AS company_name,
     co.id AS course_id, co.name_en AS course_name,
     cl.id AS class_id, cl.code AS class_code,
@@ -102,7 +131,10 @@ function dealSql(sql: postgres.Sql) {
   LEFT JOIN company comp ON comp.id = d.company_id
   LEFT JOIN course co ON co.id = d.course_id
   LEFT JOIN class cl ON cl.id = d.class_id
+  ${brochureClassJoin(sql)}
   LEFT JOIN app_user u ON u.id = d.owner_user_id
+  LEFT JOIN app_user jd ON jd.id = d.hrdc_jd14_by
+  LEFT JOIN app_user cb ON cb.id = d.hrdc_claimed_by
   LEFT JOIN lost_reason lr ON lr.id = d.lost_reason_id`;
 }
 
@@ -112,6 +144,8 @@ function toDetail(
   tasks: postgres.Row[],
   enrolments: postgres.Row[],
   enquiry: postgres.Row | undefined,
+  masked: boolean,
+  seesRequest: boolean,
 ): DealDetail {
   return {
     id: r.id,
@@ -128,6 +162,31 @@ function toDetail(
     hrdcGrantRef: r.hrdc_grant_ref,
     hrdcApprovalDate: r.hrdc_approval_date,
     hrdcDeadlineDate: r.hrdc_deadline_date,
+    contact: {
+      email: masked ? maskEmail(r.person_email) : r.person_email,
+      phone: masked
+        ? maskPhone(r.person_phone_e164 ?? r.person_phone)
+        : r.person_phone,
+      version: r.person_version,
+    },
+    hrdc: {
+      jd14: tickState(r.hrdc_jd14_at, r.jd14_by),
+      claimed: tickState(r.hrdc_claimed_at, r.claimed_by),
+      hasQuotation: r.has_quotation,
+      quote: r.quote_id && {
+        id: r.quote_id,
+        number: r.hrdc_quote_number,
+        link: r.hrdc_quote_link,
+      },
+      hasBrochure: r.has_brochure,
+      brochureClass: r.brochure_class_id && {
+        id: r.brochure_class_id,
+        startDate: r.brochure_start,
+        endDate: r.brochure_end,
+      },
+      emailSentAt: iso(r.hrdc_email_sent_at),
+      request: seesRequest ? r.hrdc_request : null,
+    },
     lostReason: r.lost_reason_id
       ? {
           id: r.lost_reason_id,
@@ -171,17 +230,33 @@ function toDetail(
       classCode: e.class_code,
       status: e.status,
       pricePaidMyr: e.price_paid_myr,
+      personId: e.person_id,
+      personName: e.person_name,
+      personVersion: e.person_version,
+      icNumber: masked && e.ic_number ? "••••" : e.ic_number,
     })),
   };
 }
 
 const iso = (v: Date | null) => (v ? new Date(v).toISOString() : null);
 
-// The nine editable fields, mapped to their columns. Stage, pipeline, person,
-// class and the server-set timestamps are absent on purpose (proposal Q1).
+const tickState = (at: Date | null, by: string | null) =>
+  at ? { at: new Date(at).toISOString(), by } : null;
+
+const ADVANCES = [
+  "company_id",
+  "headcount",
+  "funding_type",
+  "hrdc_grant_ref",
+  "hrdc_approval_date",
+];
+
+// The editable fields, mapped to their columns. Stage, pipeline, person and
+// the server-set timestamps are absent on purpose (proposal Q1).
 const COLUMNS = {
   companyId: "company_id",
   courseId: "course_id",
+  classId: "class_id",
   headcount: "headcount",
   amountMyr: "amount_myr",
   fundingType: "funding_type",
@@ -200,7 +275,7 @@ export async function updateDeal(
   ifMatch: number,
   viewer: Viewer,
 ): Promise<UpdateResult> {
-  if (!canWriteDeal(viewer)) return { kind: "forbidden" };
+  if (!canWriteDealIn(viewer, "corporate")) return { kind: "forbidden" };
   if (!isUuid(id)) return { kind: "not_found" };
 
   return withTransaction(async (): Promise<UpdateResult> => {
@@ -208,12 +283,15 @@ export async function updateDeal(
     const [deal] = await sql`
       SELECT id, pipeline, stage, person_id, company_id, course_id, class_id,
              owner_user_id, headcount, amount_myr, funding_type, hrdc_grant_ref,
-             lost_reason_id,
+             lost_reason_id, hrdc_quote_id, hrdc_quote_number, hrdc_quote_link,
+             hrdc_document_key,
              hrdc_approval_date::text AS hrdc_approval_date,
-             hrdc_deadline_date::text AS hrdc_deadline_date
+             hrdc_deadline_date::text AS hrdc_deadline_date,
+             hrdc_jd14_at::text AS jd14_at, hrdc_claimed_at::text AS claimed_at
       FROM deal WHERE id = ${id} AND deleted_at IS NULL
       FOR UPDATE`;
     if (!deal) return { kind: "not_found" };
+    if (!canWriteDealIn(viewer, deal.pipeline)) return { kind: "forbidden" };
 
     const invalid = await checkReferences(body);
     if (invalid) return { kind: "invalid", fields: invalid };
@@ -221,19 +299,88 @@ export async function updateDeal(
     const lost = await checkLostReason(body, deal.stage);
     if (lost) return lost;
 
+    // The funding decides the board: HRDC deals have their own (22 Dec 2026).
+    // A closed deal stays where it was closed.
+    let board: Pipeline = deal.pipeline;
+    // An Individual deal already on HRDC funding moves when it is sent again.
+    const fundingChanged = body.fundingType !== deal.funding_type;
+    if (body.fundingType && (fundingChanged || body.fundingType === "hrdc")) {
+      const refuse = (message: string): UpdateResult => ({
+        kind: "invalid",
+        fields: { fundingType: message },
+      });
+      const closed = deal.stage === "won" || deal.stage === "lost";
+      if (body.fundingType === "hrdc") {
+        if (deal.pipeline === "individual" && !closed) {
+          const paid = await hasLivePayment(id);
+          if (paid && fundingChanged)
+            return refuse(
+              "This deal already has a payment. Refund or cancel it first.",
+            );
+          if (!paid) board = "corporate";
+        }
+      } else if (deal.pipeline === "corporate") {
+        if (deal.stage === "new") board = "individual";
+        else if (deal.stage !== "lost")
+          return refuse("Move the deal back to New first.");
+      }
+    }
+
+    const classError = await checkClass(id, body, deal);
+    if (classError) return { kind: "invalid", fields: { classId: classError } };
+
     // Funding type off hrdc clears the three HRDC values in the same save
     // (§12.6 fields belong to hrdc funding only).
     const patch: Record<string, unknown> = {};
     for (const [key, column] of Object.entries(COLUMNS))
       if (body[key as keyof DealUpdate] !== undefined)
         patch[column] = body[key as keyof DealUpdate];
+    // Another course: a class of the old one goes, unless people sit in it.
+    if (
+      body.courseId !== undefined &&
+      body.courseId !== deal.course_id &&
+      (body.classId === undefined || body.classId === deal.class_id) &&
+      deal.class_id &&
+      !(await hasSeats(id))
+    )
+      patch.class_id = null;
     if (body.fundingType !== undefined && body.fundingType !== "hrdc") {
       patch.hrdc_grant_ref = null;
       patch.hrdc_approval_date = null;
       patch.hrdc_deadline_date = null;
     }
 
-    // §12.5: a corporate deal past discovery keeps company, headcount and
+    // A quotation is made out to one company: another must never be sent it.
+    if (
+      deal.company_id &&
+      body.companyId !== undefined &&
+      body.companyId !== deal.company_id
+    )
+      Object.assign(patch, NO_QUOTATION);
+
+    // Value follows the HRDC fee while it is blank or still that figure; one
+    // that staff typed stays.
+    const onHrdc = (pipeline: string, funding: unknown) =>
+      pipeline === "corporate" && funding === "hrdc";
+    const now = { ...deal, ...patch };
+    const was = onHrdc(deal.pipeline, deal.funding_type);
+    const is = onHrdc(board, now.funding_type);
+    if (
+      body.amountMyr === undefined &&
+      deal.stage !== "won" &&
+      deal.stage !== "lost" &&
+      (was !== is ||
+        now.course_id !== deal.course_id ||
+        now.headcount !== deal.headcount)
+    ) {
+      const old = was ? await hrdcValue(deal.course_id, deal.headcount) : null;
+      if (deal.amount_myr === null || deal.amount_myr === old) {
+        const value = is ? await hrdcValue(now.course_id, now.headcount) : null;
+        if (value !== deal.amount_myr) patch.amount_myr = value;
+      }
+    }
+
+    // §12.5: a corporate deal from Grant approved on keeps company, headcount and
     // funding type. Refused here so the 001 CHECK never reports it.
     const after = { ...deal, ...patch };
     if (CORPORATE_GATED_STAGES.includes(deal.stage)) {
@@ -243,6 +390,19 @@ export async function updateDeal(
         headcount: after.headcount,
         fundingType: after.funding_type,
       });
+      // Only what this edit clears: a deal already short of one stays editable.
+      if (deal.pipeline === "corporate") {
+        const short = (d: typeof after) =>
+          missingHrdcFields(
+            {
+              jd14At: d.jd14_at,
+              claimedAt: d.claimed_at,
+            },
+            deal.stage,
+          );
+        const already = short(deal);
+        missing.push(...short(after).filter((f) => !already.includes(f)));
+      }
       if (missing.length)
         return { kind: "corporate_fields_missing", stage: deal.stage, missing };
     }
@@ -275,17 +435,32 @@ export async function updateDeal(
         after: changed,
       });
 
+    if (board !== deal.pipeline) {
+      await switchBoard(id, board, viewer);
+      // The switch may have set the headcount.
+      if (body.amountMyr === undefined) await fillHrdcValue(id, viewer.id);
+    }
+
     await syncHrdcDeadlineTask(
       {
         id,
         personId: deal.person_id,
         ownerUserId: after.owner_user_id,
-        stage: deal.stage,
+        pipeline: board,
+        stage: board === deal.pipeline ? deal.stage : "new",
         fundingType: after.funding_type,
         hrdcDeadlineDate: after.hrdc_deadline_date,
+        hrdcGrantRef: after.hrdc_grant_ref,
       },
       viewer,
     );
+
+    // Something that was blank is now filled in, which may be all the next HRDC
+    // stage was waiting for. Other edits never move a deal staff put back.
+    if (
+      ADVANCES.some((column) => deal[column] == null && patch[column] != null)
+    )
+      await advanceHrdc(id, viewer);
 
     // Editing a field is not contact activity (§12.9) — no
     // touchPersonActivity call here, deliberately.
@@ -320,6 +495,36 @@ async function checkReferences(
   }
 
   return Object.keys(fields).length ? fields : null;
+}
+
+async function hasSeats(dealId: string): Promise<boolean> {
+  const rows = await db()`
+    SELECT 1 FROM enrolment
+    WHERE deal_id = ${dealId}
+      AND status NOT IN ('transferred', 'cancelled', 'refunded') LIMIT 1`;
+  return rows.length > 0;
+}
+
+// A deal's class can be picked by hand while nobody has a seat. After that it
+// follows the seats, or the deal and its participants would disagree.
+async function checkClass(
+  dealId: string | null,
+  body: { classId?: string | null; courseId?: string | null },
+  deal: { class_id?: string | null; course_id?: string | null },
+): Promise<string | null> {
+  if (body.classId === undefined || body.classId === (deal.class_id ?? null))
+    return null;
+  if (dealId && (await hasSeats(dealId)))
+    return "Participants already have seats. Transfer them to another class instead.";
+  if (!body.classId) return null;
+  const [cls] = await db()`
+    SELECT course_id, status FROM class WHERE id = ${body.classId}`;
+  if (!cls) return "That class doesn't exist.";
+  if (cls.status === "cancelled") return "That class is cancelled.";
+  const courseId = body.courseId === undefined ? deal.course_id : body.courseId;
+  return cls.course_id === courseId
+    ? null
+    : "That class is for another course.";
 }
 
 // §12.5 + proposal Q4: while the deal is lost, the reason may be swapped for
@@ -364,13 +569,15 @@ export type CreateResult =
 // only through POST /api/deals/:id/stage, which owns the history row and
 // DealStageChanged (§12.5); and `classId`, which the enrolment sets (§9.6).
 // §12.5's corporate gate is not checked here — it bites on the way out of
-// `discovery`, and a corporate deal is often opened before the company,
+// `new`, and a corporate deal is often opened before the company,
 // headcount and funding type are known.
 export async function createDeal(
   body: DealCreateBody,
   viewer: Viewer,
 ): Promise<CreateResult> {
-  if (!canWriteDeal(viewer)) return { kind: "forbidden" };
+  // HRDC funding and the HRDC board go together, whichever one was picked.
+  const pipeline = body.fundingType === "hrdc" ? "corporate" : body.pipeline;
+  if (!canWriteDealIn(viewer, pipeline)) return { kind: "forbidden" };
 
   return withTransaction(async (): Promise<CreateResult> => {
     const sql = db();
@@ -383,10 +590,13 @@ export async function createDeal(
     const invalid = await checkReferences(body);
     if (invalid) return { kind: "invalid", fields: invalid };
 
+    const classError = await checkClass(null, body, {});
+    if (classError) return { kind: "invalid", fields: { classId: classError } };
+
     // Unowned is a choice the form can make (null), so only an absent
     // ownerId falls back to the person creating it.
     const row: Record<string, unknown> = {
-      pipeline: body.pipeline,
+      pipeline,
       stage: "new",
       person_id: body.personId,
       owner_user_id: body.ownerId === undefined ? viewer.id : body.ownerId,
@@ -397,6 +607,7 @@ export async function createDeal(
       const value = body[key as keyof DealCreateBody];
       if (value !== undefined) row[column] = value;
     }
+    if (pipeline === "corporate") row.funding_type = "hrdc";
 
     const [created] = await sql`INSERT INTO deal ${sql(row)} RETURNING id`;
 
@@ -411,6 +622,20 @@ export async function createDeal(
       before: null,
       after: row,
     });
+    await fillHrdcValue(created.id as string, viewer.id);
+    await syncHrdcDeadlineTask(
+      {
+        id: created.id as string,
+        personId: body.personId,
+        ownerUserId: row.owner_user_id as string | null,
+        pipeline,
+        stage: "new",
+        fundingType: (row.funding_type as string | undefined) ?? null,
+        hrdcDeadlineDate: body.hrdcDeadlineDate ?? null,
+        hrdcGrantRef: null,
+      },
+      viewer,
+    );
 
     const result = await getDealDetail(created.id as string, viewer);
     return result.kind === "ok"

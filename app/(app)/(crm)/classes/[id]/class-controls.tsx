@@ -90,7 +90,7 @@ export function ClassControls({
                   : setAsking("website")
               }
             >
-              {isPublic ? "Hide from website" : "Show on website"}
+              {isPublic ? "Turn off public sign-up" : "Allow public sign-up"}
             </Button>
             <Button
               variant="outline"
@@ -118,19 +118,19 @@ export function ClassControls({
       <ConfirmDialog
         open={asking === "website"}
         onOpenChange={(o) => !o && setAsking(null)}
-        title="Show this class with gaps?"
+        title="Allow public sign-up with gaps?"
         body={
           <>
-            <p>Visitors would see this class as it is now:</p>
+            <p>People signing up would see this class as it is now:</p>
             <ul className="list-disc pl-5">
               {websiteGaps.map((gap) => (
                 <li key={gap}>{gap}</li>
               ))}
             </ul>
-            <p>Edit the class first, or show it anyway.</p>
+            <p>Edit the class first, or allow it anyway.</p>
           </>
         }
-        confirmLabel="Show anyway"
+        confirmLabel="Allow anyway"
         tone="primary"
         onConfirm={() => post("website", { isPublic: true })}
       />

@@ -15,7 +15,7 @@ export function displayName(
 }
 
 export type Language = "en" | "zh";
-export type LifecycleStage = "lead" | "student" | "customer";
+export type LifecycleStage = "lead" | "student";
 
 export type PersonListItem = {
   id: string;
@@ -69,6 +69,7 @@ export type PersonDetail = {
     whatsapp: string | null;
     preferredLanguage: Language;
     jobTitle: string | null;
+    icNumber: string | null;
     notes: string | null;
     stage: LifecycleStage;
     owner: { id: string; fullName: string } | null;

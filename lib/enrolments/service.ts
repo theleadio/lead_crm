@@ -1,5 +1,6 @@
 import { writeAudit } from "../audit.ts";
 import {
+  canEditEnrolmentPrice,
   canWriteEnrolment,
   permissionFor,
   requirePermission,
@@ -7,15 +8,22 @@ import {
 } from "../auth/permissions.ts";
 import { SEAT_STATUSES, seatCountSql } from "../classes/seats.ts";
 import { classLabel } from "../classes/types.ts";
+import { updatePerson } from "../people/detail-service.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
   EnrolmentCreate,
+  EnrolmentDetailsBody,
+  EnrolmentPriceBody,
   EnrolmentStatusBody,
   EnrolmentTransferBody,
 } from "../validation/enrolment.ts";
-import type { EnrolmentDetail, EnrolmentPaymentRow } from "./types.ts";
+import type {
+  EnrolmentDetail,
+  EnrolmentPaymentRow,
+  SheetPayment,
+} from "./types.ts";
 import {
   canChangeTo,
   canTransfer,
@@ -41,11 +49,14 @@ export async function getEnrolment(
   const [r] = await sql`
     SELECT e.id, e.version, e.status, e.payer_type, e.person_id, e.deal_id,
            e.booker_person_id, e.price_paid_myr, e.onboarding_step,
-           e.certificate_no, e.seat_reserved_until, e.cancelled_reason,
+           e.certificate_no, e.progress_pct, e.seat_reserved_until, e.cancelled_reason,
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
+           e.hrdc_submitted, e.sheet_payment, e.remark, e.signed_up_at, e.signup_source,
+           st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
+           st.channel AS touch_channel, st.form_name AS touch_form,
            -- Phones are read only to stand in for a missing name (§11.2);
            -- displayName() below decides what leaves this function.
-           p.full_name, p.phone,
+           p.full_name, p.phone, p.ic_number, p.version AS person_version,
            b.full_name AS booker_full_name, b.phone AS booker_phone,
            c.id AS class_id, c.code AS class_code, c.course_id,
            c.language AS class_language,
@@ -63,6 +74,8 @@ export async function getEnrolment(
     JOIN class c ON c.id = e.class_id
     JOIN course co ON co.id = c.course_id
     LEFT JOIN person b ON b.id = e.booker_person_id
+    LEFT JOIN deal d ON d.id = e.deal_id
+    LEFT JOIN touchpoint st ON st.id = d.source_touchpoint_id
     LEFT JOIN enrolment te ON te.id = e.transferred_to_enrolment_id
     LEFT JOIN class tc ON tc.id = te.class_id
     LEFT JOIN course tco ON tco.id = tc.course_id
@@ -78,8 +91,13 @@ export async function getEnrolment(
     version: Number(r.version),
     status: r.status as EnrolmentStatus,
     payerType: r.payer_type as string,
+    hrdcSubmitted: r.hrdc_submitted as boolean,
+    sheetPayment: (r.sheet_payment as SheetPayment | null) ?? null,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
+    icNumber: r.ic_number as string | null,
+    personVersion: Number(r.person_version),
+    remark: r.remark as string | null,
     bookerPersonId: r.booker_person_id as string | null,
     bookerName:
       r.booker_person_id === null
@@ -108,6 +126,7 @@ export async function getEnrolment(
     pricePaidMyr: r.price_paid_myr === null ? null : String(r.price_paid_myr),
     onboardingStep: r.onboarding_step as number,
     certificateNo: r.certificate_no as string | null,
+    progressPct: r.progress_pct as number | null,
     seatReservedUntil: iso(r.seat_reserved_until),
     cancelledReason: r.cancelled_reason as string | null,
     completedAt: iso(r.completed_at),
@@ -122,10 +141,43 @@ export async function getEnrolment(
             r.transferred_to_class_language as string,
           ),
     createdAt: iso(r.created_at) as string,
+    signedUpAt: (iso(r.signed_up_at) ??
+      iso(r.touch_at) ??
+      iso(r.created_at)) as string,
+    signupSource:
+      (r.signup_source as string | null) ??
+      (r.touch_utm_source as string | null) ??
+      (r.touch_form as string | null) ??
+      (r.touch_channel as string | null),
     // §6 payment row: null where the viewer may not read payments at all, so
     // no access and an empty list read differently on screen.
     payments: await readPayments(id, r.deal_id as string | null, viewer),
+    coveredByName: await coveredBy(
+      id,
+      r.booker_person_id as string | null,
+      r.class_id as string,
+    ),
   };
+}
+
+// A companion (booker_person_id set) is covered when the buyer's seat in the
+// same class holds a succeeded payment. Shown on the page only; the payment
+// stays on the buyer's seat, so revenue counts it once.
+async function coveredBy(
+  id: string,
+  bookerPersonId: string | null,
+  classId: string,
+): Promise<string | null> {
+  if (!bookerPersonId) return null;
+  const [r] = await db()`
+    SELECT p.full_name FROM enrolment be
+    JOIN person p ON p.id = be.person_id
+    WHERE be.person_id = ${bookerPersonId} AND be.class_id = ${classId}
+      AND be.id <> ${id}
+      AND EXISTS (SELECT 1 FROM payment pay
+                  WHERE pay.enrolment_id = be.id AND pay.status = 'succeeded')
+    LIMIT 1`;
+  return r ? (r.full_name as string) : null;
 }
 
 // The payments recorded against this enrolment (§5 `payment`). Narrower than
@@ -153,7 +205,7 @@ async function readPayments(
   }
   const rows = await sql`
     SELECT id, method, amount_myr, status, paid_at, reference_no,
-           proof_file_key IS NOT NULL AS has_proof
+           proof_file_key IS NOT NULL AS has_proof, receipt_url
     FROM payment WHERE enrolment_id = ${enrolmentId}
     ORDER BY created_at DESC`;
   const payments = rows.map((x) => ({
@@ -167,6 +219,7 @@ async function readPayments(
     // §14: the key itself never leaves the server — the proof route mints a
     // short-lived signed URL per click and audits it.
     hasProof: x.has_proof as boolean,
+    receiptUrl: (x.receipt_url as string | null) ?? null,
   }));
   // §6: every view of a payment record is audit-logged, as §9.2 does.
   for (const payment of payments)
@@ -216,7 +269,11 @@ export type EnrolmentWriteResult =
   | { kind: "deal_course_mismatch" }
   // §12.4: transfer is offered on a confirmed enrolment only.
   | { kind: "not_transferable"; status: string }
-  | { kind: "same_class" };
+  | { kind: "same_class" }
+  // Booked by: not a live person, or the student themselves.
+  | { kind: "bad_booker"; reason: "missing" | "self" }
+  // The payment webhook finds a two-person ticket's second seat by its booker.
+  | { kind: "booker_locked" };
 
 // §12.1: which statuses occupy a seat. A reservation whose hold has run out is
 // one of these by status but holds nothing, so moving it on is a fresh claim —
@@ -401,6 +458,244 @@ export async function changeEnrolmentStatus(
   }
 }
 
+// "HRDC submitted" tick (Daphne and Dr Lau, 11 Dec 2026). Only moves the
+// person on the seat bar, from "pending" to "HRDC reserved"; the seat rule
+// is untouched (a pending seat already holds a seat), so no seat check here.
+export async function setHrdcSubmitted(
+  id: string,
+  hrdcSubmitted: boolean,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT version, hrdc_submitted FROM enrolment
+      WHERE id = ${id} FOR UPDATE`;
+    if (!before) return { kind: "not_found" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET hrdc_submitted = ${hrdcSubmitted}
+      WHERE id = ${id} AND version = ${ifMatch}
+      RETURNING version`;
+    if (!updated) return { kind: "stale" };
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: { hrdcSubmitted: before.hrdc_submitted as boolean },
+      after: { hrdcSubmitted },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
+}
+
+// What the sign-up sheet says about the money (22 Dec 2026). Not a payment:
+// no payment row, no event, no revenue. Shown on the enrolment page only
+// while there is no real payment.
+export async function setSheetPayment(
+  id: string,
+  sheetPayment: SheetPayment | null,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT version, sheet_payment FROM enrolment
+      WHERE id = ${id} FOR UPDATE`;
+    if (!before) return { kind: "not_found" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET sheet_payment = ${sheetPayment}
+      WHERE id = ${id} AND version = ${ifMatch}
+      RETURNING version`;
+    if (!updated) return { kind: "stale" };
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: { sheetPayment: (before.sheet_payment as string | null) ?? null },
+      after: { sheetPayment },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
+}
+
+// Staff remark on a sign-up (22 Dec 2026, migration 038). Free text, 500
+// characters at most; empty clears it. Nothing reads it to decide anything.
+export async function setRemark(
+  id: string,
+  remark: string | null,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  const next = remark === null || remark.trim() === "" ? null : remark.trim();
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT version, remark FROM enrolment WHERE id = ${id} FOR UPDATE`;
+    if (!before) return { kind: "not_found" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET remark = ${next}
+      WHERE id = ${id} AND version = ${ifMatch}
+      RETURNING version`;
+    if (!updated) return { kind: "stale" };
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: { remark: (before.remark as string | null) ?? null },
+      after: { remark: next },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
+}
+
+// Price paid edit, for special discounts (18 Dec 2026). Overrides the §12.7
+// "snapshot at purchase" rule on purpose; the audit row keeps the old price,
+// the new one and why. Nothing else reads the price to decide anything: the
+// payment rule doesn't (O16 not built), reports use payments, and the LMS is
+// never sent it.
+export async function setPricePaid(
+  id: string,
+  body: EnrolmentPriceBody,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canEditEnrolmentPrice(viewer)) return { kind: "forbidden" };
+  if (!isUuid(id)) return { kind: "not_found" };
+  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
+    const sql = db();
+    const [before] = await sql`
+      SELECT version, price_paid_myr::text AS price FROM enrolment
+      WHERE id = ${id} FOR UPDATE`;
+    if (!before) return { kind: "not_found" };
+    if (Number(before.version) !== ifMatch) return { kind: "stale" };
+    const [updated] = await sql`
+      UPDATE enrolment SET price_paid_myr = ${body.pricePaidMyr}
+      WHERE id = ${id} AND version = ${ifMatch}
+      RETURNING version, price_paid_myr::text AS price`;
+    if (!updated) return { kind: "stale" };
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "enrolment",
+      entityId: id,
+      before: { pricePaidMyr: before.price as string | null },
+      after: { pricePaidMyr: updated.price as string, reason: body.reason },
+    });
+    return { kind: "ok", id, version: Number(updated.version) };
+  });
+}
+
+// Who booked the seat, e.g. the HR officer. A held, unpaid seat that already
+// has a booker keeps it: it may be the second seat of a two-person ticket, and
+// the payment webhook only confirms it while the buyer is its booker.
+async function setBooker(
+  id: string,
+  bookerPersonId: string | null,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
+  const sql = db();
+  const [before] = await sql`
+    SELECT version, status, person_id, booker_person_id FROM enrolment
+    WHERE id = ${id} FOR UPDATE`;
+  if (!before) return { kind: "not_found" };
+  if (Number(before.version) !== ifMatch) return { kind: "stale" };
+  if (before.status === "reserved" && before.booker_person_id)
+    return { kind: "booker_locked" };
+  if (bookerPersonId === before.person_id)
+    return { kind: "bad_booker", reason: "self" };
+  if (bookerPersonId) {
+    const [person] = await sql`
+      SELECT 1 FROM person WHERE id = ${bookerPersonId}
+        AND deleted_at IS NULL AND merged_into_id IS NULL`;
+    if (!person) return { kind: "bad_booker", reason: "missing" };
+  }
+  const [updated] = await sql`
+    UPDATE enrolment SET booker_person_id = ${bookerPersonId}
+    WHERE id = ${id} RETURNING version`;
+  await writeAudit({
+    userId: viewer.id,
+    action: "update",
+    entity: "enrolment",
+    entityId: id,
+    before: { bookerPersonId: before.booker_person_id as string | null },
+    after: { bookerPersonId },
+  });
+  return { kind: "ok", id, version: Number(updated.version) };
+}
+
+class Refused extends Error {
+  result: EnrolmentWriteResult;
+  constructor(result: EnrolmentWriteResult) {
+    super(result.kind);
+    this.result = result;
+  }
+}
+
+// PATCH /api/enrolments/:id — the Edit dialog. Each part keeps its own rule
+// about who may write it; one refusal undoes the others.
+export async function updateEnrolmentDetails(
+  id: string,
+  body: EnrolmentDetailsBody,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  requirePermission(viewer, "enrolment", "read");
+  if (!isUuid(id)) return { kind: "not_found" };
+  let version = ifMatch;
+  const apply = (result: EnrolmentWriteResult) => {
+    if (result.kind !== "ok") throw new Refused(result);
+    version = result.version;
+  };
+  try {
+    return await withTransaction(async (): Promise<EnrolmentWriteResult> => {
+      const [row] = await db()`
+        SELECT person_id FROM enrolment WHERE id = ${id}`;
+      if (!row) return { kind: "not_found" };
+      if (body.bookerPersonId !== undefined)
+        apply(await setBooker(id, body.bookerPersonId, version, viewer));
+      if (body.price)
+        apply(await setPricePaid(id, body.price, version, viewer));
+      if (body.remark !== undefined)
+        apply(await setRemark(id, body.remark, version, viewer));
+      if (body.ic) {
+        const saved = await updatePerson(
+          row.person_id as string,
+          { icNumber: body.ic.icNumber },
+          body.ic.personVersion,
+          viewer,
+        );
+        if (saved.kind !== "updated")
+          throw new Refused({
+            kind:
+              saved.kind === "forbidden" || saved.kind === "not_found"
+                ? saved.kind
+                : "stale",
+          });
+      }
+      return { kind: "ok", id, version };
+    });
+  } catch (e) {
+    if (e instanceof Refused) return e.result;
+    throw e;
+  }
+}
+
 // §9.6: the deal's Class row reports where its student actually sits, so it
 // follows the enrolment that carries the deal — set when one is created from
 // the deal, moved when that enrolment transfers. Writing it here rather than
@@ -431,7 +726,7 @@ async function pointDealAtClass(
 
 // POST /api/enrolments — §9.11, §7.1. The Add control on the §9.10 Roster. One
 // transaction under the class row lock: the seat check, the insert and one
-// EnrolmentCreated (§11.1). The price comes from the class on the server —
+// EnrolmentCreated (§11.1). The price comes from the class (or the HRDC deal) on the server —
 // nothing in the body can set an amount (§8.3, §12.7) — and a reservation's
 // hold is left to the database to fill (§12.1, migration 007).
 export async function createEnrolment(
@@ -452,27 +747,63 @@ export async function createEnrolment(
           AND merged_into_id IS NULL`;
       if (!person) return { kind: "not_found" };
 
+      // §9.6: an enrolment created from a deal carries it, so the deal's
+      // Enrolments panel and its class both fill. Checked rather than
+      // trusted: the deal has to be live and about this person (an
+      // HRDC deal takes any of the company's staff), and a class running a
+      // different course than the deal would silently mis-link revenue to the
+      // wrong course.
+      let priceMyr = cls.price_myr as string | null;
+      if (body.dealId) {
+        const [deal] = await sql`
+          SELECT d.id, d.course_id, c.course_id AS class_course_id,
+                 CASE WHEN d.funding_type = 'hrdc' AND d.headcount > 0
+                      THEN round(d.amount_myr / d.headcount, 2) END AS hrdc_each
+          FROM deal d, class c
+          WHERE d.id = ${body.dealId} AND c.id = ${body.classId}
+            AND d.deleted_at IS NULL
+            -- An HRDC deal seats the company's staff, not only its contact.
+            AND (d.person_id = ${body.personId} OR d.pipeline = 'corporate')`;
+        if (!deal) return { kind: "not_found" };
+        if (deal.course_id && deal.course_id !== deal.class_course_id)
+          return { kind: "deal_course_mismatch" };
+        // HRD Corp is charged the deal's fee per person, not the class price.
+        priceMyr = (deal.hrdc_each as string | null) ?? priceMyr;
+
+        // The company's seat may be older than its HRDC deal (the sign-up
+        // sheet's are): the deal takes that seat over, as it stands. Before
+        // the seat check, because no new seat is needed.
+        const [linked] = await sql`
+          UPDATE enrolment e SET deal_id = ${body.dealId}
+          FROM deal d
+          WHERE d.id = ${body.dealId} AND d.pipeline = 'corporate'
+            AND e.person_id = ${body.personId} AND e.class_id = ${body.classId}
+            AND e.deal_id IS NULL AND e.payer_type = 'company'
+            AND e.status NOT IN ('cancelled', 'refunded', 'transferred')
+          RETURNING e.id, e.version`;
+        if (linked) {
+          await pointDealAtClass(body.dealId, body.classId, viewer);
+          await writeAudit({
+            userId: viewer.id,
+            action: "update",
+            entity: "enrolment",
+            entityId: linked.id as string,
+            before: { deal_id: null },
+            after: { deal_id: body.dealId },
+          });
+          return {
+            kind: "created",
+            id: linked.id as string,
+            version: Number(linked.version),
+          };
+        }
+      }
+
       if (
         !SEAT_GUARD_EXEMPT.includes(cls.status as string) &&
         (await seatsTaken(body.classId)) >= (cls.capacity as number)
       )
         return { kind: "no_seats", classCode: cls.code as string };
-
-      // §9.6: an enrolment created from a deal carries it, so the deal's
-      // Enrolments panel and its class both fill. Checked rather than
-      // trusted: the deal has to be live and about this person, and a class
-      // running a different course than the deal would silently mis-link
-      // revenue to the wrong course.
-      if (body.dealId) {
-        const [deal] = await sql`
-          SELECT d.id, d.course_id, c.course_id AS class_course_id
-          FROM deal d, class c
-          WHERE d.id = ${body.dealId} AND c.id = ${body.classId}
-            AND d.deleted_at IS NULL AND d.person_id = ${body.personId}`;
-        if (!deal) return { kind: "not_found" };
-        if (deal.course_id && deal.course_id !== deal.class_course_id)
-          return { kind: "deal_course_mismatch" };
-      }
 
       // §5: one live enrolment per person per class, checked under the lock so
       // the message can name the enrolment that already exists (design 5).
@@ -489,7 +820,7 @@ export async function createEnrolment(
                                status, payer_type, price_paid_myr, created_by)
         VALUES (${body.personId}, ${body.classId}, ${body.dealId ?? null},
                 ${body.bookerPersonId ?? null}, ${body.status},
-                ${body.payerType}, ${cls.price_myr}, ${viewer.id})
+                ${body.payerType}, ${priceMyr}, ${viewer.id})
         RETURNING id, version`;
 
       if (body.dealId)

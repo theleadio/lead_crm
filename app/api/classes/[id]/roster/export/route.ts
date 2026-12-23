@@ -12,7 +12,7 @@ import { formatDate, formatDateTime } from "@/lib/format/date";
 // GET /api/classes/:id/roster/export — §9.10 Export CSV, §6 export row
 // (super_admin full, operations "class lists"), audit-logged like the §9.1
 // people export. No phone and no email: the roster says who is coming, not
-// how to reach them.
+// how to reach them. No IC number either: the file leaves the CRM.
 export async function GET(
   request: NextRequest,
   ctx: RouteContext<"/api/classes/[id]/roster/export">,
@@ -37,7 +37,7 @@ export async function GET(
       "Holds a seat",
       "Payer",
       "Booked by",
-      "Price paid (MYR)",
+      "Price (MYR)",
       "Reserved until",
       "Enrolled",
     ],

@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import { canWriteCourse, type Viewer } from "../auth/permissions.ts";
+import { refreshHrdcValues } from "../deals/hrdc-value.ts";
 import { isUuid } from "../people/service.ts";
 import type { ListResponse } from "../people/types.ts";
 import { db, withTransaction } from "../sql.ts";
@@ -24,6 +25,10 @@ export type CourseListItem = {
   // numeric(12,2) as text (spec §4).
   listPriceMyr: string | null;
   hrdcClaimable: boolean;
+  // The course's code at HRD Corp, named in the grant email.
+  hrdcProgrammeCode: string | null;
+  // Per person, SST included.
+  hrdcFeeMyr: string | null;
   isActive: boolean;
   // Integer row version (migration 005); sent back as If-Match (§7 v1.7).
   version: number;
@@ -71,7 +76,8 @@ export async function listCourses(
   const [[{ total }], rows] = await Promise.all([
     sql`SELECT count(*)::int AS total FROM course WHERE ${where}`,
     sql`SELECT id, code, name_en, name_zh, track, duration_days, list_price_myr,
-               hrdc_claimable, is_active, version
+               hrdc_claimable, is_active, version,
+           hrdc_programme_code, hrdc_fee_myr
         FROM course WHERE ${where}
         ORDER BY ${orderSql(sql, q.sort)}
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`,
@@ -89,7 +95,8 @@ export async function getCourse(id: string): Promise<CourseListItem | null> {
   const sql = db();
   const [r] = await sql`
     SELECT id, code, name_en, name_zh, track, duration_days, list_price_myr,
-           hrdc_claimable, is_active, version
+           hrdc_claimable, is_active, version,
+           hrdc_programme_code, hrdc_fee_myr
     FROM course WHERE id = ${id}`;
   return r ? toItem(r) : null;
 }
@@ -104,6 +111,8 @@ function toItem(r: Record<string, unknown>): CourseListItem {
     durationDays: r.duration_days as number,
     listPriceMyr: r.list_price_myr as string | null,
     hrdcClaimable: r.hrdc_claimable as boolean,
+    hrdcProgrammeCode: r.hrdc_programme_code as string | null,
+    hrdcFeeMyr: r.hrdc_fee_myr as string | null,
     isActive: r.is_active as boolean,
     // bigint comes back as a string from postgres.js.
     version: Number(r.version),
@@ -143,6 +152,8 @@ export async function createCourse(
       duration_days: input.durationDays,
       list_price_myr: priceOrNull(input.listPriceMyr),
       hrdc_claimable: input.hrdcClaimable,
+      hrdc_programme_code: input.hrdcProgrammeCode || null,
+      hrdc_fee_myr: priceOrNull(input.hrdcFeeMyr),
       is_active: input.isActive,
       created_by: viewer.id,
     };
@@ -201,8 +212,12 @@ export async function updateCourse(
       set.duration_days = patch.durationDays;
     if (patch.listPriceMyr !== undefined)
       set.list_price_myr = priceOrNull(patch.listPriceMyr);
+    if (patch.hrdcFeeMyr !== undefined)
+      set.hrdc_fee_myr = priceOrNull(patch.hrdcFeeMyr);
     if (patch.hrdcClaimable !== undefined)
       set.hrdc_claimable = patch.hrdcClaimable;
+    if (patch.hrdcProgrammeCode !== undefined)
+      set.hrdc_programme_code = patch.hrdcProgrammeCode.trim() || null;
     if (patch.isActive !== undefined) set.is_active = patch.isActive;
 
     const columns = Object.keys(set);
@@ -229,6 +244,11 @@ export async function updateCourse(
       before: Object.fromEntries(columns.map((c) => [c, before[c] ?? null])),
       after: set,
     });
+    if (
+      "hrdc_fee_myr" in set &&
+      Number(set.hrdc_fee_myr) !== Number(before.hrdc_fee_myr)
+    )
+      await refreshHrdcValues(id, before.hrdc_fee_myr, viewer.id);
     return { kind: "ok", id, version: Number(updated.version) };
   });
 }

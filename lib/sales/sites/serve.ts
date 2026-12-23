@@ -2,11 +2,20 @@ import { randomBytes } from "node:crypto";
 import { db } from "../sql.ts";
 import { applyValues, loadValues } from "./custom-values.ts";
 import { createHash } from "node:crypto";
-import { fullPageCode, SANDBOX_CSP } from "./embed.ts";
+import { fullPageBlock, SANDBOX_CSP, WHOLE_SANDBOX } from "./embed.ts";
 import { AUTO_HEIGHT } from "./render/auto-height.ts";
 import { FONTS_URL } from "./fonts.ts";
 import { holdingHtml } from "./holding.ts";
-import { isPublicHost, isRenderHost, PUBLIC_HOST, WEBSITE_CERT_PREFIX, WEBSITE_HOSTS } from "./host.ts";
+import {
+  isPublicHost,
+  isRenderHost,
+  isWebsitePagePath,
+  websitePath,
+  PUBLIC_HOST,
+  WEBSITE_HOSTS,
+  OLD_LINK_FALLBACK,
+  withQuery,
+} from "./host.ts";
 import {
   normalizePath,
   siteSettingsSchema,
@@ -30,7 +39,12 @@ export type Resolved =
       site: SiteRow;
       values?: Map<string, string>;
       code?: string | null;
+      // The whole-page block's element id, for its framed address.
+      codeId?: string | null;
+      // The whole page has its own top bar: no website header mount.
+      codeOwnHeader?: boolean;
       path?: string;
+      pageKind?: string;
     }
   | { kind: "redirect"; to: string }
   | { kind: "holding"; language: "en" | "zh"; status: 200 | 404 };
@@ -66,11 +80,12 @@ export async function resolve(
   if (r?.redirect_to) return { kind: "redirect", to: r.redirect_to };
   if (r?.page_id) {
     const [p] = await sql`
-      SELECT v.project, v.html, v.css, s.id, s.domain, s.language, s.settings
+      SELECT p.kind AS page_kind, v.project, v.html, v.css, s.id, s.domain, s.language, s.settings
       FROM sales.site_page p
       JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
       JOIN sales.site s ON s.id = p.site_id
       WHERE p.id = ${r.page_id}`;
+    const whole = p ? fullPageBlock(p.project) : null;
     if (p)
       return {
         kind: "page",
@@ -78,9 +93,12 @@ export async function resolve(
         html: p.html,
         css: p.css,
         site: toSite(p as never),
-        values: await loadValues(),
-        code: fullPageCode(p.project),
+        values: await loadValues(`${p.html}${p.css ?? ""}`),
+        code: whole?.html ?? null,
+        codeId: whole?.id ?? null,
+        codeOwnHeader: whole?.ownHeader ?? false,
         path,
+        pageKind: p.page_kind as string,
       };
   }
   // Unpublished (route kept, no page): holding page. Unknown path: holding + 404.
@@ -142,8 +160,17 @@ function pixels(p: SiteSettings["pixels"], nonce: string): string {
   return out.join("");
 }
 
+// Payment and thank-you steps are never worth indexing (they share the funnel's title and
+// description with the landing page, and the thank-you page is a conversion page).
+const hiddenKind = (k?: string) => k === "checkout" || k === "thank_you";
+
 function headTags(
-  page: { pageId?: string; path?: string; values?: Map<string, string> },
+  page: {
+    pageId?: string;
+    path?: string;
+    pageKind?: string;
+    values?: Map<string, string>;
+  },
   site: Pick<SiteRow, "settings">,
   alternates: { lang: string; url: string }[] = [],
 ): string {
@@ -159,11 +186,20 @@ function headTags(
     seo.description &&
       `<meta property="og:description" content="${sub(esc(seo.description))}">`,
     seo.image && `<meta property="og:image" content="${esc(seo.image)}">`,
-    seo.noindex && `<meta name="robots" content="noindex">`,
-    // Pages under /certifications/ are also served by the website (a proxy), whose
+    (seo.noindex || hiddenKind(page.pageKind)) &&
+      `<meta name="robots" content="noindex">`,
+    `<meta property="og:type" content="website"><meta property="og:site_name" content="LEAD">`,
+    seo.image
+      ? `<meta name="twitter:card" content="summary_large_image">`
+      : `<meta name="twitter:card" content="summary">`,
+    page.path &&
+      isWebsitePagePath(page.path) &&
+      `<meta property="og:url" content="${esc(`https://${WEBSITE_HOSTS[0]}${websitePath(page.path)}`)}">`,
+    // Pages under /certifications/ and /programmes-events/ are also served by the website, whose
     // URL is the canonical one.
-    page.path?.startsWith(WEBSITE_CERT_PREFIX) &&
-      `<link rel="canonical" href="${esc(`https://${WEBSITE_HOSTS[0]}${page.path}`)}">`,
+    page.path &&
+      isWebsitePagePath(page.path) &&
+      `<link rel="canonical" href="${esc(`https://${WEBSITE_HOSTS[0]}${websitePath(page.path)}`)}">`,
     favicon && `<link rel="icon" href="${esc(favicon)}">`,
     ...alternates.map(
       (a) =>
@@ -178,7 +214,13 @@ function headTags(
 // sandbox CSP (no allow-same-origin) makes it an opaque origin, as in the embed
 // route: no cookies, no access to this site. So no pixels and no runtime.js.
 export function codeResponse(
-  page: { code: string; pageId?: string; path?: string; values?: Map<string, string> },
+  page: {
+    code: string;
+    pageId?: string;
+    path?: string;
+    pageKind?: string;
+    values?: Map<string, string>;
+  },
   site: Pick<SiteRow, "language" | "settings">,
   headers: Record<string, string>,
 ): Response {
@@ -196,6 +238,47 @@ export function codeResponse(
   });
 }
 
+// A whole-page block on a funnel with a tracking pixel: the pixels need a
+// real origin (cookies), which the sandboxed document cannot give them. So
+// this page carries the head tags, pixels and runtime.js (views, attribution),
+// and shows the author's code in a sandboxed frame from the embed route, which
+// fills the screen below the website's header and scrolls on its own, so its
+// sticky and fixed parts and its vh units behave as on their own page. The
+// visitor's query (UTM) is passed to the frame, where the page's own script
+// reads it. The website's footer follows once the frame is scrolled through.
+// The visitor's query (UTM) and #part go to the frame, so thelead.io/<page>/#pricing
+// opens at that section. A later #part change (a top-bar link to #pricing)
+// moves the frame too: only the fragment differs, so it scrolls, no reload.
+export const WHOLE_JS = `(function(){var f=document.getElementById("lp-whole"),b=f.getAttribute("data-src")+location.search;f.src=b+location.hash;addEventListener("hashchange",function(){f.src=b+location.hash})})()`;
+
+export function wholePageDocument(
+  page: {
+    pageId: string;
+    codeId: string;
+    codeOwnHeader?: boolean;
+    path?: string;
+    pageKind?: string;
+    values?: Map<string, string>;
+  },
+  site: Pick<SiteRow, "language" | "settings">,
+  nonce: string,
+): string {
+  // A design with its own top bar gets no header mount, so the website
+  // draws none (it fills the mounts by string replace). The footer stays.
+  const header = page.codeOwnHeader
+    ? ""
+    : `<div id="lead-site-header" data-variant="${page.pageKind === "checkout" ? "logo" : "full"}"></div>`;
+  const title = site.settings.seo.title || "Page";
+  const src = `/api/site/embed/${encodeURIComponent(page.pageId)}/${encodeURIComponent(page.codeId)}`;
+  // The site footer sits under the shell, so the outer page scrolls too. Hide its
+  // scrollbar so the visitor sees one; the frame hands the scroll on at its end.
+  const css = `html,body{margin:0}html{scrollbar-width:none}html::-webkit-scrollbar{display:none}.lp-shell{display:flex;flex-direction:column;height:100vh;height:100dvh}.lp-shell>#lead-site-header,.lp-shell>header{flex:none}#lp-whole{flex:1;min-height:0;width:100%;border:0;display:block}`;
+  return `<!doctype html><html lang="${site.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site)}<style>${css}</style>${pixels(site.settings.pixels, nonce)}</head><body><div class="lp-shell">${header}<iframe id="lp-whole" title="${esc(title)}" data-src="${esc(src)}" sandbox="${WHOLE_SANDBOX}" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen"></iframe></div><div id="lead-site-footer"></div><script nonce="${nonce}">${WHOLE_JS}</script><script src="/site/runtime.js" defer></script></body></html>`;
+}
+
+const hasPixel = (p: SiteSettings["pixels"]) =>
+  Boolean(p.meta || p.google || p.linkedin || p.tiktok);
+
 // ponytail: no page-level SEO or linked-language model exists yet, so only
 // site SEO is used and `alternates` is supplied by the caller (none today).
 export function renderDocument(
@@ -204,6 +287,7 @@ export function renderDocument(
     css: string;
     pageId?: string;
     path?: string;
+    pageKind?: string;
     values?: Map<string, string>;
   },
   site: Pick<SiteRow, "language" | "settings">,
@@ -228,13 +312,32 @@ export function csp(nonce: string): string {
 }
 
 export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
+  if (r.code && r.codeId && hasPixel(r.site.settings.pixels)) {
+    const nonce = newNonce();
+    const h = new Headers({
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=0, must-revalidate",
+      "Netlify-CDN-Cache-Control":
+        "public, s-maxage=31536000, stale-while-revalidate=60",
+      "Netlify-Cache-Tag": `page:${r.pageId}`,
+      "Content-Security-Policy": csp(nonce),
+    });
+    if (r.site.settings.seo.noindex || hiddenKind(r.pageKind))
+      h.set("X-Robots-Tag", "noindex");
+    return new Response(
+      wholePageDocument({ ...r, codeId: r.codeId }, r.site, nonce),
+      { headers: h },
+    );
+  }
   if (r.code) {
     return codeResponse({ ...r, code: r.code }, r.site, {
       "Cache-Control": "public, max-age=0, must-revalidate",
       "Netlify-CDN-Cache-Control":
         "public, s-maxage=31536000, stale-while-revalidate=60",
       "Netlify-Cache-Tag": `page:${r.pageId}`,
-      ...(r.site.settings.seo.noindex ? { "X-Robots-Tag": "noindex" } : {}),
+      ...(r.site.settings.seo.noindex || hiddenKind(r.pageKind)
+        ? { "X-Robots-Tag": "noindex" }
+        : {}),
     });
   }
   const nonce = newNonce();
@@ -246,7 +349,8 @@ export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
     "Netlify-Cache-Tag": `page:${r.pageId}`,
     "Content-Security-Policy": csp(nonce),
   });
-  if (r.site.settings.seo.noindex) h.set("X-Robots-Tag", "noindex");
+  if (r.site.settings.seo.noindex || hiddenKind(r.pageKind))
+    h.set("X-Robots-Tag", "noindex");
   return new Response(renderDocument(r, r.site, nonce), { headers: h });
 }
 
@@ -255,16 +359,31 @@ export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
 export async function handleRender(
   host: string,
   path: string,
+  search = "",
 ): Promise<Response> {
-  if (!isRenderHost(host, process.env)) return new Response("Not found", { status: 404 });
+  if (!isRenderHost(host, process.env))
+    return new Response("Not found", { status: 404 });
   const r = await resolve(host, path);
-  if (r.kind === "redirect") {
-    return new Response(null, {
+  const moved = (to: string) =>
+    new Response(null, {
       status: 301,
-      headers: { Location: r.to, "Cache-Control": "public, max-age=300" },
+      headers: {
+        Location: withQuery(to, search),
+        "Cache-Control": "public, max-age=300",
+      },
     });
-  }
+  if (r.kind === "redirect") return moved(r.to);
   if (r.kind === "page") return pageResponse(r);
+  // An old ai.thelead.io link with no row of its own goes to the website, not
+  // a dead end. Only on the public host itself (test hosts keep the 404), and
+  // never for the website's own page paths: thelead.io proxies those here, so
+  // a redirect back to thelead.io could loop.
+  if (
+    r.status === 404 &&
+    isPublicHost(host) &&
+    !isWebsitePagePath(normalizePath(path))
+  )
+    return moved(OLD_LINK_FALLBACK);
   return new Response(holdingHtml(r.language), {
     status: r.status,
     headers: {

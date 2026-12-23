@@ -38,6 +38,18 @@ export async function closeLms(): Promise<void> {
   await sql?.end();
 }
 
+// Every cohort of one LMS course, for the class.created notice
+// (lib/sales/lms/receive.ts). Inside a read-only transaction: the CRM never
+// writes to the LMS.
+export async function lmsCohortsOfCourse(
+  courseId: string,
+): Promise<postgres.Row[]> {
+  return lms().begin(
+    "read only",
+    (tx) => tx`select * from public.cohorts where course_id = ${courseId}`,
+  );
+}
+
 // Ids of the HRDC-funded enrolments. scripts/sync-lms.ts gives CRM enrolments
 // the LMS id and never creates a deal, so `deal.funding_type` is empty for
 // every synced seat and the LMS is the only place that says which were HRDC.

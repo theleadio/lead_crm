@@ -1,11 +1,11 @@
 import { z } from "zod";
-import type { Viewer } from "../auth/permissions.ts";
+import { mergeAccess, type Viewer } from "../auth/permissions.ts";
 import { writeAudit } from "../audit.ts";
 import { db, withTransaction } from "../sql.ts";
 import { isUuid } from "./service.ts";
 
 // POST /api/people/:id/merge — spec §7 / §9.3. The path person (source) is
-// merged INTO targetId (survivor). super_admin only, irreversible.
+// merged INTO targetId (survivor). super_admin and operations, irreversible.
 
 export const MERGE_FIELDS = [
   "fullName",
@@ -15,6 +15,7 @@ export const MERGE_FIELDS = [
   "whatsapp",
   "preferredLanguage",
   "jobTitle",
+  "icNumber",
   "ownerId",
   "notes",
 ] as const;
@@ -45,6 +46,7 @@ const COLUMNS: Record<MergeField, string[]> = {
   whatsapp: ["whatsapp_e164"],
   preferredLanguage: ["preferred_language"],
   jobTitle: ["job_title"],
+  icNumber: ["ic_number"],
   ownerId: ["owner_user_id"],
   notes: ["notes"],
 };
@@ -54,7 +56,7 @@ export async function mergePeople(
   input: MergeInput,
   viewer: Viewer,
 ): Promise<MergeResult> {
-  if (viewer.role !== "super_admin") return { kind: "forbidden" };
+  if (mergeAccess(viewer.role) !== "full") return { kind: "forbidden" };
   const { targetId } = input;
   if (!isUuid(sourceId) || !isUuid(targetId)) return { kind: "not_found" };
   if (sourceId === targetId)
@@ -99,6 +101,13 @@ export async function mergePeople(
           after: { mergeFieldsFrom: sourceId, fields: input.fields },
         });
       }
+      // No choice made (the bulk merge never makes one): a kept person without
+      // an IC number takes the other's rather than losing it.
+      if (!input.fields.icNumber)
+        await sql`
+          UPDATE person t SET ic_number = s.ic_number FROM person s
+          WHERE t.id = ${targetId} AND s.id = ${sourceId}
+            AND t.ic_number IS NULL AND s.ic_number IS NOT NULL`;
       return { kind: "merged", targetId, moved };
     });
   } catch (e) {

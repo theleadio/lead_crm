@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LogOut, Menu, X } from "lucide-react";
 import { Dialog } from "radix-ui";
+import { useNavCounts } from "./nav-counts";
 
 // `count` is the red needs-attention number; it is optional so this works
 // whether or not nav items carry one.
@@ -15,8 +16,13 @@ type Section = { name: string; items: Item[] };
 // are replaced by this button, which opens a left drawer (Radix Dialog: focus
 // trap, Escape and overlay click to close, focus returns to the button). It
 // closes on navigation: a link tap, or any pathname change.
-export function MobileMenu({ sections }: { sections: Section[] }) {
+export function MobileMenu({ sections: sectionsIn }: { sections: Section[] }) {
   const pathname = usePathname();
+  const counted = useNavCounts(sectionsIn.flatMap((s) => s.items));
+  const sections = sectionsIn.map((s) => ({
+    ...s,
+    items: s.items.map((i) => counted.find((c) => c.href === i.href) ?? i),
+  }));
   const [open, setOpen] = useState(false);
   const [seenPath, setSeenPath] = useState(pathname);
   if (seenPath !== pathname) {

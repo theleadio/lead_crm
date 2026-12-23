@@ -9,6 +9,7 @@ import {
   needsAttention,
   upcomingClasses,
 } from "../lib/home/service.ts";
+import { HOME_CLASSES_MAX } from "../lib/home/types.ts";
 import { setWorkshopGoal, upcomingWorkshops } from "../lib/home/workshops.ts";
 import { parseWorkshopForm } from "../lib/import/ghl-forms.ts";
 import { listClasses } from "../lib/classes/service.ts";
@@ -173,7 +174,7 @@ it("totals cover every owned deal, won and lost excluded", async () => {
   await newDeal(user, "engaged", "1000.00");
   await newDeal(user, "won", "9000.00");
   await newDeal(user, "lost", "4000.00");
-  await newDeal(user, "discovery", "500.00", "corporate");
+  await newDeal(user, "new", "500.00", "corporate");
 
   const [individual, corporate] = await myOpenDeals(user);
 
@@ -201,12 +202,12 @@ it("a colleague's deal is not in my totals", async () => {
 
 // --- classes ---------------------------------------------------------------
 
-it("the window is today to 14 days, cancelled and started excluded", async () => {
+it("every class from today on, cancelled and started excluded", async () => {
   const user = await newUser("operations");
   const course = await newCourse();
   const today = await newClass(course, 0);
-  const edge = await newClass(course, 14);
-  await newClass(course, 15);
+  const edge = await newClass(course, 30);
+  const far = await newClass(course, 200);
   await newClass(course, -7, { endDays: 7 });
   await newClass(course, 3, { status: "cancelled" });
 
@@ -215,10 +216,19 @@ it("the window is today to 14 days, cancelled and started excluded", async () =>
   );
   assert.deepEqual(
     found.map((c) => c.id),
-    [today, edge],
+    [today, edge, far],
   );
 });
 
+it("reads at most one class past the cap, however many are upcoming", async () => {
+  const user = await newUser("operations");
+  const course = await newCourse();
+  for (let i = 0; i < HOME_CLASSES_MAX + 2; i++) await newClass(course, 1);
+  assert.equal((await upcomingClasses(user)).length, HOME_CLASSES_MAX + 1);
+});
+
+// Since the seat bar (11 Dec, #179) "sold" is paid seats only; a live hold is
+// shown apart as pending, and an expired one frees its seat.
 it("seats sold follows §12.1", async () => {
   const user = await newUser("operations");
   const course = await newCourse();
@@ -232,7 +242,9 @@ it("seats sold follows §12.1", async () => {
   await enrol(classId, "refunded");
 
   const found = (await upcomingClasses(user)).find((c) => c.id === classId);
-  assert.equal(found?.sold, 5);
+  assert.equal(found?.sold, 4);
+  assert.equal(found?.pending, 1);
+  assert.equal(found?.hrdc, 0);
   assert.equal(found?.capacity, 20);
 });
 
@@ -250,7 +262,7 @@ it("flagged people count; deleted and merged ones do not", async () => {
 });
 
 // §9.0: a row per item, each gated on its own permission. Operations approves
-// notices (§9.10) and only reads people, so it sees one count and not the other.
+// notices (§9.10) and edits people, so it sees both; sales sees only people.
 it("each needs-attention item is counted only for the roles that can act", async () => {
   const ops = await newUser("operations");
   const sales = await newUser("sales");
@@ -262,7 +274,7 @@ it("each needs-attention item is counted only for the roles that can act", async
 
   const forOps = await needsAttention(ops);
   assert.equal(forOps.pendingNotices, before + 1);
-  assert.equal(forOps.needsReview, null);
+  assert.equal(typeof forOps.needsReview, "number");
 
   const forSales = await needsAttention(sales);
   assert.equal(forSales.pendingNotices, null);
@@ -520,15 +532,15 @@ it("a lead campaign without a registration no longer counts", async () => {
   assert.equal(titles.includes(title), false);
 });
 
-it("skips interest forms, deleted people and workshops past 14 days", async () => {
+it("skips interest forms, deleted people and workshops past 30 days", async () => {
   const user = await newUser("marketing");
   const paid = uniqueTitle();
   const far = uniqueTitle();
   const near = uniqueTitle();
   await signUp(`.03 LEAD - EN - ${paid} Interest Form`, await newPerson());
-  await signUp(workshopForm(far, 15), await newPerson());
-  await signUp(workshopForm(near, 14), await newPerson({ deleted: true }));
-  await signUp(workshopForm(near, 14), await newPerson());
+  await signUp(workshopForm(far, 31), await newPerson());
+  await signUp(workshopForm(near, 30), await newPerson({ deleted: true }));
+  await signUp(workshopForm(near, 30), await newPerson());
 
   const titles = (await upcomingWorkshops(user)).map((w) => w.title);
   assert.equal(titles.includes(paid), false);

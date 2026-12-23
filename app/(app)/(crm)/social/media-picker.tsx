@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 
 export type PickerImage = { id: string; url: string; name: string };
 
-async function upload(file: File): Promise<PickerImage> {
+export async function upload(file: File): Promise<PickerImage> {
   const body = new FormData();
   body.append("file", file);
   const res = await fetch("/api/social/image", { method: "POST", body });
@@ -65,7 +65,9 @@ export function UploadButton({
       >
         {busy ? "Uploading…" : label}
       </label>
-      <span className="text-ink-muted ml-2 text-xs">JPG or PNG, up to 4 MB</span>
+      <span className="text-ink-muted ml-2 text-xs">
+        JPG or PNG, up to 4 MB
+      </span>
       {error && (
         <p role="alert" className="text-danger mt-1 text-sm">
           {error}
@@ -95,6 +97,35 @@ export function MediaPicker({
     return [...selected, ...library.filter((l) => !seen.has(l.id))];
   });
   const [chosen, setChosen] = useState<string[]>(selected.map((s) => s.id));
+  const [over, setOver] = useState(false);
+  const [dropError, setDropError] = useState<string | null>(null);
+
+  const shift = (i: number, d: -1 | 1) =>
+    setChosen((c) => {
+      const j = i + d;
+      if (j < 0 || j >= c.length) return c;
+      const next = [...c];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+
+  // Drop image files anywhere on the box to upload and pick them.
+  async function onDrop(files: FileList) {
+    setDropError(null);
+    try {
+      for (const f of Array.from(files)) {
+        if (!/^image\/(jpeg|png)$/.test(f.type)) {
+          setDropError("Only JPG or PNG images can be dropped here.");
+          continue;
+        }
+        const img = await upload(f);
+        setItems((i) => [img, ...i]);
+        setChosen((c) => (c.length >= max ? c : [...c, img.id]));
+      }
+    } catch (e) {
+      setDropError(e instanceof Error ? e.message : "The upload failed.");
+    }
+  }
 
   const toggle = (id: string) =>
     setChosen((c) =>
@@ -106,7 +137,21 @@ export function MediaPicker({
     );
 
   return (
-    <div>
+    <div
+      onDragOver={(e) => {
+        if (disabled || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        if (disabled || !e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setOver(false);
+        void onDrop(e.dataTransfer.files);
+      }}
+      className={`rounded-xl border-2 border-dashed p-2 ${over ? "border-action bg-surface-muted" : "border-transparent"}`}
+    >
       {chosen.map((id) => (
         <input key={id} type="hidden" name="mediaIds" value={id} />
       ))}
@@ -118,6 +163,56 @@ export function MediaPicker({
             setChosen((c) => (c.length >= max ? c : [...c, img.id]));
           }}
         />
+      )}
+      <p className="text-ink-muted mt-1 text-xs">
+        Or drag JPG or PNG files onto this box.
+      </p>
+      {dropError && (
+        <p role="alert" className="text-danger mt-1 text-sm">
+          {dropError}
+        </p>
+      )}
+      {chosen.length > 1 && !disabled && (
+        <ol
+          className="mt-2 flex flex-wrap gap-2"
+          aria-label="Order the images post in"
+        >
+          {chosen.map((id, i) => {
+            const img = items.find((x) => x.id === id);
+            return (
+              <li
+                key={id}
+                className="border-line flex items-center gap-1 rounded-lg border p-1"
+              >
+                <button
+                  type="button"
+                  aria-label="Move earlier"
+                  disabled={i === 0}
+                  onClick={() => shift(i, -1)}
+                  className="h-7 w-6 cursor-pointer disabled:opacity-30"
+                >
+                  ◀
+                </button>
+                {/* eslint-disable-next-line @next/next/no-img-element -- small order thumbnail */}
+                <img
+                  src={img?.url}
+                  alt={`Image ${i + 1}`}
+                  className="h-10 w-10 rounded object-cover"
+                />
+                <span className="text-xs font-medium">{i + 1}</span>
+                <button
+                  type="button"
+                  aria-label="Move later"
+                  disabled={i === chosen.length - 1}
+                  onClick={() => shift(i, 1)}
+                  className="h-7 w-6 cursor-pointer disabled:opacity-30"
+                >
+                  ▶
+                </button>
+              </li>
+            );
+          })}
+        </ol>
       )}
       {items.length === 0 ? (
         <p className="text-ink-muted mt-2 text-sm">

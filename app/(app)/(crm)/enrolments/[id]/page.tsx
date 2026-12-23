@@ -5,11 +5,16 @@ import { Badge } from "@/components/ui/badge";
 import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteEnrolment, permissionFor } from "@/lib/auth/permissions";
+import {
+  canEditEnrolmentPrice,
+  canWriteEnrolment,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { classLabel, enumLabel } from "@/lib/classes/types";
 import { getEnrolment } from "@/lib/enrolments/service";
 import {
   ENROLMENT_STATUS_BADGE,
+  SHEET_PAYMENT_LABEL,
   type EnrolmentDetail,
 } from "@/lib/enrolments/types";
 import { statusMoves } from "@/lib/enrolments/status-rules";
@@ -17,6 +22,9 @@ import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
 import { canRecordPayment } from "@/lib/payments/service";
 import { AddTask } from "../../tasks/task-dialog";
 import { CancelEnrolment } from "./cancel-enrolment";
+import { EditEnrolment } from "./edit-enrolment";
+import { HrdcTick } from "./hrdc-tick";
+import { AddProof } from "./add-proof";
 import { RecordPayment } from "./record-payment";
 import { StatusControl } from "./status-control";
 import { TransferDialog } from "./transfer-dialog";
@@ -71,6 +79,9 @@ export default async function EnrolmentDetailPage(
       <EnrolmentHeader
         enrolment={enrolment}
         canWrite={canWrite}
+        // The IC number is the person's, so the person row decides.
+        canEditIc={permissionFor(user, "person", "write").allowed}
+        canEditPrice={canEditEnrolmentPrice(user)}
         taskWrite={permissionFor(user, "task", "write")}
         viewerId={user.id}
       />
@@ -87,6 +98,10 @@ export default async function EnrolmentDetailPage(
                 {enrolment.personName}
               </Link>
             </span>
+          </Row>
+          <Row>
+            <span className="text-ink-muted">IC number</span>
+            <span>{value(enrolment.icNumber)}</span>
           </Row>
           <Row>
             <span className="text-ink-muted">Booked by</span>
@@ -135,8 +150,18 @@ export default async function EnrolmentDetailPage(
             </span>
           </Row>
           <Row>
-            <span className="text-ink-muted">Enrolled on</span>
-            <span>{formatDate(enrolment.createdAt)}</span>
+            <span className="text-ink-muted">Signed up on</span>
+            <span>{formatDate(enrolment.signedUpAt)}</span>
+          </Row>
+          <Row>
+            <span className="text-ink-muted">Source</span>
+            <span>{value(enrolment.signupSource)}</span>
+          </Row>
+          <Row>
+            <span className="text-ink-muted">Remark</span>
+            <span className="min-w-0 break-words">
+              {value(enrolment.remark)}
+            </span>
           </Row>
         </Panel>
 
@@ -158,6 +183,26 @@ export default async function EnrolmentDetailPage(
                 : "Not recorded"}
             </span>
           </Row>
+          {enrolment.payments && (
+            <Row>
+              <span className="text-ink-muted">Payment</span>
+              <span>
+                {enrolment.payments.some((x) => x.status === "succeeded")
+                  ? "Paid"
+                  : enrolment.payments.some((x) => x.status === "pending")
+                    ? "Pending"
+                    : enrolment.payments.some((x) =>
+                          x.status.includes("refunded"),
+                        )
+                      ? "Refunded"
+                      : enrolment.coveredByName
+                        ? `Paid, covered by ${enrolment.coveredByName}'s payment`
+                        : enrolment.sheetPayment
+                          ? SHEET_PAYMENT_LABEL[enrolment.sheetPayment]
+                          : "Not paid yet"}
+              </span>
+            </Row>
+          )}
           <Row>
             <span className="text-ink-muted">Onboarding step</span>
             <span>{enrolment.onboardingStep}</span>
@@ -165,6 +210,14 @@ export default async function EnrolmentDetailPage(
           <Row>
             <span className="text-ink-muted">Certificate number</span>
             <span>{value(enrolment.certificateNo)}</span>
+          </Row>
+          <Row>
+            <span className="text-ink-muted">Course progress (from LMS)</span>
+            <span>
+              {enrolment.progressPct === null
+                ? NOT_SET
+                : `${enrolment.progressPct}%`}
+            </span>
           </Row>
           {enrolment.status === "reserved" && (
             <Row>
@@ -231,6 +284,20 @@ export default async function EnrolmentDetailPage(
                   {payment.paidAt ? formatDate(payment.paidAt) : NOT_SET}
                 </span>
                 <span>
+                  {payment.receiptUrl ? (
+                    <a
+                      href={payment.receiptUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-ink hover:underline"
+                    >
+                      Receipt
+                    </a>
+                  ) : (
+                    NOT_SET
+                  )}
+                </span>
+                <span>
                   {payment.hasProof ? (
                     // §14: the link mints a short-lived signed URL per click
                     // and the read is audited (§6) — no URL sits in this page.
@@ -242,6 +309,18 @@ export default async function EnrolmentDetailPage(
                     >
                       Proof
                     </a>
+                  ) : ["bank_transfer", "hrdc", "invoice"].includes(
+                      payment.method,
+                    ) ? (
+                    <span className="flex items-center gap-2">
+                      <Badge>No proof</Badge>
+                      {canRecordPayment(user) && (
+                        <AddProof
+                          paymentId={payment.id}
+                          enrolmentId={enrolment.id}
+                        />
+                      )}
+                    </span>
                   ) : (
                     NOT_SET
                   )}
@@ -256,6 +335,9 @@ export default async function EnrolmentDetailPage(
                   enrolmentId={enrolment.id}
                   version={enrolment.version}
                   pricePaidMyr={enrolment.pricePaidMyr}
+                  existingPaid={enrolment.payments
+                    .filter((x) => x.status === "succeeded")
+                    .map((x) => formatMoneyMyr(x.amountMyr))}
                 />
               </div>
             )}
@@ -269,6 +351,13 @@ export default async function EnrolmentDetailPage(
               offered. Refunds are handled in Stripe, not here.
             </p>
             <div className="flex flex-wrap items-start gap-2">
+              {["payment_pending", "reserved"].includes(enrolment.status) && (
+                <HrdcTick
+                  id={enrolment.id}
+                  version={enrolment.version}
+                  checked={enrolment.hrdcSubmitted}
+                />
+              )}
               <StatusControl
                 id={enrolment.id}
                 version={enrolment.version}
@@ -317,11 +406,15 @@ export default async function EnrolmentDetailPage(
 function EnrolmentHeader({
   enrolment,
   canWrite,
+  canEditIc,
+  canEditPrice,
   taskWrite,
   viewerId,
 }: {
   enrolment: EnrolmentDetail;
   canWrite: boolean;
+  canEditIc: boolean;
+  canEditPrice: boolean;
   // §9.14 Add task: the §6 task row, not the enrolment row.
   taskWrite: { allowed: boolean; assignedOnly: boolean };
   viewerId: string;
@@ -350,17 +443,27 @@ function EnrolmentHeader({
           <span>
             {formatDateRange(enrolment.classStartDate, enrolment.classEndDate)}
           </span>
-          {!canWrite && <span>Read-only</span>}
+          {!canWrite && !canEditIc && !canEditPrice && <span>Read-only</span>}
         </>
       }
       actions={
-        taskWrite.allowed ? (
-          <AddTask
-            link={{ enrolmentId: enrolment.id }}
-            viewerId={viewerId}
-            assignedOnly={taskWrite.assignedOnly}
-          />
-        ) : undefined
+        <>
+          {taskWrite.allowed && (
+            <AddTask
+              link={{ enrolmentId: enrolment.id }}
+              viewerId={viewerId}
+              assignedOnly={taskWrite.assignedOnly}
+            />
+          )}
+          {(canWrite || canEditIc || canEditPrice) && (
+            <EditEnrolment
+              enrolment={enrolment}
+              canWrite={canWrite}
+              canEditIc={canEditIc}
+              canEditPrice={canEditPrice}
+            />
+          )}
+        </>
       }
     />
   );

@@ -42,7 +42,7 @@ test("canonical only for /certifications/ pages, pointing to thelead.io", () => 
   );
   assert.match(
     a,
-    /<link rel="canonical" href="https:\/\/thelead\.io\/certifications\/ai-x">/,
+    /<link rel="canonical" href="https:\/\/thelead\.io\/certifications\/ai-x\/">/,
   );
   assert.doesNotMatch(
     renderDocument({ html: "", css: "", path: "/other" }, site, "N"),
@@ -123,4 +123,10 @@ test("requestHost: X-Forwarded-Host counts when it is a render host, Host otherw
     ),
     "crm.thelead.io",
   );
+});
+
+test("/certifications route: a non-render host is refused before any lookup", async () => {
+  const { handleRender } = await import("../../lib/sales/sites/serve.ts");
+  const r = await handleRender("crm.thelead.io", "/certifications/anything");
+  assert.equal(r.status, 404);
 });

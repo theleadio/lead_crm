@@ -19,10 +19,11 @@ import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { normalizePhoneE164 } from "../lib/format/phone.ts";
 import { lmsFundingType, seatSyncKey } from "../lib/import/lms-funding.ts";
-import { ROOM_SEATS } from "../lib/classes/types.ts";
 import {
   adoptEnrolment,
   classIdForCohort,
+  lmsClassRow,
+  lmsLanguage,
   syncClassStatus,
   cohortsOnCancelledClass,
   cancelCutOver,
@@ -202,9 +203,7 @@ async function once() {
       "is_active",
     ]);
 
-    // class. Venue, capacity and mode are not in the LMS: online if the slug says so,
-    // else in_person at AI365 Hub (address/city TBC). Capacity: 40 for a class still
-    // to run, enrolments seen for one already run (min 1 either way).
+    // class. The row itself comes from lmsClassRow (venue, capacity, mode).
     const seats = new Map<string, number>();
     for (const e of src.enrols)
       seats.set(e.cohort_id, (seats.get(e.cohort_id) ?? 0) + 1);
@@ -232,7 +231,7 @@ async function once() {
       slug: k.slug,
       course_id: k.course_id,
       start_date: day(k.start_date),
-      language: k.language === "cn" || k.language === "zh" ? "zh" : "en",
+      language: lmsLanguage(k.language),
     }));
     const crmClassIds = new Set(haveClass.keys());
     const classOf = new Map(
@@ -276,7 +275,6 @@ async function once() {
       }
       const completed = day(k.end_date) < today;
       if (completed) done.add(k.id);
-      const online = /online/i.test(k.slug);
       const lang = cohorts[i].language;
       const classId = classOf.get(k.id)!;
       const seen = haveClass.get(classId);
@@ -297,25 +295,15 @@ async function once() {
         continue;
       }
       bump("class", seen ? "update" : "insert");
-      classes.push({
-        id: classId,
-        course_id: k.course_id,
-        code,
-        start_date: day(k.start_date),
-        end_date: day(k.end_date),
-        language: lang,
-        mode: online ? "online" : "in_person",
-        venue_name: online ? null : "AI365 Hub",
-        venue_address: online ? null : "TBC",
-        city: online ? null : "TBC",
-        online_url: online ? (k.board_url ?? "https://thelead.io") : null,
-        capacity: Math.max(seats.get(k.id) ?? 1, completed ? 1 : ROOM_SEATS),
-        price_myr: k.price_cents != null ? k.price_cents / 100 : null,
-        status: status ?? "open", // used on insert only; never in the update list
-        notes: online
-          ? "Imported from LMS."
-          : "Imported from LMS. Venue address and city still TBC.",
-      });
+      classes.push(
+        lmsClassRow(k, {
+          id: classId,
+          code,
+          seats: seats.get(k.id) ?? 1,
+          completed,
+          status,
+        }),
+      );
     }
     await upsert("class", classes, "id", [
       "code",

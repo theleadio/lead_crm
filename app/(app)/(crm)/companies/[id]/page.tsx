@@ -10,6 +10,7 @@ export default async function CompanyPage(props: PageProps<"/companies/[id]">) {
     <CompanyDetailView
       id={id}
       canWrite={user ? canWriteCompany(user) : false}
+      canDelete={user?.role === "super_admin"}
     />
   );
 }

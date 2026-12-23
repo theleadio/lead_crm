@@ -1,0 +1,48 @@
+# Writes the sheet check's differences into the CRM, from a scheduled Claude
+# session with no browser (22 Dec 2026). Dispatched with workflow_dispatch only.
+# The plan arrives encrypted through a drop-box issue (see scripts/sheet-apply.ts):
+# the log shows counts and encrypted lines only, never a name, email or phone.
+# apply=false (default) is a dry run. At most 10 people per run.
+name: sheet-apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      pubkey:
+        description: "Base64 RSA public key (PEM) the result is encrypted with"
+        required: true
+      dropbox_issue:
+        description: "Number of the drop-box issue the encrypted plan is posted on"
+        required: true
+      apply:
+        description: "Write the changes (off = dry run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: sheet-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      PUBKEY: ${{ github.event.inputs.pubkey }}
+      DROPBOX_ISSUE: ${{ github.event.inputs.dropbox_issue }}
+      APPLY: ${{ github.event.inputs.apply }}
+      GITHUB_TOKEN: ${{ github.token }}
+      # One connection only: the live pool is small (22 Dec outage).
+      DB_POOL_MAX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Apply the plan
+        run: node --import=./scripts/ci-errors.mjs scripts/sheet-apply.ts "$PUBKEY"

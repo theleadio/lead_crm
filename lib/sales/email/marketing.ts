@@ -22,6 +22,7 @@ import {
   STARTER_BLOCKS,
   type Block,
 } from "./blocks.ts";
+import { templateById } from "./templates.ts";
 
 // Email marketing: newsletter campaigns to people who agreed to hear from
 // LEAD. The rule that matters (spec §7.12, PDPA): a campaign only ever goes to
@@ -161,6 +162,7 @@ export type CampaignRow = {
   id: string;
   name: string;
   subject: string;
+  preheader: string;
   language: Language | null;
   bodyHtml: string;
   tagIds: string[];
@@ -189,6 +191,7 @@ const toCampaign = (r: postgres.Row): CampaignRow => ({
   id: r.id,
   name: r.name,
   subject: r.subject,
+  preheader: r.preheader ?? "",
   language: r.language,
   bodyHtml: r.body_html,
   tagIds: r.tag_ids,
@@ -217,6 +220,55 @@ const WITH_COUNTS = (sql: ReturnType<typeof db>) => sql`
   FROM sales.email_campaign c
   LEFT JOIN sales.email_send s ON s.campaign_id = c.id`;
 
+// What Resend reported for a campaign's emails: people, not events (one
+// person opening twice counts once). Zero everywhere for emails sent before
+// migration 013 or while tracking is off.
+export type Engagement = {
+  tracked: number; // emails with a Resend id
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+  complained: number;
+  links: { url: string; people: number; clicks: number }[];
+};
+
+export async function campaignEngagement(id: string): Promise<Engagement> {
+  const empty: Engagement = {
+    tracked: 0,
+    delivered: 0,
+    opened: 0,
+    clicked: 0,
+    bounced: 0,
+    complained: 0,
+    links: [],
+  };
+  if (!isUuid(id)) return empty;
+  const sql = db();
+  const [t] = await sql`
+    SELECT count(*) FILTER (WHERE s.resend_id IS NOT NULL)::int AS tracked,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'delivered')::int AS delivered,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'opened')::int AS opened,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'clicked')::int AS clicked,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'bounced')::int AS bounced,
+      count(DISTINCT s.id) FILTER (WHERE e.type = 'complained')::int AS complained
+    FROM sales.email_send s
+    LEFT JOIN sales.email_event e ON e.send_id = s.id
+    WHERE s.campaign_id = ${id}`;
+  const links = await sql`
+    SELECT e.link AS url, count(DISTINCT e.send_id)::int AS people,
+           count(*)::int AS clicks
+    FROM sales.email_event e
+    JOIN sales.email_send s ON s.id = e.send_id
+    WHERE s.campaign_id = ${id} AND e.type = 'clicked' AND e.link IS NOT NULL
+    GROUP BY e.link ORDER BY people DESC, clicks DESC LIMIT 10`;
+  return {
+    ...empty,
+    ...(t as Omit<Engagement, "links">),
+    links: links as unknown as Engagement["links"],
+  };
+}
+
 export async function listCampaigns(): Promise<CampaignRow[]> {
   const sql = db();
   const rows = await sql`
@@ -237,12 +289,42 @@ export async function getCampaign(id: string): Promise<CampaignRow | null> {
   return r ? toCampaign(r) : null;
 }
 
-export async function createDraft(actor: Actor): Promise<string> {
+export async function createDraft(
+  actor: Actor,
+  templateId?: string | null,
+): Promise<string> {
   await guard(actor, "create campaign");
-  const starter = STARTER_BLOCKS();
+  // "my:<id>" is a template someone saved; anything else is a built-in one.
+  let tpl: {
+    name: string;
+    subject: string;
+    preheader: string;
+    blocks: Block[];
+  } | null = null;
+  if (templateId?.startsWith("my:")) {
+    const mine = await getUserTemplate(templateId.slice(3));
+    if (!mine) throw new EmailError("not_found", "That template is gone.");
+    tpl = {
+      name: mine.name,
+      subject: mine.subject,
+      preheader: mine.preheader,
+      blocks: mine.blocks,
+    };
+  } else {
+    const b = templateById(templateId);
+    if (b)
+      tpl = {
+        name: b.name,
+        subject: b.subject,
+        preheader: "",
+        blocks: b.blocks(),
+      };
+  }
+  const starter = tpl ? tpl.blocks : STARTER_BLOCKS();
   const [r] = await db()`
-    INSERT INTO sales.email_campaign (created_by, name, subject, blocks, body_html)
-    VALUES (${actor.id}, 'Untitled campaign', 'Subject',
+    INSERT INTO sales.email_campaign (created_by, name, subject, preheader, blocks, body_html)
+    VALUES (${actor.id}, ${tpl?.name ?? "Untitled campaign"}, ${tpl?.subject || "Subject"},
+            ${tpl?.preheader || null},
             ${db().json(starter as never)}::jsonb, ${cleanBody(renderBlocks(starter))})
     RETURNING id`;
   await writeAudit({
@@ -260,6 +342,7 @@ export type CampaignInput = {
   id: string;
   name: string;
   subject: string;
+  preheader?: string;
   language: Language | null;
   bodyHtml: string;
   // When set, the email is made from these and bodyHtml is ignored.
@@ -278,6 +361,9 @@ export async function saveCampaign(
     throw new EmailError("invalid", "A name of up to 120 characters.");
   if (!subject || subject.length > 200)
     throw new EmailError("invalid", "A subject of up to 200 characters.");
+  const preheader = (input.preheader ?? "").trim();
+  if (preheader.length > 150)
+    throw new EmailError("invalid", "A preheader of up to 150 characters.");
   if (
     input.language !== null &&
     input.language !== "en" &&
@@ -302,7 +388,7 @@ export async function saveCampaign(
   const sql = db();
   const [r] = await sql`
     UPDATE sales.email_campaign
-    SET name = ${name}, subject = ${subject}, language = ${input.language},
+    SET name = ${name}, subject = ${subject}, preheader = ${preheader || null}, language = ${input.language},
         body_html = ${bodyHtml}, tag_ids = ${input.tagIds}::uuid[],
         blocks = ${blocks ? sql.json(blocks as never) : null}::jsonb,
         note = NULL, updated_at = now()
@@ -531,8 +617,8 @@ export async function duplicateCampaign(
   if (!isUuid(id)) throw new EmailError("not_found", "That campaign is gone.");
   const [r] = await db()`
     INSERT INTO sales.email_campaign
-      (created_by, name, subject, language, body_html, blocks, tag_ids)
-    SELECT ${actor.id}, left('Copy of ' || name, 120), subject, language,
+      (created_by, name, subject, preheader, language, body_html, blocks, tag_ids)
+    SELECT ${actor.id}, left('Copy of ' || name, 120), subject, preheader, language,
            body_html, blocks, tag_ids
     FROM sales.email_campaign WHERE id = ${id}
     RETURNING id`;
@@ -594,7 +680,7 @@ export async function processEmailQueue(
 
   for (let b = 0; b < maxBatches; b++) {
     const [c] = await sql`
-      SELECT c.id, c.subject, c.body_html, c.language
+      SELECT c.id, c.subject, c.preheader, c.body_html, c.language
       FROM sales.email_campaign c
       WHERE c.status = 'sending'
         AND EXISTS (SELECT 1 FROM sales.email_send s
@@ -638,6 +724,7 @@ export async function processEmailQueue(
           c.language ?? (r.language === "zh" ? "zh" : "en");
         const m = renderCampaign({
           bodyHtml: c.body_html,
+          preheader: c.preheader,
           name: r.name,
           language,
           unsubscribeUrl: url,
@@ -665,9 +752,17 @@ export async function processEmailQueue(
         fetchImpl: cfg.fetchImpl,
       });
       if (r.ok) {
-        await sql`
-          UPDATE sales.email_send SET status = 'sent', sent_at = now(), error = NULL
-          WHERE id = ANY(${ids}::bigint[])`;
+        if (r.ids.length === ids.length)
+          // Keep Resend's id per email: its delivery events find the row by it.
+          await sql`
+            UPDATE sales.email_send s
+            SET status = 'sent', sent_at = now(), error = NULL, resend_id = v.rid
+            FROM unnest(${ids}::bigint[], ${r.ids}::text[]) AS v(id, rid)
+            WHERE s.id = v.id`;
+        else
+          await sql`
+            UPDATE sales.email_send SET status = 'sent', sent_at = now(), error = NULL
+            WHERE id = ANY(${ids}::bigint[])`;
         out.sent += go.length;
       } else {
         const again = go.filter(
@@ -722,6 +817,7 @@ export async function sendTest(
   );
   const m = renderCampaign({
     bodyHtml: c.bodyHtml,
+    preheader: c.preheader,
     name: "Test",
     language: c.language ?? "en",
     unsubscribeUrl: url,
@@ -776,5 +872,94 @@ export async function unsubscribe(personId: string): Promise<boolean> {
       after: { marketing_email: false, source: "unsubscribe_link" },
     });
     return true;
+  });
+}
+
+// ---- My templates ------------------------------------------------------------
+
+export type UserTemplate = {
+  id: string;
+  name: string;
+  subject: string;
+  preheader: string;
+  blocks: Block[];
+  createdAt: Date;
+};
+
+const toUserTemplate = (r: postgres.Row): UserTemplate | null => {
+  const blocks = parseBlocks(r.blocks);
+  return blocks
+    ? {
+        id: r.id,
+        name: r.name,
+        subject: r.subject,
+        preheader: r.preheader ?? "",
+        blocks,
+        createdAt: r.created_at,
+      }
+    : null;
+};
+
+export async function listUserTemplates(): Promise<UserTemplate[]> {
+  const rows = await db()`
+    SELECT * FROM sales.email_template ORDER BY lower(name) LIMIT 200`;
+  return rows.map(toUserTemplate).filter((t): t is UserTemplate => t !== null);
+}
+
+export async function getUserTemplate(
+  id: string,
+): Promise<UserTemplate | null> {
+  if (!isUuid(id)) return null;
+  const [r] = await db()`SELECT * FROM sales.email_template WHERE id = ${id}`;
+  return r ? toUserTemplate(r) : null;
+}
+
+// Keeps a campaign's blocks, subject and preheader as a template of its own.
+export async function saveAsTemplate(
+  actor: Actor,
+  campaignId: string,
+  rawName: string,
+): Promise<void> {
+  await guard(actor, "save email template");
+  const name = rawName.trim();
+  if (!name || name.length > 80)
+    throw new EmailError("invalid", "A template name of up to 80 characters.");
+  const c = await getCampaign(campaignId);
+  if (!c) throw new EmailError("not_found", "That campaign is gone.");
+  if (!c.blocks)
+    throw new EmailError(
+      "invalid",
+      "Only emails made with blocks can be saved as a template.",
+    );
+  const sql = db();
+  const [r] = await sql`
+    INSERT INTO sales.email_template (created_by, name, subject, preheader, blocks)
+    VALUES (${actor.id}, ${name}, ${c.subject}, ${c.preheader || null},
+            ${sql.json(c.blocks as never)}::jsonb)
+    RETURNING id`;
+  await writeAudit({
+    userId: actor.id,
+    action: "create",
+    entity: "email_template",
+    entityId: r.id,
+    before: null,
+    after: { name },
+  });
+}
+
+export async function deleteUserTemplate(
+  actor: Actor,
+  id: string,
+): Promise<void> {
+  await guard(actor, "delete email template");
+  if (!isUuid(id)) throw new EmailError("not_found", "That template is gone.");
+  await db()`DELETE FROM sales.email_template WHERE id = ${id}`;
+  await writeAudit({
+    userId: actor.id,
+    action: "delete",
+    entity: "email_template",
+    entityId: id,
+    before: null,
+    after: null,
   });
 }

@@ -4,12 +4,27 @@
 // data, only the failure kind and status.
 
 export type CrmAttribution = {
-  utmSource?: string | null; utmMedium?: string | null; utmCampaign?: string | null;
-  utmContent?: string | null; utmTerm?: string | null; utmId?: string | null; utmAdId?: string | null;
-  gclid?: string | null; fbclid?: string | null; gbraid?: string | null; wbraid?: string | null;
-  liFatId?: string | null; ttclid?: string | null;
-  landingUrl?: string | null; referrer?: string | null;
-  firstTouch?: { utmSource?: string | null; utmMedium?: string | null; utmCampaign?: string | null; occurredAt?: string | null } | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  utmContent?: string | null;
+  utmTerm?: string | null;
+  utmId?: string | null;
+  utmAdId?: string | null;
+  gclid?: string | null;
+  fbclid?: string | null;
+  gbraid?: string | null;
+  wbraid?: string | null;
+  liFatId?: string | null;
+  ttclid?: string | null;
+  landingUrl?: string | null;
+  referrer?: string | null;
+  firstTouch?: {
+    utmSource?: string | null;
+    utmMedium?: string | null;
+    utmCampaign?: string | null;
+    occurredAt?: string | null;
+  } | null;
 };
 
 export type CrmLeadInput = {
@@ -40,6 +55,9 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   embedded?: boolean | null;
   // Second participant of a two-person ticket: their seat is held with the buyer's.
   companion?: { fullName: string; email: string; phone: string } | null;
+  // A 2-pax ticket: where the CRM reads the 2-pax price (the published order
+  // block), never the amount itself.
+  pairTicket?: { pageId: string; formId: string } | null;
 };
 
 type Ctx = { clientIp: string | null };
@@ -49,10 +67,19 @@ type Common =
   | { kind: "captcha" }
   | { kind: "error" };
 
-export type CrmLeadResult = { kind: "ok"; personId: string; dealId: string | null } | Common;
+export type CrmLeadResult =
+  { kind: "ok"; personId: string; dealId: string | null } | Common;
 export type CrmRegisterResult =
-  | { kind: "checkout"; url: string }
-  | { kind: "embedded"; clientSecret: string; publishableKey: string; uiMode: "embedded_page" | "embedded" }
+  // valueMyr: what the session charges before any coupon, when the CRM said,
+  // for the Meta InitiateCheckout value.
+  | { kind: "checkout"; url: string; valueMyr?: number }
+  | {
+      kind: "embedded";
+      clientSecret: string;
+      publishableKey: string;
+      uiMode: "embedded_page" | "embedded";
+      valueMyr?: number;
+    }
   | { kind: "full" }
   | { kind: "closed" }
   | { kind: "already_enrolled" }
@@ -68,7 +95,20 @@ export function setCrmFetch(f: typeof fetch) {
   crmFetch = f;
 }
 
-type Raw = { status: number; body: { error?: { code?: string; fields?: Record<string, string> }; personId?: unknown; dealId?: unknown; next?: unknown; checkoutUrl?: unknown; clientSecret?: unknown; publishableKey?: unknown; uiMode?: unknown } | null } | null;
+type Raw = {
+  status: number;
+  body: {
+    error?: { code?: string; fields?: Record<string, string> };
+    personId?: unknown;
+    dealId?: unknown;
+    next?: unknown;
+    checkoutUrl?: unknown;
+    clientSecret?: unknown;
+    publishableKey?: unknown;
+    uiMode?: unknown;
+    amountMyr?: unknown;
+  } | null;
+} | null;
 
 async function post(path: string, input: unknown, ctx: Ctx): Promise<Raw> {
   const base = process.env.CRM_BASE_URL;
@@ -77,7 +117,10 @@ async function post(path: string, input: unknown, ctx: Ctx): Promise<Raw> {
     console.error("crm api not configured");
     return null;
   }
-  const headers: Record<string, string> = { "Content-Type": "application/json", "X-Api-Key": key };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-Api-Key": key,
+  };
   if (ctx.clientIp) headers["X-Lead-Client-Ip"] = ctx.clientIp;
   try {
     const r = await crmFetch(`${base.replace(/\/+$/, "")}${path}`, {
@@ -89,7 +132,9 @@ async function post(path: string, input: unknown, ctx: Ctx): Promise<Raw> {
     const body = await r.json().catch(() => null);
     return { status: r.status, body };
   } catch (e) {
-    console.error(`crm api ${path} failed: ${e instanceof Error ? e.name : "error"}`);
+    console.error(
+      `crm api ${path} failed: ${e instanceof Error ? e.name : "error"}`,
+    );
     return null;
   }
 }
@@ -105,26 +150,52 @@ function failure(path: string, r: Raw): Common {
   }
   if (r.status === 429) return { kind: "limited" };
   if (r.status === 403 && code === "captcha_failed") return { kind: "captcha" };
-  console.error(`crm api ${path} failed: HTTP ${r.status} ${typeof code === "string" ? code : ""}`.trim());
+  console.error(
+    `crm api ${path} failed: HTTP ${r.status} ${typeof code === "string" ? code : ""}`.trim(),
+  );
   return { kind: "error" };
 }
 
-export async function crmLead(input: CrmLeadInput, ctx: Ctx): Promise<CrmLeadResult> {
+export async function crmLead(
+  input: CrmLeadInput,
+  ctx: Ctx,
+): Promise<CrmLeadResult> {
   const path = "/api/public/leads";
   const r = await post(path, input, ctx);
   if (r?.status === 201 && typeof r.body?.personId === "string")
-    return { kind: "ok", personId: r.body.personId, dealId: typeof r.body.dealId === "string" ? r.body.dealId : null };
+    return {
+      kind: "ok",
+      personId: r.body.personId,
+      dealId: typeof r.body.dealId === "string" ? r.body.dealId : null,
+    };
   return failure(path, r);
 }
 
-export async function crmRegister(input: CrmRegisterInput, ctx: Ctx): Promise<CrmRegisterResult> {
+// The register reply's amount ("780.00") as a number, only when it is one.
+export function valueOf(body: { amountMyr?: unknown } | null | undefined): {
+  valueMyr?: number;
+} {
+  const a = body?.amountMyr;
+  if (typeof a !== "string" || !/^\d{1,7}(\.\d{1,2})?$/.test(a)) return {};
+  return { valueMyr: Number(a) };
+}
+
+export async function crmRegister(
+  input: CrmRegisterInput,
+  ctx: Ctx,
+): Promise<CrmRegisterResult> {
   const path = "/api/public/register";
   const r = await post(path, input, ctx);
-  if (r?.status === 201 && r.body?.next === "checkout" && typeof r.body.checkoutUrl === "string") {
+  if (
+    r?.status === 201 &&
+    r.body?.next === "checkout" &&
+    typeof r.body.checkoutUrl === "string"
+  ) {
     // The visitor is redirected here, so only a Stripe Checkout URL is believed.
     try {
       const u = new URL(r.body.checkoutUrl);
-      if (u.protocol === "https:" && u.hostname === "checkout.stripe.com") return { kind: "checkout", url: u.href };
+      if (u.protocol === "https:" && u.hostname === "checkout.stripe.com")
+        return { kind: "checkout", url: u.href, ...valueOf(r.body) };
     } catch {}
     console.error("crm: unexpected checkout url");
     return { kind: "error" };
@@ -136,18 +207,27 @@ export async function crmRegister(input: CrmRegisterInput, ctx: Ctx): Promise<Cr
     typeof r.body.publishableKey === "string" &&
     (r.body.uiMode === "embedded_page" || r.body.uiMode === "embedded")
   )
-    return { kind: "embedded", clientSecret: r.body.clientSecret, publishableKey: r.body.publishableKey, uiMode: r.body.uiMode };
+    return {
+      kind: "embedded",
+      clientSecret: r.body.clientSecret,
+      publishableKey: r.body.publishableKey,
+      uiMode: r.body.uiMode,
+      ...valueOf(r.body),
+    };
   // HRDC claimed: the CRM contacts the company, no checkout URL.
-  if (r?.status === 201 && r.body?.next === "hrdc_contact") return { kind: "hrdc_contact" };
+  if (r?.status === 201 && r.body?.next === "hrdc_contact")
+    return { kind: "hrdc_contact" };
   // 409 from register(): handlers.ts handleRegister finish() switch.
   if (r?.status === 409) {
     const code = r.body?.error?.code;
     if (code === "no_seats") return { kind: "full" };
     if (code === "class_unavailable") return { kind: "closed" };
     if (code === "already_enrolled") return { kind: "already_enrolled" };
-    if (code === "companion_unavailable") return { kind: "companion_unavailable" };
+    if (code === "companion_unavailable")
+      return { kind: "companion_unavailable" };
   }
-  if (r?.status === 422 && r.body?.error?.code === "coupon_invalid") return { kind: "coupon_invalid" };
+  if (r?.status === 422 && r.body?.error?.code === "coupon_invalid")
+    return { kind: "coupon_invalid" };
   return failure(path, r);
 }
 
@@ -161,7 +241,9 @@ export type CrmScheduleClass = {
 };
 
 // GET /api/public/schedule: the public classes (open, few seats, full; limit max 100).
-export async function crmSchedule(): Promise<{ kind: "ok"; classes: CrmScheduleClass[] } | { kind: "error" }> {
+export async function crmSchedule(): Promise<
+  { kind: "ok"; classes: CrmScheduleClass[] } | { kind: "error" }
+> {
   const base = process.env.CRM_BASE_URL;
   const key = process.env.PUBLIC_API_KEY;
   if (!base || !key) {
@@ -169,22 +251,31 @@ export async function crmSchedule(): Promise<{ kind: "ok"; classes: CrmScheduleC
     return { kind: "error" };
   }
   try {
-    const r = await crmFetch(`${base.replace(/\/+$/, "")}/api/public/schedule?limit=100`, {
-      headers: { "X-Api-Key": key },
-      signal: AbortSignal.timeout(10_000),
-    });
+    const r = await crmFetch(
+      `${base.replace(/\/+$/, "")}/api/public/schedule?limit=100`,
+      {
+        headers: { "X-Api-Key": key },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
     const body = await r.json().catch(() => null);
-    if (r.status === 200 && Array.isArray(body?.classes)) return { kind: "ok", classes: body.classes };
+    if (r.status === 200 && Array.isArray(body?.classes))
+      return { kind: "ok", classes: body.classes };
     console.error(`crm api /api/public/schedule failed: HTTP ${r.status}`);
   } catch (e) {
-    console.error(`crm api /api/public/schedule failed: ${e instanceof Error ? e.name : "error"}`);
+    console.error(
+      `crm api /api/public/schedule failed: ${e instanceof Error ? e.name : "error"}`,
+    );
   }
   return { kind: "error" };
 }
 
 // 60 s in-process cache of a successful feed; errors are never cached and
 // concurrent misses share one CRM call. ponytail: per-instance, fine for a 60 s feed.
-let feed: { at: number; value: Promise<Awaited<ReturnType<typeof crmSchedule>>> } | null = null;
+let feed: {
+  at: number;
+  value: Promise<Awaited<ReturnType<typeof crmSchedule>>>;
+} | null = null;
 export function crmScheduleCached(now = Date.now()) {
   if (!feed || now - feed.at >= 60_000) {
     const mine = { at: now, value: crmSchedule() };

@@ -1,6 +1,8 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LinkRow } from "@/components/link-row";
+import { SeatBar } from "@/components/seat-bar";
 import { BackLink, DetailHeader } from "@/components/detail-kit";
 import { EmptyRow, TableCard } from "@/components/list-kit";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +18,7 @@ import { canWriteCourse, permissionFor } from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
 import {
   classStatusBadge,
-  seatBarColor,
+  classTitle,
   type ClassListItem,
 } from "@/lib/classes/types";
 import { getCourse } from "@/lib/courses/service";
@@ -27,11 +29,12 @@ import { EditCourse } from "./edit-course";
 
 // A course's own page, like every other record: what the course is, then its
 // classes with seats sold, so staff see how each run of it is selling. Edit
-// sits top right. Read-only otherwise; nothing here writes.
+// sits top right.
 export default async function CoursePage(props: PageProps<"/courses/[id]">) {
   const user = await getCurrentUser();
   // Every signed-in role reads courses and classes (§6 course/class row).
-  if (!user || !permissionFor(user, "class", "read").allowed) notFound();
+  if (!user) notFound();
+  if (!permissionFor(user, "class", "read").allowed) return <NoAccess />;
 
   const { id } = await props.params;
   const course = await getCourse(id);
@@ -85,6 +88,11 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
       course.listPriceMyr ? formatMoneyMyr(course.listPriceMyr) : "Not set",
     ],
     ["HRDC claimable", course.hrdcClaimable ? "Yes" : "No"],
+    ["HRD Corp course code", course.hrdcProgrammeCode ?? "Not set"],
+    [
+      "HRDC fee (with SST)",
+      course.hrdcFeeMyr ? formatMoneyMyr(course.hrdcFeeMyr) : "Not set",
+    ],
   ];
 
   return (
@@ -102,17 +110,14 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
           </span>
         }
         meta={
-          <>
-            <span>{course.code}</span>
-            {course.nameZh && <span lang="zh-Hans">{course.nameZh}</span>}
-          </>
+          course.nameZh ? <span lang="zh-Hans">{course.nameZh}</span> : null
         }
         actions={canWriteCourse(user) ? <EditCourse course={course} /> : null}
       />
 
       {/* One strip, label over value, so long values never wrap into a
           narrow column. */}
-      <dl className="border-line bg-surface-raised grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-5 text-sm sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="border-line bg-surface-raised grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-5 text-sm sm:grid-cols-4 lg:grid-cols-7">
         {facts.map(([k, v]) => (
           <div key={k} className="min-w-0">
             <dt className="text-ink-muted text-xs">{k}</dt>
@@ -181,11 +186,6 @@ function ClassTable({
               <EmptyRow columns={5}>{empty}</EmptyRow>
             ) : (
               rows.map((c) => {
-                const sold = c.confirmedCount + c.reservedCount;
-                const pct = Math.min(
-                  100,
-                  Math.round((sold / c.capacity) * 100),
-                );
                 const badge = classStatusBadge(c.status);
                 return (
                   <LinkRow key={c.id} href={`/classes/${c.id}`}>
@@ -194,7 +194,7 @@ function ClassTable({
                         href={`/classes/${c.id}`}
                         className="hover:text-blue-ink"
                       >
-                        {c.code}
+                        {classTitle(c.code, c.courseName)}
                       </Link>
                     </TableCell>
                     <TableCell>
@@ -205,14 +205,15 @@ function ClassTable({
                     </TableCell>
                     <TableCell>
                       <span className="flex items-center gap-2.5">
-                        <span className="bg-surface-sunken h-1.5 flex-1 overflow-hidden rounded-full">
-                          <span
-                            className={`block h-full rounded-full ${seatBarColor(c.status)}`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </span>
+                        <SeatBar
+                          capacity={c.capacity}
+                          sold={c.soldCount}
+                          hrdc={c.hrdcCount}
+                          pending={c.pendingCount}
+                          status={c.status}
+                        />
                         <span className="w-12 text-xs font-semibold tabular-nums">
-                          {sold}/{c.capacity}
+                          {c.soldCount}/{c.capacity}
                         </span>
                       </span>
                     </TableCell>

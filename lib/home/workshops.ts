@@ -11,13 +11,13 @@ import { parseWorkshopForm, type WorkshopKey } from "../import/ghl-forms.ts";
 import { livePersonSql } from "../reports/ads.ts";
 import { db, withTransaction } from "../sql.ts";
 import { canSeeLeadCounts } from "./service.ts";
-import type { HomeWorkshop } from "./types.ts";
+import { HOME_WINDOW_DAYS, type HomeWorkshop } from "./types.ts";
 
 export type { WorkshopKey };
 
-const WINDOW_DAYS = 14;
+const WINDOW_DAYS = HOME_WINDOW_DAYS;
 
-// Free workshops dated today to 14 days ahead in Kuala Lumpur (§4), the same
+// Free workshops dated today to WINDOW_DAYS ahead in Kuala Lumpur (§4), the same
 // window as Upcoming classes. Forms whose title differs only in case are one
 // workshop; a person who registered twice, or on two of its forms, counts
 // once. Registrations are counted over all time: each form is for one date.
@@ -32,7 +32,10 @@ export async function upcomingWorkshops(
     SELECT DISTINCT t.form_name, t.person_id
     FROM touchpoint t
     JOIN person p ON p.id = t.person_id
-    WHERE t.channel = 'import' AND t.external_ref LIKE 'ghl-form:%'
+    WHERE (
+        (t.channel = 'import' AND t.external_ref LIKE 'ghl-form:%')
+        OR (t.channel = 'web_form' AND t.form_name LIKE 'LEAD - %')
+      )
       AND ${livePersonSql(sql)}`;
 
   const goals = new Map(

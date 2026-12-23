@@ -57,3 +57,20 @@ export function suggestDealValue(
     seats,
   };
 }
+
+// How Finance follows one seat on an HRDC deal: Confirmed, Attended, Claim.
+// The seat's own status stays "payment pending" until the money is recorded,
+// so an approved grant is what makes it Confirmed here.
+export function hrdcSeatLabel(status: string, stage: Stage): string {
+  const words = status.replace(/_/g, " ");
+  const own = words[0].toUpperCase() + words.slice(1);
+  if (["cancelled", "refunded", "transferred", "no_show"].includes(status))
+    return own;
+  if (stage === "claim" || stage === "won") return "Claim";
+  if (status === "attended") return "Attended";
+  // Set by the class sync, which doesn't know who turned up.
+  if (status === "completed") return "Class finished";
+  if (stage === "approved" || ["confirmed", "onboarded"].includes(status))
+    return "Confirmed";
+  return own;
+}

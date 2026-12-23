@@ -26,15 +26,16 @@ async function mapped(result: EnrolmentWriteResult) {
   return { status: res.status, body };
 }
 
-// §6 enrolment row: F R - R R F -. Marketing and part_time have no access at
+// §6 enrolment row: F R - R R F - E. Marketing and part_time have no access at
 // all, so GET /api/enrolments/:id is an audited 403 for them (§6, §13).
-test("five roles read an enrolment, two have no access (§6)", () => {
+test("six roles read an enrolment, two have no access (§6)", () => {
   const readers: Role[] = [
     "super_admin",
     "management",
     "sales",
     "support",
     "operations",
+    "finance",
   ];
   for (const role of ROLES)
     assert.equal(
@@ -44,8 +45,8 @@ test("five roles read an enrolment, two have no access (§6)", () => {
     );
 });
 
-test("only super_admin and operations write an enrolment (§6)", () => {
-  const writers: Role[] = ["super_admin", "operations"];
+test("only super_admin, operations and finance write an enrolment (§6)", () => {
+  const writers: Role[] = ["super_admin", "operations", "finance"];
   for (const role of ROLES)
     assert.equal(
       permissionFor({ id: "u", role }, "enrolment", "write").allowed,

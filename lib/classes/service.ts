@@ -30,6 +30,7 @@ import {
   PAST_STATUSES,
   classWhenSql,
   seatCountSql,
+  seatPartSql,
   seatTakenSql,
 } from "./seats.ts";
 import type { ClassListItem } from "./types.ts";
@@ -39,7 +40,9 @@ import type { ClassListItem } from "./types.ts";
 // Classes fall under the §6 course/class row — every role reads.
 
 function filterSql(sql: postgres.Sql, q: ClassListQuery) {
-  return sql`${classWhenSql(sql, q.when)}
+  // hidden_in_list (migration 038): the cancelled copies of a class the LMS had
+  // already made. Hidden from this list only; the class itself is untouched.
+  return sql`${classWhenSql(sql, q.when)} AND NOT c.hidden_in_list
     ${q.courseId ? sql`AND c.course_id = ${q.courseId}` : sql``}
     ${q.status ? sql`AND c.status = ${q.status}` : sql``}
     ${q.language ? sql`AND c.language = ${q.language}` : sql``}
@@ -90,7 +93,11 @@ export async function listClasses(
                c.language, c.mode, c.venue_name, c.city, c.capacity,
                c.status, c.is_public, c.version,
                ${seatCountSql(sql, false)} AS confirmed_count,
-               ${seatCountSql(sql, true)} AS reserved_count
+               ${seatCountSql(sql, true)} AS reserved_count,
+               ${seatPartSql(sql, "sold")} AS sold_count,
+               ${seatPartSql(sql, "hrdc")} AS hrdc_count,
+               ${seatPartSql(sql, "pending")} AS pending_count,
+               ${seatPartSql(sql, "pendingHrdc")} AS pending_hrdc_count
         FROM class c JOIN course co ON co.id = c.course_id
         WHERE ${where}
         ORDER BY ${orderSql(sql, q)}
@@ -123,6 +130,10 @@ function toItem(r: Record<string, unknown>): ClassListItem {
     capacity,
     confirmedCount,
     reservedCount,
+    soldCount: r.sold_count as number,
+    hrdcCount: r.hrdc_count as number,
+    pendingCount: r.pending_count as number,
+    pendingHrdcCount: r.pending_hrdc_count as number,
     // An oversold class reports no seats left rather than a negative number
     // (§12.1, nothing here can oversell — 9.9 and 9.11 hold that lock).
     seatsAvailable: Math.max(0, capacity - confirmedCount - reservedCount),
@@ -165,7 +176,11 @@ export async function getClass(
            c.hrdc_claimable, c.status, c.is_public, c.version,
            c.lms_cohort_id,
            ${seatCountSql(sql, false)} AS confirmed_count,
-           ${seatCountSql(sql, true)} AS reserved_count
+           ${seatCountSql(sql, true)} AS reserved_count,
+           ${seatPartSql(sql, "sold")} AS sold_count,
+           ${seatPartSql(sql, "hrdc")} AS hrdc_count,
+           ${seatPartSql(sql, "pending")} AS pending_count,
+               ${seatPartSql(sql, "pendingHrdc")} AS pending_hrdc_count
     FROM class c JOIN course co ON co.id = c.course_id
     WHERE c.id = ${id}`;
   if (!r) return null;
@@ -196,6 +211,8 @@ export type ClassWriteResult =
   | { kind: "lms_owned"; fields: LmsLockedField[] }
   // §9.9: capacity may never drop under the seats already taken (§12.1).
   | { kind: "capacity_below_seats"; taken: number }
+  // The class is full and only a super_admin may raise its capacity.
+  | { kind: "capacity_admin_only"; taken: number; capacity: number }
   // §7.1: the edit touches a notice field on a class with students and the
   // request carried no choice. Nothing was written.
   | { kind: "notice_required"; recipientCount: number }
@@ -435,6 +452,20 @@ export async function updateClass(
       const taken = await seatsTaken(id);
       if ((merged.capacity as number) < taken)
         return { kind: "capacity_below_seats", taken };
+      // A full class is closed: the only way in is more seats, and only an
+      // admin may add them (Dr Lau, 22 Dec 2026: "oversold classes must close,
+      // only admin may add people"). Before it is full, operations raise the
+      // capacity as before; lowering it stays open to them too.
+      if (
+        (merged.capacity as number) > (before.capacity as number) &&
+        taken >= (before.capacity as number) &&
+        viewer.role !== "super_admin"
+      )
+        return {
+          kind: "capacity_admin_only",
+          taken,
+          capacity: before.capacity as number,
+        };
     }
 
     const changes = noticeWorthyChanges(

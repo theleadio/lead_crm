@@ -16,9 +16,12 @@ export async function readCapped(req: Request, max: number): Promise<string | nu
 export function landingAndAttribution(
   pagePath: string,
   raw: { landingUrl: string; referrer: string | null; firstTouch?: string; lastTouch?: string },
+  // The host the visitor saw. thelead.io for pages served by the website; the
+  // default is the public host (ai.thelead.io).
+  host: string = PUBLIC_HOST,
 ) {
   const first = parseTouch(raw.firstTouch);
-  const landing = new URL(`https://${PUBLIC_HOST}${pagePath}`);
+  const landing = new URL(`https://${host}${pagePath}`);
   try {
     landing.search = new URL(raw.landingUrl).search;
   } catch {}

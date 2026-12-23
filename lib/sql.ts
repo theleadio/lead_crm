@@ -10,11 +10,59 @@ type Sql = postgres.Sql;
 
 const globalForSql = globalThis as unknown as { __leadSql?: Sql };
 
+// The transaction pooler (6543) allows hundreds of clients, so a serverless
+// function may use a few: with one, every Promise.all on a page (the ads
+// report fires thirteen reads) ran one query at a time. The session pooler
+// stays at one.
+//
+// A background job (GitHub Actions) is not serverless, so it gets five, which
+// is too many when six jobs and the live app share the session pooler's 15.
+// DB_POOL_MAX lowers it per job (a whole number of 1 or more; anything else is
+// ignored). A job that uses outsideTransaction() needs at least 2.
+export function poolSize(url: string, serverless: boolean): number {
+  if (!serverless) {
+    const cap = Number(process.env.DB_POOL_MAX);
+    return Number.isInteger(cap) && cap >= 1 ? cap : 5;
+  }
+  return url.includes(":6543") ? 4 : 1;
+}
+
+// Is this process the live web app (or a serverless function)? Netlify's
+// docs say the AWS Lambda variables are only set in "Lambda compatibility
+// mode", so AWS_LAMBDA_FUNCTION_NAME alone cannot be relied on: without it the
+// web app would take the job default of five connections per instance, and a
+// few instances fill the session pooler's 15 (22 Dec 2026 outage). Next sets
+// NEXT_RUNTIME in every server process, and the jobs run outside Next, so
+// "Next in production" also counts as serverless. `next dev` is left alone.
+export function isServerless(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    Boolean(env.AWS_LAMBDA_FUNCTION_NAME) ||
+    (Boolean(env.NEXT_RUNTIME) && env.NODE_ENV === "production")
+  );
+}
+
+// Idle wait before a connection is closed. In a serverless function the
+// instance is frozen the moment its response is sent, and a frozen timer never
+// fires: with 20 s, idle connections stayed open for minutes on frozen
+// instances and filled the pooler (22 Dec 2026: 15 of 15 idle, one for six
+// minutes). 0.2 s closes the connection right after the last query of a
+// request, while the instance is still awake; the next request reconnects.
+// A long-running job or a local server keeps the 20 s wait.
+export function idleTimeout(serverless: boolean): number {
+  return serverless ? 0.2 : 20;
+}
+
 function root(): Sql {
   if (!globalForSql.__leadSql) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set");
     // Cached on globalThis so dev hot-reload doesn't open a new pool each time.
+    const serverless = isServerless();
+    const max = poolSize(url, serverless);
+    const idle = idleTimeout(serverless);
+    // One line per new instance, so the function log shows what a live
+    // instance really uses (no URL, no secrets).
+    console.info(`db pool: max ${max}, idle_timeout ${idle}s`);
     globalForSql.__leadSql = postgres(url, {
       // Production stays on TLS; a local Postgres opts out with ?sslmode=disable.
       ssl: url.includes("sslmode=disable") ? false : "require",
@@ -22,8 +70,8 @@ function root(): Sql {
       // shared by every server. A serverless function (Netlify runs on
       // Lambda) gets one connection, and idle ones are released, so warm
       // functions don't hold the pool: "max clients reached in session mode".
-      max: process.env.AWS_LAMBDA_FUNCTION_NAME ? 1 : 5,
-      idle_timeout: 20,
+      max,
+      idle_timeout: idle,
       // "already exists, skipping" notices from IF NOT EXISTS are noise.
       onnotice: () => {},
       // Supabase's pooler (port 6543, transaction mode) drops prepared

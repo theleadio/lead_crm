@@ -19,6 +19,7 @@ const it = (name: string, fn: () => Promise<void>) =>
 
 const admin: Viewer = { id: SEED_USERS.admin, role: "super_admin" };
 const sales: Viewer = { id: SEED_USERS.weiPing, role: "sales" };
+const finance: Viewer = { id: SEED_USERS.daphne, role: "finance" };
 
 // A fresh course, so filter[course] isolates the deals a test inserts.
 async function newCourse(isActive = true): Promise<string> {
@@ -146,7 +147,7 @@ it("list: owner, mine, funding and pipeline narrow cards and totals together", a
     admin,
   );
   assert.deepEqual(totalsOf(corporate).new, [1, "80.00"]);
-  assert.equal(corporate.stageTotals[1].stage, "discovery");
+  assert.equal(corporate.stageTotals[1].stage, "quotation_sent");
 });
 
 it("list: created date range uses Kuala Lumpur days, inclusive", async () => {
@@ -316,32 +317,32 @@ it("move: every 422 leaves the deal, history and outbox unchanged", async () => 
   const individual = await insertDeal(course, { stage: "qualified" });
   const corporate = await insertDeal(course, {
     pipeline: "corporate",
-    stage: "discovery",
+    stage: "new",
     company,
     funding: "company",
   });
   const hrdc = await insertDeal(course, {
     pipeline: "corporate",
-    stage: "funding",
+    stage: "quotation_sent",
     company,
     headcount: 5,
     funding: "hrdc",
-    hrdc: { ref: null, approval: "2026-10-01", deadline: "2026-11-01" },
+    hrdc: { ref: "G-1", approval: null, deadline: "2026-11-01" },
   });
   const cases: [string, string, string | undefined, string, string[]?][] = [
-    [individual, "discovery", undefined, "invalid_stage"],
+    [individual, "quotation_sent", undefined, "invalid_stage"],
     [individual, "archived", undefined, "invalid_stage"],
     [individual, "lost", undefined, "lost_reason_required"],
     [individual, "lost", await newReason(false), "lost_reason_required"],
     [individual, "lost", crypto.randomUUID(), "lost_reason_required"],
     [
       corporate,
-      "proposal_sent",
+      "approved",
       undefined,
       "corporate_fields_missing",
       ["headcount"],
     ],
-    [hrdc, "won", undefined, "hrdc_fields_missing", ["hrdcGrantRef"]],
+    [hrdc, "claim", undefined, "hrdc_fields_missing", ["jd14At"]],
   ];
   for (const [id, toStage, lostReasonId, code, missing] of cases) {
     const before = { deal: await dealRow(id), counts: await counts(id) };
@@ -391,76 +392,97 @@ it("move: management and part_time are refused; unknown or deleted deal is 404",
   assert.deepEqual(await moveDealStage(id, { toStage: "engaged" }, admin), nf);
 });
 
-it("move: HRDC deal entering funding raises one hrdc_deadline task", async () => {
-  const course = await newCourse();
-  const base = {
-    pipeline: "corporate" as const,
-    stage: "proposal_sent",
-    company: await anyCompany(),
-    headcount: 5,
-    funding: "hrdc",
-    owner: sales.id,
-  };
-  const withDate = await insertDeal(course, {
-    ...base,
-    hrdc: { ref: null, approval: null, deadline: "2026-11-15" },
-  });
-  const noDate = await insertDeal(course, base);
-  const tasks = (id: string) => db()`
-    SELECT assigned_user_id, deal_id,
-           (due_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS due
-    FROM task WHERE deal_id = ${id} AND type = 'hrdc_deadline' AND done_at IS NULL`;
+// The submit-by reminder: open until the company has applied or the grant is in.
+const hrdcTasks = (id: string) => db()`
+  SELECT assigned_user_id, is_cancelled, done_by, done_at,
+         (due_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS due
+  FROM task WHERE deal_id = ${id} AND type = 'hrdc_deadline' ORDER BY created_at, done_at NULLS LAST`;
 
-  for (const to of ["funding", "proposal_sent", "funding"])
-    assert.equal(
-      (await moveDealStage(withDate, { toStage: to }, sales)).kind,
-      "ok",
-    );
-  const t = await tasks(withDate);
-  assert.equal(t.length, 1);
-  assert.deepEqual(
-    { ...t[0] },
-    { assigned_user_id: sales.id, deal_id: withDate, due: "2026-11-15" },
-  );
-
-  assert.equal(
-    (await moveDealStage(noDate, { toStage: "funding" }, sales)).kind,
-    "ok",
-  );
-  assert.equal((await tasks(noDate)).length, 0);
-});
-
-it("move: re-entering funding moves the open task to the new deadline (migration 004)", async () => {
-  const id = await insertDeal(await newCourse(), {
+const readyDeal = async (stage: string, deadline: string | null = null) =>
+  insertDeal(await newCourse(), {
     pipeline: "corporate",
-    stage: "proposal_sent",
+    stage,
     company: await anyCompany(),
     headcount: 5,
     funding: "hrdc",
     owner: sales.id,
-    hrdc: { ref: null, approval: null, deadline: "2026-11-15" },
+    hrdc: { ref: "G-1", approval: "2026-12-28", deadline },
   });
+
+it("move: the reminder waits through Quotation sent; Grant approved completes it", async () => {
+  const id = await readyDeal("approved", "2026-12-24");
+  await db()`UPDATE deal SET hrdc_grant_ref = NULL WHERE id = ${id}`;
   const move = async (toStage: string) =>
     assert.equal((await moveDealStage(id, { toStage }, sales)).kind, "ok");
-  const tasks = () => db()`
-    SELECT (due_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS due, done_at
-    FROM task WHERE deal_id = ${id} AND type = 'hrdc_deadline' ORDER BY created_at`;
 
-  await move("funding");
-  await db()`UPDATE deal SET hrdc_deadline_date = '2026-12-01' WHERE id = ${id}`;
-  await move("proposal_sent");
-  await move("funding");
-  let t = await tasks();
+  await move("new");
+  let t = await hrdcTasks(id);
   assert.equal(t.length, 1);
-  assert.equal(t[0].due, "2026-12-01");
+  assert.equal(t[0].assigned_user_id, sales.id);
+  assert.equal(t[0].due, "2026-12-24");
+  assert.equal(t[0].done_at, null);
 
-  // Once the open task is done, entering funding again raises a new one.
-  await db()`UPDATE task SET done_at = now(), done_by = ${sales.id} WHERE deal_id = ${id}`;
-  await move("proposal_sent");
-  await move("funding");
-  t = await tasks();
-  assert.equal(t.length, 2);
-  assert.equal(t.filter((x) => x.done_at === null).length, 1);
+  await move("quotation_sent");
+  t = await hrdcTasks(id);
+  assert.equal(t.length, 1);
+  assert.equal(t[0].done_at, null);
+
+  await move("approved");
+  t = await hrdcTasks(id);
+  assert.notEqual(t[0].done_at, null);
+  assert.equal(t[0].done_by, sales.id);
+  assert.equal(t[0].is_cancelled, false); // done, not withdrawn
+
+  // No date, or a Grant ID already in: no reminder.
+  const noDate = await readyDeal("quotation_sent");
+  await moveDealStage(noDate, { toStage: "new" }, sales);
+  assert.equal((await hrdcTasks(noDate)).length, 0);
+  const applied = await readyDeal("approved", "2026-12-24");
+  await moveDealStage(applied, { toStage: "new" }, sales);
+  assert.equal((await hrdcTasks(applied)).length, 0);
+});
+
+it("move: losing a waiting HRDC deal withdraws its reminder", async () => {
+  const id = await readyDeal("quotation_sent", "2026-12-24");
+  await db()`UPDATE deal SET hrdc_grant_ref = NULL WHERE id = ${id}`;
+  await moveDealStage(id, { toStage: "new" }, sales);
+  const lostReasonId = await newReason(true);
+  assert.equal(
+    (await moveDealStage(id, { toStage: "lost", lostReasonId }, sales)).kind,
+    "ok",
+  );
+  const [t] = await hrdcTasks(id);
+  assert.notEqual(t.done_at, null);
+  assert.equal(t.is_cancelled, true);
+});
+
+it("move: only Finance or a super admin moves an HRDC deal to Money in", async () => {
+  const id = await readyDeal("claim");
+  await db()`UPDATE deal SET hrdc_jd14_at = now(), hrdc_claimed_at = now() WHERE id = ${id}`;
+  const refused = await moveDealStage(id, { toStage: "won" }, sales);
+  assert.ok(refused.kind === "rule" && refused.code === "finance_only");
+  assert.equal((await dealRow(id)).stage, "claim");
+
+  assert.equal(
+    (await moveDealStage(id, { toStage: "won" }, finance)).kind,
+    "ok",
+  );
+  const d = await dealRow(id);
+  assert.equal(d.stage, "won");
+  assert.notEqual(d.won_at, null);
+});
+
+it("move: Finance moves HRDC deals, not Individual ones", async () => {
+  const hrdc = await readyDeal("quotation_sent");
+  assert.equal(
+    (await moveDealStage(hrdc, { toStage: "approved" }, finance)).kind,
+    "ok",
+  );
+  const ind = await insertDeal(await newCourse());
+  assert.deepEqual(await moveDealStage(ind, { toStage: "engaged" }, finance), {
+    kind: "forbidden",
+  });
+  assert.equal((await dealRow(ind)).stage, "new");
 });
 
 // §12.5 (v1.6): a won deal with live money can't leave won.
@@ -530,49 +552,52 @@ it("move: leaving won is allowed when every payment is refunded or failed", asyn
 it("move: invalid_stage still wins over deal_has_payment", async () => {
   const id = await wonDeal();
   await pay(id, "succeeded");
-  assert.deepEqual(await moveDealStage(id, { toStage: "discovery" }, admin), {
-    kind: "rule",
-    code: "invalid_stage",
-    missing: undefined,
-    pipeline: "individual",
-  });
+  assert.deepEqual(
+    await moveDealStage(id, { toStage: "quotation_sent" }, admin),
+    {
+      kind: "rule",
+      code: "invalid_stage",
+      missing: undefined,
+      pipeline: "individual",
+    },
+  );
 });
 
 // Incomplete corporate deals (§12.5 surfaced on the board, 9.5). The 001
-// CHECK means only new/discovery/lost can hold one.
+// CHECK means only new and lost can hold one.
 it("list: missingFields names the empty corporate fields", async () => {
   const course = await newCourse();
   const [co] = await db()`
     INSERT INTO company (legal_name) VALUES (${`Co ${crypto.randomUUID()}`}) RETURNING id`;
   const corp = { pipeline: "corporate" as const, company: co.id };
 
-  await insertDeal(course, { ...corp, stage: "discovery" }); // headcount + funding missing
+  await insertDeal(course, { ...corp, stage: "new" }); // headcount + funding missing
   await insertDeal(course, {
     ...corp,
-    stage: "discovery",
+    stage: "new",
     headcount: 5,
-    funding: "company",
+    funding: "hrdc",
   });
   await insertDeal(course, {
     ...corp,
-    stage: "funding",
+    stage: "quotation_sent",
     headcount: 5,
-    funding: "company",
+    funding: "hrdc",
   });
   // Individual deals are never gated, however empty.
   await insertDeal(course, { stage: "new" });
 
   const corpRows = await listDeals(q(course, { pipeline: "corporate" }), admin);
-  // Picked by content, not position: the two discovery deals share
+  // Picked by content, not position: the two New deals share
   // stage_changed_at here, so their order is a tie-break on a random id.
-  const discovery = corpRows.data.filter((d) => d.stage === "discovery");
-  assert.equal(discovery.length, 2);
-  assert.deepEqual(discovery.map((d) => d.missingFields.join(",")).sort(), [
+  const waiting = corpRows.data.filter((d) => d.stage === "new");
+  assert.equal(waiting.length, 2);
+  assert.deepEqual(waiting.map((d) => d.missingFields.join(",")).sort(), [
     "",
     "headcount,fundingType",
   ]);
   assert.deepEqual(
-    corpRows.data.find((d) => d.stage === "funding")!.missingFields,
+    corpRows.data.find((d) => d.stage === "quotation_sent")!.missingFields,
     [],
   );
 
@@ -608,17 +633,17 @@ it("list: filter[incomplete] narrows cards and stageTotals together", async () =
   const corp = { pipeline: "corporate" as const, company: co.id };
 
   await insertDeal(course, { ...corp, stage: "new", amount: "10" });
-  await insertDeal(course, { ...corp, stage: "discovery", amount: "20" });
+  await insertDeal(course, { ...corp, stage: "new", amount: "20" });
   await insertDeal(course, {
     ...corp,
-    stage: "discovery",
+    stage: "new",
     headcount: 5,
     funding: "company",
     amount: "40",
   });
   await insertDeal(course, {
     ...corp,
-    stage: "funding",
+    stage: "quotation_sent",
     headcount: 5,
     funding: "company",
     amount: "80",
@@ -628,13 +653,13 @@ it("list: filter[incomplete] narrows cards and stageTotals together", async () =
     q(course, { pipeline: "corporate", incomplete: true }),
     admin,
   );
-  assert.deepEqual(r.data.map((d) => d.stage).sort(), ["discovery", "new"]);
+  assert.deepEqual(r.data.map((d) => d.stage).sort(), ["new", "new"]);
   assert.equal(r.page.total, 2);
   assert.deepEqual(totalsOf(r), {
-    new: [1, "10.00"],
-    discovery: [1, "20.00"],
-    proposal_sent: [0, "0.00"],
-    funding: [0, "0.00"],
+    new: [2, "30.00"],
+    quotation_sent: [0, "0.00"],
+    approved: [0, "0.00"],
+    claim: [0, "0.00"],
     won: [0, "0.00"],
     lost: [0, "0.00"],
   });

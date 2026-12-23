@@ -2,6 +2,7 @@
 
 import { LinkRow } from "@/components/link-row";
 import Link from "next/link";
+import { SeatBar, seatSummary } from "@/components/seat-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EyeOff, Globe, MapPin, Monitor } from "lucide-react";
 import {
@@ -27,9 +28,9 @@ import {
 } from "@/components/ui/table";
 import {
   CLASS_STATUSES,
+  classListBadge,
   classStatusBadge,
   classTitle,
-  seatBarColor,
   type ClassListItem,
 } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
@@ -313,9 +314,9 @@ export function ClassesList({
                   ) : (
                     <>
                       No class is scheduled. This screen lists the scheduled
-                      runs of a course — each one takes enrolments and appears
-                      on the website when it is public. Classes are created in
-                      the LMS and arrive here on the nightly sync.
+                      runs of a course — each one takes enrolments, and people
+                      can sign up and pay online when it is public. Classes are
+                      created in the LMS and arrive here on the nightly sync.
                     </>
                   )}
                 </EmptyRow>
@@ -342,9 +343,8 @@ export function ClassesList({
 function ClassRow({ cls }: { cls: ClassListItem }) {
   const href = `/classes/${cls.id}`;
   const title = classTitle(cls.code, cls.courseName);
-  const badge = classStatusBadge(cls.status);
-  const sold = cls.confirmedCount + cls.reservedCount;
-  const pct = Math.min(100, Math.round((sold / cls.capacity) * 100));
+  const held = cls.soldCount + cls.hrdcCount + cls.pendingCount;
+  const badge = classListBadge(cls.status, held, cls.capacity);
   const venue = [cls.venueName, cls.city].filter(Boolean).join(", ");
 
   return (
@@ -382,27 +382,39 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
       <TableCell>
         {/* The numbers are written out beside the bar: the bar alone would
             make the colour the only signal (§9.8, §13). */}
-        <span className="flex items-center gap-2.5">
-          <span className="bg-surface-sunken h-1.5 flex-1 overflow-hidden rounded-full">
-            <span
-              className={`block h-full rounded-full ${seatBarColor(cls.status)}`}
-              style={{ width: `${pct}%` }}
+        <span className="flex flex-col gap-1">
+          <span className="flex items-center gap-2.5">
+            <SeatBar
+              capacity={cls.capacity}
+              sold={cls.soldCount}
+              hrdc={cls.hrdcCount}
+              pending={cls.pendingCount}
+              status={cls.status}
             />
+            <span className="w-12 text-xs font-semibold">
+              {cls.soldCount}/{cls.capacity}
+            </span>
           </span>
-          <span className="w-12 text-xs font-semibold">
-            {sold}/{cls.capacity}
-          </span>
+          {held > cls.soldCount && (
+            <span className="text-ink-muted text-xs">
+              {seatSummary(cls.soldCount, cls.hrdcCount, cls.pendingCount)}
+            </span>
+          )}
         </span>
       </TableCell>
       <TableCell>
-        <Badge variant={badge.variant}>{badge.label}</Badge>
+        {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
         <span className="text-ink-muted mt-1 flex items-center gap-1.5 text-xs">
           {cls.isPublic ? (
             <Globe aria-hidden="true" className="text-ink-subtle size-3.5" />
           ) : (
             <EyeOff aria-hidden="true" className="text-ink-subtle size-3.5" />
           )}
-          {cls.isPublic ? "On website" : "Hidden"}
+          {cls.status === "cancelled"
+            ? "Closed"
+            : cls.isPublic
+              ? "Public sign-up"
+              : "Hidden"}
         </span>
       </TableCell>
     </LinkRow>

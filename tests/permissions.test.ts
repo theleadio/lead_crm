@@ -2,7 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canAddPersonStandalone,
+  canReviewFlagged,
+  canWriteCompany,
+  canEditEnrolmentPrice,
+  canConfirmHrdcMoney,
+  canWriteBrochure,
+  canWriteCourse,
   canWriteDeal,
+  canWriteDealIn,
   canWriteEnrolment,
   ROLES,
   canExportClassLists,
@@ -25,9 +32,16 @@ const as = (role: Parameters<typeof permissionFor>[0]["role"]) => ({
 });
 
 // Spec §15.2: permission checks per role are a must-have automated test.
-test("person: sales/support edit, management/marketing/operations read only", () => {
+test("person: sales/support/operations edit, management/marketing read only", () => {
   assert.equal(permissionFor(as("sales"), "person", "write").allowed, true);
   assert.equal(permissionFor(as("support"), "person", "write").allowed, true);
+  // Operations: people in full and company edits (23 Dec 2026).
+  const ops = as("operations");
+  assert.equal(permissionFor(ops, "person", "write").allowed, true);
+  assert.equal(permissionFor(ops, "person", "delete").allowed, true);
+  assert.equal(canAddPersonStandalone(ops), true);
+  assert.equal(canReviewFlagged(ops), true);
+  assert.equal(canWriteCompany(ops), true);
   assert.equal(
     permissionFor(as("management"), "person", "write").allowed,
     false,
@@ -102,6 +116,7 @@ test("export, masking and merge follow the matrix footnotes", () => {
   assert.equal(masksContactDetails("marketing"), true);
   assert.equal(masksContactDetails("sales"), false);
   assert.equal(mergeAccess("super_admin"), "full");
+  assert.equal(mergeAccess("operations"), "full");
   assert.equal(mergeAccess("sales"), "propose");
   assert.equal(mergeAccess("marketing"), "none");
 });
@@ -302,26 +317,25 @@ test("nav: sidebar shows only areas the role can read (§9 Shell)", () => {
     "Classes",
     "Courses",
     "Tasks",
-    "Reports",
     "Website",
     // Merged from lead_sales: sales and marketing screens.
-    "Sales overview",
     "Email marketing",
     "Social planner",
-    "Sites & funnels",
+    "Reports",
   ]);
   const partTime = nav("part_time");
   for (const hidden of ["Deals", "Enrolments", "Reports", "Settings"])
     assert.ok(!partTime.includes(hidden), hidden);
   // §9.7: every role reads courses, so the link is never hidden.
   for (const role of ROLES) assert.ok(nav(role).includes("Courses"), role);
-  // Inbox joined with migration 019, Website with the CRM sign-in hand-off.
-  assert.equal(nav("super_admin").length, 19);
+  // Inbox joined with migration 019, Website with the CRM sign-in hand-off,
+  // Payments came back on 22 Dec 2026.
+  assert.equal(nav("super_admin").length, 17);
   assert.ok(!nav("management").includes("Settings"));
 });
 
 // §9.18 reserved screen: the §6 matrix has no Reports row, so the link rides
-// on person read minus part_time's assigned-only kind (O62). Six roles in,
+// on person read minus part_time's assigned-only kind (O62). Seven roles in,
 // part_time out — the only non-trivial rule the reserved screen has.
 test("nav: Reports opens for person read that is not assigned-only", () => {
   const withReports: Role[] = [
@@ -331,6 +345,7 @@ test("nav: Reports opens for person read that is not assigned-only", () => {
     "sales",
     "support",
     "operations",
+    "finance",
   ];
   for (const role of ROLES)
     assert.equal(
@@ -338,10 +353,29 @@ test("nav: Reports opens for person read that is not assigned-only", () => {
       withReports.includes(role),
       role,
     );
-  // It sits after Tasks and before Website.
+  // It sits in the Marketing menu, after Automations.
   const admin = nav("super_admin");
-  assert.equal(admin[admin.indexOf("Reports") - 1], "Tasks");
-  assert.equal(admin[admin.indexOf("Reports") + 1], "Website");
+  assert.equal(admin[admin.indexOf("Reports") - 1], "Automations");
+});
+
+// Payments (back in the menu 22 Dec 2026): the canSeePayments roles, after
+// Enrolments in the Programmes menu.
+test("nav: Payments shows to the roles that see payments", () => {
+  const withPayments: Role[] = [
+    "super_admin",
+    "management",
+    "operations",
+    "finance",
+    "sales",
+  ];
+  for (const role of ROLES)
+    assert.equal(
+      nav(role).includes("Payments"),
+      withPayments.includes(role),
+      role,
+    );
+  const admin = nav("super_admin");
+  assert.equal(admin[admin.indexOf("Payments") - 1], "Enrolments");
 });
 
 // The page editors (lib/auth/handoff.ts): no §6 row, so a role list decides.
@@ -368,10 +402,11 @@ test("only super_admin and operations export a class roster", () => {
     );
 });
 
-// §6 enrolment row: F R - R R F -. The two with F change an enrolment (§9.11);
-// management, sales and support read it; marketing and part_time see none.
-test("only super_admin and operations change an enrolment", () => {
-  const allowed: Role[] = ["super_admin", "operations"];
+// §6 enrolment row: F R - R R F - E. The two with F and finance's E change an
+// enrolment (§9.11); management, sales and support read it; marketing and
+// part_time see none.
+test("only super_admin, operations and finance change an enrolment", () => {
+  const allowed: Role[] = ["super_admin", "operations", "finance"];
   for (const role of ROLES)
     assert.equal(
       canWriteEnrolment({ id: "u", role }),
@@ -380,13 +415,14 @@ test("only super_admin and operations change an enrolment", () => {
     );
 });
 
-test("five roles read an enrolment, two have none", () => {
+test("six roles read an enrolment, two have none", () => {
   const readers: Role[] = [
     "super_admin",
     "management",
     "sales",
     "support",
     "operations",
+    "finance",
   ];
   for (const role of ROLES)
     assert.equal(
@@ -394,4 +430,66 @@ test("five roles read an enrolment, two have none", () => {
       readers.includes(role),
       role,
     );
+});
+
+test("enrolment price: super_admin, operations and sales; no one else", () => {
+  for (const role of ["super_admin", "operations", "sales"] as const)
+    assert.equal(canEditEnrolmentPrice(as(role)), true);
+  for (const role of [
+    "management",
+    "marketing",
+    "support",
+    "part_time",
+  ] as const)
+    assert.equal(canEditEnrolmentPrice(as(role)), false);
+});
+
+// Finance role (22 Dec 2026): reads everything, writes payments and
+// enrolments, edits tasks; no export, merge, settings or audit log.
+test("finance: edits people, payments and enrolments, nothing admin", () => {
+  const fin = as("finance");
+  for (const r of ["deal", "enquiry", "class", "consent"] as const) {
+    assert.equal(permissionFor(fin, r, "read").allowed, true, r);
+    assert.equal(permissionFor(fin, r, "write").allowed, false, r);
+  }
+  for (const r of ["person", "payment", "enrolment", "task"] as const) {
+    assert.equal(permissionFor(fin, r, "write").allowed, true, r);
+    assert.equal(permissionFor(fin, r, "delete").allowed, false, r);
+  }
+  assert.equal(canWriteEnrolment(fin), true);
+  assert.equal(canEditEnrolmentPrice(fin), true);
+  assert.equal(canWriteDeal(fin), false);
+  assert.equal(canWriteDealIn(fin, "corporate"), true);
+  assert.equal(canWriteDealIn(fin, "individual"), false);
+  assert.equal(canConfirmHrdcMoney(fin), true);
+  assert.equal(canAddPersonStandalone(fin), true);
+  assert.equal(canWriteCompany(fin), true);
+  assert.equal(canReviewFlagged(fin), true);
+  assert.equal(canWriteCourse(fin), false);
+  assert.equal(canWriteBrochure(fin), true);
+  assert.equal(canWriteBrochure(as("operations")), true);
+  assert.equal(canWriteBrochure(as("sales")), false);
+  assert.equal(canExportPeople("finance"), false);
+  assert.equal(canExportClassLists(fin), false);
+  assert.equal(mergeAccess("finance"), "none");
+  assert.equal(permissionFor(fin, "settings", "read").allowed, false);
+  assert.equal(permissionFor(fin, "audit_log", "read").allowed, false);
+});
+
+test("HRDC board: deal writers keep both boards; only Finance and super admin confirm money", () => {
+  const roles = {
+    super_admin: [true, true],
+    sales: [true, false],
+    support: [true, false],
+    operations: [false, false],
+    management: [false, false],
+    marketing: [false, false],
+    part_time: [false, false],
+  } as const;
+  for (const [role, [write, money]] of Object.entries(roles)) {
+    const v = as(role as Parameters<typeof as>[0]);
+    assert.equal(canWriteDealIn(v, "corporate"), write, role);
+    assert.equal(canWriteDealIn(v, "individual"), write, role);
+    assert.equal(canConfirmHrdcMoney(v), money, role);
+  }
 });

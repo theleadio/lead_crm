@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       LMS_HANDOFF_ENABLED: ${{ secrets.LMS_HANDOFF_ENABLED }}
       LMS_WEBHOOK_URL: ${{ secrets.LMS_WEBHOOK_URL }}
       LMS_WEBHOOK_SECRET: ${{ secrets.LMS_WEBHOOK_SECRET }}
@@ -58,6 +60,8 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
       META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
     steps:
@@ -84,6 +88,9 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Two: a WhatsApp step sends from inside its transaction, and the sender
+      # saves outside it (outsideTransaction), which needs a second connection.
+      DB_POOL_MAX: "2"
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       # Optional: without them a WhatsApp step fails "not connected".
@@ -114,6 +121,8 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
       META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
       META_TEST_EVENT_CODE: ${{ secrets.META_TEST_EVENT_CODE }}
@@ -137,11 +146,16 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/sales/capi-run.ts
 
   email:
+    # After capi (see social).
+    needs: [capi]
+    if: ${{ !cancelled() }}
     concurrency: { group: email, cancel-in-progress: false }
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
@@ -167,11 +181,17 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/sales/email-run.ts
 
   social:
+    # After meta, so at most four lanes (lms, meta+social, automations,
+    # capi+email) hold connections at once: 1 + 1 + 2 + 1 = 5.
+    needs: [meta]
+    if: ${{ !cancelled() }}
     concurrency: { group: social, cancel-in-progress: false }
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
       FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
       META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
@@ -193,3 +213,47 @@ jobs:
         run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/social-run.ts
+
+  bukku:
+    # Records each new paid payment in Bukku as one cash invoice
+    # (lib/payments/bukku.ts). Skipped, not failed, until the settings below
+    # exist. BUKKU_SINCE (an ISO time) keeps history from being sent; the
+    # address defaults to Bukku's STAGING server.
+    concurrency: { group: bukku, cancel-in-progress: false }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
+      BUKKU_ACCESS_TOKEN: ${{ secrets.BUKKU_ACCESS_TOKEN }}
+      BUKKU_SUBDOMAIN: ${{ secrets.BUKKU_SUBDOMAIN }}
+      BUKKU_SINCE: ${{ vars.BUKKU_SINCE }}
+      BUKKU_API_BASE: ${{ vars.BUKKU_API_BASE }}
+      BUKKU_PRODUCTION_OK: ${{ vars.BUKKU_PRODUCTION_OK }}
+      BUKKU_INCOME_ACCOUNT_ID: ${{ vars.BUKKU_INCOME_ACCOUNT_ID }}
+      BUKKU_TAX_CODE_ID: ${{ vars.BUKKU_TAX_CODE_ID }}
+      BUKKU_PAYMENT_METHOD_ID: ${{ vars.BUKKU_PAYMENT_METHOD_ID }}
+      BUKKU_DEPOSIT_ACCOUNT_ID: ${{ vars.BUKKU_DEPOSIT_ACCOUNT_ID }}
+      BUKKU_MYINVOIS_ACTION: ${{ vars.BUKKU_MYINVOIS_ACTION }}
+      BUKKU_METHODS: ${{ vars.BUKKU_METHODS }}
+      # When set, ONLY this payment id is sent (first real send, checked by finance).
+      BUKKU_ONLY_PAYMENT_ID: ${{ vars.BUKKU_ONLY_PAYMENT_ID }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$BUKKU_ACCESS_TOKEN" ] && [ -n "$BUKKU_SUBDOMAIN" ] && [ -n "$BUKKU_SINCE" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Bukku settings not set: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/bukku-run.ts

@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteDeal } from "@/lib/auth/permissions";
+import { canWriteDealIn } from "@/lib/auth/permissions";
 import { apiError, forbidden, validationError } from "@/lib/api/errors";
 import { moveDealStage } from "@/lib/deals/stage-service";
 import { moveErrorMessage } from "@/lib/deals/stage-rules";
@@ -16,7 +16,7 @@ export async function POST(
   if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
   const denied = () =>
     forbidden(viewer, request, { what: "move deals", resource: "deal" });
-  if (!canWriteDeal(viewer)) return denied();
+  if (!canWriteDealIn(viewer, "corporate")) return denied();
 
   const parsed = dealStageBodySchema.safeParse(
     await request.json().catch(() => null),

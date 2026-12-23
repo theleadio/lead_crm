@@ -22,11 +22,11 @@ import {
 
 const ENROLMENT = "00000000-0000-4000-8000-000000000001";
 
-// §6 payment row: F R - R - E -. Operations records, super_admin does
+// §6 payment row: F R - R - E - E. Operations and finance record, super_admin does
 // everything, management and sales read money but never add it, support,
 // marketing and part_time have no payment access at all.
-test("only super_admin and operations record a payment (§6)", () => {
-  const writers: Role[] = ["super_admin", "operations"];
+test("only super_admin, operations and finance record a payment (§6)", () => {
+  const writers: Role[] = ["super_admin", "operations", "finance"];
   for (const role of ROLES)
     assert.equal(
       canRecordPayment({ id: "u", role }),
@@ -35,8 +35,14 @@ test("only super_admin and operations record a payment (§6)", () => {
     );
 });
 
-test("five roles read a payment, two have none (§6)", () => {
-  const readers: Role[] = ["super_admin", "management", "sales", "operations"];
+test("five roles read a payment, three have none (§6)", () => {
+  const readers: Role[] = [
+    "super_admin",
+    "management",
+    "sales",
+    "operations",
+    "finance",
+  ];
   for (const role of ROLES)
     assert.equal(
       permissionFor({ id: "u", role }, "payment", "read").allowed,

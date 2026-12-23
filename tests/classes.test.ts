@@ -118,10 +118,17 @@ test("level mix counts seat-holders only, a person in every group they fit", asy
     seatReservedUntil: null,
     createdAt: "",
     holdsSeat: true,
+    paymentStatus: null,
     firstTimer: false,
     priorMastery: false,
     priorCertification: false,
     leadersClub: false,
+    icNumber: null,
+    remark: null,
+    version: 1,
+    fundingType: null,
+    email: null,
+    phone: null,
     ...over,
   });
   const rows = [

@@ -6,12 +6,17 @@ import { checkAnswers } from "../../lib/sales/sites/answers.ts";
 import { customFieldSchema } from "../../lib/sales/sites/model.ts";
 import { chosenLanguage } from "../../lib/sales/sites/forms.ts";
 import { SPECS } from "../../scripts/sales/landing-pages/pages/index.ts";
+import { EVENT_SPECS } from "../../scripts/sales/landing-pages/pages/free-events.ts";
 
 test("every enquiry form asks what the public /enquiry form asks", () => {
-  const all = JSON.stringify(SPECS);
+  // Free event RSVP pages are leads only and drop the HRDC question on
+  // purpose (free-events.ts); they are checked on their own below.
+  const all = JSON.stringify(SPECS.filter((s) => !EVENT_SPECS.includes(s)));
   // The 2-pax companion form only collects the second attendee's details.
   const companions = (all.match(/"formName":"companion:/g) ?? []).length;
-  const forms = Array.from({ length: (all.match(/"type":"form"/g) ?? []).length - companions });
+  const forms = Array.from({
+    length: (all.match(/"type":"form"/g) ?? []).length - companions,
+  });
   assert.ok(forms.length > 0);
   for (const key of ["preferredLanguage", "hrdc"])
     assert.equal(
@@ -22,6 +27,11 @@ test("every enquiry form asks what the public /enquiry form asks", () => {
     (all.match(/"fields":\["company","jobTitle","message"\]/g) ?? []).length,
     forms.length,
   );
+});
+
+test("free event RSVP forms ask no HRDC question (leads only)", () => {
+  assert.ok(EVENT_SPECS.length > 0);
+  assert.doesNotMatch(JSON.stringify(EVENT_SPECS), /"key":"hrdc"/);
 });
 
 test("no page still opens a SalesProcess HRDC form", () => {

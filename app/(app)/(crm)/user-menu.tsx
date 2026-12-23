@@ -40,8 +40,8 @@ export function UserMenu({
           >
             {initials || "?"}
           </span>
-          <span className="hidden max-w-32 truncate font-medium sm:inline">
-            {fullName.split(/\s+/)[0]}
+          <span className="hidden max-w-48 truncate font-medium sm:inline">
+            {fullName}
           </span>
           <ChevronDown aria-hidden="true" className="text-ink-subtle size-4" />
         </DropdownMenu.Trigger>

@@ -91,14 +91,14 @@ SELECT pg_temp.expect_fail('transferred without target rejected',
 
 -- Deals: stage must fit pipeline; lost needs a reason
 SELECT pg_temp.expect_fail('corporate stage on individual deal rejected',
-  $q$INSERT INTO deal (pipeline, stage, person_id) VALUES ('individual','proposal_sent','00000000-0000-0000-0000-000000000001')$q$);
+  $q$INSERT INTO deal (pipeline, stage, person_id) VALUES ('individual','quotation_sent','00000000-0000-0000-0000-000000000001')$q$);
 SELECT pg_temp.expect_fail('lost without reason rejected',
   $q$INSERT INTO deal (pipeline, stage, person_id, lost_at) VALUES ('individual','lost','00000000-0000-0000-0000-000000000001', now())$q$);
 SELECT pg_temp.expect_ok  ('lost with reason accepted',
   $q$INSERT INTO deal (pipeline, stage, person_id, lost_at, lost_reason_id)
      SELECT 'individual','lost','00000000-0000-0000-0000-000000000001', now(), id FROM lost_reason WHERE code='price'$q$);
-SELECT pg_temp.expect_fail('corporate deal past discovery without company/headcount/funding rejected',
-  $q$INSERT INTO deal (pipeline, stage, person_id) VALUES ('corporate','proposal_sent','00000000-0000-0000-0000-000000000001')$q$);
+SELECT pg_temp.expect_fail('corporate deal from approved without company/headcount/funding rejected',
+  $q$INSERT INTO deal (pipeline, stage, person_id) VALUES ('corporate','approved','00000000-0000-0000-0000-000000000001')$q$);
 SELECT pg_temp.expect_fail('stage history is append-only',
   $q$INSERT INTO deal_stage_history (id, deal_id, to_stage) SELECT '00000000-0000-0000-0000-0000000000b1', id, 'lost' FROM deal LIMIT 1;
      UPDATE deal_stage_history SET to_stage='won' WHERE id='00000000-0000-0000-0000-0000000000b1'$q$);

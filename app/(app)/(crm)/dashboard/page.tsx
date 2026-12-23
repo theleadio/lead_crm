@@ -9,6 +9,7 @@ import {
   needsAttention,
   upcomingClasses,
 } from "@/lib/home/service";
+import { HOME_WINDOW_DAYS } from "@/lib/home/types";
 import { canSetWorkshopGoal, upcomingWorkshops } from "@/lib/home/workshops";
 import { ClassesPanel } from "./classes-panel";
 import { DealsPanel } from "./deals-panel";
@@ -87,7 +88,7 @@ export default async function DashboardPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[28px] leading-tight font-bold">
-            {greeting(now)}, {user.fullName.split(" ")[0]}
+            {greeting(now)}, {user.fullName}
           </h1>
           <p className="text-ink-muted text-sm">
             {weekday(now)}, {formatDate(now)} · {dueLine}
@@ -107,10 +108,7 @@ export default async function DashboardPage() {
           each morning (user, 4 Nov 2026). */}
       {classes &&
         (classes.ok ? (
-          <ClassesPanel
-            classes={classes.data}
-            windowLabel={`${formatDate(now)} – ${formatDate(new Date(now.getTime() + 14 * DAY))}`}
-          />
+          <ClassesPanel classes={classes.data} />
         ) : (
           <PanelError what="upcoming classes" />
         ))}
@@ -120,7 +118,7 @@ export default async function DashboardPage() {
           <WorkshopsPanel
             workshops={workshops.data}
             canSetGoal={canSetWorkshopGoal(user)}
-            windowLabel={`${formatDate(now)} – ${formatDate(new Date(now.getTime() + 14 * DAY))}`}
+            windowLabel={`${formatDate(now)} – ${formatDate(new Date(now.getTime() + HOME_WINDOW_DAYS * DAY))}`}
           />
         ) : (
           <PanelError what="free workshops" />

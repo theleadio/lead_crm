@@ -8,6 +8,10 @@ export const RESULTS: Record<string, { text: string; ok: boolean }> = {
     text: "Saved. A test email is on its way to your address.",
     ok: true,
   },
+  templatesaved: {
+    text: 'Saved, and kept as your template. Pick it under "Start from" when you make a new email.',
+    ok: true,
+  },
   queued: {
     text: "Queued. The emails go out in batches within the next few minutes.",
     ok: true,
@@ -77,5 +81,7 @@ export const emailTone = (status: string): Tone =>
         : "grey";
 
 export function StatusBadge({ status }: { status: string }) {
-  return <Badge tone={emailTone(status)}>{STATUS_LABEL[status] ?? status}</Badge>;
+  return (
+    <Badge tone={emailTone(status)}>{STATUS_LABEL[status] ?? status}</Badge>
+  );
 }

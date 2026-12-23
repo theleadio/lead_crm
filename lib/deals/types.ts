@@ -10,17 +10,20 @@ export type Pipeline = (typeof PIPELINES)[number];
 // In board column order.
 export const STAGES = {
   individual: ["new", "engaged", "qualified", "checkout_sent", "won", "lost"],
-  corporate: ["new", "discovery", "proposal_sent", "funding", "won", "lost"],
+  corporate: ["new", "quotation_sent", "approved", "claim", "won", "lost"],
 } as const;
 export type Stage = (typeof STAGES)[Pipeline][number];
 export const ALL_STAGES = [
   ...new Set<Stage>([...STAGES.individual, ...STAGES.corporate]),
 ];
 
-// Corporate columns use the words sales already uses, so the label no longer
-// matches the stored value: discovery shows as Engaged, proposal_sent as
-// Funding, funding as Submitted and won as Approved. Labels only; the stage
-// values stay as migration 001 has them.
+// The corporate pipeline is the HRDC board (migration 042). Its closed stage is
+// stored as `won`, so open-deal counts work the same on both boards, but staff
+// only ever see "Money in".
+export function pipelineLabel(pipeline: Pipeline): "Individual" | "HRDC" {
+  return pipeline === "corporate" ? "HRDC" : "Individual";
+}
+
 const STAGE_LABELS: Record<Pipeline, Record<string, string>> = {
   individual: {
     new: "New",
@@ -32,10 +35,10 @@ const STAGE_LABELS: Record<Pipeline, Record<string, string>> = {
   },
   corporate: {
     new: "New",
-    discovery: "Engaged",
-    proposal_sent: "Funding",
-    funding: "Submitted",
-    won: "Approved",
+    quotation_sent: "Quotation sent",
+    approved: "Grant approved",
+    claim: "Claim",
+    won: "Money in",
     lost: "Lost",
   },
 };
@@ -118,7 +121,15 @@ export type DealEnrolment = {
   classCode: string | null;
   status: string;
   pricePaidMyr: string | null;
+  personId: string;
+  personName: string;
+  personVersion: number;
+  // From the person page (041). Masked with their contact details.
+  icNumber: string | null;
 };
+
+// One tick on an HRDC deal: when, and who by name.
+export type HrdcTickState = { at: string; by: string | null };
 
 export type LinkedEnquiry = {
   id: string;
@@ -126,6 +137,19 @@ export type LinkedEnquiry = {
   category: string | null;
   status: string;
   firstMessageAt: string | null;
+};
+
+export type HrdcRequest = {
+  companyName: string;
+  companyAddress: string;
+  people: {
+    key: string;
+    fullName: string;
+    icNumber: string;
+    designation: string;
+    email: string;
+    phone: string;
+  }[];
 };
 
 export type DealDetail = {
@@ -145,6 +169,21 @@ export type DealDetail = {
   // Plain YYYY-MM-DD (§4).
   hrdcApprovalDate: string | null;
   hrdcDeadlineDate: string | null;
+  // The person's own row, edited from an HRDC deal; `version` is theirs.
+  contact: { email: string | null; phone: string | null; version: number };
+  hrdc: {
+    jd14: HrdcTickState | null;
+    claimed: HrdcTickState | null;
+    hasQuotation: boolean;
+    // The quotation in Bukku, once made or picked there.
+    quote: { id: number; number: string; link: string | null } | null;
+    hasBrochure: boolean;
+    // The class it belongs to: the deal's, or its participants'.
+    brochureClass: { id: string; startDate: string; endDate: string } | null;
+    emailSentAt: string | null;
+    // From the website's form, not checked yet. Finance and super admin only.
+    request: HrdcRequest | null;
+  };
   lostReason: LostReasonOption | null;
   wonAt: string | null;
   lostAt: string | null;
@@ -160,11 +199,12 @@ export type DealDetail = {
   enrolments: DealEnrolment[];
 };
 
-// The nine fields 9.6 may write (proposal Q1). Absent means untouched;
+// The fields 9.6 may write (proposal Q1). Absent means untouched;
 // null means clear.
 export type DealUpdate = {
   companyId?: string | null;
   courseId?: string | null;
+  classId?: string | null;
   headcount?: number | null;
   amountMyr?: string | null;
   fundingType?: FundingType | null;

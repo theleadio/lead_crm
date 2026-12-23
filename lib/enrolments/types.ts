@@ -1,3 +1,4 @@
+import type { PaymentStatus } from "./payment-status-label.ts";
 import type { EnrolmentStatus } from "./status-rules.ts";
 
 // Spec §9.11 Enrolment detail: one person's place in one class, as the screen
@@ -16,6 +17,24 @@ export type EnrolmentPaymentRow = {
   // Whether a proof file is stored, rather than its key: the file is reached
   // only through `GET /api/payments/:id/proof`, which audits the read (§6, §14).
   hasProof: boolean;
+  // Stripe's hosted receipt, stored by the webhook for card and FPX payments.
+  // An https URL on stripe.com; null for manual payments and older rows.
+  receiptUrl: string | null;
+};
+
+export const SHEET_PAYMENTS = [
+  "card",
+  "paid",
+  "hrdc_approved",
+  "hrdc_quoted",
+] as const;
+export type SheetPayment = (typeof SHEET_PAYMENTS)[number];
+
+export const SHEET_PAYMENT_LABEL: Record<SheetPayment, string> = {
+  card: "Paid by card (sign-up sheet)",
+  paid: "Paid (sign-up sheet)",
+  hrdc_approved: "HRDC grant approved, payment not recorded (sign-up sheet)",
+  hrdc_quoted: "Quotation sent, not paid (sign-up sheet)",
 };
 
 export type EnrolmentDetail = {
@@ -24,9 +43,18 @@ export type EnrolmentDetail = {
   version: number;
   status: EnrolmentStatus;
   payerType: string;
+  // Unpaid but HRDC submitted: shown as "HRDC reserved" on the seat bar.
+  hrdcSubmitted: boolean;
+  // What the sign-up sheet says about the money; not a payment record.
+  sheetPayment: SheetPayment | null;
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;
+  icNumber: string | null;
+  // The person's own row version: an IC number edit writes `person`.
+  personVersion: number;
+  // Staff note on this seat.
+  remark: string | null;
   bookerPersonId: string | null;
   bookerName: string | null;
   dealId: string | null;
@@ -46,6 +74,7 @@ export type EnrolmentDetail = {
   pricePaidMyr: string | null;
   onboardingStep: number;
   certificateNo: string | null;
+  progressPct: number | null;
   seatReservedUntil: string | null;
   cancelledReason: string | null;
   completedAt: string | null;
@@ -54,9 +83,19 @@ export type EnrolmentDetail = {
   transferredToClassCode: string | null;
   transferredToClassName: string | null;
   createdAt: string;
+  // The date the person really signed up: the enrolment's own signed_up_at,
+  // else the deal's first touchpoint, else created_at (which for imported
+  // rows is the import date).
+  signedUpAt: string;
+  // Where they came from: signup_source, else the deal's touchpoint (utm
+  // source, else its channel/form). Null when nothing is known.
+  signupSource: string | null;
   // §6 payment row: null when the viewer may not read payments at all, so an
   // empty list and no access read differently on screen.
   payments: EnrolmentPaymentRow[] | null;
+  // Two-person ticket: the buyer's seat in this class holds a succeeded
+  // payment that covers this person too. Display only; revenue counts once.
+  coveredByName: string | null;
 };
 
 // One row of the enrolments list (§9.11 list, §7 `{ data, page }`). Narrower
@@ -77,9 +116,14 @@ export type EnrolmentListItem = {
   // §12.1, decided by the one seat predicate rather than by reading `status`
   // again on screen.
   holdsSeat: boolean;
+  // Paid or not, from payments, the covering seat or the sign-up sheet; null
+  // where the viewer may not read payments.
+  paymentStatus: PaymentStatus | null;
   payerType: string;
   pricePaidMyr: string | null;
   createdAt: string;
+  // created_at, unless the real sign-up date is known (signed_up_at).
+  signedUpAt: string;
   // When a reserved seat's hold runs out (§12.1); null when nothing is held.
   seatReservedUntil: string | null;
 };

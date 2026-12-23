@@ -342,3 +342,20 @@ test("a created class answers 201", async () => {
   assert.equal(res.status, 201);
   assert.deepEqual(await res.json(), { id: "x", version: 1 });
 });
+
+test("a 55-character class code (Pro AI Engineering 27 Jan) can be saved on edit and create", () => {
+  const code = "professional-ai-engineering-certification-2027-01-27-en";
+  assert.equal(code.length, 55);
+  assert.equal(
+    classUpdateSchema.safeParse({ code, venueAddress: "x" }).success,
+    true,
+  );
+  assert.equal(
+    classCreateSchema.safeParse({ ...validClass, code }).success,
+    true,
+  );
+  assert.equal(
+    classUpdateSchema.safeParse({ code: "x".repeat(101) }).success,
+    false,
+  );
+});

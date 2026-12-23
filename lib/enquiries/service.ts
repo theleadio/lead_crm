@@ -1,6 +1,10 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
-import { permissionFor, type Viewer } from "../auth/permissions.ts";
+import {
+  permissionFor,
+  type Action,
+  type Viewer,
+} from "../auth/permissions.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import {
@@ -58,9 +62,11 @@ type Change = {
   // The history row: ids and codes only (the event's before/after can never
   // be erased).
   event?: {
-    kind: "status" | "assigned" | "category";
+    kind: "status" | "assigned" | "category" | "note";
     before: Record<string, unknown>;
     after: Record<string, unknown>;
+    // Only for kind "note": the line shown in the history.
+    note?: string;
   };
   // After the UPDATE: move the assignee to the back of the round robin.
   assigned?: { teamId: string; userId: string | null };
@@ -73,8 +79,10 @@ export async function writeEnquiry(
   ifMatch: number,
   viewer: Viewer,
   change: (before: postgres.Row) => Promise<Change | EnquiryWriteResult>,
+  // "read" only for Finance's HRDC convert (convert.ts).
+  access: Action = "write",
 ): Promise<EnquiryWriteResult> {
-  if (!(await mayUseEnquiries(viewer, "write"))) return { kind: "forbidden" };
+  if (!(await mayUseEnquiries(viewer, access))) return { kind: "forbidden" };
   if (!isUuid(id)) return { kind: "not_found" };
 
   return withTransaction(async (): Promise<EnquiryWriteResult> => {
@@ -84,7 +92,7 @@ export async function writeEnquiry(
     // say whether it exists.
     const [before] = await sql`
       SELECT e.* FROM enquiry e
-      WHERE e.id = ${id} AND ${enquiryAccessSql(sql, viewer, "write")}
+      WHERE e.id = ${id} AND ${enquiryAccessSql(sql, viewer, access)}
       FOR UPDATE`;
     if (!before) return { kind: "not_found" };
     // record-concurrency: a stale version is refused before any business
@@ -107,7 +115,14 @@ export async function writeEnquiry(
 
     if (assigned) await noteAssigned(assigned.teamId, assigned.userId);
     if (event)
-      await enquiryEvent(id, viewer.id, event.kind, event.before, event.after);
+      await enquiryEvent(
+        id,
+        viewer.id,
+        event.kind,
+        event.before,
+        event.after,
+        event.note ?? null,
+      );
     const audited = [...columns, ...(closing ? ["closed_at"] : [])].filter(
       (c) => !UNAUDITED.has(c),
     );
@@ -237,9 +252,22 @@ export async function setEnquiryPriority(
   ifMatch: number,
   viewer: Viewer,
 ): Promise<EnquiryWriteResult> {
-  return writeEnquiry(id, ifMatch, viewer, async () => ({
-    set: { priority },
-  }));
+  return writeEnquiry(id, ifMatch, viewer, async (before) => {
+    // The history has no "priority" kind (a CHECK in migration 019), so a
+    // change is logged as a note with a fixed line: no free text, nothing
+    // personal in it.
+    const from = String(before.priority ?? "");
+    if (from === priority) return { set: { priority } };
+    return {
+      set: { priority },
+      event: {
+        kind: "note",
+        before: { priority: from },
+        after: { priority },
+        note: `Priority changed from ${from} to ${priority}`,
+      },
+    };
+  });
 }
 
 // The one writer of the outcome note. It goes to `resolution` (migration 018),

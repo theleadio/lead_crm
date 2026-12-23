@@ -1,30 +1,32 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BackLink, DetailHeader } from "@/components/detail-kit";
+import { SeatBar } from "@/components/seat-bar";
 import { TabStrip } from "@/components/tab-strip";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
   canExportClassLists,
+  canWriteBrochure,
   canWriteClass,
   canWriteEnrolment,
   permissionFor,
   type Viewer,
 } from "@/lib/auth/permissions";
+import { brochureKey } from "@/lib/classes/brochure";
 import { canLinkCampaigns, classCampaigns } from "@/lib/classes/campaigns";
 import { listClassNotices } from "@/lib/classes/notices";
 import { listRoster } from "@/lib/classes/roster";
 import { getCourse, listCourses } from "@/lib/courses/service";
 import { courseListQuerySchema } from "@/lib/validation/course";
 import { getClass, type ClassRecord } from "@/lib/classes/service";
-import {
-  classLabel,
-  classStatusBadge,
-  seatBarColor,
-} from "@/lib/classes/types";
+import { classLabel, classStatusBadge } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { ClassForm } from "../class-form";
+import { ClassBrochure } from "./brochure";
+import { ClassLandingPage, ClassProfitPanel } from "./class-money";
 import { ClassControls } from "./class-controls";
 import { DetailsTab } from "./details-tab";
 import { NoticesTab } from "./notices-tab";
@@ -53,7 +55,8 @@ export default async function ClassDetailPage(
   const user = await getCurrentUser();
   // Every signed-in role reads a class (§6 course/class row); no session or no
   // class read is a 404 rather than a screen that says what exists.
-  if (!user || !permissionFor(user, "class", "read").allowed) notFound();
+  if (!user) notFound();
+  if (!permissionFor(user, "class", "read").allowed) return <NoAccess />;
 
   const { id } = await props.params;
   const cls = await getClass(id, user);
@@ -75,6 +78,8 @@ export default async function ClassDetailPage(
         listCourses(courseListQuerySchema.parse({ sort: "name", limit: "100" }))
       : null,
   ]);
+
+  const hasBrochure = (await brochureKey(id)) !== null;
 
   return (
     <div className="space-y-6">
@@ -98,6 +103,18 @@ export default async function ClassDetailPage(
           />
         </section>
       )}
+      {tab === "details" &&
+        !editing &&
+        (course?.hrdcProgrammeCode || hasBrochure) && (
+          <ClassBrochure
+            classId={id}
+            hasFile={hasBrochure}
+            canWrite={canWriteBrochure(user)}
+          />
+        )}
+      {tab === "details" && !editing && (
+        <ClassLandingPage classCode={cls.code} viewer={user} />
+      )}
       {tab === "details" && !editing && (
         <DetailsTab
           cls={cls}
@@ -105,10 +122,13 @@ export default async function ClassDetailPage(
           courseListPriceMyr={course?.listPriceMyr ?? null}
           // §12.1: seats taken is the two counts the database gave us, so the
           // dialog's number needs no query of its own.
-          seatHolders={cls.confirmedCount + cls.reservedCount}
+          seatHolders={cls.soldCount + cls.hrdcCount + cls.pendingCount}
           campaigns={await classCampaigns(id, user)}
           canLinkCampaigns={canLinkCampaigns(user)}
         />
+      )}
+      {tab === "details" && !editing && (
+        <ClassProfitPanel classId={id} viewer={user} />
       )}
       {tab === "roster" && (
         <RosterTab
@@ -118,6 +138,7 @@ export default async function ClassDetailPage(
           // §6 enrolment row: super_admin and operations add; §9.11 owns the
           // status and transfer moves, so those are not on this tab.
           canWriteEnrolment={canWriteEnrolment(user)}
+          pendingOnly={search.pending === "1"}
         />
       )}
       {tab === "notices" && (
@@ -144,8 +165,6 @@ function ClassHeader({
   const badge = classStatusBadge(cls.status);
   // The header has no language of its own (it is on the Details tab).
   const title = classLabel(cls.code, cls.courseName, cls.language);
-  const sold = cls.confirmedCount + cls.reservedCount;
-  const pct = Math.min(100, Math.round((sold / cls.capacity) * 100));
 
   return (
     <DetailHeader
@@ -154,7 +173,11 @@ function ClassHeader({
           <span title={cls.code}>{title}</span>
           <Badge variant={badge.variant}>{badge.label}</Badge>
           <Badge variant={cls.isPublic ? "default" : "secondary"}>
-            {cls.isPublic ? "Public" : "Hidden"}
+            {cls.status === "cancelled"
+              ? "Closed"
+              : cls.isPublic
+                ? "Public sign-up"
+                : "Hidden"}
           </Badge>
         </span>
       }
@@ -164,15 +187,31 @@ function ClassHeader({
           {/* The numbers are written out beside the bar, so the colour is
               never the only signal (§13). */}
           <span className="flex items-center gap-2">
-            <span className="bg-surface-sunken h-1.5 w-24 overflow-hidden rounded-full">
-              <span
-                className={`block h-full rounded-full ${seatBarColor(cls.status)}`}
-                style={{ width: `${pct}%` }}
+            <span className="w-24">
+              <SeatBar
+                capacity={cls.capacity}
+                sold={cls.soldCount}
+                hrdc={cls.hrdcCount}
+                pending={cls.pendingCount}
+                status={cls.status}
               />
             </span>
-            <span className="text-ink text-xs font-semibold">
-              {cls.confirmedCount} confirmed, {cls.reservedCount} reserved,{" "}
-              {cls.seatsAvailable} of {cls.capacity} seats available
+            <span className="text-ink text-base font-semibold">
+              {cls.soldCount} sold ·{" "}
+              {cls.hrdcCount > 0 && <>{cls.hrdcCount} HRDC reserved · </>}
+              {cls.pendingCount > 0 ? (
+                <Link
+                  href={`/classes/${cls.id}?tab=roster&pending=1`}
+                  className="text-blue-ink underline underline-offset-2"
+                >
+                  {cls.pendingCount} pending payment
+                  {cls.pendingHrdcCount > 0 &&
+                    ` (${cls.pendingHrdcCount} HRDC)`}
+                </Link>
+              ) : (
+                <>0 pending payment</>
+              )}{" "}
+              · {cls.seatsAvailable} of {cls.capacity} seats left
             </span>
           </span>
         </>

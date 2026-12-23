@@ -69,7 +69,6 @@ export default async function HomePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   const now = new Date();
-  const first = user.fullName.split(/\s+/)[0] || user.fullName;
   // "Wednesday, 25 Nov", as in the demo.
   const part = (o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "Asia/Kuala_Lumpur" }).format(now);
@@ -81,7 +80,7 @@ export default async function HomePage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-balance">
-            {greeting(now)}, {first}
+            {greeting(now)}, {user.fullName}
           </h1>
           <p className="text-ink-muted mt-1 text-sm">
             {today}. Here is what needs you today.

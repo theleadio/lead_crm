@@ -23,7 +23,7 @@ export async function POST(
   if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
   if (!canWriteClass(viewer))
     return forbidden(viewer, request, {
-      what: "change what the website shows",
+      what: "change public sign-up",
       resource: "class",
     });
 
@@ -51,6 +51,6 @@ export async function POST(
     result,
     viewer,
     request,
-    "change what the website shows",
+    "change public sign-up",
   );
 }

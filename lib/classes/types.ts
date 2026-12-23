@@ -1,3 +1,4 @@
+import type { PaymentStatus } from "../enrolments/payment-status-label.ts";
 // Shapes and display rules for classes (spec §5 `class`, §9.8, §12.1). Pure
 // data — no database import — so both server and client components can use it.
 import { formatDateRange } from "../format/date.ts";
@@ -21,6 +22,24 @@ export type ClassLanguage = (typeof CLASS_LANGUAGES)[number];
 // The classroom fits 30. More is allowed on request, so this is a default and
 // a confirmation in the class form, not a database rule (4 Nov 2026).
 export const ROOM_SEATS = 30;
+// Where classes run unless they go to Penang or JB (Zixuan, 23 Dec 2026).
+export const HOME_VENUE = {
+  name: "AI365 Hub, Oval Damansara",
+  address: "AI365 Hub, Oval Damansara, Kuala Lumpur",
+  city: "Kuala Lumpur",
+};
+// When they run. Free events have their own times.
+export const CLASS_HOURS = { start: "09:00", end: "17:00" };
+// The start and end time choices: every 30 minutes. A stored time off the half
+// hour (9:15) is added, so opening the form never changes it.
+export function timeChoices(current: string): string[] {
+  const all = Array.from(
+    { length: 48 },
+    (_, i) =>
+      `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`,
+  );
+  return !current || all.includes(current) ? all : [...all, current].sort();
+}
 export const CLASS_MODES = ["in_person", "online", "hybrid"] as const;
 export type ClassMode = (typeof CLASS_MODES)[number];
 
@@ -45,6 +64,13 @@ export type ClassListItem = {
   // §12.1, split: confirmed-and-beyond, then live reservations.
   confirmedCount: number;
   reservedCount: number;
+  // The seat bar (11 Dec 2026): sold, then HRDC-submitted unpaid, then other
+  // unpaid. All three hold a seat; only `soldCount` is sold.
+  soldCount: number;
+  hrdcCount: number;
+  pendingCount: number;
+  // Of the pending, how many are HRDC-funded (22 Dec 2026).
+  pendingHrdcCount: number;
   seatsAvailable: number;
   status: string;
   isPublic: boolean;
@@ -81,6 +107,23 @@ export function classStatusBadge(status: string) {
   );
 }
 
+// The tag on the dashboard cards and the Classes list (Shawn, 23 Dec 2026:
+// "no point on this, just show full"): only Full, when the seats held reach
+// the capacity whatever the stored status, and Cancelled or Completed so
+// those stay recognisable. Draft, Open and Few seats show no tag. The stored
+// status is unchanged and still set on the class page.
+export function classListBadge(
+  status: string,
+  held: number,
+  capacity: number,
+): { label: string; variant: BadgeVariant } | null {
+  if (status === "cancelled" || status === "completed")
+    return classStatusBadge(status);
+  if (status === "full" || (capacity > 0 && held >= capacity))
+    return CLASS_STATUS_BADGE.full;
+  return null;
+}
+
 export function seatBarColor(status: string): string {
   if (status === "full") return "bg-primary";
   if (status === "few_seats") return "bg-warning";
@@ -96,6 +139,7 @@ export type RosterRow = {
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;
+  icNumber: string | null;
   status: string;
   payerType: string;
   bookerName: string | null;
@@ -105,6 +149,9 @@ export type RosterRow = {
   // §12.1, decided by the one seat predicate rather than by reading `status`
   // again on screen (design 3).
   holdsSeat: boolean;
+  // Paid or not, from payments, the covering seat or the sign-up sheet; null
+  // where the viewer may not read payments.
+  paymentStatus: PaymentStatus | null;
   // Level mix: what this person finished before this class started. A
   // workshop counts, so a workshop alum is not a first-timer.
   firstTimer: boolean;
@@ -112,6 +159,15 @@ export type RosterRow = {
   priorCertification: boolean;
   // LEADER Club, read from the LMS; null when the LMS could not be reached.
   leadersClub: boolean | null;
+  // Staff remark (migration 038) and the row version to edit it with.
+  remark: string | null;
+  version: number;
+  // Funding, to show HRDC pending (22 Dec 2026).
+  fundingType: string | null;
+  // Contact for follow-up of unpaid people; null where the viewer may not
+  // read people.
+  email: string | null;
+  phone: string | null;
 };
 
 export type LevelMix = {

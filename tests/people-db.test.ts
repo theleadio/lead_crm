@@ -39,6 +39,7 @@ const it = (name: string, fn: () => Promise<void>) =>
 
 const admin: Viewer = { id: SEED_USERS.admin, role: "super_admin" };
 const sales: Viewer = { id: SEED_USERS.weiPing, role: "sales" };
+const operations: Viewer = { id: SEED_USERS.weiPing, role: "operations" };
 const marketing: Viewer = { id: SEED_USERS.daphne, role: "marketing" };
 const partTimer: Viewer = { id: SEED_USERS.leeYee, role: "part_time" };
 
@@ -61,7 +62,8 @@ const all = (viewer: Viewer, f: object = {}) =>
   listPeople({ page: 1, limit: 100, ...f }, viewer);
 
 // Seed: person i is created i days ago; stage by i % 4 = lead, lead, student,
-// customer; no owner when i % 4 === 1.
+// student (seeded as a paying customer; "customer" is no longer a stage); no
+// owner when i % 4 === 1.
 
 it("list: paginates with a total (spec §7)", async () => {
   const first = await listPeople({ page: 1, limit: 25 }, admin);
@@ -259,13 +261,17 @@ it("detail: not_found vs forbidden", async () => {
 });
 
 it("detail: admin sees every panel; payment views are audit-logged", async () => {
-  // Seed person 3 is a customer owned by Wei Ping.
+  // Seed person 3 paid (a student) and is owned by Wei Ping.
   const id = await idOf("Nur Aisyah binti Ahmad");
   const before = await auditCount();
   const r = await getPersonDetail(id, admin);
   assert.equal(r.kind, "ok");
   if (r.kind !== "ok") return;
-  assert.equal(r.detail.person.stage, "customer");
+  assert.equal(
+    r.detail.person.stage,
+    "student",
+    "anyone who paid is a student",
+  );
   assert.ok(
     r.detail.deals?.length && r.detail.enrolments?.length && r.detail.enquiries,
   );
@@ -603,7 +609,7 @@ it("merge: super_admin only; moves children, keeps chosen fields (§9.3)", async
   const r = await mergePeople(
     a,
     { targetId: b, fields: { fullName: "source", email: "source" } },
-    admin,
+    operations,
   );
   assert.equal(r.kind, "merged");
 
@@ -630,7 +636,7 @@ it("delete: super_admin only, reason audited", async () => {
 
   assert.equal((await deletePerson(free, "test", sales)).kind, "forbidden");
   assert.equal(
-    (await deletePerson(free, "made by mistake", admin)).kind,
+    (await deletePerson(free, "made by mistake", operations)).kind,
     "done",
   );
   const [gone] = await sql`SELECT deleted_at FROM person WHERE id = ${free}`;
@@ -655,6 +661,10 @@ it("erase: anonymises, keeps enrolments, super_admin only", async () => {
 
   assert.equal(
     (await erasePerson(id, "PDPA request", sales)).kind,
+    "forbidden",
+  );
+  assert.equal(
+    (await erasePerson(id, "PDPA request", operations)).kind,
     "forbidden",
   );
   assert.equal((await erasePerson(id, "PDPA request", admin)).kind, "done");

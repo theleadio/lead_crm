@@ -97,7 +97,7 @@ test("sendBatch posts the whole batch once, with the key and one-click unsubscri
     idempotencyKey: "key-1",
     fetchImpl: r.fetchImpl,
   });
-  assert.deepEqual(out, { ok: true });
+  assert.deepEqual(out, { ok: true, ids: [] });
   assert.equal(r.calls.length, 1);
   assert.equal(r.calls[0].url, "https://api.resend.com/emails/batch");
   const headers = r.calls[0].init.headers as Record<string, string>;
@@ -111,6 +111,21 @@ test("sendBatch posts the whole batch once, with the key and one-click unsubscri
     body[0].headers["List-Unsubscribe-Post"],
     "List-Unsubscribe=One-Click",
   );
+});
+
+test("sendBatch keeps Resend's id for each email, in order", async () => {
+  const fetchImpl = (async () =>
+    new Response(JSON.stringify({ data: [{ id: "id-a" }, { id: "id-b" }] }), {
+      status: 200,
+    })) as unknown as typeof fetch;
+  const out = await sendBatch({
+    apiKey: "k",
+    from: "f",
+    emails: [mail, { ...mail, to: "b@example.test" }],
+    idempotencyKey: "k",
+    fetchImpl,
+  });
+  assert.deepEqual(out, { ok: true, ids: ["id-a", "id-b"] });
 });
 
 test("sendBatch says which failures are worth retrying", async () => {

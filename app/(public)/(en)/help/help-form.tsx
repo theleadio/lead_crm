@@ -7,10 +7,20 @@ import { submitHelpAction, type HelpState } from "./actions";
 const field =
   "border-line-strong bg-surface rounded-md border px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-focus-ring aria-[invalid=true]:border-danger";
 
+type Course = {
+  id: string;
+  name: string;
+  classes: { id: string; code: string; startDate: string; language: string }[];
+};
+
+const SUPPORT = ["certificate_request", "login_access"];
+
 export function HelpForm({
   categories,
+  courses,
 }: {
   categories: { code: string; label: string }[];
+  courses: Course[];
 }) {
   const [state, action, pending] = useActionState<HelpState, FormData>(
     submitHelpAction,
@@ -19,6 +29,8 @@ export function HelpForm({
   // One key per page load: a double click or a resubmit after a network
   // error can't make a second enquiry.
   const [key] = useState(() => `help:${crypto.randomUUID()}`);
+  const [category, setCategory] = useState("");
+  const [courseId, setCourseId] = useState("");
 
   if (state.reference)
     return (
@@ -65,6 +77,7 @@ export function HelpForm({
           name="category"
           required
           defaultValue={v("category")}
+          onChange={(e) => setCategory(e.target.value)}
           className={field}
           {...a11y("category")}
         >
@@ -80,7 +93,9 @@ export function HelpForm({
         <Err name="category" msg={err("category")} />
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Your name
+        {category === "certificate_request"
+          ? "Full name (as on your ID)"
+          : "Your name"}
         <input
           name="fullName"
           defaultValue={v("fullName")}
@@ -123,8 +138,59 @@ export function HelpForm({
       <p className="text-ink-muted -mt-2 text-xs">
         An email or a phone number, so we can reply.
       </p>
+      {SUPPORT.includes(category || v("category")) && (
+        <>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Course
+            <select
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+              className={field}
+            >
+              <option value="">Choose your course</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Class date
+            <select
+              name="classId"
+              defaultValue={v("classId")}
+              className={field}
+              {...a11y("classId")}
+            >
+              <option value="">Choose your class date</option>
+              {(courses.find((c) => c.id === courseId)?.classes ?? []).map(
+                (cl) => (
+                  <option key={cl.id} value={cl.id}>
+                    {cl.startDate} · {cl.language === "zh" ? "中文" : "English"}
+                  </option>
+                ),
+              )}
+            </select>
+            <Err name="classId" msg={err("classId")} />
+          </label>
+          {(category || v("category")) === "certificate_request" && (
+            <label className="flex flex-col gap-1 text-sm font-medium">
+              Name to print on the certificate
+              <input
+                name="certificateName"
+                defaultValue={v("certificateName")}
+                maxLength={200}
+                className={field}
+                {...a11y("certificateName")}
+              />
+              <Err name="certificateName" msg={err("certificateName")} />
+            </label>
+          )}
+        </>
+      )}
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Your message
+        Details
         <textarea
           name="message"
           defaultValue={v("message")}
@@ -147,6 +213,46 @@ export function HelpForm({
           <option value="zh">中文</option>
         </select>
       </label>
+      {SUPPORT.includes(category || v("category")) && (
+        <>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Receipt or HRDC letter (optional)
+            <input
+              name="file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              className={field}
+              {...a11y("file")}
+            />
+            <span className="text-ink-muted text-xs font-normal">
+              A photo or PDF, up to 5MB.
+            </span>
+            <Err name="file" msg={err("file")} />
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="consent"
+              className="mt-1"
+              {...a11y("consent")}
+            />
+            <span>
+              I agree that LEAD may use these details to handle this request, as
+              set out in the{" "}
+              <a
+                href="https://thelead.io/terms/"
+                className="text-blue-ink underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                privacy terms
+              </a>
+              .
+            </span>
+          </label>
+          <Err name="consent" msg={err("consent")} />
+        </>
+      )}
       <p className="text-ink-muted text-xs">
         We use these details only to answer this request.
       </p>

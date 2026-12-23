@@ -1,9 +1,14 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
 import { Badge } from "@/components/ui/badge";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteDeal, permissionFor } from "@/lib/auth/permissions";
+import {
+  canWriteDeal,
+  hrdcConvertOnly,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { mayUseEnquiries, teamsOf } from "@/lib/enquiries/access";
 import { enquiryDetail, type EnquiryDetail } from "@/lib/enquiries/detail";
 import { listCategories } from "@/lib/enquiries/routing";
@@ -26,7 +31,8 @@ import { EnquiryActions } from "./enquiry-actions";
 export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
   const { id } = await props.params;
   const user = await getCurrentUser();
-  if (!user || !(await mayUseEnquiries(user, "read"))) notFound();
+  if (!user) notFound();
+  if (!(await mayUseEnquiries(user, "read"))) return <NoAccess />;
   const detail = await enquiryDetail(user, id);
   if (!detail) notFound();
 
@@ -41,6 +47,7 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
     assignedOnly: write.assignedOnly,
     teamIds,
     canWriteDeal: canWriteDeal(user),
+    hrdcConvertOnly: hrdcConvertOnly(user),
   };
   const row = detail.row;
   const can = rowActions(row, access);
@@ -173,6 +180,60 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
             )}
           </Panel>
 
+          {detail.studentRecord && (
+            <Panel title="Student record">
+              <Row>
+                <span className="text-ink-muted">Class</span>
+                <span>{detail.studentRecord.classLabel}</span>
+              </Row>
+              {detail.studentRecord.enrolment ? (
+                <>
+                  <Row>
+                    <span className="text-ink-muted">Enrolment</span>
+                    <span>
+                      {enquiryLabel(detail.studentRecord.enrolment.status)}
+                    </span>
+                  </Row>
+                  <Row>
+                    <span className="text-ink-muted">Completed</span>
+                    <span>
+                      {detail.studentRecord.enrolment.completedAt
+                        ? formatDateTime(
+                            detail.studentRecord.enrolment.completedAt,
+                          )
+                        : detail.studentRecord.enrolment.progressPct !== null
+                          ? `No (${detail.studentRecord.enrolment.progressPct}% progress)`
+                          : "No"}
+                    </span>
+                  </Row>
+                  <Row>
+                    <span className="text-ink-muted">Certificate no.</span>
+                    <span>
+                      {detail.studentRecord.enrolment.certificateNo ?? DASH}
+                    </span>
+                  </Row>
+                  <Row>
+                    <span className="text-ink-muted">Open</span>
+                    <Link
+                      href={`/people/${detail.person.id}`}
+                      className="text-blue-ink hover:underline"
+                    >
+                      Student profile
+                    </Link>
+                  </Row>
+                </>
+              ) : (
+                <Row>
+                  <span className="text-ink-muted">Enrolment</span>
+                  <span>
+                    No match for this email or phone. Check the class list by
+                    hand.
+                  </span>
+                </Row>
+              )}
+            </Panel>
+          )}
+
           <Panel title="Contact">
             <Row>
               <span className="text-ink-muted">Phone</span>
@@ -191,7 +252,11 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
             categories={categories.filter((c) => c.active)}
             viewerId={user.id}
           />
-          <ConvertControl enquiry={row} canConvert={can.convert} />
+          <ConvertControl
+            enquiry={row}
+            canConvert={can.convert}
+            hrdcOnly={access.hrdcConvertOnly}
+          />
         </aside>
       </div>
     </div>
@@ -199,6 +264,16 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
 }
 
 type Ev = EnquiryDetail["events"][number];
+
+// Who it went from and to, by name. A person who has since been removed from
+// the users table is still "someone", not a blank.
+function assignedText(ev: Ev): string {
+  const from = ev.before?.assignedUserId ? (ev.fromName ?? "someone") : null;
+  if (!ev.after?.assignedUserId)
+    return from ? `Unassigned (was ${from}).` : "Unassigned.";
+  const to = ev.toName ?? "someone";
+  return from ? `Reassigned from ${from} to ${to}.` : `Assigned to ${to}.`;
+}
 
 // One line per history row, in words. before/after hold ids and codes only.
 function eventText(
@@ -214,7 +289,7 @@ function eventText(
     case "status":
       return `Status: ${enquiryLabel(String(ev.before?.status ?? ""))} → ${enquiryLabel(String(ev.after?.status ?? ""))}.`;
     case "assigned":
-      return ev.after?.assignedUserId ? "Reassigned." : "Unassigned.";
+      return assignedText(ev);
     case "category":
       return `Category: ${cat(ev.before?.category)} → ${cat(ev.after?.category)}.`;
     case "first_response":

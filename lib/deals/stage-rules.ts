@@ -14,20 +14,23 @@ export type DealForMove = {
   hrdcGrantRef: string | null;
   hrdcApprovalDate: string | null;
   hrdcDeadlineDate: string | null;
+  jd14At: string | null;
+  claimedAt: string | null;
 };
 
 export type MoveCode =
   | "invalid_stage"
   | "lost_reason_required"
   | "corporate_fields_missing"
-  | "hrdc_fields_missing";
+  | "hrdc_fields_missing"
+  | "finance_only";
 
 export type MoveCheck =
   | { ok: true; noop: boolean }
   | { ok: false; code: MoveCode; missing?: string[] };
 
-// Spec §12.5: a corporate deal past discovery needs a company, a headcount
-// and a funding type — the 001 CHECK in other words. Shared by the stage
+// Spec §12.5: a corporate deal from Grant approved on needs a company, a headcount
+// and a funding type — the 042 CHECK in other words. Shared by the stage
 // move (below) and the deal edit (9.6), which must refuse the same fields
 // with the same names before the CHECK can fire.
 export function missingCorporateFields(
@@ -45,13 +48,31 @@ export function missingCorporateFields(
 }
 
 // The stages a corporate deal cannot hold without those three fields.
-export const CORPORATE_GATED_STAGES = ["proposal_sent", "funding", "won"];
+export const CORPORATE_GATED_STAGES = ["approved", "claim", "won"];
 
 // Where an incomplete corporate deal can actually be found, and so where the
 // board marks one (9.5). Complements CORPORATE_GATED_STAGES rather than
 // repeating it: `lost` is in neither — a lost deal may be incomplete, but it
 // is not moving forward, so marking it would be noise.
-export const INCOMPLETE_STAGES = ["new", "discovery"];
+export const INCOMPLETE_STAGES = ["new", "quotation_sent"];
+
+// What each HRDC stage adds. A stage also needs everything the ones before it
+// need, so skipping a column can't skip its paperwork. The Grant ID and the
+// approval date are optional: Finance often hears "approved" without them.
+const HRDC_NEEDS = [
+  ["claim", "jd14At"],
+  ["won", "claimedAt"],
+] as const;
+
+export function missingHrdcFields(
+  deal: Pick<DealForMove, "jd14At" | "claimedAt">,
+  stage: string,
+): string[] {
+  const upTo = HRDC_NEEDS.findIndex(([s]) => s === stage);
+  return HRDC_NEEDS.slice(0, upTo + 1)
+    .map(([, field]) => field)
+    .filter((field) => !deal[field]?.trim());
+}
 
 // `reason` is the lost_reason row named by lostReasonId, or null when none
 // was sent or it doesn't exist. Ignored unless toStage is lost.
@@ -73,7 +94,11 @@ export function checkMove(
       return { ok: false, code: "corporate_fields_missing", missing };
   }
 
-  if (toStage === "won" && deal.fundingType === "hrdc") {
+  if (deal.pipeline === "corporate") {
+    const missing = missingHrdcFields(deal, toStage);
+    if (missing.length)
+      return { ok: false, code: "hrdc_fields_missing", missing };
+  } else if (toStage === "won" && deal.fundingType === "hrdc") {
     const missing = [
       !deal.hrdcGrantRef?.trim() && "hrdcGrantRef",
       !deal.hrdcApprovalDate && "hrdcApprovalDate",
@@ -93,6 +118,8 @@ const FIELD_LABELS: Record<string, string> = {
   hrdcGrantRef: "HRDC grant reference",
   hrdcApprovalDate: "HRDC approval date",
   hrdcDeadlineDate: "HRDC deadline date",
+  jd14At: "JD14 received",
+  claimedAt: "HRDC claim submitted",
 };
 
 // The edit's wording for the same rule (9.6): the deal is already in the
@@ -103,7 +130,7 @@ export function keepCorporateFieldsMessage(
 ): string {
   const at = stageLabel("corporate", stage);
   const fields = missing.map((f) => FIELD_LABELS[f] ?? f).join(", ");
-  return `A corporate deal in ${at} needs ${fields}. Move it back to ${stageLabel("corporate", "discovery")} first if you need to clear that.`;
+  return `An HRDC deal in ${at} needs ${fields}. Move it back to ${stageLabel("corporate", "new")} first if you need to clear that.`;
 }
 
 // Spec §13: say what happened and what to do.
@@ -119,6 +146,8 @@ export function moveErrorMessage(
       return `${to} isn't a stage in this deal's pipeline.`;
     case "lost_reason_required":
       return "Pick an active lost reason to mark this deal lost.";
+    case "finance_only":
+      return "Only Finance can move a deal into or out of Money in.";
     case "corporate_fields_missing":
     case "hrdc_fields_missing":
       return `Add ${missing.map((f) => FIELD_LABELS[f] ?? f).join(", ")} on the deal before moving it to ${to}.`;

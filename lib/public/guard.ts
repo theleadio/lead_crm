@@ -76,13 +76,17 @@ export function withCors(
 
 // ---- Client IP and rate limit ----------------------------------------------
 
-// x-real-ip, then the first x-forwarded-for hop, as the platform sets them.
-// Only sound behind a proxy that overwrites both (Vercel does) — see O40.
-// `trusted` (the API key checked out): lead_sales pages call server to server,
-// so the platform IP is theirs; X-Lead-Client-Ip carries the visitor's.
+// Netlify's own client-address header first (the edge sets it from the
+// connection; the site page counter already reads it, lib/sales/sites/stats.ts),
+// then x-real-ip, then the first x-forwarded-for hop. A visitor can send their
+// own x-real-ip / x-forwarded-for; if the platform passes those through, each
+// request could claim a new address and skip the per-IP limit — see O40.
+// `trusted` (the server-only API key checked out): a server calling for a
+// visitor passes the visitor's address in X-Lead-Client-Ip.
 export function requestIp(headers: Headers, trusted = false): string | null {
   return (
     (trusted ? clientIp(headers.get("x-lead-client-ip")) : null) ??
+    clientIp(headers.get("x-nf-client-connection-ip")) ??
     clientIp(headers.get("x-real-ip")) ??
     clientIp(headers.get("x-forwarded-for"))
   );

@@ -3,6 +3,11 @@ import { requirePermission, type Viewer } from "../auth/permissions.ts";
 import { classWhenSql, seatTakenSql } from "../classes/seats.ts";
 import { likeEscape, parsePersonQuery } from "../people/search.ts";
 import { displayName } from "../people/types.ts";
+import {
+  mayReadPaymentStatus,
+  paymentStatusSql,
+  type PaymentStatus,
+} from "./payment-status.ts";
 import type { ListResponse } from "../people/types.ts";
 import { db } from "../sql.ts";
 import type { EnrolmentListQuery } from "../validation/enrolment-query.ts";
@@ -42,9 +47,9 @@ function orderSql(
     case "status":
       return sql`e.status ${dir}, e.id`;
     case "enrolled":
-      return sql`e.created_at ${dir}, e.id`;
+      return sql`coalesce(e.signed_up_at, e.created_at) ${dir}, e.id`;
     default:
-      return sql`e.created_at DESC, e.id`;
+      return sql`coalesce(e.signed_up_at, e.created_at) DESC, e.id`;
   }
 }
 
@@ -81,9 +86,13 @@ function whereSql(sql: postgres.Sql, q: EnrolmentListQuery) {
         : sql`e.price_paid_myr IS NULL`,
     );
   if (q.enrolledFrom)
-    parts.push(sql`e.created_at >= ${klStartOfDay(q.enrolledFrom)}`);
+    parts.push(
+      sql`coalesce(e.signed_up_at, e.created_at) >= ${klStartOfDay(q.enrolledFrom)}`,
+    );
   if (q.enrolledTo)
-    parts.push(sql`e.created_at <= ${klEndOfDay(q.enrolledTo)}`);
+    parts.push(
+      sql`coalesce(e.signed_up_at, e.created_at) <= ${klEndOfDay(q.enrolledTo)}`,
+    );
 
   return and(sql, parts);
 }
@@ -97,6 +106,7 @@ export async function listEnrolments(
   requirePermission(viewer, "enrolment", "read");
   const sql = db();
   const where = whereSql(sql, q);
+  const showPayment = mayReadPaymentStatus(viewer);
 
   const [[{ total }], rows] = await Promise.all([
     sql`SELECT count(*)::int AS total
@@ -107,7 +117,7 @@ export async function listEnrolments(
     // Dates formatted by the database: a JS `Date` would drag the server's
     // timezone into a plain calendar date (§4).
     sql`SELECT e.id, e.person_id, e.class_id, e.status, e.payer_type,
-               e.price_paid_myr, e.created_at, e.seat_reserved_until,
+               e.price_paid_myr, e.created_at, e.signed_up_at, e.seat_reserved_until,
                -- The phone is read to stand in for a missing name (§11.2);
                -- displayName() below decides what leaves here.
                p.full_name, p.phone,
@@ -115,7 +125,8 @@ export async function listEnrolments(
                c.language AS class_language,
                to_char(c.start_date, 'YYYY-MM-DD') AS class_start_date,
                to_char(c.end_date, 'YYYY-MM-DD') AS class_end_date,
-               ${seatTakenSql(sql)} AS holds_seat
+               ${seatTakenSql(sql)} AS holds_seat,
+               ${showPayment ? paymentStatusSql(sql) : sql`NULL`} AS payment_status
         FROM enrolment e
         JOIN person p ON p.id = e.person_id
         JOIN class c ON c.id = e.class_id
@@ -138,10 +149,14 @@ export async function listEnrolments(
       classEndDate: r.class_end_date as string,
       status: r.status as EnrolmentStatus,
       holdsSeat: r.holds_seat as boolean,
+      paymentStatus: r.payment_status as PaymentStatus | null,
       payerType: r.payer_type as string,
       // §4: money as a decimal string, never a float. §12.7: the snapshot.
       pricePaidMyr: r.price_paid_myr === null ? null : String(r.price_paid_myr),
       createdAt: new Date(r.created_at as string).toISOString(),
+      signedUpAt: new Date(
+        (r.signed_up_at ?? r.created_at) as string,
+      ).toISOString(),
       seatReservedUntil:
         r.seat_reserved_until === null
           ? null

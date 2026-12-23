@@ -206,6 +206,94 @@ export async function fetchLead(
   }
 }
 
+// ---- Polling (14 Dec 2026) -----------------------------------------------------
+// The webhook needs a Live Meta app and Meta's review, so the 5-minute meta job
+// also asks Meta for each REGISTERED form's recent leads (sales.meta_form: a
+// form with no row is never polled). Each new lead is recorded as a notice,
+// exactly like a webhook one (same key, so webhook + poll never double up),
+// then runMetaQueue saves it. Only leads newer than `since` are taken, so the
+// first run does not import a form's whole history.
+
+export const POLL_DEFAULT_HOURS = 48;
+const POLL_PAGES = 5;
+const POLL_PAGE_SIZE = 50;
+
+type LeadEdgeRow = { id?: string; created_time?: string; ad_id?: string };
+
+async function graphLeadsPage(
+  url: URL,
+  deps: MetaDeps,
+): Promise<{ data: LeadEdgeRow[]; next: string | null }> {
+  const res = await (deps.fetchImpl ?? fetch)(url, {
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    data?: LeadEdgeRow[];
+    paging?: { next?: string };
+    error?: { message?: string; code?: number };
+  };
+  if (!res.ok || body.error)
+    // Meta's message only: the URL holds the token.
+    throw new GraphError(
+      `Graph API ${res.status}: ${body.error?.message ?? "no message"}`.slice(
+        0,
+        300,
+      ),
+      body.error?.code ?? null,
+    );
+  return { data: body.data ?? [], next: body.paging?.next ?? null };
+}
+
+export type PollResult = { forms: number; recorded: number; errors: number };
+
+export async function pollMetaForms(
+  deps: MetaDeps,
+  since: Date,
+): Promise<PollResult> {
+  const sql = db();
+  const forms = await sql`SELECT form_id FROM sales.meta_form ORDER BY form_id`;
+  const out: PollResult = { forms: 0, recorded: 0, errors: 0 };
+  for (const f of forms) {
+    const formId = f.form_id as string;
+    if (!isGraphId(formId)) continue;
+    out.forms++;
+    try {
+      let url: URL | null = new URL(
+        `https://graph.facebook.com/${deps.graphVersion ?? DEFAULT_GRAPH_VERSION}/${formId}/leads`,
+      );
+      url.searchParams.set("fields", "id,created_time,ad_id");
+      url.searchParams.set("limit", String(POLL_PAGE_SIZE));
+      url.searchParams.set("access_token", deps.accessToken);
+      for (let page = 0; url && page < POLL_PAGES; page++) {
+        const { data, next } = await graphLeadsPage(url, deps);
+        let anyRecent = false;
+        const notices: LeadNotice[] = [];
+        for (const l of data) {
+          const at = l.created_time ? Date.parse(l.created_time) : NaN;
+          if (!l.id || !isGraphId(l.id)) continue;
+          if (Number.isFinite(at) && at < since.getTime()) continue;
+          anyRecent = true;
+          notices.push({
+            leadgenId: l.id,
+            formId,
+            adId: l.ad_id && isGraphId(l.ad_id) ? l.ad_id : null,
+            pageId: null,
+          });
+        }
+        out.recorded += (await recordNotices(notices)).length;
+        // Newest first: a page with nothing recent means the rest is older.
+        url = anyRecent && next ? new URL(next) : null;
+      }
+    } catch (e) {
+      out.errors++;
+      console.error(
+        `meta poll form ${formId}: ${(e instanceof Error ? e.message : String(e)).slice(0, 300)}`,
+      );
+    }
+  }
+  return out;
+}
+
 // ---- Mapping -----------------------------------------------------------------
 
 // The CRM lead fields a form's custom question may fill.
@@ -226,6 +314,18 @@ const formMapSchema = z.record(z.string(), z.enum(MAPPABLE));
 const yes = (v: string) => /^(yes|ya|y|true|1|是)\b/i.test(v.trim());
 const language = (v: string) =>
   /chinese|mandarin|中文|华语|zh/i.test(v) ? "zh" : "en";
+
+// Meta's "Lead Ads Testing Tool" leads carry dummy answers like
+// "<test lead: dummy data for full_name>" and test@meta.com. They are never
+// real people, so they are not saved (12 Dec 2026).
+export function isMetaTestLead(lead: MetaLead): boolean {
+  return (lead.field_data ?? []).some((f) =>
+    (f.values ?? []).some((v) => {
+      const x = String(v).trim().toLowerCase();
+      return x.startsWith("<test lead") || x === "test@meta.com";
+    }),
+  );
+}
 
 export function mapLead(lead: MetaLead, form: FormMap | null): MetaLeadInput {
   const answers = new Map<string, string>();
@@ -284,7 +384,13 @@ async function formMap(formId: string | null): Promise<FormMap | null> {
 // ---- Processing --------------------------------------------------------------
 
 export type ProcessResult =
-  | { kind: "saved"; personId: string; dealId: string; replayed: boolean }
+  | {
+      kind: "saved";
+      personId: string;
+      dealId: string | null;
+      replayed: boolean;
+    }
+  | { kind: "skipped"; reason: "test_lead" }
   | { kind: "busy" }
   | { kind: "failed"; final: boolean; error: string };
 
@@ -316,6 +422,15 @@ export async function processLead(
   const sql = db();
   try {
     const lead = await fetchLead(leadgenId, deps);
+    if (isMetaTestLead(lead)) {
+      await sql`
+        UPDATE integration_event
+        SET status = 'processed', processed_at = now(),
+            error = 'Meta test lead, not saved',
+            attempts = attempts + 1, updated_at = now()
+        WHERE id = ${row.id}`;
+      return { kind: "skipped", reason: "test_lead" };
+    }
     let input: MetaLeadInput;
     try {
       input = mapLead(

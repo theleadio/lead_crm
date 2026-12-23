@@ -15,7 +15,9 @@ import {
   langOf,
   parseSettings,
   popupShouldOpen,
+  pairFor,
   seatsFor,
+  ticketLine,
   t,
 } from "./runtime-core.ts";
 import type { FormSettings, Outcome } from "./runtime-core.ts";
@@ -68,6 +70,24 @@ function beacon() {
   }).catch(() => {});
 }
 
+// Back from Stripe with ?session_id=cs_…: ask the server to confirm the payment
+// itself (it asks Stripe), so the seat does not wait for the webhook. Once per
+// session per tab; failures are silent, the reconcile job is the safety net.
+function confirmReturn() {
+  const id = new URLSearchParams(location.search).get("session_id") ?? "";
+  if (!/^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(id)) return;
+  try {
+    if (sessionStorage.getItem("lead-confirm:" + id)) return;
+    sessionStorage.setItem("lead-confirm:" + id, "1");
+  } catch {}
+  fetch("/api/site/confirm", {
+    method: "POST",
+    body: JSON.stringify({ sessionId: id }),
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+  }).catch(() => {});
+}
+
 let tsLoad: Promise<void> | null = null;
 const loadTurnstile = () =>
   (tsLoad ??= new Promise<void>((ok) => {
@@ -82,27 +102,55 @@ const loadTurnstile = () =>
 
 const loadScript = (src: string) =>
   new Promise<void>((ok, bad) => {
-    document.head.append(el("script", { src, async: true, onload: () => ok(), onerror: () => bad(new Error("script")) }));
+    document.head.append(
+      el("script", {
+        src,
+        async: true,
+        onload: () => ok(),
+        onerror: () => bad(new Error("script")),
+      }),
+    );
   });
 
 // Stripe's own card form, inside the page. Everything on it is Stripe's; this
 // only loads Stripe.js and hands it the session's client secret.
 type StripeJs = {
-  createEmbeddedCheckoutPage?: (o: { fetchClientSecret: () => Promise<string> }) => Promise<{ mount: (n: HTMLElement) => void }>;
-  initEmbeddedCheckout?: (o: { fetchClientSecret: () => Promise<string> }) => Promise<{ mount: (n: HTMLElement) => void }>;
+  createEmbeddedCheckoutPage?: (o: {
+    fetchClientSecret: () => Promise<string>;
+  }) => Promise<{ mount: (n: HTMLElement) => void }>;
+  initEmbeddedCheckout?: (o: {
+    fetchClientSecret: () => Promise<string>;
+  }) => Promise<{ mount: (n: HTMLElement) => void }>;
 };
-async function mountCard(host: HTMLElement, lang: ReturnType<typeof langOf>, o: Extract<Outcome, { kind: "embed" }>) {
-  const holder = el("div", { className: "lead-card" }, el("div", { role: "status" }, t(lang, "cardLoading")));
+async function mountCard(
+  host: HTMLElement,
+  lang: ReturnType<typeof langOf>,
+  o: Extract<Outcome, { kind: "embed" }>,
+) {
+  const holder = el(
+    "div",
+    { className: "lead-card" },
+    el("div", { role: "status" }, t(lang, "cardLoading")),
+  );
   host.replaceChildren(holder);
   try {
     const embedded = o.uiMode === "embedded_page";
-    await loadScript(embedded ? "https://js.stripe.com/endive/stripe.js" : "https://js.stripe.com/v3");
-    const make = (window as unknown as { Stripe?: (k: string) => StripeJs }).Stripe;
+    await loadScript(
+      embedded
+        ? "https://js.stripe.com/endive/stripe.js"
+        : "https://js.stripe.com/v3",
+    );
+    const make = (window as unknown as { Stripe?: (k: string) => StripeJs })
+      .Stripe;
     if (!make) throw new Error("no stripe");
     const stripe = make(o.publishableKey);
-    const create = embedded ? stripe.createEmbeddedCheckoutPage : stripe.initEmbeddedCheckout;
+    const create = embedded
+      ? stripe.createEmbeddedCheckoutPage
+      : stripe.initEmbeddedCheckout;
     if (!create) throw new Error("no embedded checkout");
-    const checkout = await create.call(stripe, { fetchClientSecret: async () => o.clientSecret });
+    const checkout = await create.call(stripe, {
+      fetchClientSecret: async () => o.clientSecret,
+    });
     holder.replaceChildren();
     checkout.mount(holder);
   } catch {
@@ -121,7 +169,9 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   const inputs: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
   const errs: Record<string, HTMLElement> = {};
   const table = kind === "order" && !!s.table;
-  const form = el("div", { className: table ? "lead-form lead-order" : "lead-form" });
+  const form = el("div", {
+    className: table ? "lead-form lead-order" : "lead-form",
+  });
 
   // Order blocks show the class facts (price, dates, seats). With several
   // intakes the visitor picks one; the server only accepts the block's own.
@@ -160,6 +210,18 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       .catch(() => {});
   };
   let pickedClass = s.classCodes.find((c) => c) ?? ""; // first intake that has a class
+  // People on the order: 2 only where the picked intake offers a 2-pax price.
+  let pax = 1;
+  // Plain 1 / 2: the 2-pax price shows only once 2 is picked (Shawn, 23 Dec).
+  const paxSelect = () => {
+    const sel = el("select", { className: "lead-pax" });
+    sel.setAttribute("aria-label", t(lang, "pax"));
+    sel.append(
+      el("option", { value: "1" }, "1"),
+      el("option", { value: "2" }, "2"),
+    );
+    return sel;
+  };
   let couponGet = () => "";
   if (kind === "order" && !table && s.classCodes.length > 1) {
     const group = el(
@@ -176,7 +238,11 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         disabled: !code,
       });
       radio.addEventListener("change", () => (pickedClass = code));
-      const info = el("span", { className: "lead-class" }, code || t(lang, "notOpen"));
+      const info = el(
+        "span",
+        { className: "lead-class" },
+        code || t(lang, "notOpen"),
+      );
       const label = el("label", {}, radio, info);
       group.append(label);
       if (code) classInfo(code, info, label);
@@ -190,6 +256,19 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     form.append(info);
     if (s.classCode) classInfo(s.classCode, info);
     else info.textContent = t(lang, "notOpen");
+  }
+  // A 2-pax choice outside the ticket table: one picker, read for the picked intake.
+  if (kind === "order" && !table && s.pair) {
+    const sel = paxSelect();
+    const wrap = el("label", {}, t(lang, "pax"), sel);
+    const refresh = () => {
+      wrap.hidden = pairFor(s, pickedClass) === null;
+      pax = wrap.hidden ? 1 : Number(sel.value);
+    };
+    sel.addEventListener("change", refresh);
+    form.addEventListener("change", refresh);
+    form.append(wrap);
+    refresh();
   }
 
   // Extra questions (settings.custom). Each reads its own answer on submit.
@@ -250,7 +329,15 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     errs[name] = err;
     if (table) {
       input.placeholder = t(lang, "ph_" + name);
-      form.append(el("label", {}, el("span", { className: "lead-sr" }, t(lang, name)), input), err);
+      form.append(
+        el(
+          "label",
+          {},
+          el("span", { className: "lead-sr" }, t(lang, name)),
+          input,
+        ),
+        err,
+      );
     } else form.append(el("label", {}, t(lang, name), input), err);
   };
   field("fullName", "text");
@@ -265,11 +352,17 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   // order summary with the SST split. Prices in the CRM include 8% SST.
   if (table) {
     const money = (n: number) =>
-      "RM" + n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      "RM" +
+      n.toLocaleString("en-MY", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
     const rows = s.classCodes.map((code, i) => ({
       code,
       name: s.labels?.[i] ?? code,
       price: null as number | null,
+      pair: code ? pairFor(s, code) : null,
+      qty: null as HTMLSelectElement | null,
       radio: el("input", {
         type: "radio",
         name: "classCode",
@@ -277,7 +370,11 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         checked: !!code && code === pickedClass,
         disabled: !code,
       }),
-      fee: el("span", { className: "lead-fee" }, code ? "" : t(lang, "notOpen")),
+      fee: el(
+        "span",
+        { className: "lead-fee" },
+        code ? "" : t(lang, "notOpen"),
+      ),
     }));
     const sum = el("div", { className: "lead-sum" });
     const head = (...c: string[]) =>
@@ -289,41 +386,106 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         : applied.percentOff !== null
           ? Math.round((p * 100 * applied.percentOff) / 100) / 100
           : Math.min(p, (applied.amountOffSen ?? 0) / 100);
-    let applied: { code: string; percentOff: number | null; amountOffSen: number | null } | null = null;
+    let applied: {
+      code: string;
+      percentOff: number | null;
+      amountOffSen: number | null;
+    } | null = null;
     const renderSum = () => {
+      // Each ticket row's fee follows its own quantity (ex SST, as the summary).
+      for (const x of rows) {
+        const lt = ticketLine(
+          x.price,
+          x.pair,
+          x.qty ? Number(x.qty.value) : 1,
+        ).total;
+        if (lt != null)
+          x.fee.textContent = money(Math.round((lt / 1.08) * 100) / 100);
+      }
       const r = rows.find((x) => x.code === pickedClass) ?? rows[0];
-      const p = r?.price;
+      // 2 pax: the intake's 2-pax price covers both; it is SST-inclusive too.
+      const l = r ? ticketLine(r.price, r.pair, pax) : { qty: 1, total: null };
+      const two = l.qty === 2;
+      const p = l.total;
       const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
       const line = (a: string, b: string, bold = false) =>
-        el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
+        el(
+          "div",
+          { className: bold ? "lead-tot" : "lead-sl" },
+          el("span", {}, a),
+          el("span", {}, b),
+        );
       sum.replaceChildren(
         el("div", { className: "lead-sh" }, t(lang, "orderSummary")),
-        head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), s.feeLabel ?? t(lang, "fee")),
+        head(
+          s.ticketLabel ?? t(lang, "ticket"),
+          t(lang, "qty"),
+          s.feeLabel ?? t(lang, "fee"),
+        ),
         el(
           "div",
           { className: "lead-tr" },
           el("span", { className: "lead-tn" }, r?.name ?? ""),
-          el("span", { className: "lead-tq" }, "1"),
+          el("span", { className: "lead-tq" }, two ? "2" : "1"),
           el("span", { className: "lead-fee" }, ex == null ? "" : money(ex)),
         ),
         line(t(lang, "subtotal"), ex == null ? "" : money(ex)),
-        line(t(lang, "sst"), ex == null || p == null ? "" : money(Math.round((p - ex) * 100) / 100)),
-        ...(applied && p != null ? [line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p)))] : []),
+        line(
+          t(lang, "sst"),
+          ex == null || p == null
+            ? ""
+            : money(Math.round((p - ex) * 100) / 100),
+        ),
+        ...(applied && p != null
+          ? [
+              line(
+                t(lang, "discount") + " (" + applied.code + ")",
+                "-" + money(discountOf(p)),
+              ),
+            ]
+          : []),
         line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true),
       );
     };
-    const box = el("div", { className: "lead-tickets" }, head(s.ticketLabel ?? t(lang, "ticket"), t(lang, "qty"), s.feeLabel ?? t(lang, "fee")));
+    const box = el(
+      "div",
+      { className: "lead-tickets" },
+      head(
+        s.ticketLabel ?? t(lang, "ticket"),
+        t(lang, "qty"),
+        s.feeLabel ?? t(lang, "fee"),
+      ),
+    );
     rows.forEach((r) => {
+      if (r.pair !== null) {
+        const sel = paxSelect();
+        r.qty = sel;
+        sel.addEventListener("change", () => {
+          // Choosing the number of people picks that intake too.
+          if (!r.radio.disabled) {
+            r.radio.checked = true;
+            pickedClass = r.code;
+          }
+          pax = pickedClass === r.code ? Number(sel.value) : 1;
+          renderSum();
+        });
+      }
       r.radio.addEventListener("change", () => {
         pickedClass = r.code;
+        pax = r.qty ? Number(r.qty.value) : 1;
         renderSum();
       });
       box.append(
         el(
           "label",
           { className: "lead-tr" },
-          el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)),
-          el("span", { className: "lead-tq" }, "1"),
+          el(
+            "span",
+            { className: "lead-tn" },
+            r.radio,
+            el("strong", {}, r.name),
+          ),
+          el("span", { className: "lead-tq" }, r.qty ?? "1"),
           r.fee,
         ),
       );
@@ -333,10 +495,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         .then((c) => {
           if (!c || typeof c !== "object") return;
           const p = Number(c.priceMyr);
-          if (Number.isFinite(p)) {
-            r.price = p;
-            r.fee.textContent = money(Math.round((p / 1.08) * 100) / 100);
-          }
+          if (Number.isFinite(p)) r.price = p; // renderSum writes the fee
           if (c.status === "full") {
             r.radio.disabled = true;
             if (r.radio.checked) {
@@ -354,9 +513,19 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     });
     const err = el("div", { role: "alert" });
     errs.classCode = err;
-    form.append(el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))), box, err, sum);
+    form.append(
+      el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))),
+      box,
+      err,
+      sum,
+    );
     if (s.coupon) {
-      const code = el("input", { type: "text", placeholder: t(lang, "coupon"), maxLength: 40, autocomplete: "off" });
+      const code = el("input", {
+        type: "text",
+        placeholder: t(lang, "coupon"),
+        maxLength: 40,
+        autocomplete: "off",
+      });
       const apply = el("button", { type: "button" }, t(lang, "apply"));
       const msg = el("div", { role: "status" });
       const run = async () => {
@@ -372,12 +541,21 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           const b = await r.json().catch(() => ({}));
           if (r.ok && b && typeof b === "object") {
             const pct = typeof b.percentOff === "number" ? b.percentOff : null;
-            const amt = typeof b.amountOffSen === "number" ? b.amountOffSen : null;
-            applied = pct !== null || amt !== null ? { code: v, percentOff: pct, amountOffSen: amt } : null;
-            msg.textContent = applied ? t(lang, "coupon_ok") : t(lang, "coupon_invalid");
+            const amt =
+              typeof b.amountOffSen === "number" ? b.amountOffSen : null;
+            applied =
+              pct !== null || amt !== null
+                ? { code: v, percentOff: pct, amountOffSen: amt }
+                : null;
+            msg.textContent = applied
+              ? t(lang, "coupon_ok")
+              : t(lang, "coupon_invalid");
           } else {
             applied = null;
-            msg.textContent = t(lang, r.status === 404 ? "coupon_invalid" : "coupon_unavailable");
+            msg.textContent = t(
+              lang,
+              r.status === 404 ? "coupon_invalid" : "coupon_unavailable",
+            );
           }
         } catch {
           applied = null;
@@ -400,8 +578,12 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   }
 
   // Two-person tickets: the second participant's details, asked before payment.
-  if (kind === "order" && s.seats?.includes(2)) {
-    const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, t(lang, "companionTitle")));
+  if (kind === "order" && (s.seats?.includes(2) || s.pair)) {
+    const box = el(
+      "fieldset",
+      { className: "lead-companion" },
+      el("legend", {}, t(lang, "companionTitle")),
+    );
     const keys: [string, string, string][] = [
       ["companionFullName", "text", "companionName"],
       ["companionEmail", "email", "companionEmail"],
@@ -417,7 +599,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       box.append(el("label", {}, t(lang, copy), input), err);
     }
     const refreshCompanion = () => {
-      const two = seatsFor(s, pickedClass) === 2;
+      const two = seatsFor(s, pickedClass, pax) === 2;
       box.hidden = !two;
       for (const [name] of keys) inputs[name].required = two;
     };
@@ -511,7 +693,12 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         answers,
         classCode: pickedClass,
         couponCode: couponGet(),
-        companion: { fullName: v.companionFullName ?? "", email: v.companionEmail ?? "", phone: v.companionPhone ?? "" },
+        pax,
+        companion: {
+          fullName: v.companionFullName ?? "",
+          email: v.companionEmail ?? "",
+          phone: v.companionPhone ?? "",
+        },
       },
     );
     let out: Outcome;
@@ -534,6 +721,30 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       out = failure(lang, 0, {});
     }
     show(out);
+    // Browser half of the Meta events the server also queues (same event ids, so Meta
+    // counts each once). Lead for a form, InitiateCheckout when the card step opens.
+    if (
+      out.kind === "go" ||
+      out.kind === "embed" ||
+      (out.kind === "text" && out.ok)
+    ) {
+      const fbq = (window as unknown as { fbq?: (...a: unknown[]) => void })
+        .fbq;
+      if (typeof fbq === "function") {
+        try {
+          // The order's amount, when the server gave one (MYR, before any coupon).
+          const value =
+            out.kind !== "text" && out.value !== undefined
+              ? { value: out.value, currency: "MYR" }
+              : {};
+          fbq("track", kind === "order" ? "InitiateCheckout" : "Lead", value, {
+            eventID: (kind === "order" ? "checkout:" : "lead:") + key,
+          });
+        } catch {
+          /* tracking must never break the form */
+        }
+      }
+    }
     // A form that was accepted stays disabled; a failure can be retried (same key replays).
     if (!(
       out.kind === "go" ||
@@ -823,10 +1034,38 @@ function autoFrames() {
   }
 }
 
+// Opened at /<page>/#pricing: the browser jumps before lazy images, forms
+// and embeds above the section have their height, so the section slides
+// away. Keep it in view while the page settles, until the visitor scrolls.
+function keepHashInView() {
+  let id = "";
+  try {
+    id = decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return;
+  }
+  const target = id ? document.getElementById(id) : null;
+  if (!target || typeof ResizeObserver === "undefined") return;
+  let done = false;
+  const stop = () => {
+    done = true;
+    ro.disconnect();
+  };
+  const ro = new ResizeObserver(() => {
+    if (!done) target.scrollIntoView({ block: "start" });
+  });
+  ro.observe(document.body);
+  for (const t of ["wheel", "touchstart", "keydown", "mousedown"])
+    window.addEventListener(t, stop, { once: true, passive: true });
+  window.addEventListener("hashchange", stop, { once: true });
+  setTimeout(stop, 5000);
+}
+
 function init() {
   autoFrames();
   attribution();
   beacon();
+  confirmReturn();
   $$('[data-lead="form"]').forEach((e) => mountForm(e, "form"));
   $$('[data-lead="order"]').forEach((e) => mountForm(e, "order"));
   $$("[data-count]").forEach(countUp);
@@ -835,6 +1074,7 @@ function init() {
   actions();
   popups();
   anims();
+  keepHashInView();
 }
 if (document.readyState === "loading")
   document.addEventListener("DOMContentLoaded", init);

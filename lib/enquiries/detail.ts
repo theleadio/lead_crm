@@ -25,11 +25,28 @@ export type EnquiryDetail = {
   conversationId: string | null;
   previous: { id: string; number: string } | null;
   followUps: { id: string; number: string }[];
+  // Migration 035: the class a student support ticket is about and, when the
+  // student's email or phone matched one, their enrolment in it. Null on
+  // enquiries that name no class.
+  studentRecord: {
+    classId: string;
+    classLabel: string;
+    enrolment: {
+      id: string;
+      status: string;
+      completedAt: string | null;
+      certificateNo: string | null;
+      progressPct: number | null;
+    } | null;
+  } | null;
   events: {
     id: string;
     at: string;
     kind: string;
     userName: string | null;
+    // For an `assigned` event: who it was handed from and to, by name.
+    fromName: string | null;
+    toName: string | null;
     before: Record<string, unknown> | null;
     after: Record<string, unknown> | null;
     note: string | null;
@@ -53,6 +70,7 @@ export async function enquiryDetail(
   const [e] = await sql`
     SELECT e.id, e.summary, e.resolution, e.conversation_id,
            e.previous_enquiry_id, prev.number AS previous_number,
+           e.class_id, e.enrolment_id,
            p.id AS person_id, p.full_name, p.email, p.phone_e164, p.phone
     FROM enquiry e
     JOIN person p ON p.id = e.person_id
@@ -71,12 +89,27 @@ export async function enquiryDetail(
       });
     return null;
   }
+  const [rec] = e.class_id
+    ? await sql`
+        SELECT cl.code, cl.start_date::text AS start_date, co.name_en,
+               en.id AS enrolment_id, en.status, en.completed_at,
+               en.certificate_no, en.progress_pct
+        FROM class cl
+        JOIN course co ON co.id = cl.course_id
+        LEFT JOIN enrolment en ON en.id = ${e.enrolment_id}
+        WHERE cl.id = ${e.class_id}`
+    : [];
   const [row, events, messages, followUps] = await Promise.all([
     enquiryRow(id),
     sql`
       SELECT ev.id, ev.created_at, ev.kind, ev.before, ev.after, ev.note,
-             u.full_name AS user_name
+             u.full_name AS user_name,
+             fu.full_name AS from_name, tu.full_name AS to_name
       FROM enquiry_event ev LEFT JOIN app_user u ON u.id = ev.user_id
+      LEFT JOIN app_user fu ON ev.kind = 'assigned'
+                           AND fu.id::text = ev.before ->> 'assignedUserId'
+      LEFT JOIN app_user tu ON ev.kind = 'assigned'
+                           AND tu.id::text = ev.after ->> 'assignedUserId'
       WHERE ev.enquiry_id = ${id}
       ORDER BY ev.created_at, ev.id`,
     e.conversation_id
@@ -111,6 +144,24 @@ export async function enquiryDetail(
           number: e.previous_number as string,
         }
       : null,
+    studentRecord: rec
+      ? {
+          classId: e.class_id as string,
+          classLabel: `${rec.name_en} · ${rec.code} · ${rec.start_date}`,
+          enrolment: rec.enrolment_id
+            ? {
+                id: rec.enrolment_id as string,
+                status: rec.status as string,
+                completedAt: rec.completed_at ? iso(rec.completed_at) : null,
+                certificateNo: (rec.certificate_no as string | null) ?? null,
+                progressPct:
+                  rec.progress_pct === null || rec.progress_pct === undefined
+                    ? null
+                    : Number(rec.progress_pct),
+              }
+            : null,
+        }
+      : null,
     followUps: followUps.map((f) => ({
       id: f.id as string,
       number: f.number as string,
@@ -120,6 +171,8 @@ export async function enquiryDetail(
       at: iso(ev.created_at),
       kind: ev.kind as string,
       userName: (ev.user_name as string | null) ?? null,
+      fromName: (ev.from_name as string | null) ?? null,
+      toName: (ev.to_name as string | null) ?? null,
       before: (ev.before as Record<string, unknown> | null) ?? null,
       after: (ev.after as Record<string, unknown> | null) ?? null,
       note: (ev.note as string | null) ?? null,

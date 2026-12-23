@@ -2,10 +2,30 @@
 // or Next imports: the proxy must stay light.
 export const PUBLIC_HOST = "ai.thelead.io";
 
+// The host to show people (and link to) for a site stored under PUBLIC_HOST.
+// The database still keys sites by "ai.thelead.io"; the pages are public on
+// thelead.io, so that is the name staff see in the editor.
+export const shownHost = (domain: string): string =>
+  domain === PUBLIC_HOST ? "thelead.io" : domain;
+
 // The marketing website proxies /certifications/, /site/ and /api/site/* to
 // the public host, so the browser sends Origin/Referer of these hosts.
 export const WEBSITE_HOSTS = ["thelead.io", "www.thelead.io"];
 export const WEBSITE_CERT_PREFIX = "/certifications/";
+// Paths the website serves from this app: certification courses, and Mastery,
+// workshops and free AI events.
+export const WEBSITE_PAGE_PREFIXES = [
+  WEBSITE_CERT_PREFIX,
+  "/programmes-events/",
+];
+export const isWebsitePagePath = (path: string): boolean =>
+  WEBSITE_PAGE_PREFIXES.some((p) => path.startsWith(p));
+// thelead.io uses a trailing slash on every page (Astro trailingSlash "always"),
+// so every path the website sees from here (page paths, step paths, canonical,
+// the thank-you return URL, redirects) ends with "/". The CRM stores and
+// matches paths without it; normalizePath accepts both on the way in.
+export const websitePath = (path: string): string =>
+  isWebsitePagePath(path) && !path.endsWith("/") ? `${path}/` : path;
 export const isWebsiteHost = (host: string): boolean =>
   WEBSITE_HOSTS.includes(host.toLowerCase().replace(/:\d+$/, ""));
 
@@ -113,4 +133,17 @@ export function routeFor(
     return { action: "rewrite", to: `/site-render${p === "/" ? "" : p}` };
   }
   return { action: "app" };
+}
+
+// Where an unlisted old ai.thelead.io path lands.
+export const OLD_LINK_FALLBACK = "https://thelead.io/";
+
+// Carry the visitor's query string (UTM tags, fbclid) onto a redirect target,
+// after any query the target already has and before its #fragment.
+export function withQuery(to: string, search: string): string {
+  const q = search.replace(/^\?/, "");
+  if (!q) return to;
+  const i = to.indexOf("#");
+  const [base, hash] = i < 0 ? [to, ""] : [to.slice(0, i), to.slice(i)];
+  return `${base}${base.includes("?") ? "&" : "?"}${q}${hash}`;
 }
