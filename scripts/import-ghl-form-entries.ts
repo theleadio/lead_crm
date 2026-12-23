@@ -151,11 +151,17 @@ async function entriesFromDropbox(issue: string): Promise<FormEntry[]> {
       if (comments.length < 100) break;
     }
     if (total > 0 && pieces.size === total) {
-      let b64 = "";
+      // Each piece is base64 of its own slice: decode one by one.
+      const chunks: Buffer[] = [];
       for (let k = 1; k <= total; k++)
-        b64 += decryptBlob(pieces.get(k) as string, privateKey);
+        chunks.push(
+          Buffer.from(
+            decryptBlob(pieces.get(k) as string, privateKey),
+            "base64",
+          ),
+        );
       return JSON.parse(
-        gunzipSync(Buffer.from(b64, "base64")).toString("utf8"),
+        gunzipSync(Buffer.concat(chunks)).toString("utf8"),
       ) as FormEntry[];
     }
   }
