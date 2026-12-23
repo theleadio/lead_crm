@@ -1016,7 +1016,9 @@ try {
 const value = out.kind !== "text" && out.value !== undefined
 ? { value: out.value, currency: "MYR" }
 : {};
-fbq("track", kind === "order" ? "InitiateCheckout" : "Lead", value, { eventID: (kind === "order" ? "checkout:" : "lead:") + key });
+fbq("track", kind === "order" ? "InitiateCheckout" : "Lead", value, {
+eventID: (kind === "order" ? "checkout:" : "lead:") + key,
+});
 }
 catch {
 }
@@ -1293,6 +1295,32 @@ f.addEventListener("load", ask);
 ask();
 }
 }
+function keepHashInView() {
+let id = "";
+try {
+id = decodeURIComponent(location.hash.slice(1));
+}
+catch {
+return;
+}
+const target = id ? document.getElementById(id) : null;
+if (!target || typeof ResizeObserver === "undefined")
+return;
+let done = false;
+const stop = () => {
+done = true;
+ro.disconnect();
+};
+const ro = new ResizeObserver(() => {
+if (!done)
+target.scrollIntoView({ block: "start" });
+});
+ro.observe(document.body);
+for (const t of ["wheel", "touchstart", "keydown", "mousedown"])
+window.addEventListener(t, stop, { once: true, passive: true });
+window.addEventListener("hashchange", stop, { once: true });
+setTimeout(stop, 5000);
+}
 function init() {
 autoFrames();
 attribution();
@@ -1306,6 +1334,7 @@ $$('.e-sl[data-autoplay="1"]').forEach(autoplay);
 actions();
 popups();
 anims();
+keepHashInView();
 }
 if (document.readyState === "loading")
 document.addEventListener("DOMContentLoaded", init);
