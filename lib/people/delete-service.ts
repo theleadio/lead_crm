@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Viewer } from "../auth/permissions.ts";
+import { permissionFor, type Viewer } from "../auth/permissions.ts";
 import { db, withTransaction } from "../sql.ts";
 import { isUuid } from "./service.ts";
 
@@ -25,7 +25,12 @@ async function callRemoval(
   reason: string,
   viewer: Viewer,
 ): Promise<RemoveResult> {
-  if (viewer.role !== "super_admin") return { kind: "forbidden" };
+  // Erase (PDPA) stays with super_admin; delete follows the §6 person row.
+  const allowed =
+    fn === "erase_person"
+      ? viewer.role === "super_admin"
+      : permissionFor(viewer, "person", "delete").allowed;
+  if (!allowed) return { kind: "forbidden" };
   if (!isUuid(id)) return { kind: "not_found" };
   try {
     await withTransaction(async () => {

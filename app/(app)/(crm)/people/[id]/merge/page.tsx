@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { mergeAccess } from "@/lib/auth/permissions";
 import { MergePeopleView } from "./merge-people";
 
-// Spec §9.3 — super_admin only. `?with=` is the person to keep; the person
+// Spec §9.3 — super_admin and operations. `?with=` is the person to keep; the person
 // in the path is merged into them (POST /api/people/:id/merge). The API
 // re-checks the role (spec §6).
 export default async function MergePage(props: {
@@ -13,8 +14,8 @@ export default async function MergePage(props: {
   const { with: keepId } = await props.searchParams;
   const user = await getCurrentUser();
 
-  if (user?.role !== "super_admin")
-    return <p role="alert">Only a super admin can merge people.</p>;
+  if (!user || mergeAccess(user.role) !== "full")
+    return <p role="alert">You don&apos;t have access to merge people.</p>;
   if (!keepId)
     return (
       <p role="alert">

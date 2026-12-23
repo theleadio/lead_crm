@@ -3,6 +3,7 @@ import {
   canReviewFlagged,
   canWriteCompany,
   canWriteDeal,
+  mergeAccess,
   permissionFor,
 } from "@/lib/auth/permissions";
 import { personWhatsapp } from "@/lib/inbox/service";
@@ -30,7 +31,8 @@ export default async function PersonPage(props: PageProps<"/people/[id]">) {
       canExportData={canExportData}
       whatsapp={whatsapp}
       canEditCompany={user ? canWriteCompany(user) : false}
-      canMerge={user?.role === "super_admin"}
+      canMerge={user ? mergeAccess(user.role) === "full" : false}
+      canDelete={user ? permissionFor(user, "person", "delete").allowed : false}
       canReview={user ? canReviewFlagged(user) : false}
       canCreateDeal={user ? canWriteDeal(user) : false}
       taskAccess={

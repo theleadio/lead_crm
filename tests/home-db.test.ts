@@ -262,7 +262,7 @@ it("flagged people count; deleted and merged ones do not", async () => {
 });
 
 // §9.0: a row per item, each gated on its own permission. Operations approves
-// notices (§9.10) and only reads people, so it sees one count and not the other.
+// notices (§9.10) and edits people, so it sees both; sales sees only people.
 it("each needs-attention item is counted only for the roles that can act", async () => {
   const ops = await newUser("operations");
   const sales = await newUser("sales");
@@ -274,7 +274,7 @@ it("each needs-attention item is counted only for the roles that can act", async
 
   const forOps = await needsAttention(ops);
   assert.equal(forOps.pendingNotices, before + 1);
-  assert.equal(forOps.needsReview, null);
+  assert.equal(typeof forOps.needsReview, "number");
 
   const forSales = await needsAttention(sales);
   assert.equal(forSales.pendingNotices, null);
