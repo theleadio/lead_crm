@@ -49,6 +49,9 @@ function fakeBukku(f: Fake) {
         // Bukku requires it of a Malaysian company.
         if (!body.reg_no || body.reg_no_type !== "BRN")
           return json({ errors: { reg_no: ["required"] } }, 400);
+        // As Bukku did on 23 Dec 2026 for a number one digit too long.
+        if (body.phones?.some((n: string) => /^6012\d{8}$/.test(n)))
+          return json({ errors: { "phones.0": ["invalid"] } }, 422);
         const contact = { id: 77, legal_name: body.legal_name };
         f.contacts.push(contact);
         return json({ contact });
@@ -172,7 +175,8 @@ it("Create: a new customer, one line with SST inside, nothing emailed; number, l
   assert.equal(q.contact_id, 77);
   assert.equal(q.tax_mode, "inclusive");
   assert.equal(q.remarks, "Pay here");
-  assert.equal(q.billing_party, `${name}\n1 Jalan Satu`);
+  // Bukku prints the customer's name above it.
+  assert.equal(q.billing_party, "1 Jalan Satu");
   assert.equal("email" in q, false);
   assert.equal(q.form_items.length, 1);
   assert.equal(q.form_items[0].unit_price, 3780);
@@ -217,6 +221,24 @@ it("a company new to Bukku needs its registration number; one Bukku has doesn't"
   assert.ok(ok.kind === "ok");
   assert.deepEqual(ok.missing, []);
   assert.equal((await save(id, null, known.bukku, v)).kind, "ok");
+});
+
+it("a mistyped phone number is left out; a good one is sent", async () => {
+  const v = await newUser("finance");
+  const good = `6012${String(crypto.getRandomValues(new Uint32Array(1))[0])
+    .padStart(10, "2")
+    .slice(-7)}`;
+  for (const [phone, sent] of [
+    [`+${good}0`, undefined],
+    [`+${good}`, [good]],
+  ] as const) {
+    const { id } = await setup();
+    await db()`UPDATE person SET phone_e164 = ${phone}
+               WHERE id = (SELECT person_id FROM deal WHERE id = ${id})`;
+    const { bukku, posts } = fakeBukku({ contacts: [], quotes: [] });
+    assert.equal((await save(id, null, bukku, v)).kind, "ok");
+    assert.deepEqual(posts[0].body.phones, sent);
+  }
 });
 
 it("a company Bukku writes another way is reused; two presses make one quotation", async () => {

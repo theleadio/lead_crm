@@ -283,8 +283,8 @@ export async function saveBukkuQuotation(
       quote = await addQuote(bukku, {
         contactId: contact.id,
         billingParty:
-          contact.billing_party ||
-          [deal.company, deal.address].filter(Boolean).join("\n"),
+          // Bukku prints the customer's name above this.
+          contact.billing_party || deal.address || "",
         date: deal.today,
         title,
         product,
