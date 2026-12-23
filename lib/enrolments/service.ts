@@ -747,12 +747,6 @@ export async function createEnrolment(
           AND merged_into_id IS NULL`;
       if (!person) return { kind: "not_found" };
 
-      if (
-        !SEAT_GUARD_EXEMPT.includes(cls.status as string) &&
-        (await seatsTaken(body.classId)) >= (cls.capacity as number)
-      )
-        return { kind: "no_seats", classCode: cls.code as string };
-
       // §9.6: an enrolment created from a deal carries it, so the deal's
       // Enrolments panel and its class both fill. Checked rather than
       // trusted: the deal has to be live and about this person (an
@@ -770,7 +764,41 @@ export async function createEnrolment(
         if (!deal) return { kind: "not_found" };
         if (deal.course_id && deal.course_id !== deal.class_course_id)
           return { kind: "deal_course_mismatch" };
+
+        // The company's seat may be older than its HRDC deal (the sign-up
+        // sheet's are): the deal takes that seat over, as it stands. Before
+        // the seat check, because no new seat is needed.
+        const [linked] = await sql`
+          UPDATE enrolment e SET deal_id = ${body.dealId}
+          FROM deal d
+          WHERE d.id = ${body.dealId} AND d.pipeline = 'corporate'
+            AND e.person_id = ${body.personId} AND e.class_id = ${body.classId}
+            AND e.deal_id IS NULL AND e.payer_type = 'company'
+            AND e.status NOT IN ('cancelled', 'refunded', 'transferred')
+          RETURNING e.id, e.version`;
+        if (linked) {
+          await pointDealAtClass(body.dealId, body.classId, viewer);
+          await writeAudit({
+            userId: viewer.id,
+            action: "update",
+            entity: "enrolment",
+            entityId: linked.id as string,
+            before: { deal_id: null },
+            after: { deal_id: body.dealId },
+          });
+          return {
+            kind: "created",
+            id: linked.id as string,
+            version: Number(linked.version),
+          };
+        }
       }
+
+      if (
+        !SEAT_GUARD_EXEMPT.includes(cls.status as string) &&
+        (await seatsTaken(body.classId)) >= (cls.capacity as number)
+      )
+        return { kind: "no_seats", classCode: cls.code as string };
 
       // §5: one live enrolment per person per class, checked under the lock so
       // the message can name the enrolment that already exists (design 5).
