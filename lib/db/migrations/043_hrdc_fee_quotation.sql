@@ -10,7 +10,8 @@
 --        hrdc_quote_link     hrdc_document_key (009).
 --
 -- Fills in the HRDC fee of eight courses from the price list Zixuan gave on
--- 23 Dec 2026. Changes no other data. Re-running is safe: a fee staff already
+-- 23 Dec 2026, and the blank Value of open HRDC deals: fee x headcount.
+-- Changes no other data. Re-running is safe: a fee or a Value staff already
 -- typed stays. Run this just BEFORE the code that reads it is deployed.
 -- Rollback: drop the five columns.
 -- =============================================================================
@@ -49,5 +50,20 @@ SELECT 'update', 'course', id, '{"hrdc_fee_myr":null}'::jsonb,
        jsonb_build_object('hrdc_fee_myr', hrdc_fee_myr::text,
                           'source', 'migration_043')
 FROM priced;
+
+WITH valued AS (
+  UPDATE deal d SET amount_myr = c.hrdc_fee_myr * d.headcount
+  FROM course c
+  WHERE c.id = d.course_id AND d.amount_myr IS NULL AND d.deleted_at IS NULL
+    AND d.pipeline = 'corporate' AND d.funding_type = 'hrdc'
+    AND d.stage NOT IN ('won', 'lost')
+    AND c.hrdc_fee_myr * d.headcount IS NOT NULL
+  RETURNING d.id, d.amount_myr
+)
+INSERT INTO audit_log (action, entity, entity_id, before, after)
+SELECT 'update', 'deal', id, '{"amount_myr":null}'::jsonb,
+       jsonb_build_object('amount_myr', amount_myr::text,
+                          'source', 'migration_043')
+FROM valued;
 
 COMMIT;
