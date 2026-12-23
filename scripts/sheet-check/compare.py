@@ -220,6 +220,17 @@ def main():
     print("NEW TABS:", sheet["new_tabs"] or "none")
     print("MISSING TABS:", sheet["missing_tabs"] or "none")
     print("CRM classes with open sign-ups and no tab:", stray or "none")
+    # A confirmed seat with no price shows a blank Price on the roster. Count them
+    # per class (test classes left out) so they are found before a person finds them.
+    noprice = collections.Counter(
+        r["class_code"]
+        for r in crm["rows"]
+        if r["status"] == "confirmed"
+        and not float(r.get("price") or 0)
+        and "qr-check" not in (r["class_code"] or "")
+        and not (r["class_code"] or "").lower().startswith("test")
+    )
+    print("CONFIRMED WITHOUT PRICE:", sum(noprice.values()), dict(noprice) if noprice else "none")
     print("Differences needing a look:", flagged)
 
 
