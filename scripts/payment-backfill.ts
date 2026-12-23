@@ -53,6 +53,7 @@ type Row = {
   amount: number | null;
   text: string;
   hrdc: boolean;
+  tick?: unknown;
 };
 type Input = { rows: Row[]; exclude: string[]; onlyClass?: string };
 
@@ -306,6 +307,8 @@ type Out = {
 };
 const out: Out[] = [];
 const why: Record<string, number> = {};
+const held: Record<string, number> = {};
+const heldRm: Record<string, number> = {};
 const claimedSp = new Set<string>();
 const claimedSeat = new Set<string>();
 const priceFill: { seat: Seat; amount: number }[] = [];
@@ -406,10 +409,6 @@ for (const r of input.rows) {
   const lab = labelOf(r);
   if (process.env.LABELS === "true" && lab && !s.sheetPayment)
     labels.push({ seat: s, label: lab });
-  if (r.hrdc || s.funding === "hrdc") {
-    out.push({ ...o, cat: "HRDC" });
-    continue;
-  }
   const want = amount ?? (s.price ? Number(s.price) : null);
   const start = new Date(`${s.start}T00:00:00Z`).getTime();
   const re = courseRe(s.code);
@@ -427,6 +426,27 @@ for (const r of input.rows) {
             !claimedSp.has(p.id),
         );
   const cand = fits(pids.flatMap((id) => spByPerson.get(id) ?? []));
+  {
+    // A grant (HRDC) seat stays "price only". A row the sheet shows as paid
+    // (tick) or with an SP:/Stripe remark and no grant remark is self-paid.
+    const hrdcRow = r.hrdc || s.funding === "hrdc";
+    const ticked = !!r.tick && String(r.tick).trim() !== "";
+    const spRemark = /\bSP:|stripe/i.test(r.text);
+    const grant = /grant|approv|claim/i.test(r.text);
+    if (hrdcRow && !((ticked || spRemark) && !grant)) {
+      if (cand.length === 1) {
+        const key = `held tick=${ticked ? 1 : 0} sp=${spRemark ? 1 : 0} grant=${grant ? 1 : 0}`;
+        held[key] = (held[key] ?? 0) + 1;
+        heldRm[key] = (heldRm[key] ?? 0) + cand[0].net;
+      }
+      out.push({ ...o, cat: "HRDC" });
+      continue;
+    }
+    if (hrdcRow && cand.length === 1) {
+      held["linked although marked HRDC (paid)"] =
+        (held["linked although marked HRDC (paid)"] ?? 0) + 1;
+    }
+  }
   if (cand.length === 1) {
     claimedSp.add(cand[0].id);
     links.push({ seat: s, sp: cand[0], amount: want as number });
@@ -447,6 +467,7 @@ for (const r of input.rows) {
 }
 
 console.log("WHY", JSON.stringify(why));
+console.log("HELD", JSON.stringify(held), JSON.stringify(heldRm));
 const written = { prices: 0, payments: 0, labels: 0 };
 const undo: { priceSeatId?: string; paymentId?: string }[] = [];
 if (apply) {
