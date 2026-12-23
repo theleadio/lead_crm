@@ -345,7 +345,7 @@ export function PersonDetailView({
                   <span>
                     {e.pricePaidMyr
                       ? formatMoneyMyr(e.pricePaidMyr)
-                      : "Not paid"}
+                      : "No payment record"}
                   </span>
                 </Row>
               ))}
