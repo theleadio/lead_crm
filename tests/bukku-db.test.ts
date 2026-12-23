@@ -15,9 +15,16 @@ import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
 
 after(closeDb);
 
+let txStart = new Date(Date.now() - 5000).toISOString();
+
 const it = (name: string, fn: () => Promise<void>) =>
   test(name, { skip: !process.env.DATABASE_URL && "no DATABASE_URL" }, () =>
-    rollbackAfter(fn),
+    rollbackAfter(async () => {
+      // now() is the transaction start, so rows made inside this test are never older than this
+      const [{ t }] = await db()`select now() as t`;
+      txStart = new Date(t as Date).toISOString();
+      await fn();
+    }),
   );
 
 type Seen = {
@@ -82,7 +89,7 @@ const env = (base: string): BukkuEnv => ({
   BUKKU_API_BASE: base,
   BUKKU_TOKEN: "tok",
   BUKKU_SUBDOMAIN: "sub",
-  BUKKU_SINCE: new Date(Date.now() - 5000).toISOString(),
+  BUKKU_SINCE: txStart,
   BUKKU_INCOME_ACCOUNT_ID: "11",
   BUKKU_TAX_CODE_ID: "22",
   BUKKU_PAYMENT_METHOD_ID: "33",
