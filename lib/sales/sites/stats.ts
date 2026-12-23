@@ -2,14 +2,27 @@ import { createHash, createHmac } from "node:crypto";
 import type { Role } from "../auth/roles.ts";
 import { db, withTransaction } from "../sql.ts";
 import { guard } from "./admin.ts";
-import { isPublicHost, isSiteApiHost, isWebsiteHost, PUBLIC_HOST, WEBSITE_HOSTS } from "./host.ts";
-import { formNameFor, leadFormSettingsSchema, normalizePath, pageSlug } from "./model.ts";
+import {
+  isPublicHost,
+  isRenderHost,
+  isSiteApiHost,
+  isWebsiteHost,
+  PUBLIC_HOST,
+  WEBSITE_HOSTS,
+} from "./host.ts";
+import {
+  formNameFor,
+  leadFormSettingsSchema,
+  normalizePath,
+  pageSlug,
+} from "./model.ts";
 import { components } from "./publish.ts";
 
 type Viewer = { id: string; role: Role };
 
 const KL = "+08:00"; // Malaysia has no daylight saving.
-export const klDay = (d: Date): string => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
+export const klDay = (d: Date): string =>
+  d.toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
 
 const warned = new Set<string>();
 const warnOnce = (msg: string) => {
@@ -22,24 +35,36 @@ export const resetViewWarnings = () => warned.clear();
 // Netlify's own header first (a client cannot set it), then the first
 // x-forwarded-for entry.
 export const clientIp = (h: Headers): string | null =>
-  h.get("x-nf-client-connection-ip")?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+  h.get("x-nf-client-connection-ip")?.trim() ||
+  h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+  null;
 
 // Where the visitor came from, for the Stripe return URL: the website host when
 // the request came through its proxy, otherwise the public host.
 // With env, a host in SITE_API_TEST_HOSTS (a website deploy preview under test)
 // also counts, so a test buyer comes back to the preview.
-export function returnOrigin(origin: string | null, referer: string | null, env: Record<string, string | undefined> = {}): string {
+export function returnOrigin(
+  origin: string | null,
+  referer: string | null,
+  env: Record<string, string | undefined> = {},
+): string {
   try {
     const from = new URL(origin || referer || "");
-    if (from.protocol === "https:" && (isWebsiteHost(from.host) || isSiteApiHost(from.host, env))) return from.origin;
+    if (
+      from.protocol === "https:" &&
+      (isWebsiteHost(from.host) || isSiteApiHost(from.host, env))
+    )
+      return from.origin;
   } catch {}
   return `https://${PUBLIC_HOST}`;
 }
 
-export const viewsEnabled = () => (process.env.PAGE_VIEW_SALT ?? "").length >= 16;
+export const viewsEnabled = () =>
+  (process.env.PAGE_VIEW_SALT ?? "").length >= 16;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isUuid = (s: unknown): s is string => typeof s === "string" && UUID.test(s);
+export const isUuid = (s: unknown): s is string =>
+  typeof s === "string" && UUID.test(s);
 const VIEW_LIMIT_PER_MIN = 60;
 
 // Origin (or Referer) must be the public host, over https (site.localhost excepted).
@@ -51,7 +76,11 @@ export function fromPublicOrigin(
 ): boolean {
   try {
     const from = new URL(origin || referer || "");
-    return (isWebsiteHost(from.host) || (env ? isSiteApiHost(from.host, env) : isPublicHost(from.host))) && (from.protocol === "https:" || from.hostname === "site.localhost");
+    return (
+      (isWebsiteHost(from.host) ||
+        (env ? isSiteApiHost(from.host, env) : isPublicHost(from.host))) &&
+      (from.protocol === "https:" || from.hostname === "site.localhost")
+    );
   } catch {
     return false;
   }
@@ -75,12 +104,19 @@ export async function checkView(r: {
   pageId: unknown;
   variant: unknown;
 }): Promise<ViewDecision> {
-  if (!isPublicHost(r.host)) return { kind: "notfound" };
+  // Pages reach the visitor through the website's proxy, so the host is the
+  // upstream render host (SITE_RENDER_TEST_HOSTS) and not the public one.
+  if (!isRenderHost(r.host, process.env)) return { kind: "notfound" };
   if (!viewsEnabled()) {
     warnOnce("site-view: PAGE_VIEW_SALT not configured");
     return { kind: "off" };
   }
-  if (!isUuid(r.pageId) || typeof r.variant !== "string" || !/^[A-Za-z0-9_-]{1,20}$/.test(r.variant)) return { kind: "bad" };
+  if (
+    !isUuid(r.pageId) ||
+    typeof r.variant !== "string" ||
+    !/^[A-Za-z0-9_-]{1,20}$/.test(r.variant)
+  )
+    return { kind: "bad" };
   if (!fromPublicOrigin(r.origin, r.referer)) return { kind: "forbidden" };
   const secret = (process.env.RATE_LIMIT_SECRET ?? "").trim();
   if (secret.length < 16) {
@@ -98,7 +134,10 @@ export async function checkView(r: {
     WHERE p.id = ${r.pageId} AND s.domain = ${PUBLIC_HOST}`;
   if (!page) return { kind: "notfound" };
   if (!page.has_variant) return { kind: "bad" };
-  return { kind: "ok", page: { path: page.path, domain: page.domain, settings: page.settings } };
+  return {
+    kind: "ok",
+    page: { path: page.path, domain: page.domain, settings: page.settings },
+  };
 }
 
 // Whether migration 011 (page_view_seen.stable) is applied. Code and
@@ -118,12 +157,19 @@ async function hasStable(): Promise<boolean> {
 // migration 011 the hash is salted per deployment only (not per day) and kept
 // 90 days, so siteStats can count a visitor once over a range. No salt (or a
 // short one) = nothing recorded.
-export async function recordView(pageId: string, variant: string, visitorId: string, now: Date): Promise<void> {
+export async function recordView(
+  pageId: string,
+  variant: string,
+  visitorId: string,
+  now: Date,
+): Promise<void> {
   const salt = process.env.PAGE_VIEW_SALT ?? "";
   if (salt.length < 16) return;
   const day = klDay(now);
   const stable = await hasStable();
-  const hash = createHash("sha256").update(salt + visitorId + (stable ? "" : day)).digest("hex");
+  const hash = createHash("sha256")
+    .update(salt + visitorId + (stable ? "" : day))
+    .digest("hex");
   await withTransaction(async () => {
     const sql = db();
     const fresh = stable
@@ -146,7 +192,9 @@ export function pathOn(url: string | null, domain: string): string | null {
     const u = new URL(url ?? "");
     const h = u.hostname.toLowerCase();
     // Pages served by the website (thelead.io) count as the public host.
-    const same = h === domain.toLowerCase() || (domain.toLowerCase() === PUBLIC_HOST && WEBSITE_HOSTS.includes(h));
+    const same =
+      h === domain.toLowerCase() ||
+      (domain.toLowerCase() === PUBLIC_HOST && WEBSITE_HOSTS.includes(h));
     return same ? normalizePath(u.pathname) : null;
   } catch {
     return null;
@@ -170,7 +218,10 @@ export type AttributedPayment = {
 // payment's own deal) -> deal.source_touchpoint_id; if that is null, the
 // person's latest web_form touchpoint in the 2 minutes up to the deal's
 // created_at (the CRM register call writes both together).
-export async function attributedPayments(a: Date, b: Date): Promise<AttributedPayment[]> {
+export async function attributedPayments(
+  a: Date,
+  b: Date,
+): Promise<AttributedPayment[]> {
   const rows = await db()`
     SELECT p.id, (p.amount_myr - p.refunded_amount_myr)::float8 AS net, p.paid_at,
            t.landing_url, t.fbclid, t.occurred_at AS touch_at, pr.email, pr.phone_e164 AS phone,
@@ -188,8 +239,15 @@ export async function attributedPayments(a: Date, b: Date): Promise<AttributedPa
     WHERE p.status IN ('succeeded','partially_refunded') AND p.paid_at >= ${a} AND p.paid_at < ${b}
       AND t.landing_url IS NOT NULL`;
   return rows.map((r) => ({
-    id: r.id, net: r.net, paidAt: r.paid_at, landingUrl: r.landing_url, fbclid: r.fbclid,
-    touchAt: r.touch_at, email: r.email, phone: r.phone, consent: r.consent,
+    id: r.id,
+    net: r.net,
+    paidAt: r.paid_at,
+    landingUrl: r.landing_url,
+    fbclid: r.fbclid,
+    touchAt: r.touch_at,
+    email: r.email,
+    phone: r.phone,
+    consent: r.consent,
   }));
 }
 
@@ -213,7 +271,12 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 // before a page's first stable hash (older data, past the 90 days kept, or
 // migration 011 not applied yet) add their daily uniques instead. optinRate
 // is optins / uniques.
-export async function siteStats(viewer: Viewer, siteId: string, from: string, to: string): Promise<StepStats[]> {
+export async function siteStats(
+  viewer: Viewer,
+  siteId: string,
+  from: string,
+  to: string,
+): Promise<StepStats[]> {
   await guard(viewer, "view site stats", false);
   const sql = db();
   const [site] = await sql`SELECT domain FROM sales.site WHERE id = ${siteId}`;
@@ -224,9 +287,8 @@ export async function siteStats(viewer: Viewer, siteId: string, from: string, to
     LEFT JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
     WHERE p.site_id = ${siteId} ORDER BY p.position`;
   const views = new Map(
-    (
-      (await hasStable())
-        ? await sql`
+    ((await hasStable())
+      ? await sql`
             WITH cut AS (
               SELECT p.id AS page_id,
                      (SELECT min(s.day) FROM sales.page_view_seen s WHERE s.page_id = p.id AND s.stable) AS since
@@ -242,7 +304,7 @@ export async function siteStats(viewer: Viewer, siteId: string, from: string, to
                        WHERE s.page_id = c.page_id AND s.stable
                          AND s.day BETWEEN ${from}::date AND ${to}::date))::int AS uniques
             FROM cut c`
-        : await sql`
+      : await sql`
             SELECT d.page_id, sum(d.views)::int AS views, sum(d.uniques)::int AS uniques
             FROM sales.page_view_day d JOIN sales.site_page p ON p.id = d.page_id
             WHERE p.site_id = ${siteId} AND d.day BETWEEN ${from}::date AND ${to}::date GROUP BY d.page_id`
@@ -313,8 +375,11 @@ export async function siteSummaries(
 ): Promise<Map<string, SiteSummary>> {
   await guard(viewer, "view site stats", false);
   const sql = db();
-  const sites = await sql`SELECT id, domain FROM sales.site WHERE kind = ${kind}`;
-  const out = new Map<string, SiteSummary>(sites.map((s) => [s.id as string, { views: 0, optins: 0 }]));
+  const sites =
+    await sql`SELECT id, domain FROM sales.site WHERE kind = ${kind}`;
+  const out = new Map<string, SiteSummary>(
+    sites.map((s) => [s.id as string, { views: 0, optins: 0 }]),
+  );
   if (!sites.length) return out;
   const ids = sites.map((s) => s.id as string);
   for (const r of await sql`
@@ -334,7 +399,13 @@ export async function siteSummaries(
     paths.set(p.site_id, (paths.get(p.site_id) ?? new Set()).add(p.path));
     for (const c of components(p.html ?? "", "form")) {
       const s = leadFormSettingsSchema.safeParse(c.settings);
-      if (s.success) names.set(p.site_id, (names.get(p.site_id) ?? new Set()).add(formNameFor(s.data, pageSlug(p.path))));
+      if (s.success)
+        names.set(
+          p.site_id,
+          (names.get(p.site_id) ?? new Set()).add(
+            formNameFor(s.data, pageSlug(p.path)),
+          ),
+        );
     }
   }
   const all = [...new Set([...names.values()].flatMap((n) => [...n]))];
@@ -347,7 +418,11 @@ export async function siteSummaries(
   for (const s of sites) {
     for (const t of tps) {
       const path = pathOn(t.landing_url, s.domain);
-      if (path && names.get(s.id)?.has(t.form_name) && paths.get(s.id)?.has(path)) {
+      if (
+        path &&
+        names.get(s.id)?.has(t.form_name) &&
+        paths.get(s.id)?.has(path)
+      ) {
         out.get(s.id)!.optins++;
         if (optinsPerDay) {
           const d = klDay(t.occurred_at as Date);

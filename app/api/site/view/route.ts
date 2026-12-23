@@ -1,5 +1,11 @@
 import type { NextRequest } from "next/server";
-import { checkView, clientIp, isUuid, recordView } from "@/lib/sales/sites/stats";
+import { requestHost } from "@/lib/sales/sites/host";
+import {
+  checkView,
+  clientIp,
+  isUuid,
+  recordView,
+} from "@/lib/sales/sites/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +19,7 @@ export async function POST(req: NextRequest) {
     body = await req.json();
   } catch {}
   const d = await checkView({
-    host: req.headers.get("host") ?? "",
+    host: requestHost(req.headers, process.env),
     origin: req.headers.get("origin"),
     referer: req.headers.get("referer"),
     ip: clientIp(req.headers),
@@ -33,7 +39,10 @@ export async function POST(req: NextRequest) {
 
   const res = new Response(null, { status: 204 });
   if (visitorId !== existing) {
-    res.headers.append("Set-Cookie", `lead_vid=${visitorId}; Max-Age=31536000; Path=/; SameSite=Lax; Secure; HttpOnly`);
+    res.headers.append(
+      "Set-Cookie",
+      `lead_vid=${visitorId}; Max-Age=31536000; Path=/; SameSite=Lax; Secure; HttpOnly`,
+    );
   }
   return res;
 }
