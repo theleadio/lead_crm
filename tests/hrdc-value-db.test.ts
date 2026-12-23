@@ -83,6 +83,36 @@ it("moving a deal to HRDC fills Value; moving it off takes its own figure away",
   assert.equal(d.amountMyr, null);
 });
 
+it("moving to HRDC with no headcount counts one person; a closed deal keeps its Value", async () => {
+  const a = await course("3780");
+  let d = await open({ pipeline: "individual", courseId: a.id });
+  d = await edit(d, { fundingType: "hrdc" });
+  assert.equal(d.headcount, 1);
+  assert.equal(d.amountMyr, "3780.00");
+  await db()`UPDATE deal SET stage = 'lost', lost_at = now(),
+    lost_reason_id = (SELECT id FROM lost_reason LIMIT 1) WHERE id = ${d.id}`;
+  const [{ version }] =
+    await db()`SELECT version::int FROM deal WHERE id = ${d.id}`;
+  d = await edit({ ...d, version }, { headcount: 2 });
+  assert.equal(d.amountMyr, "3780.00");
+});
+
+it("a new fee on the course reaches open deals still at the old one, not typed or quoted ones", async () => {
+  const a = await course("3780");
+  const plain = await open({ courseId: a.id, headcount: 2 });
+  const typed = await open({ courseId: a.id, headcount: 2, amountMyr: "7000" });
+  const quoted = await open({ courseId: a.id, headcount: 2 });
+  await db()`UPDATE deal SET hrdc_quote_id = 1 WHERE id = ${quoted.id}`;
+  const c = await getCourse(a.id);
+  const r = await updateCourse(a.id, { hrdcFeeMyr: "4000" }, c!.version, admin);
+  assert.equal(r.kind, "ok");
+  const value = async (id: string) =>
+    (await db()`SELECT amount_myr FROM deal WHERE id = ${id}`)[0].amount_myr;
+  assert.equal(await value(plain.id), "8000.00");
+  assert.equal(await value(typed.id), "7000.00");
+  assert.equal(await value(quoted.id), "7560.00");
+});
+
 it("a website HRDC request opens with its Value", async () => {
   const a = await course("3780");
   const r = await captureLead(

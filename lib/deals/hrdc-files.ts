@@ -15,6 +15,14 @@ export type FileSaveResult =
   | { kind: "not_found" }
   | { kind: "invalid"; message: string };
 
+// Takes a quotation off a deal, its PDF too.
+export const NO_QUOTATION = {
+  hrdc_quote_id: null,
+  hrdc_quote_number: null,
+  hrdc_quote_link: null,
+  hrdc_document_key: null,
+};
+
 export const quotationPrefix = (dealId: string) => `deal/${dealId}`;
 
 // The quotation PDF, uploaded by hand. hrdc-bukku.ts makes one in Bukku.

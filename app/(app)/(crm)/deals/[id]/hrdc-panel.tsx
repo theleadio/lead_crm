@@ -271,6 +271,7 @@ export function HrdcPanel({
           <BukkuQuotation
             deal={deal}
             canCreate={canConfirmMoney && bukkuReady && !closed}
+            onChanged={onChanged}
             onSaved={(message) => {
               onNotice(message);
               onChanged();

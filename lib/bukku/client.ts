@@ -32,8 +32,10 @@ export function bukkuFromEnv(
 // `refused`: Bukku said no, so nothing was made. Otherwise nobody knows.
 export class BukkuError extends Error {
   readonly refused: boolean;
-  constructor(message: string, refused: boolean) {
+  readonly status: number | null;
+  constructor(message: string, refused: boolean, status: number | null = null) {
     super(message);
+    this.status = status;
     this.name = "BukkuError";
     this.refused = refused;
   }
@@ -67,6 +69,7 @@ async function call<T>(b: Bukku, path: string, body?: object): Promise<T> {
     throw new BukkuError(
       `${what}: ${res.status} ${fields}`.trim(),
       res.status < 500,
+      res.status,
     );
   }
   if (!json) throw new BukkuError(`${what}: not JSON`, false);
@@ -97,27 +100,37 @@ type BukkuProduct = {
   units: { id: number; is_base: boolean; is_sale_default: boolean }[];
 };
 
-// "Abc Sdn. Bhd." and "ABC SDN BHD" are one company.
+// "Abc Sdn. Bhd." and "ABC SDN BHD" are one company; "Abc Berhad" is another.
 const words = (name: string) =>
   name
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-const core = (name: string) =>
-  words(name).replace(/( sdn)?( bhd| berhad)$/, "") || words(name);
+const company = (name: string) =>
+  words(name)
+    .replace(/\bsendirian\b/g, "sdn")
+    .replace(/\bberhad\b/g, "bhd");
 
 export async function findContacts(
   b: Bukku,
   name: string,
 ): Promise<BukkuContact[]> {
-  // The first word: Bukku may write the rest another way.
-  const search = encodeURIComponent(core(name).split(" ")[0]);
-  const { contacts } = await call<{ contacts: BukkuContact[] }>(
-    b,
-    `/contacts?search=${search}&page_size=100`,
-  );
-  return contacts.filter(
-    (c) => !c.is_archived && core(c.legal_name) === core(name),
+  // The longest word: Bukku may write the rest another way.
+  const [longest] = company(name)
+    .split(" ")
+    .sort((x, y) => y.length - x.length);
+  const search = encodeURIComponent(longest);
+  const found: BukkuContact[] = [];
+  for (let page = 1, more = true; more; page++) {
+    const { contacts, paging } = await call<{
+      contacts: BukkuContact[];
+      paging: { total: number };
+    }>(b, `/contacts?search=${search}&page_size=100&page=${page}`);
+    found.push(...contacts);
+    more = contacts.length > 0 && page * 100 < paging.total;
+  }
+  return found.filter(
+    (c) => !c.is_archived && company(c.legal_name) === company(name),
   );
 }
 

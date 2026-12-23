@@ -23,10 +23,13 @@ type Saved = { number: string; pdf: boolean; total: string; differs: boolean };
 export function BukkuQuotation({
   deal,
   canCreate,
+  onChanged,
   onSaved,
 }: {
   deal: DealDetail;
   canCreate: boolean;
+  // Loads the deal again: a try that failed may have changed it too.
+  onChanged: () => void;
   onSaved: (message: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -49,6 +52,7 @@ export function BukkuQuotation({
       const body = await res.json().catch(() => null);
       if (!res.ok) {
         setError(body?.error?.message ?? "Couldn't reach Bukku.");
+        onChanged();
         return;
       }
       const saved = body as Saved;
@@ -66,8 +70,9 @@ export function BukkuQuotation({
       );
     } catch {
       setError(
-        "Lost the connection. Reload the page: the quotation may have been made.",
+        "Lost the connection. Close this and open it again: the quotation may have been made.",
       );
+      onChanged();
     } finally {
       setBusy(false);
     }

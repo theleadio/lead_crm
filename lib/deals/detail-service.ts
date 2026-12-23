@@ -11,6 +11,7 @@ import { brochureClassJoin } from "../classes/brochure.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealCreateBody } from "../validation/deal.ts";
+import { NO_QUOTATION } from "./hrdc-files.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
 import { fillHrdcValue, hrdcValue } from "./hrdc-value.ts";
 import {
@@ -282,7 +283,8 @@ export async function updateDeal(
     const [deal] = await sql`
       SELECT id, pipeline, stage, person_id, company_id, course_id, class_id,
              owner_user_id, headcount, amount_myr, funding_type, hrdc_grant_ref,
-             lost_reason_id,
+             lost_reason_id, hrdc_quote_id, hrdc_quote_number, hrdc_quote_link,
+             hrdc_document_key,
              hrdc_approval_date::text AS hrdc_approval_date,
              hrdc_deadline_date::text AS hrdc_deadline_date,
              hrdc_jd14_at::text AS jd14_at, hrdc_claimed_at::text AS claimed_at
@@ -348,6 +350,14 @@ export async function updateDeal(
       patch.hrdc_deadline_date = null;
     }
 
+    // A quotation is made out to one company: another must never be sent it.
+    if (
+      deal.company_id &&
+      body.companyId !== undefined &&
+      body.companyId !== deal.company_id
+    )
+      Object.assign(patch, NO_QUOTATION);
+
     // Value follows the HRDC fee while it is blank or still that figure; one
     // that staff typed stays.
     const onHrdc = (pipeline: string, funding: unknown) =>
@@ -357,6 +367,8 @@ export async function updateDeal(
     const is = onHrdc(board, now.funding_type);
     if (
       body.amountMyr === undefined &&
+      deal.stage !== "won" &&
+      deal.stage !== "lost" &&
       (was !== is ||
         now.course_id !== deal.course_id ||
         now.headcount !== deal.headcount)
@@ -423,7 +435,11 @@ export async function updateDeal(
         after: changed,
       });
 
-    if (board !== deal.pipeline) await switchBoard(id, board, viewer);
+    if (board !== deal.pipeline) {
+      await switchBoard(id, board, viewer);
+      // The switch may have set the headcount.
+      if (body.amountMyr === undefined) await fillHrdcValue(id, viewer.id);
+    }
 
     await syncHrdcDeadlineTask(
       {

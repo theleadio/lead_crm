@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import { canWriteCourse, type Viewer } from "../auth/permissions.ts";
+import { refreshHrdcValues } from "../deals/hrdc-value.ts";
 import { isUuid } from "../people/service.ts";
 import type { ListResponse } from "../people/types.ts";
 import { db, withTransaction } from "../sql.ts";
@@ -243,6 +244,11 @@ export async function updateCourse(
       before: Object.fromEntries(columns.map((c) => [c, before[c] ?? null])),
       after: set,
     });
+    if (
+      "hrdc_fee_myr" in set &&
+      Number(set.hrdc_fee_myr) !== Number(before.hrdc_fee_myr)
+    )
+      await refreshHrdcValues(id, before.hrdc_fee_myr, viewer.id);
     return { kind: "ok", id, version: Number(updated.version) };
   });
 }

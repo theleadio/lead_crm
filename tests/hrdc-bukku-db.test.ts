@@ -3,7 +3,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { bukkuFromEnv, quotePdf, type Bukku } from "../lib/bukku/client.ts";
 import type { Viewer } from "../lib/auth/permissions.ts";
-import { getDealDetail } from "../lib/deals/detail-service.ts";
+import { getDealDetail, updateDeal } from "../lib/deals/detail-service.ts";
 import { quotationDraft, saveBukkuQuotation } from "../lib/deals/hrdc-bukku.ts";
 import { hrdcEmailDraft, sendHrdcEmail } from "../lib/deals/hrdc-send.ts";
 import { closeDb, db } from "../lib/sql.ts";
@@ -62,14 +62,18 @@ function fakeBukku(f: Fake) {
       if (f.answer === 0) throw new Error("timeout");
       return json({ transaction: quote(made) });
     }
-    if (path === "/contacts")
+    if (path === "/contacts") {
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const found = f.contacts.filter((c) =>
+        c.legal_name
+          .toLowerCase()
+          .includes(url.searchParams.get("search")!.toLowerCase()),
+      );
       return json({
-        contacts: f.contacts.filter((c) =>
-          c.legal_name
-            .toLowerCase()
-            .includes(url.searchParams.get("search")!.toLowerCase()),
-        ),
+        paging: { current_page: page, per_page: 100, total: found.length },
+        contacts: found.slice((page - 1) * 100, page * 100),
       });
+    }
     const product = {
       id: 3,
       name: "AI Business Professional",
@@ -289,6 +293,96 @@ it("no PDF: the grant email carries the link, and the brochure alone is attached
   );
   assert.ok(sent.text.includes(`The quotation is here: ${LINK}`));
   assert.ok(!sent.text.includes("brochure and quotation"));
+});
+
+const stored = async (id: string) =>
+  (
+    await db()`
+    SELECT hrdc_quote_id::int AS quote, hrdc_document_key AS pdf FROM deal
+    WHERE id = ${id}`
+  )[0];
+
+it("another company on the deal takes the old one's quotation off it", async () => {
+  const v = await newUser("finance");
+  const { id } = await setup();
+  const { bukku } = fakeBukku({ contacts: [], quotes: [] });
+  assert.equal((await save(id, null, bukku, v)).kind, "ok");
+  const [b] = await db()`
+    INSERT INTO company (legal_name) VALUES ('Second 043 Sdn Bhd') RETURNING id`;
+  const change = async (body: object) => {
+    const r = await updateDeal(id, body, await version(id), v);
+    assert.equal(r.kind, "ok");
+  };
+  await change({ hrdcGrantRef: "G-1" });
+  assert.notEqual((await stored(id)).pdf, null);
+  await change({ companyId: b.id });
+  assert.deepEqual({ ...(await stored(id)) }, { quote: null, pdf: null });
+});
+
+it("get the PDF again: if that fails, the outdated PDF is not sent", async () => {
+  const v = await newUser("finance");
+  const { id } = await setup();
+  const { bukku, f } = fakeBukku({ contacts: [], quotes: [] });
+  assert.equal((await save(id, null, bukku, v)).kind, "ok");
+  f.pdf = false;
+  assert.equal((await save(id, 900, bukku, v)).kind, "ok");
+  assert.deepEqual({ ...(await stored(id)) }, { quote: 900, pdf: null });
+});
+
+it("Create stops when Bukku has the same one unused; one on another deal is not offered", async () => {
+  const v = await newUser("finance");
+  const { id, name } = await setup();
+  const { bukku, posts } = fakeBukku({
+    contacts: [{ id: 5, legal_name: name }],
+    quotes: [],
+    answer: 0,
+  });
+  assert.equal((await save(id, null, bukku, v)).kind, "no_answer");
+  const again = await save(id, null, bukku, v);
+  assert.ok(again.kind === "invalid");
+  assert.match(again.message, /QT-900/);
+  assert.equal(posts.length, 1);
+
+  // On another deal already, so it is that deal's.
+  const other = await setup();
+  await db()`UPDATE deal SET hrdc_quote_id = 900 WHERE id = ${other.id}`;
+  const draft = await quotationDraft(id, v, bukku);
+  assert.ok(draft.kind === "ok");
+  assert.deepEqual(draft.existing, []);
+  assert.equal((await save(id, 900, bukku, v)).kind, "invalid");
+  assert.equal((await save(id, null, bukku, v)).kind, "no_answer");
+  assert.equal(posts.length, 2);
+});
+
+it("X Berhad is not X Sdn Bhd; a customer past the first page is found", async () => {
+  const v = await newUser("finance");
+  const { id, name } = await setup();
+  const { bukku, f } = fakeBukku({
+    contacts: [{ id: 5, legal_name: name.replace("Sdn Bhd", "Berhad") }],
+    quotes: [],
+  });
+  const known = async () => {
+    const d = await quotationDraft(id, v, bukku);
+    assert.ok(d.kind === "ok");
+    return d.known;
+  };
+  assert.equal(await known(), false);
+  for (let i = 0; i < 100; i++)
+    f.contacts.push({ id: 100 + i, legal_name: `${name} ${i}` });
+  f.contacts.push({ id: 6, legal_name: name });
+  assert.equal(await known(), true);
+});
+
+it("a quotation voided in Bukku comes off the deal, and a new one can be made", async () => {
+  const v = await newUser("finance");
+  const { id } = await setup();
+  const { bukku, f } = fakeBukku({ contacts: [], quotes: [] });
+  assert.equal((await save(id, null, bukku, v)).kind, "ok");
+  f.quotes[0].status = "void";
+  assert.equal((await save(id, 900, bukku, v)).kind, "invalid");
+  assert.deepEqual({ ...(await stored(id)) }, { quote: null, pdf: null });
+  assert.equal((await save(id, null, bukku, v)).kind, "ok");
+  assert.equal((await stored(id)).quote, 901);
 });
 
 test("the PDF is only fetched from Bukku itself; settings need all three", async () => {

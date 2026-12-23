@@ -11,13 +11,14 @@ import {
   quotePdf,
   quotesOf,
   type Bukku,
+  type BukkuContact,
   type BukkuQuote,
 } from "../bukku/client.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import { proofKeyFor, putPdf } from "../uploads/signer.ts";
 import { HRDC_TITLES } from "./hrdc-email.ts";
-import { quotationPrefix } from "./hrdc-files.ts";
+import { NO_QUOTATION, quotationPrefix } from "./hrdc-files.ts";
 
 // The HRDC quotation, made in Bukku from the deal. Finance sees it all first
 // and presses Create; nothing here goes to the customer.
@@ -110,6 +111,29 @@ function failed(e: unknown): QuotationFailure {
   return { kind: e.refused ? "refused" : "no_answer" };
 }
 
+// The company's quotations that no other deal has.
+async function freeQuotes(
+  bukku: Bukku,
+  contact: BukkuContact,
+  dealId: string,
+): Promise<BukkuQuote[]> {
+  const quotes = await quotesOf(bukku, contact);
+  const taken = await takenBy(
+    dealId,
+    quotes.map((q) => q.id),
+  );
+  return quotes.filter((q) => !taken.has(q.id));
+}
+
+async function takenBy(dealId: string, ids: number[]): Promise<Set<number>> {
+  if (!ids.length) return new Set();
+  const rows = await db()`
+    SELECT hrdc_quote_id::float8 AS id FROM deal
+    WHERE hrdc_quote_id IN ${db()(ids)} AND id <> ${dealId}
+      AND deleted_at IS NULL`;
+  return new Set(rows.map((r) => r.id as number));
+}
+
 const several = (company: string): QuotationFailure => ({
   kind: "invalid",
   message: `Bukku has more than one customer called ${company}. Merge them there first, or upload the PDF by hand.`,
@@ -146,8 +170,9 @@ export async function quotationDraft(
     return {
       ...draft,
       known: true,
+      company: contacts[0].legal_name,
       address: contacts[0].billing_party ?? deal.address,
-      existing: (await quotesOf(bukku, contacts[0])).map((q) => ({
+      existing: (await freeQuotes(bukku, contacts[0], dealId)).map((q) => ({
         id: q.id,
         number: q.number,
         date: q.date,
@@ -198,9 +223,26 @@ export async function saveBukkuQuotation(
     const contacts = await findContacts(bukku, deal.company);
     if (contacts.length > 1) return several(deal.company);
     if (quoteId) {
-      quote = await getQuote(bukku, quoteId);
-      if (quote.contact_id !== contacts[0]?.id || quote.status === "void")
-        return invalid("That quotation isn't this company's. Pick another.");
+      const found = await getQuote(bukku, quoteId).catch((e) => {
+        if (e instanceof BukkuError && e.status === 404) return null;
+        throw e;
+      });
+      if (!found || found.status === "void") {
+        // Off the deal, so it can't be emailed and a new one can be made.
+        if (deal.quote_id === quoteId)
+          await saveOnDeal(dealId, viewer, NO_QUOTATION);
+        return invalid(
+          "That quotation is no longer in use in Bukku. Create a new one.",
+        );
+      }
+      if (
+        found.contact_id !== contacts[0]?.id ||
+        (await takenBy(dealId, [quoteId])).has(quoteId)
+      )
+        return invalid(
+          "That quotation belongs to another company or another deal.",
+        );
+      quote = found;
     } else {
       const title = HRDC_TITLES[deal.hrdc_programme_code];
       const name = BUKKU_PRODUCTS[deal.hrdc_programme_code];
@@ -208,6 +250,17 @@ export async function saveBukkuQuotation(
       if (!product?.sale_account_id || !product.sale_tax_code_id)
         return invalid(
           `Bukku has no product called ${name} with an account and a tax code. Check it there, or upload the PDF by hand.`,
+        );
+      // Made by an earlier try that got no answer, most likely.
+      const same =
+        contacts[0] &&
+        (await freeQuotes(bukku, contacts[0], dealId)).find(
+          (q) =>
+            q.date === deal.today && sen(q.amount) === sen(deal.amount_myr),
+        );
+      if (same)
+        return invalid(
+          `Bukku already has ${same.number} for this company, with the same total and today's date. Close this, open it again and pick it. If that one is for something else, make this one in Bukku and pick it here.`,
         );
       const contact =
         contacts[0] ??
@@ -239,8 +292,8 @@ export async function saveBukkuQuotation(
     hrdc_quote_id: quote.id,
     hrdc_quote_number: quote.number,
     hrdc_quote_link: quote.short_link,
-    // The PDF of another quotation must not go out with this one.
-    ...(deal.quote_id !== quote.id && { hrdc_document_key: null }),
+    // An older PDF must not go out if the new one can't be fetched.
+    hrdc_document_key: null,
   });
   const pdf = await quotePdf(bukku, quote);
   let stored = false;
