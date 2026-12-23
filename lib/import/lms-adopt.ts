@@ -1,6 +1,6 @@
 import type { Row, Sql, TransactionSql } from "postgres";
 import { CANCELLABLE_STATUSES } from "../classes/seats.ts";
-import { HOME_VENUE, ROOM_SEATS } from "../classes/types.ts";
+import { CLASS_HOURS, HOME_VENUE, ROOM_SEATS } from "../classes/types.ts";
 import { pickClass } from "./salesprocess-enrolments.ts";
 
 // An LMS date column (read as a Date at UTC midnight) as YYYY-MM-DD.
@@ -34,6 +34,9 @@ export function lmsClassRow(
     code: o.code,
     start_date: lmsDay(k.start_date),
     end_date: lmsDay(k.end_date),
+    // Not in the LMS either. A free class is often an evening event.
+    start_time: k.price_cents ? CLASS_HOURS.start : null,
+    end_time: k.price_cents ? CLASS_HOURS.end : null,
     language: lmsLanguage(k.language),
     mode: online ? "online" : "in_person",
     venue_name: online ? null : away ? "TBC" : HOME_VENUE.name,

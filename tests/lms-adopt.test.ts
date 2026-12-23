@@ -299,3 +299,19 @@ test("a new LMS class gets the usual venue; Penang and JB wait for theirs", () =
   assert.equal(city("penang-ai-day-2027-04-01"), "TBC");
   assert.equal(city("online-workshop-2027-04-01"), null);
 });
+
+test("a new LMS class runs 9am to 5pm; a free one has no time yet", () => {
+  const start = (price_cents: number | null) =>
+    lmsClassRow(
+      {
+        slug: "s",
+        start_date: new Date(0),
+        end_date: new Date(0),
+        price_cents,
+      } as never,
+      { id: "x", code: "s", seats: 1, completed: false, status: null },
+    ).start_time;
+  assert.equal(start(348000), "09:00");
+  assert.equal(start(0), null);
+  assert.equal(start(null), null);
+});

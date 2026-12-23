@@ -7,7 +7,12 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ClassRecord } from "@/lib/classes/service";
-import { CLASS_MODES, HOME_VENUE, ROOM_SEATS } from "@/lib/classes/types";
+import {
+  CLASS_HOURS,
+  CLASS_MODES,
+  HOME_VENUE,
+  ROOM_SEATS,
+} from "@/lib/classes/types";
 import { NoticeDialog } from "./notice-dialog";
 import { versionHeaders } from "@/lib/api/version-headers";
 
@@ -37,8 +42,8 @@ const EMPTY: Values = {
   code: "",
   startDate: "",
   endDate: "",
-  startTime: "",
-  endTime: "",
+  startTime: CLASS_HOURS.start,
+  endTime: CLASS_HOURS.end,
   language: "en",
   mode: "in_person",
   venueName: HOME_VENUE.name,

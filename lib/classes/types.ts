@@ -28,6 +28,8 @@ export const HOME_VENUE = {
   address: "AI365 Hub, Oval Damansara, Kuala Lumpur",
   city: "Kuala Lumpur",
 };
+// When they run. Free events have their own times.
+export const CLASS_HOURS = { start: "09:00", end: "17:00" };
 export const CLASS_MODES = ["in_person", "online", "hybrid"] as const;
 export type ClassMode = (typeof CLASS_MODES)[number];
 
