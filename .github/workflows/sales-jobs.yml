@@ -226,7 +226,7 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       # One connection per job: the session pooler has 15 for everything.
       DB_POOL_MAX: "1"
-      BUKKU_TOKEN: ${{ secrets.BUKKU_TOKEN }}
+      BUKKU_ACCESS_TOKEN: ${{ secrets.BUKKU_ACCESS_TOKEN }}
       BUKKU_SUBDOMAIN: ${{ secrets.BUKKU_SUBDOMAIN }}
       BUKKU_SINCE: ${{ vars.BUKKU_SINCE }}
       BUKKU_API_BASE: ${{ vars.BUKKU_API_BASE }}
@@ -243,7 +243,7 @@ jobs:
       - name: Skip until configured
         id: ready
         run: |
-          if [ -n "$DATABASE_URL" ] && [ -n "$BUKKU_TOKEN" ] && [ -n "$BUKKU_SUBDOMAIN" ] && [ -n "$BUKKU_SINCE" ]; then
+          if [ -n "$DATABASE_URL" ] && [ -n "$BUKKU_ACCESS_TOKEN" ] && [ -n "$BUKKU_SUBDOMAIN" ] && [ -n "$BUKKU_SINCE" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
           else
             echo "Bukku settings not set: skipped."

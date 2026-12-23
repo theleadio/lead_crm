@@ -15,7 +15,7 @@
 //    the CRM payment id, and after an unknown outcome the invoice list is
 //    searched for that id before anything is sent again.
 //
-// OFF unless BUKKU_TOKEN, BUKKU_SUBDOMAIN, BUKKU_SINCE and the 4 ids are set.
+// OFF unless BUKKU_ACCESS_TOKEN (or BUKKU_TOKEN), BUKKU_SUBDOMAIN, BUKKU_SINCE and the 4 ids are set.
 // The production address is refused unless BUKKU_PRODUCTION_OK=yes. Nothing
 // here prints a token, a name or an IC number.
 //
@@ -46,7 +46,9 @@ const int = (v: string | undefined): number | null => {
 };
 
 export function bukkuConfig(env: BukkuEnv): BukkuConfig | null {
-  const token = env.BUKKU_TOKEN?.trim();
+  // The HRDC quotation code (lib/bukku/client.ts) already uses BUKKU_ACCESS_TOKEN
+  // and BUKKU_SUBDOMAIN: one token for both. BUKKU_TOKEN still works.
+  const token = (env.BUKKU_ACCESS_TOKEN || env.BUKKU_TOKEN)?.trim();
   const subdomain = env.BUKKU_SUBDOMAIN?.trim();
   const since = env.BUKKU_SINCE ? new Date(env.BUKKU_SINCE) : null;
   const base = (
