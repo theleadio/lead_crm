@@ -850,7 +850,7 @@ function EditForm({
         value={deal.class?.name ?? null}
         // §9.6: the enrolment owns it — created from this deal, or moved by a
         // §9.11 transfer. Nothing to edit here.
-        hint="Follows the enrolment below"
+        hint="Chosen when you add participants"
       />
 
       <Field id="headcount" label="Headcount" error={fieldErrors.headcount}>
@@ -1142,8 +1142,13 @@ function ReadOnlyRow({
     <div className="space-y-1">
       <span className="text-ink text-sm font-medium">{text}</span>
       <p className="text-ink-muted text-sm capitalize">
-        {value ?? "—"}
-        {hint && <span className="normal-case"> — {hint}</span>}
+        {value ?? (hint ? "" : "—")}
+        {hint && (
+          <span className="normal-case">
+            {value && " — "}
+            {hint}
+          </span>
+        )}
       </p>
     </div>
   );
