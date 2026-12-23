@@ -11,6 +11,7 @@ import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealCreateBody } from "../validation/deal.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
+import { fillHrdcValue, hrdcValue } from "./hrdc-value.ts";
 import {
   CORPORATE_GATED_STAGES,
   missingCorporateFields,
@@ -332,6 +333,26 @@ export async function updateDeal(
       patch.hrdc_deadline_date = null;
     }
 
+    // Value follows the HRDC fee while it is blank or still that figure; one
+    // that staff typed stays.
+    const onHrdc = (pipeline: string, funding: unknown) =>
+      pipeline === "corporate" && funding === "hrdc";
+    const now = { ...deal, ...patch };
+    const was = onHrdc(deal.pipeline, deal.funding_type);
+    const is = onHrdc(board, now.funding_type);
+    if (
+      body.amountMyr === undefined &&
+      (was !== is ||
+        now.course_id !== deal.course_id ||
+        now.headcount !== deal.headcount)
+    ) {
+      const old = was ? await hrdcValue(deal.course_id, deal.headcount) : null;
+      if (deal.amount_myr === null || deal.amount_myr === old) {
+        const value = is ? await hrdcValue(now.course_id, now.headcount) : null;
+        if (value !== deal.amount_myr) patch.amount_myr = value;
+      }
+    }
+
     // §12.5: a corporate deal from Grant approved on keeps company, headcount and
     // funding type. Refused here so the 001 CHECK never reports it.
     const after = { ...deal, ...patch };
@@ -570,6 +591,7 @@ export async function createDeal(
       before: null,
       after: row,
     });
+    await fillHrdcValue(created.id as string, viewer.id);
     await syncHrdcDeadlineTask(
       {
         id: created.id as string,

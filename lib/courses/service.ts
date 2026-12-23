@@ -33,6 +33,8 @@ export type CourseListItem = {
   hrdcClaimable: boolean;
   // The course's code at HRD Corp, named in the grant email.
   hrdcProgrammeCode: string | null;
+  // Per person, SST included.
+  hrdcFeeMyr: string | null;
   hasBrochure: boolean;
   isActive: boolean;
   // Integer row version (migration 005); sent back as If-Match (§7 v1.7).
@@ -82,7 +84,8 @@ export async function listCourses(
     sql`SELECT count(*)::int AS total FROM course WHERE ${where}`,
     sql`SELECT id, code, name_en, name_zh, track, duration_days, list_price_myr,
                hrdc_claimable, is_active, version,
-           hrdc_programme_code, hrdc_brochure_key IS NOT NULL AS has_brochure
+           hrdc_programme_code, hrdc_fee_myr,
+           hrdc_brochure_key IS NOT NULL AS has_brochure
         FROM course WHERE ${where}
         ORDER BY ${orderSql(sql, q.sort)}
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`,
@@ -101,7 +104,8 @@ export async function getCourse(id: string): Promise<CourseListItem | null> {
   const [r] = await sql`
     SELECT id, code, name_en, name_zh, track, duration_days, list_price_myr,
            hrdc_claimable, is_active, version,
-           hrdc_programme_code, hrdc_brochure_key IS NOT NULL AS has_brochure
+           hrdc_programme_code, hrdc_fee_myr,
+           hrdc_brochure_key IS NOT NULL AS has_brochure
     FROM course WHERE id = ${id}`;
   return r ? toItem(r) : null;
 }
@@ -117,6 +121,7 @@ function toItem(r: Record<string, unknown>): CourseListItem {
     listPriceMyr: r.list_price_myr as string | null,
     hrdcClaimable: r.hrdc_claimable as boolean,
     hrdcProgrammeCode: r.hrdc_programme_code as string | null,
+    hrdcFeeMyr: r.hrdc_fee_myr as string | null,
     hasBrochure: r.has_brochure as boolean,
     isActive: r.is_active as boolean,
     // bigint comes back as a string from postgres.js.
@@ -158,6 +163,7 @@ export async function createCourse(
       list_price_myr: priceOrNull(input.listPriceMyr),
       hrdc_claimable: input.hrdcClaimable,
       hrdc_programme_code: input.hrdcProgrammeCode || null,
+      hrdc_fee_myr: priceOrNull(input.hrdcFeeMyr),
       is_active: input.isActive,
       created_by: viewer.id,
     };
@@ -216,6 +222,8 @@ export async function updateCourse(
       set.duration_days = patch.durationDays;
     if (patch.listPriceMyr !== undefined)
       set.list_price_myr = priceOrNull(patch.listPriceMyr);
+    if (patch.hrdcFeeMyr !== undefined)
+      set.hrdc_fee_myr = priceOrNull(patch.hrdcFeeMyr);
     if (patch.hrdcClaimable !== undefined)
       set.hrdc_claimable = patch.hrdcClaimable;
     if (patch.hrdcProgrammeCode !== undefined)

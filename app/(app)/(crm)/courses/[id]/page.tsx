@@ -94,6 +94,10 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
     ],
     ["HRDC claimable", course.hrdcClaimable ? "Yes" : "No"],
     ["HRD Corp course code", course.hrdcProgrammeCode ?? "Not set"],
+    [
+      "HRDC fee (with SST)",
+      course.hrdcFeeMyr ? formatMoneyMyr(course.hrdcFeeMyr) : "Not set",
+    ],
   ];
 
   return (
@@ -118,7 +122,7 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
 
       {/* One strip, label over value, so long values never wrap into a
           narrow column. */}
-      <dl className="border-line bg-surface-raised grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-5 text-sm sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="border-line bg-surface-raised grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-5 text-sm sm:grid-cols-4 lg:grid-cols-7">
         {facts.map(([k, v]) => (
           <div key={k} className="min-w-0">
             <dt className="text-ink-muted text-xs">{k}</dt>

@@ -4,6 +4,7 @@ import { raiseEvent } from "../events/raise.ts";
 import { normalizeEmail } from "../format/email.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
 import { holdRequest } from "../deals/hrdc-request.ts";
+import { fillHrdcValue } from "../deals/hrdc-value.ts";
 import { parseWorkshopForm } from "../import/ghl-forms.ts";
 import { findDuplicate } from "../people/dedupe.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
@@ -405,7 +406,10 @@ async function insertLead(
       });
     }
 
-    if (dealId && input.hrdcIntended) await holdRequest(dealId, input);
+    if (dealId && input.hrdcIntended) {
+      await fillHrdcValue(dealId, null);
+      await holdRequest(dealId, input);
+    }
 
     // 7. LeadCaptured, in this transaction (§11.1). Not for a workshop sign-up.
     if (workshop) return { personId, dealId };

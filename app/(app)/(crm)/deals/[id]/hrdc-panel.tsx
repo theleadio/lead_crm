@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { PdfUpload } from "@/components/pdf-upload";
 import { Panel } from "@/components/detail-kit";
@@ -53,9 +54,10 @@ export function HrdcPanel({
   // Its own tick is the stage, so it is never stored twice.
   const approved = ["approved", "claim", "won"].includes(deal.stage);
   const approvedAt = deal.stageHistory.find((h) => h.toStage === "approved");
-  const seats = deal.enrolments.filter(
+  const participants = deal.enrolments.filter(
     (e) => !["cancelled", "refunded", "transferred"].includes(e.status),
-  ).length;
+  );
+  const seats = participants.length;
   const done = [
     Boolean(
       deal.company &&
@@ -322,6 +324,20 @@ export function HrdcPanel({
           <p className="text-ink-muted text-sm">
             {seats} of {deal.headcount ?? "?"} participants added
           </p>
+          {seats > 0 && (
+            <ul className="list-disc pl-5 text-sm">
+              {participants.map((e) => (
+                <li key={e.id}>
+                  <Link
+                    href={`/people/${e.personId}`}
+                    className="text-blue-ink hover:underline"
+                  >
+                    {e.personName}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
           {/* Finance and super admin add seats; the claim is theirs too. */}
           {canConfirmMoney && !closed && (
             <PasteDetails

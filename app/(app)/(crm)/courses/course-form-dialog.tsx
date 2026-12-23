@@ -24,6 +24,7 @@ export type CourseFormValues = {
   listPriceMyr: string;
   hrdcClaimable: boolean;
   hrdcProgrammeCode: string;
+  hrdcFeeMyr: string;
   isActive: boolean;
 };
 
@@ -36,6 +37,7 @@ export const EMPTY_COURSE: CourseFormValues = {
   listPriceMyr: "",
   hrdcClaimable: false,
   hrdcProgrammeCode: "",
+  hrdcFeeMyr: "",
   isActive: true,
 };
 
@@ -49,6 +51,7 @@ export function valuesFrom(course: CourseListItem): CourseFormValues {
     listPriceMyr: course.listPriceMyr ?? "",
     hrdcClaimable: course.hrdcClaimable,
     hrdcProgrammeCode: course.hrdcProgrammeCode ?? "",
+    hrdcFeeMyr: course.hrdcFeeMyr ?? "",
     isActive: course.isActive,
   };
 }
@@ -128,6 +131,7 @@ function CourseForm({
       // The API takes a whole number of days and a price string (§4).
       durationDays: Number(form.durationDays),
       listPriceMyr: form.listPriceMyr.trim() || null,
+      hrdcFeeMyr: form.hrdcFeeMyr.trim() || null,
       nameZh: form.nameZh.trim(),
     };
     try {
@@ -283,16 +287,35 @@ function CourseForm({
         />
         HRDC claimable
       </label>
-      <Field label="HRD Corp course code" error={fieldErrors.hrdcProgrammeCode}>
-        {(id) => (
-          <Input
-            id={id}
-            placeholder="e.g. 10001793595"
-            value={form.hrdcProgrammeCode}
-            onChange={(e) => set("hrdcProgrammeCode", e.target.value)}
-          />
-        )}
-      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          label="HRD Corp course code"
+          error={fieldErrors.hrdcProgrammeCode}
+        >
+          {(id) => (
+            <Input
+              id={id}
+              placeholder="e.g. 10001793595"
+              value={form.hrdcProgrammeCode}
+              onChange={(e) => set("hrdcProgrammeCode", e.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          label="HRDC fee per person (MYR, with SST)"
+          error={fieldErrors.hrdcFeeMyr}
+        >
+          {(id) => (
+            <Input
+              id={id}
+              inputMode="decimal"
+              placeholder="e.g. 3780.00"
+              value={form.hrdcFeeMyr}
+              onChange={(e) => set("hrdcFeeMyr", e.target.value)}
+            />
+          )}
+        </Field>
+      </div>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
