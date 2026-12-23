@@ -659,6 +659,24 @@ if (input.oldTabs?.length) {
               !used.has(q.id),
           )
       : [];
+    {
+      const mine = pids.flatMap((id) => spByPerson.get(id) ?? []);
+      let why: string;
+      if (hit.length >= 1) why = "ok";
+      else if (!mine.length) why = "no SalesProcess payment for person";
+      else if (!amount) why = "has SP payment, sheet has no amount";
+      else {
+        const a = mine.filter((q) => Math.abs(q.net - amount) < 0.01);
+        if (!a.length) why = "has SP payment, amount differs";
+        else {
+          const b = a.filter((q) => !rx || rx.test(q.product));
+          if (!b.length) why = "amount ok, product differs";
+          else why = "amount+product ok, outside window or refunded/used";
+        }
+      }
+      add("why: " + why);
+      add(ticked ? "why-ticked" : "why-green-only");
+    }
     if (hit.length >= 1) {
       used.add(hit[0].id);
       add("card match");
@@ -670,6 +688,14 @@ if (input.oldTabs?.length) {
   }
   for (const [tab, v] of Object.entries(res))
     console.log("OLD", tab, JSON.stringify(v));
+  const pm: Record<string, [number, number]> = {};
+  for (const q of sps) {
+    const k = q.paid_at.toISOString().slice(0, 7);
+    pm[k] ??= [0, 0];
+    pm[k][0]++;
+    pm[k][1] += q.net;
+  }
+  console.log("SPMONTH", JSON.stringify(pm));
 }
 console.log("SEARCH", JSON.stringify(search));
 console.log("HELD", JSON.stringify(held), JSON.stringify(heldRm));
