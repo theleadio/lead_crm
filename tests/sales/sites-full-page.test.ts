@@ -164,6 +164,12 @@ test("whole page with a Meta pixel: the pixel fires once in the real page, the c
   assert.ok(WHOLE_SANDBOX.includes("allow-top-navigation-by-user-activation"));
   // The visitor's query and #part go to the frame.
   assert.ok(html.includes(WHOLE_JS));
+  // One scrollbar: the outer page (shell + site footer) hides its own.
+  assert.ok(
+    html.includes(
+      "html{scrollbar-width:none}html::-webkit-scrollbar{display:none}",
+    ),
+  );
   // SEO and view counting as on any page.
   assert.ok(html.includes("<title>Gemini Mastery</title>"));
   assert.ok(
