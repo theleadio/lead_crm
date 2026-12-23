@@ -42,13 +42,13 @@ type Access = "F" | "E" | "R" | "A" | "-";
 // finance (22 Dec 2026, Zixuan): edits people and companies, writes payments
 // and enrolments like operations, edits tasks, reads the rest; no export,
 // merge or settings.
-// operations edits people since 23 Dec 2026 (Zixuan); companies stay read-only
-// (canWriteCompany).
+// operations edits, merges and deletes people and edits companies since
+// 23 Dec 2026 (Zixuan); no erase, data export or company delete.
 const MATRIX: Record<
   Resource,
   [Access, Access, Access, Access, Access, Access, Access, Access]
 > = {
-  person: ["F", "R", "R", "E", "E", "E", "A", "E"], // also covers company
+  person: ["F", "R", "R", "E", "E", "F", "A", "E"], // also covers company
   deal: ["F", "R", "R", "E", "E", "R", "-", "R"],
   enquiry: ["F", "R", "-", "R", "E", "R", "A", "R"],
   class: ["F", "R", "R", "R", "R", "F", "R", "R"], // also covers course
@@ -146,22 +146,22 @@ export function canReviewFlagged(viewer: Viewer): boolean {
   return write.allowed && !write.assignedOnly;
 }
 
-// Merge person row: super_admin merges; sales/support/operations may propose.
+// Merge person row: super_admin and operations merge; sales/support may propose.
 export function mergeAccess(role: Role): "full" | "propose" | "none" {
-  if (role === "super_admin") return "full";
-  if (role === "sales" || role === "support" || role === "operations")
-    return "propose";
+  if (role === "super_admin" || role === "operations") return "full";
+  if (role === "sales" || role === "support") return "propose";
   return "none";
 }
 
 // Spec §7 / §9.4 (v1.5): creating and editing companies, and their
-// memberships, is super_admin, sales and support; finance too (22 Dec 2026,
-// Zixuan). Other roles read only.
+// memberships, is super_admin, sales and support; finance (22 Dec 2026) and
+// operations (23 Dec 2026) too, Zixuan. Other roles read only.
 export function canWriteCompany(viewer: Viewer): boolean {
   return (
     viewer.role === "super_admin" ||
     viewer.role === "sales" ||
     viewer.role === "support" ||
+    viewer.role === "operations" ||
     viewer.role === "finance"
   );
 }

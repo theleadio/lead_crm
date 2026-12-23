@@ -35,13 +35,13 @@ const as = (role: Parameters<typeof permissionFor>[0]["role"]) => ({
 test("person: sales/support/operations edit, management/marketing read only", () => {
   assert.equal(permissionFor(as("sales"), "person", "write").allowed, true);
   assert.equal(permissionFor(as("support"), "person", "write").allowed, true);
-  // Operations: people yes (23 Dec 2026), companies and deleting people no.
+  // Operations: people in full and company edits (23 Dec 2026).
   const ops = as("operations");
   assert.equal(permissionFor(ops, "person", "write").allowed, true);
-  assert.equal(permissionFor(ops, "person", "delete").allowed, false);
+  assert.equal(permissionFor(ops, "person", "delete").allowed, true);
   assert.equal(canAddPersonStandalone(ops), true);
   assert.equal(canReviewFlagged(ops), true);
-  assert.equal(canWriteCompany(ops), false);
+  assert.equal(canWriteCompany(ops), true);
   assert.equal(
     permissionFor(as("management"), "person", "write").allowed,
     false,
@@ -116,6 +116,7 @@ test("export, masking and merge follow the matrix footnotes", () => {
   assert.equal(masksContactDetails("marketing"), true);
   assert.equal(masksContactDetails("sales"), false);
   assert.equal(mergeAccess("super_admin"), "full");
+  assert.equal(mergeAccess("operations"), "full");
   assert.equal(mergeAccess("sales"), "propose");
   assert.equal(mergeAccess("marketing"), "none");
 });

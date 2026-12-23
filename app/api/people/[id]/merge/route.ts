@@ -1,16 +1,17 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { apiError, forbidden, validationError } from "@/lib/api/errors";
+import { mergeAccess } from "@/lib/auth/permissions";
 import { mergePeople, mergeSchema } from "@/lib/people/merge-service";
 
-// POST /api/people/:id/merge — spec §7. super_admin only, irreversible.
+// POST /api/people/:id/merge — spec §7. super_admin and operations, irreversible.
 export async function POST(
   request: NextRequest,
   ctx: RouteContext<"/api/people/[id]/merge">,
 ) {
   const viewer = await getCurrentUser();
   if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
-  if (viewer.role !== "super_admin")
+  if (mergeAccess(viewer.role) !== "full")
     return forbidden(viewer, request, {
       what: "merge people",
       resource: "person",

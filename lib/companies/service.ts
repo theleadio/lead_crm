@@ -235,7 +235,7 @@ export async function getCompanyDetail(
 }
 
 // ---------------------------------------------------------------------------
-// Writes — spec §7 / §9.4 (v1.5). Roles: super_admin, sales, support.
+// Writes — spec §7 / §9.4 (v1.5). Roles: canWriteCompany.
 // ---------------------------------------------------------------------------
 
 const blankToNull = (s: string | undefined) => (s?.trim() ? s.trim() : null);
