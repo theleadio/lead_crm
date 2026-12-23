@@ -1429,8 +1429,11 @@ it("failure: an internal error is a generic 500 and the log holds no personal da
   });
   const email = uniqueEmail();
   try {
-    // A NUL byte passes validation but Postgres refuses it in text.
-    const res = await lead(form({ email, fullName: "Secret\u0000Name" }));
+    // Postgres names the refused row, person and all, in its error. Rolled back.
+    await db()`
+      ALTER TABLE person ADD CONSTRAINT refuse_test
+      CHECK (full_name <> 'Secret Name') NOT VALID`;
+    const res = await lead(form({ email, fullName: "Secret Name" }));
     assert.equal(res.status, 500);
     const text = await res.text();
     assert.ok(!text.includes("Secret"));
@@ -1958,6 +1961,8 @@ it("lead: odd values in the participants never lose the request", async () => {
     await lead(
       form({
         hrdcIntended: true,
+        fullName: "Siti\0 Aminah",
+        companyName: "Abc\0 Sdn Bhd",
         participants: [
           websitePerson({ icNumber: 900101145678, fullName: "Tan\0 Mei" }),
           websitePerson({

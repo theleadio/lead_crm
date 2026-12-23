@@ -149,4 +149,13 @@ it("a Meta lead that asks for HRDC opens on the HRDC board, beside an Individual
   assert.equal(of(hrdc.dealId)?.pipeline, "corporate");
   assert.equal(of(hrdc.dealId)?.stage, "new");
   assert.equal(of(hrdc.dealId)?.funding_type, "hrdc");
+
+  // Once its grant is approved, a new request is a new deal.
+  const [co] =
+    await db()`INSERT INTO company (legal_name) VALUES ('Co') RETURNING id`;
+  await db()`
+    UPDATE deal SET stage = 'claim', company_id = ${co.id}, headcount = 3
+    WHERE id = ${hrdc.dealId}`;
+  const later = await captureMetaLead(metaLead({ email, hrdcIntended: true }));
+  assert.notEqual(later.dealId, hrdc.dealId);
 });

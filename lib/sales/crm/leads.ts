@@ -319,6 +319,8 @@ async function insertLead(
       WHERE person_id = ${personId} AND deleted_at IS NULL
         AND stage NOT IN ('won', 'lost')
         AND pipeline = ${pipeline}
+        -- Not one whose grant is under way, as in lib/public/leads.ts.
+        AND (pipeline <> 'corporate' OR stage IN ('new', 'quotation_sent'))
         AND course_id IS NOT DISTINCT FROM ${courseId}::uuid
       ORDER BY created_at DESC LIMIT 1`;
     let dealId: string | null = null;

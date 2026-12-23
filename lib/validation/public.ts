@@ -4,27 +4,29 @@ import { isValidEmail } from "../format/email.ts";
 // Spec §8: the public API's input rules. Every string has a length limit —
 // this is the trust boundary, so nothing here is open-ended (spec §14).
 
+// A zero character or half an emoji can't be stored, and would lose the whole
+// request: they are taken out.
+const storable = (s: string) => s.replaceAll("\0", "").replace(/\p{Cs}/gu, "");
+
 const text = (max: number) =>
   z
     .string()
     .trim()
     .max(max)
     .nullish()
-    .transform((v) => v || null);
+    .transform((v) => storable(v ?? "") || null);
 
 // Too long is cut, not refused: staff check it, and the request still arrives.
-// So does one with characters the database can't store (a zero character, half
-// an emoji), which are taken out.
 const clipped = (max: number) =>
   z
     .union([z.string(), z.number()])
     .nullish()
     .transform((v) =>
-      String(v ?? "")
-        .replaceAll("\0", "")
-        .trim()
-        .slice(0, max)
-        .replace(/\p{Cs}/gu, ""),
+      storable(
+        storable(String(v ?? ""))
+          .trim()
+          .slice(0, max),
+      ),
     );
 
 // GET /api/public/schedule (§8.1). All optional; never more than 100 rows (§14).
@@ -91,7 +93,10 @@ export const leadSchema = z
       .nullish()
       .transform((v) => v || null),
     formName: text(200),
-    fullName: z.string().trim().min(1, "Full name is required").max(200),
+    fullName: z
+      .string()
+      .transform(storable)
+      .pipe(z.string().trim().min(1, "Full name is required").max(200)),
     email: z
       .string()
       .trim()

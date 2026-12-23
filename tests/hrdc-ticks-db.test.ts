@@ -246,6 +246,10 @@ it("the class is picked by hand until someone has a seat, and only of the deal's
   assert.equal((await save({ courseId: other })).kind, "ok");
   assert.equal((await read(d.id)).class, null);
   assert.equal((await save({ courseId: own, classId: b })).kind, "ok");
+  // Naming the old class again doesn't keep it on another course.
+  assert.equal((await save({ courseId: other, classId: b })).kind, "ok");
+  assert.equal((await read(d.id)).class, null);
+  assert.equal((await save({ courseId: own, classId: b })).kind, "ok");
 
   await db()`
     INSERT INTO enrolment (person_id, class_id, deal_id, status)

@@ -321,7 +321,7 @@ export async function updateDeal(
     if (
       body.courseId !== undefined &&
       body.courseId !== deal.course_id &&
-      body.classId === undefined &&
+      (body.classId === undefined || body.classId === deal.class_id) &&
       deal.class_id &&
       !(await hasSeats(id))
     )
