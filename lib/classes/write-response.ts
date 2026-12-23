@@ -82,6 +82,13 @@ export async function classWriteResponse(
         `This class already has ${result.taken} ${result.taken === 1 ? "seat" : "seats"} taken. Set the capacity to ${result.taken} or more, or move someone to another class first.`,
         { fields: { capacity: `At least ${result.taken}` } },
       );
+    case "capacity_admin_only":
+      return apiError(
+        403,
+        "capacity_admin_only",
+        `This class is full (${result.taken} of ${result.capacity} seats taken), so it is closed. Only an admin can add seats. Ask an admin if more people should join.`,
+        { fields: { capacity: "Only an admin can raise this" } },
+      );
     // §12.1 (v1.9): a class people have booked does not go back to draft —
     // Cancel class is the move that tells the students.
     case "class_has_seats":

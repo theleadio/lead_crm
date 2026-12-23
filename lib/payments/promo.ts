@@ -37,7 +37,11 @@ type CouponJson = {
 const couponId = (pc: PromoCodeJson): string | null => {
   const c = pc.promotion?.coupon ?? pc.coupon;
   if (typeof c === "string") return c;
-  if (c && typeof c === "object" && typeof (c as { id?: unknown }).id === "string")
+  if (
+    c &&
+    typeof c === "object" &&
+    typeof (c as { id?: unknown }).id === "string"
+  )
     return (c as { id: string }).id;
   return null;
 };
@@ -69,14 +73,20 @@ export async function findPromotion(
     if (!pc?.id) return null;
     const cid = couponId(pc);
     if (!cid) return null;
-    const cp = (await get(`/coupons/${encodeURIComponent(cid)}`)) as CouponJson | null;
+    const cp = (await get(
+      `/coupons/${encodeURIComponent(cid)}`,
+    )) as CouponJson | null;
     if (!cp || cp.valid !== true) return null;
     const percent =
-      typeof cp.percent_off === "number" && cp.percent_off > 0 && cp.percent_off <= 100
+      typeof cp.percent_off === "number" &&
+      cp.percent_off > 0 &&
+      cp.percent_off <= 100
         ? cp.percent_off
         : null;
     const amount =
-      typeof cp.amount_off === "number" && cp.amount_off > 0 && (cp.currency ?? "").toLowerCase() === "myr"
+      typeof cp.amount_off === "number" &&
+      cp.amount_off > 0 &&
+      (cp.currency ?? "").toLowerCase() === "myr"
         ? cp.amount_off
         : null;
     if (percent === null && amount === null) return null; // not a discount we can show or apply in MYR
@@ -89,7 +99,10 @@ export async function findPromotion(
 
 // What the code takes off a price in sen, for the page's preview (Stripe
 // computes the real figure at checkout).
-export function discountSen(totalSen: number, p: Pick<Promo, "percentOff" | "amountOffSen">): number {
+export function discountSen(
+  totalSen: number,
+  p: Pick<Promo, "percentOff" | "amountOffSen">,
+): number {
   const off =
     p.percentOff !== null
       ? Math.round((totalSen * p.percentOff) / 100)

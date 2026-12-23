@@ -13,6 +13,8 @@ import {
   websitePath,
   PUBLIC_HOST,
   WEBSITE_HOSTS,
+  OLD_LINK_FALLBACK,
+  withQuery,
 } from "./host.ts";
 import {
   normalizePath,
@@ -292,17 +294,31 @@ export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
 export async function handleRender(
   host: string,
   path: string,
+  search = "",
 ): Promise<Response> {
   if (!isRenderHost(host, process.env))
     return new Response("Not found", { status: 404 });
   const r = await resolve(host, path);
-  if (r.kind === "redirect") {
-    return new Response(null, {
+  const moved = (to: string) =>
+    new Response(null, {
       status: 301,
-      headers: { Location: r.to, "Cache-Control": "public, max-age=300" },
+      headers: {
+        Location: withQuery(to, search),
+        "Cache-Control": "public, max-age=300",
+      },
     });
-  }
+  if (r.kind === "redirect") return moved(r.to);
   if (r.kind === "page") return pageResponse(r);
+  // An old ai.thelead.io link with no row of its own goes to the website, not
+  // a dead end. Only on the public host itself (test hosts keep the 404), and
+  // never for the website's own page paths: thelead.io proxies those here, so
+  // a redirect back to thelead.io could loop.
+  if (
+    r.status === 404 &&
+    isPublicHost(host) &&
+    !isWebsitePagePath(normalizePath(path))
+  )
+    return moved(OLD_LINK_FALLBACK);
   return new Response(holdingHtml(r.language), {
     status: r.status,
     headers: {

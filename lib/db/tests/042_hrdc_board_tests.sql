@@ -1,4 +1,4 @@
--- Tests for migration 039. Run after 001-039. Rolled back.
+-- Tests for migration 042. Run after 001-042. Rolled back.
 BEGIN;
 CREATE TEMP TABLE results (name text, ok boolean);
 CREATE FUNCTION pg_temp.check(test_name text, cond boolean) RETURNS void LANGUAGE sql AS $$
@@ -6,17 +6,17 @@ CREATE FUNCTION pg_temp.check(test_name text, cond boolean) RETURNS void LANGUAG
 $$;
 
 INSERT INTO person (id, full_name, email) VALUES
-  ('00000000-0000-0000-0000-0000000039a1', '039 Person', '039-person@lead.test');
+  ('00000000-0000-0000-0000-0000000042a1', '042 Person', '042-person@lead.test');
 INSERT INTO company (id, legal_name) VALUES
-  ('00000000-0000-0000-0000-0000000039c1', '039 Company');
+  ('00000000-0000-0000-0000-0000000042c1', '042 Company');
 
 -- Tries one deal; true when the database took it.
 CREATE FUNCTION pg_temp.takes(p_pipeline text, p_stage text, p_company boolean) RETURNS boolean
 LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO deal (pipeline, stage, person_id, company_id, headcount, funding_type)
-  VALUES (p_pipeline, p_stage, '00000000-0000-0000-0000-0000000039a1',
-          CASE WHEN p_company THEN '00000000-0000-0000-0000-0000000039c1'::uuid END, 5, 'hrdc');
+  VALUES (p_pipeline, p_stage, '00000000-0000-0000-0000-0000000042a1',
+          CASE WHEN p_company THEN '00000000-0000-0000-0000-0000000042c1'::uuid END, 5, 'hrdc');
   RETURN true;
 EXCEPTION WHEN check_violation THEN
   RETURN false;

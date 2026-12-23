@@ -1,9 +1,10 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BackLink, DetailHeader } from "@/components/detail-kit";
-import { SeatBar, seatSummary } from "@/components/seat-bar";
+import { SeatBar } from "@/components/seat-bar";
 import { TabStrip } from "@/components/tab-strip";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
@@ -50,7 +51,8 @@ export default async function ClassDetailPage(
   const user = await getCurrentUser();
   // Every signed-in role reads a class (§6 course/class row); no session or no
   // class read is a 404 rather than a screen that says what exists.
-  if (!user || !permissionFor(user, "class", "read").allowed) notFound();
+  if (!user) notFound();
+  if (!permissionFor(user, "class", "read").allowed) return <NoAccess />;
 
   const { id } = await props.params;
   const cls = await getClass(id, user);
@@ -115,6 +117,7 @@ export default async function ClassDetailPage(
           // §6 enrolment row: super_admin and operations add; §9.11 owns the
           // status and transfer moves, so those are not on this tab.
           canWriteEnrolment={canWriteEnrolment(user)}
+          pendingOnly={search.pending === "1"}
         />
       )}
       {tab === "notices" && (
@@ -149,7 +152,11 @@ function ClassHeader({
           <span title={cls.code}>{title}</span>
           <Badge variant={badge.variant}>{badge.label}</Badge>
           <Badge variant={cls.isPublic ? "default" : "secondary"}>
-            {cls.isPublic ? "Public sign-up" : "Hidden"}
+            {cls.status === "cancelled"
+              ? "Closed"
+              : cls.isPublic
+                ? "Public sign-up"
+                : "Hidden"}
           </Badge>
         </span>
       }
@@ -168,9 +175,22 @@ function ClassHeader({
                 status={cls.status}
               />
             </span>
-            <span className="text-ink text-xs font-semibold">
-              {seatSummary(cls.soldCount, cls.hrdcCount, cls.pendingCount)},{" "}
-              {cls.seatsAvailable} of {cls.capacity} seats left
+            <span className="text-ink text-base font-semibold">
+              {cls.soldCount} sold ·{" "}
+              {cls.hrdcCount > 0 && <>{cls.hrdcCount} HRDC reserved · </>}
+              {cls.pendingCount > 0 ? (
+                <Link
+                  href={`/classes/${cls.id}?tab=roster&pending=1`}
+                  className="text-blue-ink underline underline-offset-2"
+                >
+                  {cls.pendingCount} pending payment
+                  {cls.pendingHrdcCount > 0 &&
+                    ` (${cls.pendingHrdcCount} HRDC)`}
+                </Link>
+              ) : (
+                <>0 pending payment</>
+              )}{" "}
+              · {cls.seatsAvailable} of {cls.capacity} seats left
             </span>
           </span>
         </>

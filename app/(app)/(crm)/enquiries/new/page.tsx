@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/detail-kit";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -9,7 +10,8 @@ import { NewEnquiryForm } from "./new-enquiry-form";
 // CRM (migration 019). A new contact is added on People first.
 export default async function NewEnquiryPage() {
   const user = await getCurrentUser();
-  if (!user || !(await mayCreateEnquiries(user))) notFound();
+  if (!user) notFound();
+  if (!(await mayCreateEnquiries(user))) return <NoAccess />;
   const categories = (await listCategories()).filter((c) => c.active);
   return (
     <div className="max-w-xl space-y-6">

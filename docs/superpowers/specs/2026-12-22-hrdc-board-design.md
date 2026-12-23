@@ -49,7 +49,7 @@ Finance can edit deals on the HRDC board only. Individual deals stay read-only f
 - An HRDC deal can hold seats for several people, not only the contact.
 - Each seat shows Confirmed, Attended or Claim. Attendance is marked by hand for now.
 - "Class finished" is shown for `completed`, because that status comes from the class sync and does not prove attendance. **(call)**
-- Each participant shows their IC number from the person page (`person.ic_number`, branch `feat/roster-remark-ic`, migration 038), or "IC missing". It is typed on the person page only. It never goes into an email, a WhatsApp message or the audit log.
+- Each participant shows their IC number from the person page (`person.ic_number`, branch `feat/roster-remark-ic`, migration 041), or "IC missing". It is typed on the person page only. It never goes into an email, a WhatsApp message or the audit log.
 
 ### Grant email
 
@@ -108,4 +108,4 @@ Bukku connection, HRD Corp portal, automatic customer reminders, attendance impo
 
 ## Needs Shawn
 
-Migration 039 (after the 27 Nov freeze), the landing-page routing change, spec §6, §8.2, §12.5 and §12.6.
+Migration 042 (after the 27 Nov freeze), the landing-page routing change, spec §6, §8.2, §12.5 and §12.6.

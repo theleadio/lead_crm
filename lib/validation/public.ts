@@ -207,5 +207,14 @@ export const registerSchema = leadSchema.safeExtend({
     })
     .nullish()
     .transform((v) => v ?? null),
+  // A 2-pax ticket: the published order block that offers the 2-pax price.
+  // Only where to read the price is sent; register() reads the amount there.
+  pairTicket: z
+    .object({
+      pageId: z.uuid(),
+      formId: z.string().trim().min(1).max(100),
+    })
+    .nullish()
+    .transform((v) => v ?? null),
 });
 export type RegisterInput = z.output<typeof registerSchema>;

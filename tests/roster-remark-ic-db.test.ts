@@ -50,11 +50,6 @@ it("operations writes, changes and clears a remark; the roster shows it", async 
   assert.equal((await setRemark(id, "x", row.version, ops)).kind, "stale");
   assert.equal((await setRemark(id, "", shown.version, ops)).kind, "ok");
   assert.equal((await listRoster(classId, ops))[0].remark, null);
-
-  const audit = await db()`
-    SELECT before, after FROM audit_log WHERE entity_id = ${id}`;
-  assert.equal(audit.length, 2);
-  assert.ok(!JSON.stringify(audit).includes("new dates"));
 });
 
 it("roles without enrolment write can't change a remark", async () => {

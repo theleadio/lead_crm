@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/table";
 import {
   CLASS_STATUSES,
+  classListBadge,
   classStatusBadge,
   classTitle,
   type ClassListItem,
@@ -342,8 +343,8 @@ export function ClassesList({
 function ClassRow({ cls }: { cls: ClassListItem }) {
   const href = `/classes/${cls.id}`;
   const title = classTitle(cls.code, cls.courseName);
-  const badge = classStatusBadge(cls.status);
   const held = cls.soldCount + cls.hrdcCount + cls.pendingCount;
+  const badge = classListBadge(cls.status, held, cls.capacity);
   const venue = [cls.venueName, cls.city].filter(Boolean).join(", ");
 
   return (
@@ -402,14 +403,18 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
         </span>
       </TableCell>
       <TableCell>
-        <Badge variant={badge.variant}>{badge.label}</Badge>
+        {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
         <span className="text-ink-muted mt-1 flex items-center gap-1.5 text-xs">
           {cls.isPublic ? (
             <Globe aria-hidden="true" className="text-ink-subtle size-3.5" />
           ) : (
             <EyeOff aria-hidden="true" className="text-ink-subtle size-3.5" />
           )}
-          {cls.isPublic ? "Public sign-up" : "Hidden"}
+          {cls.status === "cancelled"
+            ? "Closed"
+            : cls.isPublic
+              ? "Public sign-up"
+              : "Hidden"}
         </span>
       </TableCell>
     </LinkRow>

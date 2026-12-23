@@ -291,3 +291,21 @@ export function Sparkline({ values }: { values: number[] }) {
     </svg>
   );
 }
+
+// Shown when someone signed in opens a screen their role may not use, so they
+// read "no access" instead of a "page not found".
+export function NoAccess() {
+  return (
+    <div role="alert" className="max-w-[520px] py-10">
+      <h1 className="text-xl font-semibold">
+        You don&apos;t have access to this page
+      </h1>
+      <p className="text-ink-muted mt-2 text-sm">
+        Your role can&apos;t use this screen. If you need it, ask a super admin.
+      </p>
+      <Link href="/home" className={`${ghostButton} mt-4`}>
+        Back to Home
+      </Link>
+    </div>
+  );
+}

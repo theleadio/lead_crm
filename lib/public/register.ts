@@ -11,6 +11,8 @@ import {
 } from "../payments/checkout.ts";
 import { findPromotion, type Promo } from "../payments/promo.ts";
 import { db, withTransaction } from "../sql.ts";
+import { pairPriceFor } from "../sales/sites/model.ts";
+import { publishedOrderBlock } from "../sales/sites/order-block.ts";
 import { leadSchema, type RegisterInput } from "../validation/public.ts";
 import { captureLead, type LeadContext } from "./leads.ts";
 
@@ -154,7 +156,20 @@ export async function register(
   //
   // Our data is wrong, not the visitor's input, so it is logged and answered
   // as unconfigured rather than as something they did (§13).
-  const amountMyr = String(cls.price_myr ?? "");
+  let amountMyr = String(cls.price_myr ?? "");
+  // A 2-pax ticket: one price for both people, read from the published order
+  // block that offers it for this class. The caller only says where to look.
+  // No such price there (the page changed, or it never offered one), or no
+  // second participant: nothing is held and nothing is charged.
+  if (input.pairTicket) {
+    const block = await publishedOrderBlock(
+      input.pairTicket.pageId,
+      input.pairTicket.formId,
+    );
+    const pair = block ? pairPriceFor(block.order, cls.code as string) : null;
+    if (!pair || !input.companion) return { kind: "class_unavailable" };
+    amountMyr = pair;
+  }
   if (senFromMyr(amountMyr) === null) {
     console.error("class has no usable price; registration refused", cls.code);
     return { kind: "not_configured" };
@@ -193,7 +208,12 @@ export async function register(
     companionPersonId = c.personId;
   }
 
-  const held = await holdSeat(lead, cls, companionPersonId);
+  const held = await holdSeat(
+    lead,
+    cls,
+    companionPersonId,
+    input.pairTicket ? amountMyr : null,
+  );
   if (held.kind === "companion_enrolled")
     return { kind: "companion_unavailable" };
   if (held.kind !== "ok") return held;
@@ -276,9 +296,11 @@ async function holdSeat(
   lead: { personId: string; dealId: string },
   cls: ClassRow,
   companionPersonId: string | null = null,
+  // A 2-pax ticket's price: the buyer's seat records what the two paid.
+  pairPriceMyr: string | null = null,
 ): Promise<HeldSeat> {
   const classId = cls.id as string;
-  const price = cls.price_myr as string;
+  const price = pairPriceMyr ?? (cls.price_myr as string);
   try {
     return await withTransaction(async (): Promise<HeldSeat> => {
       const sql = db();
@@ -370,6 +392,10 @@ async function holdSeat(
           AND status NOT IN ('cancelled', 'refunded', 'transferred')`;
       if (mine && PAST_RESERVED.includes(mine.status as string))
         return { kind: "already_enrolled" };
+      // A buyer back with a 2-pax ticket: their held seat records the 2-pax
+      // price. A one-person retry leaves the row as it was.
+      if (mine && pairPriceMyr)
+        await sql`UPDATE enrolment SET price_paid_myr = ${pairPriceMyr} WHERE id = ${mine.id}`;
       if (mine) {
         const hold = new Date(mine.seat_reserved_until as string);
         // More than Stripe's minimum left, so the payment page can be given

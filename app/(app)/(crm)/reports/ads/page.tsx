@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import { notFound } from "next/navigation";
 import { DateField } from "@/components/date-field";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -88,7 +89,8 @@ export default async function AdsReportPage(props: PageProps<"/reports/ads">) {
   // that is not the part_time assigned-only kind — the test §9.0 Home already
   // uses for its needs-attention panel. The service re-checks it.
   const person = user ? permissionFor(user, "person", "read") : null;
-  if (!user || !person?.allowed || person.assignedOnly) notFound();
+  if (!user) notFound();
+  if (!person?.allowed || person.assignedOnly) return <NoAccess />;
 
   // The URL is the query: a range can be shared, and a reload lands on the
   // same numbers because the server reads it too (§7).

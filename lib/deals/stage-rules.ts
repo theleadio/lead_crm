@@ -30,7 +30,7 @@ export type MoveCheck =
   | { ok: false; code: MoveCode; missing?: string[] };
 
 // Spec §12.5: a corporate deal from Grant approved on needs a company, a headcount
-// and a funding type — the 039 CHECK in other words. Shared by the stage
+// and a funding type — the 042 CHECK in other words. Shared by the stage
 // move (below) and the deal edit (9.6), which must refuse the same fields
 // with the same names before the CHECK can fire.
 export function missingCorporateFields(

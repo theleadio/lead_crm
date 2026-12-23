@@ -31,7 +31,7 @@ async function callRemoval(
     await withTransaction(async () => {
       const sql = db();
       await sql`SELECT ${sql(fn)}(${id}, ${viewer.id}, ${reason})`;
-      // The unchecked list their website form left on the deal (039).
+      // The unchecked list their website form left on the deal (042).
       await sql`
         UPDATE deal SET hrdc_request = NULL
         WHERE person_id = ${id} AND hrdc_request IS NOT NULL`;

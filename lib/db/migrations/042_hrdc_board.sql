@@ -1,5 +1,5 @@
 -- =============================================================================
--- LEAD CRM — migration 039 (22 Dec 2026)
+-- LEAD CRM — migration 042 (22 Dec 2026)
 -- The Corporate board becomes the HRDC board.
 --   deal.stage     corporate deals use new, quotation_sent, approved, claim, won,
 --                  lost

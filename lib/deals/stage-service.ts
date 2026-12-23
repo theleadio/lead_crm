@@ -227,7 +227,7 @@ export async function advanceHrdc(
 
 // Puts an open deal on the other board, in New: its funding changed to or from
 // HRDC (22 Dec 2026). Called by updateDeal inside its transaction, with the
-// deal locked and the rules already checked. One statement, because the 039
+// deal locked and the rules already checked. One statement, because the 042
 // CHECK ties the stage to the pipeline.
 export async function switchBoard(
   dealId: string,

@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
@@ -30,7 +31,8 @@ import { EnquiryActions } from "./enquiry-actions";
 export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
   const { id } = await props.params;
   const user = await getCurrentUser();
-  if (!user || !(await mayUseEnquiries(user, "read"))) notFound();
+  if (!user) notFound();
+  if (!(await mayUseEnquiries(user, "read"))) return <NoAccess />;
   const detail = await enquiryDetail(user, id);
   if (!detail) notFound();
 
@@ -263,6 +265,16 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
 
 type Ev = EnquiryDetail["events"][number];
 
+// Who it went from and to, by name. A person who has since been removed from
+// the users table is still "someone", not a blank.
+function assignedText(ev: Ev): string {
+  const from = ev.before?.assignedUserId ? (ev.fromName ?? "someone") : null;
+  if (!ev.after?.assignedUserId)
+    return from ? `Unassigned (was ${from}).` : "Unassigned.";
+  const to = ev.toName ?? "someone";
+  return from ? `Reassigned from ${from} to ${to}.` : `Assigned to ${to}.`;
+}
+
 // One line per history row, in words. before/after hold ids and codes only.
 function eventText(
   ev: Ev,
@@ -277,7 +289,7 @@ function eventText(
     case "status":
       return `Status: ${enquiryLabel(String(ev.before?.status ?? ""))} → ${enquiryLabel(String(ev.after?.status ?? ""))}.`;
     case "assigned":
-      return ev.after?.assignedUserId ? "Reassigned." : "Unassigned.";
+      return assignedText(ev);
     case "category":
       return `Category: ${cat(ev.before?.category)} → ${cat(ev.after?.category)}.`;
     case "first_response":

@@ -22,8 +22,6 @@ export function LinkRow({
     <TableRow
       className={`cursor-pointer ${className ?? ""}`}
       onClick={(e) => {
-        // A dialog opened from the row bubbles here through React, not the DOM.
-        if (!e.currentTarget.contains(e.target as Node)) return;
         if ((e.target as HTMLElement).closest("a, button")) return;
         router.push(href);
       }}

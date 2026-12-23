@@ -4,7 +4,7 @@
 
 **Goal:** Finance follows each HRDC case on its own board, from the website form to money in, and staff send the grant email and WhatsApp from the deal.
 
-**Architecture:** The existing `corporate` pipeline gets real HRDC stages (migration 039) and is labelled HRDC. Stage rules stay in `lib/deals/stage-rules.ts`, and stage moves stay in `moveDealStage()`. Email wording and the submit-by date are pure functions, so the preview and the sent email share one source.
+**Architecture:** The existing `corporate` pipeline gets real HRDC stages (migration 042) and is labelled HRDC. Stage rules stay in `lib/deals/stage-rules.ts`, and stage moves stay in `moveDealStage()`. Email wording and the submit-by date are pure functions, so the preview and the sent email share one source.
 
 **Tech Stack:** Next.js 16, postgres.js, zod, node:test, Supabase storage, Resend, WATI v3.
 
@@ -20,10 +20,10 @@
 - No developer jargon on screen: no field names, § numbers or raw stage values.
 - No new dependency.
 - Stages, in order: `new, submitted, approved, claim, won, lost`. Labels on the HRDC board: New, Submitted, Approved, Claim, **Money in** (stored as `won`), Lost. The word "Won" never shows on an HRDC deal; the Individual board keeps it.
-- IC numbers come from `person.ic_number` (migration 038, branch `feat/roster-remark-ic`). Never copy one into another table, an email, a WhatsApp message, a log or an audit row.
-- 037 is used by `claude/no-proof-payments` and 038 by `feat/roster-remark-ic`. This plan uses 039; check the number is still free before creating the file.
+- IC numbers come from `person.ic_number` (migration 041, branch `feat/roster-remark-ic`). Never copy one into another table, an email, a WhatsApp message, a log or an audit row.
+- 037 is used by `claude/no-proof-payments` and 041 by `feat/roster-remark-ic`. This plan uses 042; check the number is still free before creating the file.
 - `feat/roster-remark-ic` merges before Task 3 starts. Merge main into this branch then.
-- Migration 039 is run on production by Zixuan after Shawn's OK, just before the deploy.
+- Migration 042 is run on production by Zixuan after Shawn's OK, just before the deploy.
 
 ## Review Focus
 
@@ -51,7 +51,7 @@
 
 ## PR 1: board, ticks, access
 
-### Task 1: Migration 039
+### Task 1: Migration 042
 
 **Files:**
 
@@ -94,7 +94,7 @@ Then add `deal_stage_pipeline_check` and `deal_hrdc_fields_check` (drop-if-exist
 
 - [ ] **Step 4: Apply it to the test DB twice, then rerun the test.** Expected: all PASS, 0 failed. Note it in `Desktop/learn/task-list.md`, because the test DB is shared.
 - [ ] **Step 5: Update the seed.** Map `discovery` to `new`, `proposal_sent` and `funding` to `submitted`. Update the matching README lines.
-- [ ] **Step 6: Commit** `feat(db): HRDC stages and fields (039)`
+- [ ] **Step 6: Commit** `feat(db): HRDC stages and fields (042)`
 
 ### Task 2: Stages, gates and Finance access
 
@@ -396,8 +396,8 @@ For the email, assert:
 ## Release order
 
 0. Zixuan runs `038_ic_number_remark.sql` on production **before** `feat/roster-remark-ic` merges to main. Without it the roster, person and enrolment pages break. That branch merges first: this one contains it.
-1. Shawn hears about migration 039 and the landing-page change before either goes live.
-2. Zixuan runs 039 on production, then PR 1 is deployed straight after. In between, only moves on the Corporate board fail, and it has 0 deals.
+1. Shawn hears about migration 042 and the landing-page change before either goes live.
+2. Zixuan runs 042 on production, then PR 1 is deployed straight after. In between, only moves on the Corporate board fail, and it has 0 deals.
 3. PR 2, PR 3, PR 4 in order.
 4. Staff fill in the HRD Corp course code and brochure for each HRDC course before using the email.
 5. Shawn updates spec §6, §8.2, §12.5 and §12.6.

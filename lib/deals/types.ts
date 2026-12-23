@@ -17,7 +17,7 @@ export const ALL_STAGES = [
   ...new Set<Stage>([...STAGES.individual, ...STAGES.corporate]),
 ];
 
-// The corporate pipeline is the HRDC board (migration 039). Its closed stage is
+// The corporate pipeline is the HRDC board (migration 042). Its closed stage is
 // stored as `won`, so open-deal counts work the same on both boards, but staff
 // only ever see "Money in".
 export function pipelineLabel(pipeline: Pipeline): "Individual" | "HRDC" {
@@ -124,7 +124,7 @@ export type DealEnrolment = {
   personId: string;
   personName: string;
   personVersion: number;
-  // From the person page (038). Masked with their contact details.
+  // From the person page (041). Masked with their contact details.
   icNumber: string | null;
 };
 

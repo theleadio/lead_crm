@@ -5,7 +5,10 @@
 import { after } from "node:test";
 import assert from "node:assert/strict";
 import type { Viewer } from "../lib/auth/permissions.ts";
-import { recordManualPayment } from "../lib/payments/service.ts";
+import {
+  attachPaymentProof,
+  recordManualPayment,
+} from "../lib/payments/service.ts";
 import { closeDb, db } from "../lib/sql.ts";
 import type { PaymentManualBody } from "../lib/validation/payment.ts";
 import { enrol, it, newClass, newCourse, newUser, pay } from "./seed.ts";
@@ -611,4 +614,86 @@ it("a second, different payment on one enrolment is fine", async () => {
   );
   assert.equal(result.kind, "ok");
   assert.equal((await paymentsOf(id)).length, 2);
+});
+
+// --------------------------------------- proof is optional (22 Dec 2026)
+
+it("a bank transfer with no proof is saved, then the slip can be added once", async () => {
+  const viewer = await newUser();
+  const id = await enrol(await newClass({}), "payment_pending");
+  const noProof = { ...body(id), proofKey: undefined };
+  const result = await recordManualPayment(
+    noProof as PaymentManualBody,
+    await version(id),
+    viewer,
+    storedNothing, // never read: there is nothing to check
+  );
+  assert.equal(result.kind, "ok");
+  const [p] = await paymentsOf(id);
+  assert.equal(p.proof_file_key, null);
+  assert.equal((await enrolmentRow(id)).status, "confirmed");
+
+  const key = `${id}/${crypto.randomUUID()}`;
+  assert.deepEqual(
+    await attachPaymentProof(p.id as string, key, viewer, storedPdf),
+    { kind: "ok" },
+  );
+  assert.equal((await paymentsOf(id))[0].proof_file_key, key);
+  assert.deepEqual(
+    await attachPaymentProof(
+      p.id as string,
+      `${id}/${crypto.randomUUID()}`,
+      viewer,
+      storedPdf,
+    ),
+    { kind: "already_has_proof" },
+  );
+});
+
+it("a payment with no reference and no proof is saved as No reference", async () => {
+  const viewer = await newUser();
+  const id = await enrol(await newClass({}), "payment_pending");
+  const bare = { ...body(id), proofKey: undefined, referenceNo: undefined };
+  const result = await recordManualPayment(
+    bare as PaymentManualBody,
+    await version(id),
+    viewer,
+    storedNothing,
+  );
+  assert.equal(result.kind, "ok");
+  const [p] = await paymentsOf(id);
+  assert.equal(p.reference_no, "No reference");
+  assert.equal(p.proof_file_key, null);
+  assert.equal((await enrolmentRow(id)).status, "confirmed");
+});
+
+it("a slip added later is checked and must belong to the enrolment", async () => {
+  const viewer = await newUser();
+  const id = await enrol(await newClass({}), "payment_pending");
+  const noProof = { ...body(id), proofKey: undefined };
+  await recordManualPayment(
+    noProof as PaymentManualBody,
+    await version(id),
+    viewer,
+    storedNothing,
+  );
+  const [p] = await paymentsOf(id);
+  assert.deepEqual(
+    await attachPaymentProof(
+      p.id as string,
+      `${crypto.randomUUID()}/x`,
+      viewer,
+      storedPdf,
+    ),
+    { kind: "proof_not_yours" },
+  );
+  assert.deepEqual(
+    await attachPaymentProof(
+      p.id as string,
+      `${id}/${crypto.randomUUID()}`,
+      viewer,
+      storedNothing,
+    ),
+    { kind: "proof_missing" },
+  );
 });

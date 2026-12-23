@@ -7,6 +7,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_ATTEMPTS,
+  NOT_YET_ATTEMPTS,
   eventKey,
   isReaction,
   processWatiEvent,
@@ -229,7 +230,12 @@ it("a status that arrives before its message waits, then moves the message on; o
   // No message ever turns up: ignored on the last try, never a failure.
   const lost: WatiEvent = { ...read, id: "lost", whatsappMessageId: "wamid.x" };
   await handle(lost);
-  await due(eventKey(lost)!, MAX_ATTEMPTS - 1);
+  // Tried once, waits for a second try; the second still finds nothing, so a
+  // third would be the last, not a fifth (NOT_YET_ATTEMPTS).
+  await due(eventKey(lost)!, 1);
+  assert.deepEqual(await runWatiQueue(), { saved: 0, failed: 0, lost: 0 });
+  assert.equal((await row(eventKey(lost)!)).status, "received");
+  await due(eventKey(lost)!, NOT_YET_ATTEMPTS - 1);
   assert.deepEqual(await runWatiQueue(), { saved: 0, failed: 0, lost: 0 });
   const end = await row(eventKey(lost)!);
   assert.equal(end.status, "ignored");

@@ -166,9 +166,15 @@ async function runStep(
         const [e] =
           typeof ctx.enrolmentId === "string"
             ? await sql`
-                SELECT status FROM enrolment WHERE id = ${ctx.enrolmentId}`
+                SELECT status, sheet_payment FROM enrolment
+                WHERE id = ${ctx.enrolmentId}`
             : [];
-        if (!e || !["payment_pending", "reserved"].includes(e.status as string))
+        // Paid per the sign-up sheet (card / paid) counts as covered too.
+        if (
+          !e ||
+          !["payment_pending", "reserved"].includes(e.status as string) ||
+          ["card", "paid"].includes(e.sheet_payment as string)
+        )
           return {
             kind: "next",
             log: "skipped",

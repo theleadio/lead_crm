@@ -320,8 +320,9 @@ test("nav: sidebar shows only areas the role can read (§9 Shell)", () => {
     assert.ok(!partTime.includes(hidden), hidden);
   // §9.7: every role reads courses, so the link is never hidden.
   for (const role of ROLES) assert.ok(nav(role).includes("Courses"), role);
-  // Inbox joined with migration 019, Website with the CRM sign-in hand-off.
-  assert.equal(nav("super_admin").length, 16);
+  // Inbox joined with migration 019, Website with the CRM sign-in hand-off,
+  // Payments came back on 22 Dec 2026.
+  assert.equal(nav("super_admin").length, 17);
   assert.ok(!nav("management").includes("Settings"));
 });
 
@@ -347,6 +348,26 @@ test("nav: Reports opens for person read that is not assigned-only", () => {
   // It sits in the Marketing menu, after Automations.
   const admin = nav("super_admin");
   assert.equal(admin[admin.indexOf("Reports") - 1], "Automations");
+});
+
+// Payments (back in the menu 22 Dec 2026): the canSeePayments roles, after
+// Enrolments in the Programmes menu.
+test("nav: Payments shows to the roles that see payments", () => {
+  const withPayments: Role[] = [
+    "super_admin",
+    "management",
+    "operations",
+    "finance",
+    "sales",
+  ];
+  for (const role of ROLES)
+    assert.equal(
+      nav(role).includes("Payments"),
+      withPayments.includes(role),
+      role,
+    );
+  const admin = nav("super_admin");
+  assert.equal(admin[admin.indexOf("Payments") - 1], "Enrolments");
 });
 
 // The page editors (lib/auth/handoff.ts): no §6 row, so a role list decides.

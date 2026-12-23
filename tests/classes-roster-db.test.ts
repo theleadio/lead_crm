@@ -107,7 +107,7 @@ it("lists every enrolment, marking which rows hold a seat", async () => {
   assert.equal(rows[0].personName, "Confirmed person");
 });
 
-it("carries the §9.10 columns and no contact details", async () => {
+it("carries the §9.10 columns; contact only for a viewer who may read people", async () => {
   const viewer = await newUser();
   const classId = await newClass();
   await enrol(classId, "confirmed", {
@@ -125,8 +125,10 @@ it("carries the §9.10 columns and no contact details", async () => {
   assert.equal(row.status, "confirmed");
   assert.ok(row.personId);
   assert.ok(row.createdAt);
-  assert.ok(!("phone" in row), "the roster must not carry a phone");
-  assert.ok(!("email" in row), "the roster must not carry an email");
+  // 22 Dec 2026 (Shawn): unpaid people are chased by email/WhatsApp from the
+  // roster, so contact is carried for viewers who may read people.
+  assert.equal(row.email, null);
+  assert.equal(row.phone, null);
 });
 
 it("an expired reservation holds no seat, matching the §12.1 counts", async () => {
@@ -145,6 +147,7 @@ it("an expired reservation holds no seat, matching the §12.1 counts", async () 
   const seat = Object.fromEntries(rows.map((r) => [r.personName, r.holdsSeat]));
   assert.equal(seat["Live hold"], true);
   assert.equal(seat["Expired hold"], false);
+  assert.ok(rows.find((r) => r.personName === "Live hold")?.seatReservedUntil);
 
   // The same class read through getClass agrees: one live reservation.
   const cls = await getClass(classId, viewer);

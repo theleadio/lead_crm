@@ -74,11 +74,6 @@ export const enrolmentPriceSchema = z.object({
 
 export type EnrolmentPriceBody = z.infer<typeof enrolmentPriceSchema>;
 
-// Staff note on one seat, typed in the roster. An empty string clears it.
-export const enrolmentRemarkSchema = z.object({
-  remark: z.string().trim().max(500, "Keep the remark under 500 characters"),
-});
-
 // PATCH /api/enrolments/:id — the Edit dialog. A part left out is unchanged.
 export const enrolmentDetailsSchema = z.object({
   // Saved on the person, so it carries the person's own row version.
@@ -90,7 +85,12 @@ export const enrolmentDetailsSchema = z.object({
     .optional(),
   bookerPersonId: uuid.nullable().optional(),
   price: enrolmentPriceSchema.optional(),
-  remark: enrolmentRemarkSchema.shape.remark.optional(),
+  // An empty string clears it.
+  remark: z
+    .string()
+    .trim()
+    .max(500, "Keep the remark under 500 characters")
+    .optional(),
 });
 
 export type EnrolmentDetailsBody = z.infer<typeof enrolmentDetailsSchema>;

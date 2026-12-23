@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TabStrip } from "@/components/tab-strip";
@@ -34,7 +35,8 @@ import { UsersTab } from "./users-tab";
 export default async function SettingsPage(props: PageProps<"/settings">) {
   const user = await getCurrentUser();
   const tabs = user ? settingsTabsFor(user.role) : [];
-  if (!user || !tabs.length) notFound();
+  if (!user) notFound();
+  if (!tabs.length) return <NoAccess />;
   const searchParams = await props.searchParams;
   const tab = pickSettingsTab(tabs, searchParams.tab);
 

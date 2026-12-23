@@ -1,3 +1,4 @@
+import type { PaymentStatus } from "./payment-status-label.ts";
 import type { EnrolmentStatus } from "./status-rules.ts";
 
 // Spec §9.11 Enrolment detail: one person's place in one class, as the screen
@@ -21,6 +22,21 @@ export type EnrolmentPaymentRow = {
   receiptUrl: string | null;
 };
 
+export const SHEET_PAYMENTS = [
+  "card",
+  "paid",
+  "hrdc_approved",
+  "hrdc_quoted",
+] as const;
+export type SheetPayment = (typeof SHEET_PAYMENTS)[number];
+
+export const SHEET_PAYMENT_LABEL: Record<SheetPayment, string> = {
+  card: "Paid by card (sign-up sheet)",
+  paid: "Paid (sign-up sheet)",
+  hrdc_approved: "HRDC grant approved, payment not recorded (sign-up sheet)",
+  hrdc_quoted: "Quotation sent, not paid (sign-up sheet)",
+};
+
 export type EnrolmentDetail = {
   id: string;
   // Integer row version (migration 005); every write sends it as If-Match.
@@ -29,6 +45,8 @@ export type EnrolmentDetail = {
   payerType: string;
   // Unpaid but HRDC submitted: shown as "HRDC reserved" on the seat bar.
   hrdcSubmitted: boolean;
+  // What the sign-up sheet says about the money; not a payment record.
+  sheetPayment: SheetPayment | null;
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;
@@ -75,6 +93,9 @@ export type EnrolmentDetail = {
   // §6 payment row: null when the viewer may not read payments at all, so an
   // empty list and no access read differently on screen.
   payments: EnrolmentPaymentRow[] | null;
+  // Two-person ticket: the buyer's seat in this class holds a succeeded
+  // payment that covers this person too. Display only; revenue counts once.
+  coveredByName: string | null;
 };
 
 // One row of the enrolments list (§9.11 list, §7 `{ data, page }`). Narrower
@@ -95,6 +116,9 @@ export type EnrolmentListItem = {
   // §12.1, decided by the one seat predicate rather than by reading `status`
   // again on screen.
   holdsSeat: boolean;
+  // Paid or not, from payments, the covering seat or the sign-up sheet; null
+  // where the viewer may not read payments.
+  paymentStatus: PaymentStatus | null;
   payerType: string;
   pricePaidMyr: string | null;
   createdAt: string;

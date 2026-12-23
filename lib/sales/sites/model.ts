@@ -205,7 +205,24 @@ export const orderFormSettingsSchema = z.object({
   // People each intake covers, same order as classCodes (default 1). An intake
   // of 2 asks the buyer for a second participant's name, email and phone
   // before checkout. One price covers both.
-  seats: z.array(z.union([z.literal(1), z.literal(2)])).max(12).optional(),
+  seats: z
+    .array(z.union([z.literal(1), z.literal(2)]))
+    .max(12)
+    .optional(),
+  // Optional 2-pax price (MYR, SST included), same order as classCodes; null
+  // or missing = no 2-pax choice for that intake. The visitor picks 1 or 2
+  // pax; 2 asks for the second participant and charges this price once for
+  // both. The CRM reads it again from the published page, never from the
+  // visitor. Ignored on an intake that is already a fixed two-person ticket.
+  pairPriceMyr: z
+    .array(
+      z
+        .string()
+        .regex(/^\d{1,6}(\.\d{1,2})?$/)
+        .nullable(),
+    )
+    .max(12)
+    .optional(),
   askCompany: z.boolean(),
   custom: customFields,
 });
@@ -217,6 +234,20 @@ export const orderClassCodes = (
   s: Pick<OrderFormSettings, "classCode" | "classCodes">,
 ): string[] =>
   (s.classCodes?.length ? s.classCodes : [s.classCode]).map((c) => c.trim());
+
+// The 2-pax price an order block offers for one of its classes, or null.
+export function pairPriceFor(
+  s: Pick<
+    OrderFormSettings,
+    "classCode" | "classCodes" | "seats" | "pairPriceMyr"
+  >,
+  classCode: string,
+): string | null {
+  const i = orderClassCodes(s).indexOf(classCode.trim());
+  if (i < 0 || s.seats?.[i] === 2) return null;
+  const p = s.pairPriceMyr?.[i];
+  return p && Number(p) > 0 ? p : null;
+}
 
 export function formNameFor(s: LeadFormSettings, pageSlug: string): string {
   if (s.type === "workshop" && s.workshop) {

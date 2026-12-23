@@ -1,3 +1,4 @@
+import type { PaymentStatus } from "../enrolments/payment-status-label.ts";
 // Shapes and display rules for classes (spec §5 `class`, §9.8, §12.1). Pure
 // data — no database import — so both server and client components can use it.
 import { formatDateRange } from "../format/date.ts";
@@ -50,6 +51,8 @@ export type ClassListItem = {
   soldCount: number;
   hrdcCount: number;
   pendingCount: number;
+  // Of the pending, how many are HRDC-funded (22 Dec 2026).
+  pendingHrdcCount: number;
   seatsAvailable: number;
   status: string;
   isPublic: boolean;
@@ -86,6 +89,23 @@ export function classStatusBadge(status: string) {
   );
 }
 
+// The tag on the dashboard cards and the Classes list (Shawn, 23 Dec 2026:
+// "no point on this, just show full"): only Full, when the seats held reach
+// the capacity whatever the stored status, and Cancelled or Completed so
+// those stay recognisable. Draft, Open and Few seats show no tag. The stored
+// status is unchanged and still set on the class page.
+export function classListBadge(
+  status: string,
+  held: number,
+  capacity: number,
+): { label: string; variant: BadgeVariant } | null {
+  if (status === "cancelled" || status === "completed")
+    return classStatusBadge(status);
+  if (status === "full" || (capacity > 0 && held >= capacity))
+    return CLASS_STATUS_BADGE.full;
+  return null;
+}
+
 export function seatBarColor(status: string): string {
   if (status === "full") return "bg-primary";
   if (status === "few_seats") return "bg-warning";
@@ -106,14 +126,14 @@ export type RosterRow = {
   payerType: string;
   bookerName: string | null;
   pricePaidMyr: string | null;
-  // Staff note on this seat.
-  remark: string | null;
-  // Row version, sent back as If-Match when the remark is saved.
-  version: number;
+  seatReservedUntil: string | null;
   createdAt: string;
   // §12.1, decided by the one seat predicate rather than by reading `status`
   // again on screen (design 3).
   holdsSeat: boolean;
+  // Paid or not, from payments, the covering seat or the sign-up sheet; null
+  // where the viewer may not read payments.
+  paymentStatus: PaymentStatus | null;
   // Level mix: what this person finished before this class started. A
   // workshop counts, so a workshop alum is not a first-timer.
   firstTimer: boolean;
@@ -121,6 +141,15 @@ export type RosterRow = {
   priorCertification: boolean;
   // LEADER Club, read from the LMS; null when the LMS could not be reached.
   leadersClub: boolean | null;
+  // Staff remark (migration 038) and the row version to edit it with.
+  remark: string | null;
+  version: number;
+  // Funding, to show HRDC pending (22 Dec 2026).
+  fundingType: string | null;
+  // Contact for follow-up of unpaid people; null where the viewer may not
+  // read people.
+  email: string | null;
+  phone: string | null;
 };
 
 export type LevelMix = {

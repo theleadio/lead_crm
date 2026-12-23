@@ -73,6 +73,15 @@ const NAV_ITEMS: {
     group: "Programmes",
     resource: "enrolment",
   },
+  // Back in the menu on 22 Dec (owner): Dr Lau checks the latest payments
+  // here. Same roles as canSeePayments (lib/sales/payments/list.ts).
+  {
+    href: "/payments",
+    label: "Payments",
+    group: "Programmes",
+    resource: null,
+    roles: ["super_admin", "management", "operations", "finance", "sales"],
+  },
   // Before Enquiries: conversations come in here and become enquiries.
   {
     href: "/inbox",
@@ -101,8 +110,8 @@ const NAV_ITEMS: {
   // Marketing and sales (merged from lead_sales). Each page checks the role
   // again; these lists only decide who sees the menu item.
   // Hidden from the menu on 11 Dec (owner): the Sales overview is a leftover
-  // of lead_sales, and Payments reads RM0 until the Stripe webhook arrives.
-  // Both pages still exist at /home and /payments; put the items back here.
+  // of lead_sales. The page still exists at /home; put the item back here.
+  // (Payments, hidden the same day, is back under Programmes since 22 Dec.)
   {
     href: "/email",
     label: "Email marketing",
