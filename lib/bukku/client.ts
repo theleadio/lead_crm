@@ -34,9 +34,17 @@ export function bukkuFromEnv(
 export class BukkuError extends Error {
   readonly refused: boolean;
   readonly status: number | null;
-  constructor(message: string, refused: boolean, status: number | null = null) {
+  // The fields it named.
+  readonly fields: string[];
+  constructor(
+    message: string,
+    refused: boolean,
+    status: number | null = null,
+    fields: string[] = [],
+  ) {
     super(message);
     this.status = status;
+    this.fields = fields;
     this.name = "BukkuError";
     this.refused = refused;
   }
@@ -66,11 +74,12 @@ async function call<T>(b: Bukku, path: string, body?: object): Promise<T> {
   const json = await res.json().catch(() => null);
   if (!res.ok) {
     // Field names only: the answer can repeat the company's details.
-    const fields = Object.keys(json?.errors ?? {}).join(", ");
+    const fields = Object.keys(json?.errors ?? {});
     throw new BukkuError(
-      `${what}: ${res.status} ${fields}`.trim(),
+      `${what}: ${res.status} ${fields.join(", ")}`.trim(),
       res.status < 500,
       res.status,
+      fields,
     );
   }
   if (!json) throw new BukkuError(`${what}: not JSON`, false);
@@ -140,8 +149,8 @@ export async function addContact(
   c: {
     code: string;
     name: string;
-    // Bukku refuses a Malaysian company without it.
-    regNo: string;
+    // Its rules ask for it; on 23 Dec 2026 it didn't complain without.
+    regNo: string | null;
     email: string | null;
     phone: string | null;
   },
@@ -149,8 +158,7 @@ export async function addContact(
   const { contact } = await call<{ contact: BukkuContact }>(b, "/contacts", {
     entity_type: "MALAYSIAN_COMPANY",
     legal_name: c.name,
-    reg_no_type: "BRN",
-    reg_no: c.regNo,
+    ...(c.regNo && { reg_no_type: "BRN", reg_no: c.regNo }),
     contact_code: c.code,
     types: ["customer"],
     ...(c.email && { emails: [c.email] }),

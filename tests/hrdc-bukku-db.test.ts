@@ -18,6 +18,7 @@ type Fake = {
   contacts: { id: number; legal_name: string }[];
   quotes: { id: number; contact_id: number; amount: number; status?: string }[];
   pdf?: boolean;
+  needsRegNo?: boolean;
   // Bukku's answer to a new quotation; 0 = none, though it was made.
   answer?: number;
 };
@@ -46,8 +47,7 @@ function fakeBukku(f: Fake) {
       const body = JSON.parse(String(init.body));
       posts.push({ path, body });
       if (path === "/contacts") {
-        // Bukku requires it of a Malaysian company.
-        if (!body.reg_no || body.reg_no_type !== "BRN")
+        if (f.needsRegNo && !body.reg_no)
           return json({ errors: { reg_no: ["required"] } }, 400);
         // As Bukku did on 23 Dec 2026 for a number one digit too long.
         if (body.phones?.some((n: string) => /^6012\d{8}$/.test(n)))
@@ -170,6 +170,7 @@ it("Create: a new customer, one line with SST inside, nothing emailed; number, l
   );
   assert.equal(posts[0].body.legal_name, name);
   assert.equal(posts[0].body.reg_no, "202601000001");
+  assert.equal(posts[0].body.reg_no_type, "BRN");
   assert.ok(posts[0].body.contact_code.length <= 15);
   const q = posts[1].body;
   assert.equal(q.contact_id, 77);
@@ -200,27 +201,29 @@ it("Create: a new customer, one line with SST inside, nothing emailed; number, l
   assert.equal(posts.length, 2);
 });
 
-it("a company new to Bukku needs its registration number; one Bukku has doesn't", async () => {
+it("no registration number: the quotation is still made; if Bukku wants one, it says so", async () => {
   const v = await newUser("finance");
-  const { id, name } = await setup();
-  await db()`UPDATE company SET registration_no = NULL WHERE legal_name = ${name}`;
-  const fresh = fakeBukku({ contacts: [], quotes: [] });
-  const draft = await quotationDraft(id, v, fresh.bukku);
-  assert.ok(draft.kind === "ok");
-  assert.match(draft.missing.join(), /registration number/);
-  const r = await save(id, null, fresh.bukku, v);
-  assert.ok(r.kind === "invalid");
-  assert.match(r.message, /registration number/);
-  assert.equal(fresh.posts.length, 0);
-
-  const known = fakeBukku({
-    contacts: [{ id: 5, legal_name: name }],
-    quotes: [],
-  });
-  const ok = await quotationDraft(id, v, known.bukku);
-  assert.ok(ok.kind === "ok");
-  assert.deepEqual(ok.missing, []);
-  assert.equal((await save(id, null, known.bukku, v)).kind, "ok");
+  for (const needsRegNo of [false, true]) {
+    const { id, name } = await setup();
+    await db()`UPDATE company SET registration_no = NULL WHERE legal_name = ${name}`;
+    const { bukku, posts } = fakeBukku({
+      contacts: [],
+      quotes: [],
+      needsRegNo,
+    });
+    const draft = await quotationDraft(id, v, bukku);
+    assert.ok(draft.kind === "ok");
+    assert.deepEqual(draft.missing, []);
+    assert.equal(draft.noRegNo, true);
+    const r = await save(id, null, bukku, v);
+    assert.equal("reg_no" in posts[0].body, false);
+    assert.equal("reg_no_type" in posts[0].body, false);
+    if (!needsRegNo) assert.equal(r.kind, "ok");
+    else {
+      assert.ok(r.kind === "invalid");
+      assert.match(r.message, /registration number/);
+    }
+  }
 });
 
 it("a mistyped phone number is left out; a good one is sent", async () => {
