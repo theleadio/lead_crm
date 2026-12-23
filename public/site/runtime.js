@@ -386,6 +386,9 @@ return { kind: "text", ok: true, text: t(lang, "success") };
 }
 function checkoutSuccess(lang, body) {
 const b = obj(body);
+const value = typeof b.value === "number" && Number.isFinite(b.value) && b.value >= 0
+? { value: b.value }
+: {};
 const e = obj(b.embedded);
 if (typeof e.clientSecret === "string" &&
 /^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
@@ -397,9 +400,10 @@ kind: "embed",
 clientSecret: e.clientSecret,
 publishableKey: e.publishableKey,
 uiMode: e.uiMode,
+...value,
 };
 if (typeof b.redirect === "string" && b.redirect.startsWith(STRIPE))
-return { kind: "go", url: b.redirect };
+return { kind: "go", url: b.redirect, ...value };
 if (typeof b.result === "string" && RESULTS.includes(b.result)) {
 return {
 kind: "text",
@@ -1009,7 +1013,10 @@ const fbq = window
 .fbq;
 if (typeof fbq === "function") {
 try {
-fbq("track", kind === "order" ? "InitiateCheckout" : "Lead", {}, { eventID: (kind === "order" ? "checkout:" : "lead:") + key });
+const value = out.kind !== "text" && out.value !== undefined
+? { value: out.value, currency: "MYR" }
+: {};
+fbq("track", kind === "order" ? "InitiateCheckout" : "Lead", value, { eventID: (kind === "order" ? "checkout:" : "lead:") + key });
 }
 catch {
 }

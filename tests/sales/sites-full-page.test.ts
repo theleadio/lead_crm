@@ -1,13 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fullPageCode } from "../../lib/sales/sites/embed.ts";
+import {
+  fullPageBlock,
+  fullPageCode,
+  WHOLE_SANDBOX,
+  withTopLinks,
+} from "../../lib/sales/sites/embed.ts";
+import { addChromeMounts } from "../../lib/website/chrome.ts";
 import { createHash } from "node:crypto";
 import {
   AUTO_HEIGHT,
   withAutoHeight,
 } from "../../lib/sales/sites/render/auto-height.ts";
 import { renderPageHtml } from "../../lib/sales/sites/render/html.ts";
-import { csp } from "../../lib/sales/sites/serve.ts";
+import {
+  csp,
+  pageResponse,
+  type SiteRow,
+} from "../../lib/sales/sites/serve.ts";
 import { parsePage } from "../../lib/sales/sites/tree-server.ts";
 import { el, pageOf } from "./sites-fixtures.ts";
 
@@ -60,4 +70,117 @@ test("draft preview: a fit-to-content block carries the one script the page poli
   assert.ok(
     withAutoHeight("<p>x</p>").endsWith(`<script>${AUTO_HEIGHT}</script>`),
   );
+});
+
+// ---- A whole page on a funnel with a pixel: framed, pixels outside ----------
+
+const site = (pixels: SiteRow["settings"]["pixels"]): SiteRow => ({
+  id: "s1",
+  domain: "ai.thelead.io",
+  language: "en",
+  settings: {
+    pixels,
+    capi: false,
+    paymentMode: "live",
+    seo: { title: "Gemini Mastery", description: "One day" },
+  } as SiteRow["settings"],
+});
+const whole = (pixels: SiteRow["settings"]["pixels"]) =>
+  pageResponse({
+    kind: "page",
+    pageId: "11111111-1111-4111-8111-111111111111",
+    html: "",
+    css: "",
+    site: site(pixels),
+    code: "<!doctype html><html><body><a href='/x-payment/'>Pay</a></body></html>",
+    codeId: "e_full",
+    path: "/programmes-events/gemini",
+    pageKind: "page",
+  });
+
+test("fullPageBlock gives the block's id with its code", () => {
+  const b = fullPageBlock(
+    pageOf(
+      el(
+        "embed",
+        {
+          mode: "html",
+          url: "",
+          html: "<p>x</p>",
+          height: 480,
+          title: "t",
+          full: true,
+        },
+        "e_w",
+      ),
+    ),
+  );
+  assert.deepEqual(b, { id: "e_w", html: "<p>x</p>" });
+});
+
+test("whole page with a Meta pixel: the pixel fires once in the real page, the code stays in a sandboxed frame", async () => {
+  const r = whole({ meta: "613351752149959" });
+  const html = await r.text();
+  const policy = r.headers.get("content-security-policy") ?? "";
+  // The page's own policy (nonce scripts, Meta allowed), not the sandbox one.
+  assert.ok(!policy.startsWith("sandbox"));
+  const nonce = /'nonce-([^']+)'/.exec(policy)?.[1];
+  assert.ok(nonce);
+  assert.equal(html.match(/fbq\('init','613351752149959'\)/g)?.length, 1);
+  assert.equal(html.match(/fbq\('track','PageView'\)/g)?.length, 1);
+  // Every inline script carries the nonce.
+  for (const m of html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/g))
+    assert.ok(m[1].includes(`nonce="${nonce}"`), m[0]);
+  // The author's code is not in this document; the frame loads it from the embed route.
+  assert.ok(!html.includes("x-payment"));
+  assert.ok(
+    html.includes(
+      `data-src="/api/site/embed/11111111-1111-4111-8111-111111111111/e_full"`,
+    ),
+  );
+  assert.ok(html.includes(`sandbox="${WHOLE_SANDBOX}"`));
+  assert.ok(!WHOLE_SANDBOX.includes("allow-same-origin"));
+  assert.ok(WHOLE_SANDBOX.includes("allow-top-navigation-by-user-activation"));
+  // The visitor's query goes to the frame.
+  assert.ok(html.includes("location.search"));
+  // SEO and view counting as on any page.
+  assert.ok(html.includes("<title>Gemini Mastery</title>"));
+  assert.ok(
+    html.includes(
+      'rel="canonical" href="https://thelead.io/programmes-events/gemini/"',
+    ),
+  );
+  assert.ok(html.includes('<meta name="lead-page"'));
+  assert.ok(html.includes('src="/site/runtime.js"'));
+  assert.equal(r.headers.get("x-robots-tag"), null);
+});
+
+test("whole page with no pixel is served as before: the code itself, sandboxed", async () => {
+  const r = whole({});
+  assert.ok(
+    (r.headers.get("content-security-policy") ?? "").startsWith("sandbox"),
+  );
+  assert.ok((await r.text()).includes("x-payment"));
+});
+
+test("the website adds no second header and footer to a framed whole page", async () => {
+  const html = await whole({ meta: "613351752149959" }).text();
+  const out = addChromeMounts(html, "full");
+  assert.equal(out.match(/id="lead-site-header"/g)?.length, 1);
+  assert.equal(out.match(/id="lead-site-footer"/g)?.length, 1);
+  // The header sits above the frame, inside the screen-high shell.
+  assert.ok(
+    out.indexOf('id="lead-site-header"') < out.indexOf('id="lp-whole"'),
+  );
+  // Ordinary pages still get both.
+  const plain = addChromeMounts("<html><body><p>x</p></body></html>", "full");
+  assert.ok(plain.includes('<body><div id="lead-site-header"'));
+  assert.ok(plain.includes('<div id="lead-site-footer"></div></body>'));
+});
+
+test("framed whole page: links to other pages open in the top window, #sections stay", () => {
+  const out = withTopLinks("<a href='#fees'>Fees</a>");
+  assert.ok(out.startsWith("<a href='#fees'>Fees</a><script>"));
+  assert.ok(out.includes('a.target="_top"'));
+  assert.ok(out.includes('h.charAt(0)==="#"'));
 });

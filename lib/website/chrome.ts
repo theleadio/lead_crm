@@ -10,17 +10,25 @@
 // Register button. Every other step is "full".
 export type ChromeVariant = "full" | "logo";
 
-export const variantFor = (pageKind: "page" | "checkout" | "thank_you"): ChromeVariant =>
-  pageKind === "checkout" ? "logo" : "full";
+export const variantFor = (
+  pageKind: "page" | "checkout" | "thank_you",
+): ChromeVariant => (pageKind === "checkout" ? "logo" : "full");
 
 export function addChromeMounts(html: string, variant: ChromeVariant): string {
+  // A document that places its own mounts (a framed whole page, which keeps
+  // the header above its frame) gets no second pair.
+  if (html.includes('id="lead-site-header"')) return html;
   const header = `<div id="lead-site-header" data-variant="${variant}"></div>`;
   const footer = `<div id="lead-site-footer"></div>`;
   let out = html;
   const open = /<body\b[^>]*>/i.exec(out);
   out = open
-    ? out.slice(0, open.index + open[0].length) + header + out.slice(open.index + open[0].length)
+    ? out.slice(0, open.index + open[0].length) +
+      header +
+      out.slice(open.index + open[0].length)
     : header + out;
   const close = out.toLowerCase().lastIndexOf("</body>");
-  return close >= 0 ? out.slice(0, close) + footer + out.slice(close) : out + footer;
+  return close >= 0
+    ? out.slice(0, close) + footer + out.slice(close)
+    : out + footer;
 }

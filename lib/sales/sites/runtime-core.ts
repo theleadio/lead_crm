@@ -348,13 +348,15 @@ export type Outcome =
       fields?: Record<string, string>;
       whatsapp?: string;
     }
-  | { kind: "go"; url: string }
+  // value: the order's amount in MYR (checkout only), for InitiateCheckout.
+  | { kind: "go"; url: string; value?: number }
   // The card form inside the page (Stripe embedded Checkout).
   | {
       kind: "embed";
       clientSecret: string;
       publishableKey: string;
       uiMode: "embedded_page" | "embedded";
+      value?: number;
     };
 
 const STRIPE = "https://checkout.stripe.com/";
@@ -392,6 +394,10 @@ export function formSuccess(lang: Lang, body: unknown): Outcome {
 // 200 from /api/site/checkout: only a Stripe Checkout URL is followed.
 export function checkoutSuccess(lang: Lang, body: unknown): Outcome {
   const b = obj(body);
+  const value =
+    typeof b.value === "number" && Number.isFinite(b.value) && b.value >= 0
+      ? { value: b.value }
+      : {};
   const e = obj(b.embedded);
   if (
     typeof e.clientSecret === "string" &&
@@ -405,9 +411,10 @@ export function checkoutSuccess(lang: Lang, body: unknown): Outcome {
       clientSecret: e.clientSecret,
       publishableKey: e.publishableKey,
       uiMode: e.uiMode,
+      ...value,
     };
   if (typeof b.redirect === "string" && b.redirect.startsWith(STRIPE))
-    return { kind: "go", url: b.redirect };
+    return { kind: "go", url: b.redirect, ...value };
   if (typeof b.result === "string" && RESULTS.includes(b.result)) {
     return {
       kind: "text",

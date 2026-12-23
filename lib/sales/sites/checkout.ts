@@ -35,13 +35,16 @@ export type OrderRaw = {
   userAgent?: string;
 };
 
+// valueMyr: the order's amount before any coupon, for the page's
+// InitiateCheckout (absent when the CRM did not say).
 export type OrderResult =
-  | { kind: "redirect"; url: string }
+  | { kind: "redirect"; url: string; valueMyr?: number }
   | {
       kind: "embedded";
       clientSecret: string;
       publishableKey: string;
       uiMode: "embedded_page" | "embedded";
+      valueMyr?: number;
     }
   | { kind: "full" }
   | { kind: "closed" }
@@ -167,6 +170,7 @@ export async function submitOrder(
         consent: raw.consentMarketing,
         clientIp: ctx.clientIp ?? undefined,
         userAgent: raw.userAgent,
+        valueMyr: r.valueMyr,
       });
     } catch {
       console.error("site-checkout: capi queue failed"); // the checkout URL exists; never fail the visitor over it
@@ -178,8 +182,13 @@ export async function submitOrder(
       clientSecret: r.clientSecret,
       publishableKey: r.publishableKey,
       uiMode: r.uiMode,
+      ...(r.valueMyr !== undefined && { valueMyr: r.valueMyr }),
     };
-  return { kind: "redirect", url: r.url };
+  return {
+    kind: "redirect",
+    url: r.url,
+    ...(r.valueMyr !== undefined && { valueMyr: r.valueMyr }),
+  };
 }
 
 export type CompanionCheck =

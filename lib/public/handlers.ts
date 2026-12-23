@@ -203,7 +203,13 @@ export const handleRegister = (request: Request, d: PublicDeps = live()) =>
         case "not_configured":
           return fail(d, ctx.origin, 503, "not_configured", "Not available.");
         case "coupon_invalid":
-          return fail(d, ctx.origin, 422, "coupon_invalid", "That coupon code is not valid.");
+          return fail(
+            d,
+            ctx.origin,
+            422,
+            "coupon_invalid",
+            "That coupon code is not valid.",
+          );
         case "provider_failed":
           return fail(
             d,
@@ -228,6 +234,7 @@ function registerOk(
         personId: string;
         dealId: string;
         checkoutUrl: string;
+        amountMyr?: string;
       }
     | {
         kind: "embedded";
@@ -236,6 +243,7 @@ function registerOk(
         clientSecret: string;
         publishableKey: string;
         uiMode: "embedded_page" | "embedded";
+        amountMyr?: string;
       }
     | { kind: "hrdc"; personId: string; dealId: string },
 ) {
@@ -245,6 +253,7 @@ function registerOk(
           ok: true,
           next: "checkout",
           checkoutUrl: r.checkoutUrl,
+          amountMyr: r.amountMyr,
           personId: r.personId,
           dealId: r.dealId,
         }
@@ -255,15 +264,16 @@ function registerOk(
             clientSecret: r.clientSecret,
             publishableKey: r.publishableKey,
             uiMode: r.uiMode,
+            amountMyr: r.amountMyr,
             personId: r.personId,
             dealId: r.dealId,
           }
         : {
-          ok: true,
-          next: "hrdc_contact",
-          personId: r.personId,
-          dealId: r.dealId,
-        };
+            ok: true,
+            next: "hrdc_contact",
+            personId: r.personId,
+            dealId: r.dealId,
+          };
   return withCors(
     d.env,
     origin,
