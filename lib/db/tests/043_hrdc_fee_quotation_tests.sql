@@ -20,6 +20,10 @@ SELECT pg_temp.check('a fee is kept', pg_temp.takes('043-A', 3780.00));
 SELECT pg_temp.check('no fee is fine', pg_temp.takes('043-B', NULL));
 SELECT pg_temp.check('a zero fee is refused', NOT pg_temp.takes('043-C', 0));
 SELECT pg_temp.check('a negative fee is refused', NOT pg_temp.takes('043-D', -1));
+SELECT pg_temp.check('a class keeps its own brochure', EXISTS (
+  SELECT 1 FROM information_schema.columns
+  WHERE table_schema = 'public' AND table_name = 'class'
+    AND column_name = 'hrdc_brochure_key'));
 SELECT pg_temp.check('the quotation columns exist', (
   SELECT count(*) = 3 FROM information_schema.columns
   WHERE table_schema = 'public' AND table_name = 'deal'

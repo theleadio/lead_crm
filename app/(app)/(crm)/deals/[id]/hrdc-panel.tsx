@@ -14,7 +14,7 @@ import {
   type DealUpdate,
   type HrdcTickState,
 } from "@/lib/deals/types";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, formatDateRange } from "@/lib/format/date";
 import { BukkuQuotation } from "./bukku-quotation";
 import { CompanySelect } from "./company-select";
 import { HrdcEmailDialog } from "./hrdc-email-dialog";
@@ -53,6 +53,7 @@ export function HrdcPanel({
   const moneyIn = deal.stage === "won";
   const closed = moneyIn || deal.stage === "lost";
   const emailedAt = deal.hrdc.emailSentAt;
+  const { brochureClass } = deal.hrdc;
   const [changingCompany, setChangingCompany] = useState(false);
 
   // Its own tick is the stage, so it is never stored twice.
@@ -275,26 +276,31 @@ export function HrdcPanel({
               onChanged();
             }}
           />
-          {deal.course ? (
+          {brochureClass ? (
             <>
               <PdfUpload
                 label="Brochure"
-                endpoint={`/api/courses/${deal.course.id}/brochure`}
+                endpoint={`/api/classes/${brochureClass.id}/brochure`}
                 hasFile={deal.hrdc.hasBrochure}
                 canWrite={canWriteBrochure}
                 onSaved={() => {
-                  onNotice("Brochure saved for this course.");
+                  onNotice("Brochure saved for this class.");
                   onChanged();
                 }}
               />
               <p className="text-ink-muted text-xs">
-                The brochure is shared by every HRDC deal for {deal.course.name}
-                .
+                This brochure is for the class of{" "}
+                {formatDateRange(
+                  brochureClass.startDate,
+                  brochureClass.endDate,
+                )}
+                {", shared by every HRDC deal for it."}
               </p>
             </>
           ) : (
             <p className="text-warning text-sm">
-              This deal has no course yet. Press Edit to set it.
+              This deal has no class yet. Press Edit to set it: each class has
+              its own brochure.
             </p>
           )}
         </Step>

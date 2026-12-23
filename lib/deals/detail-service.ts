@@ -7,6 +7,7 @@ import {
   permissionFor,
   type Viewer,
 } from "../auth/permissions.ts";
+import { brochureClassJoin } from "../classes/brochure.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealCreateBody } from "../validation/deal.ts";
@@ -109,7 +110,9 @@ function dealSql(sql: postgres.Sql) {
     d.hrdc_jd14_at, jd.full_name AS jd14_by, d.hrdc_claimed_at,
     cb.full_name AS claimed_by, d.hrdc_document_key IS NOT NULL AS has_quotation,
     d.hrdc_quote_id::float8 AS quote_id, d.hrdc_quote_number, d.hrdc_quote_link,
-    co.hrdc_brochure_key IS NOT NULL AS has_brochure,
+    bc.id AS brochure_class_id, bc.start_date::text AS brochure_start,
+    bc.end_date::text AS brochure_end,
+    bc.hrdc_brochure_key IS NOT NULL AS has_brochure,
     d.hrdc_email_sent_at, d.hrdc_request,
     d.won_at, d.lost_at, d.stage_changed_at, d.created_at,
     d.checkout_url, d.checkout_sent_at,
@@ -127,6 +130,7 @@ function dealSql(sql: postgres.Sql) {
   LEFT JOIN company comp ON comp.id = d.company_id
   LEFT JOIN course co ON co.id = d.course_id
   LEFT JOIN class cl ON cl.id = d.class_id
+  ${brochureClassJoin(sql)}
   LEFT JOIN app_user u ON u.id = d.owner_user_id
   LEFT JOIN app_user jd ON jd.id = d.hrdc_jd14_by
   LEFT JOIN app_user cb ON cb.id = d.hrdc_claimed_by
@@ -174,6 +178,11 @@ function toDetail(
         link: r.hrdc_quote_link,
       },
       hasBrochure: r.has_brochure,
+      brochureClass: r.brochure_class_id && {
+        id: r.brochure_class_id,
+        startDate: r.brochure_start,
+        endDate: r.brochure_end,
+      },
       emailSentAt: iso(r.hrdc_email_sent_at),
       request: seesRequest ? r.hrdc_request : null,
     },

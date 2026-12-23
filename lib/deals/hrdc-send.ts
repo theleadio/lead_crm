@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import { canWriteDealIn, type Viewer } from "../auth/permissions.ts";
-import { brochurePrefix } from "../courses/service.ts";
+import { brochureClassJoin, brochurePrefix } from "../classes/brochure.ts";
 import { loadHolidays } from "../enquiries/routing.ts";
 import { formatDate } from "../format/date.ts";
 import { personThread } from "../inbox/service.ts";
@@ -55,23 +55,18 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
            d.hrdc_deadline_date::text AS deadline,
            coalesce(nullif(btrim(p.preferred_name), ''), p.full_name) AS name,
            p.email, co.name_en AS programme, co.hrdc_programme_code,
-           co.hrdc_brochure_key,
+           bc.id AS class_id, bc.hrdc_brochure_key,
+           bc.start_date::text AS class_start,
            (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS today,
            (SELECT string_agg(pp.full_name, ', ' ORDER BY e.created_at)
             FROM enrolment e JOIN person pp ON pp.id = e.person_id
             WHERE e.deal_id = d.id
               AND e.status NOT IN ('cancelled', 'refunded', 'transferred')
-           ) AS participants,
-           coalesce(c.start_date,
-             (SELECT min(ec.start_date) FROM enrolment e
-              JOIN class ec ON ec.id = e.class_id
-              WHERE e.deal_id = d.id
-                AND e.status NOT IN ('cancelled', 'refunded', 'transferred'))
-           )::text AS class_start
+           ) AS participants
     FROM deal d
     JOIN person p ON p.id = d.person_id
     LEFT JOIN course co ON co.id = d.course_id
-    LEFT JOIN class c ON c.id = d.class_id
+    ${brochureClassJoin(db())}
     WHERE d.id = ${id} AND d.deleted_at IS NULL AND d.pipeline = 'corporate'`;
   if (deal)
     deal.programme = HRDC_TITLES[deal.hrdc_programme_code] ?? deal.programme;
@@ -87,9 +82,8 @@ function missingFor(deal: postgres.Row): string[] {
     deal.funding_type !== "hrdc" && "the funding type set to HRDC",
     !deal.course_id && "a course on this deal",
     !deal.hrdc_document_key && !deal.hrdc_quote_link && "the quotation PDF",
-    deal.course_id &&
-      !deal.hrdc_brochure_key &&
-      "the brochure on the course page",
+    !deal.class_id && "a class on this deal, for its brochure",
+    deal.class_id && !deal.hrdc_brochure_key && "the brochure of this class",
   ].filter((m): m is string => Boolean(m));
 }
 
@@ -178,7 +172,7 @@ export async function sendHrdcEmail(
     deal.hrdc_document_key
       ? checkPdf(deal.hrdc_document_key, quotationPrefix(dealId), deps.read)
       : null,
-    checkPdf(deal.hrdc_brochure_key, brochurePrefix(deal.course_id), deps.read),
+    checkPdf(deal.hrdc_brochure_key, brochurePrefix(deal.class_id), deps.read),
   ]);
   if (quotation && !quotation.ok)
     return invalid(`Quotation: ${quotation.message}`);

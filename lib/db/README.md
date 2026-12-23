@@ -268,6 +268,7 @@ Corporate deals move through `new`, `quotation_sent`, `approved`, `claim`, `won`
 ## Migration 043 — HRDC fee and the Bukku quotation (23 Dec)
 
 - **`course.hrdc_fee_myr`**: what HRD Corp is charged per person, SST included. `list_price_myr` stays the self-paid rate. Filled for eight courses, with an audit row each; a fee already typed stays. An HRDC deal's Value is this times the headcount until staff type their own.
+- **`class.hrdc_brochure_key`**: the brochure for the grant email, one per class. `course.hrdc_brochure_key` (042) is no longer read.
 - **`deal.hrdc_quote_id`, `hrdc_quote_number`, `hrdc_quote_link`**: the quotation in Bukku. Its PDF is `hrdc_document_key` (009); the grant email carries the link when there is no PDF.
 
 ## Migration 025 — `guest` seat funding (13 Nov)

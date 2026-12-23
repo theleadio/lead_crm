@@ -14,11 +14,7 @@ import {
   TableHeader,
 } from "@/components/ui/table";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import {
-  canWriteBrochure,
-  canWriteCourse,
-  permissionFor,
-} from "@/lib/auth/permissions";
+import { canWriteCourse, permissionFor } from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
 import {
   classStatusBadge,
@@ -29,7 +25,6 @@ import { getCourse } from "@/lib/courses/service";
 import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
 import { classListQuerySchema } from "@/lib/validation/class-query";
-import { CourseBrochure } from "./brochure";
 import { EditCourse } from "./edit-course";
 
 // A course's own page, like every other record: what the course is, then its
@@ -130,16 +125,6 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
           </div>
         ))}
       </dl>
-
-      {(course.hrdcClaimable ||
-        course.hrdcProgrammeCode ||
-        course.hasBrochure) && (
-        <CourseBrochure
-          courseId={course.id}
-          hasFile={course.hasBrochure}
-          canWrite={canWriteBrochure(user)}
-        />
-      )}
 
       <ClassTable
         title="Upcoming classes"

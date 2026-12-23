@@ -7,7 +7,7 @@ import { getDealDetail } from "../lib/deals/detail-service.ts";
 import { quotationDraft, saveBukkuQuotation } from "../lib/deals/hrdc-bukku.ts";
 import { hrdcEmailDraft, sendHrdcEmail } from "../lib/deals/hrdc-send.ts";
 import { closeDb, db } from "../lib/sql.ts";
-import { it, newPerson, newUser } from "./seed.ts";
+import { it, newClass, newPerson, newUser } from "./seed.ts";
 
 after(closeDb);
 
@@ -106,11 +106,12 @@ async function setup(o: { value?: string; headcount?: number } = {}) {
     INSERT INTO course (code, name_en, track, duration_days, hrdc_programme_code)
     VALUES (${`T-${crypto.randomUUID()}`}, 'Any name', 'workshop', 1, '10001793595')
     RETURNING id`;
-  await db()`UPDATE course SET hrdc_brochure_key = ${`course/${c.id}/b`} WHERE id = ${c.id}`;
+  const classId = await newClass({ courseId: c.id });
+  await db()`UPDATE class SET hrdc_brochure_key = ${`class/${classId}/b`} WHERE id = ${classId}`;
   const [d] = await db()`
-    INSERT INTO deal (pipeline, stage, person_id, company_id, course_id, headcount,
+    INSERT INTO deal (pipeline, stage, class_id, person_id, company_id, course_id, headcount,
                       funding_type, amount_myr)
-    VALUES ('corporate', 'new', ${personId}, ${co.id}, ${c.id}, ${o.headcount ?? 2},
+    VALUES ('corporate', 'new', ${classId}, ${personId}, ${co.id}, ${c.id}, ${o.headcount ?? 2},
             'hrdc', ${o.value ?? "7560"}) RETURNING id`;
   return { id: d.id as string, name };
 }

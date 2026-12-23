@@ -1,4 +1,4 @@
-// The quotation on an HRDC deal and the brochure on a course (22 Dec 2026):
+// The quotation on an HRDC deal and the brochure on a class (22 Dec 2026):
 // PDF only, read from the stored bytes. Each DB test rolls back.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,14 +6,15 @@ import type { Viewer } from "../lib/auth/permissions.ts";
 import {
   createCourse,
   getCourse,
-  saveBrochure,
   updateCourse,
 } from "../lib/courses/service.ts";
+import { brochureKey, saveBrochure } from "../lib/classes/brochure.ts";
 import { saveQuotation } from "../lib/deals/hrdc-files.ts";
 import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
 import { checkPdf } from "../lib/uploads/pdf.ts";
 import { courseCreateSchema } from "../lib/validation/course.ts";
 import { SEED_USERS } from "../scripts/seed-ids.ts";
+import { newClass } from "./seed.ts";
 
 after(closeDb);
 
@@ -95,7 +96,7 @@ it("quotation: Finance saves one, it is audited, and another deal's file is refu
   );
 });
 
-it("course: HRD Corp code is trimmed, blank clears it; the brochure needs course write", async () => {
+it("course: HRD Corp code is trimmed, blank clears it", async () => {
   const made = await createCourse(
     courseCreateSchema.parse({
       code: `T-${crypto.randomUUID()}`,
@@ -107,25 +108,25 @@ it("course: HRD Corp code is trimmed, blank clears it; the brochure needs course
     admin,
   );
   assert.ok(made.kind === "ok");
-  let c = await getCourse(made.id);
+  const c = await getCourse(made.id);
   assert.equal(c?.hrdcProgrammeCode, "10001793595");
-  assert.equal(c?.hasBrochure, false);
 
-  const key = `course/${made.id}/${crypto.randomUUID()}`;
-  assert.equal(
-    (await saveBrochure(made.id, key, sales, stored(PDF))).kind,
-    "forbidden",
-  );
-  assert.equal(
-    (await saveBrochure(made.id, key, finance, stored(PDF))).kind,
-    "ok",
-  );
-  c = await getCourse(made.id);
-  assert.equal(c?.hasBrochure, true);
   assert.equal(
     (await updateCourse(made.id, { hrdcProgrammeCode: " " }, c!.version, admin))
       .kind,
     "ok",
   );
   assert.equal((await getCourse(made.id))?.hrdcProgrammeCode, null);
+});
+
+it("class: Finance saves its brochure, Sales can't, and another class's file is refused", async () => {
+  const id = await newClass();
+  const key = `class/${id}/${crypto.randomUUID()}`;
+  const kind = async (k: string, v: Viewer) =>
+    (await saveBrochure(id, k, v, stored(PDF))).kind;
+  assert.equal(await kind(key, sales), "forbidden");
+  assert.equal(await kind(`class/${await newClass()}/x`, finance), "invalid");
+  assert.equal(await brochureKey(id), null);
+  assert.equal(await kind(key, finance), "ok");
+  assert.equal(await brochureKey(id), key);
 });

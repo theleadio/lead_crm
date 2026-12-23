@@ -9,11 +9,13 @@ import { TabStrip } from "@/components/tab-strip";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
   canExportClassLists,
+  canWriteBrochure,
   canWriteClass,
   canWriteEnrolment,
   permissionFor,
   type Viewer,
 } from "@/lib/auth/permissions";
+import { brochureKey } from "@/lib/classes/brochure";
 import { canLinkCampaigns, classCampaigns } from "@/lib/classes/campaigns";
 import { listClassNotices } from "@/lib/classes/notices";
 import { listRoster } from "@/lib/classes/roster";
@@ -23,6 +25,7 @@ import { getClass, type ClassRecord } from "@/lib/classes/service";
 import { classLabel, classStatusBadge } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { ClassForm } from "../class-form";
+import { ClassBrochure } from "./brochure";
 import { ClassControls } from "./class-controls";
 import { DetailsTab } from "./details-tab";
 import { NoticesTab } from "./notices-tab";
@@ -75,6 +78,8 @@ export default async function ClassDetailPage(
       : null,
   ]);
 
+  const hasBrochure = (await brochureKey(id)) !== null;
+
   return (
     <div className="space-y-6">
       <BackLink href="/classes" label="Classes" />
@@ -97,6 +102,15 @@ export default async function ClassDetailPage(
           />
         </section>
       )}
+      {tab === "details" &&
+        !editing &&
+        (course?.hrdcProgrammeCode || hasBrochure) && (
+          <ClassBrochure
+            classId={id}
+            hasFile={hasBrochure}
+            canWrite={canWriteBrochure(user)}
+          />
+        )}
       {tab === "details" && !editing && (
         <DetailsTab
           cls={cls}
