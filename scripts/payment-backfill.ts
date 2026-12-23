@@ -54,12 +54,14 @@ type Row = {
   text: string;
   hrdc: boolean;
   tick?: unknown;
+  year?: number;
 };
 type Input = {
   rows: Row[];
   exclude: string[];
   onlyClass?: string;
   pair?: string;
+  oldTabs?: string[];
 };
 
 const resultKeyArg = process.argv[2];
@@ -594,6 +596,80 @@ console.log("WHY", JSON.stringify(why));
       }),
     );
   }
+}
+if (input.oldTabs?.length) {
+  // Read-only: classes the CRM does not have. Per tab, counts only.
+  const SP_START = new Date("2026-02-05T00:00:00Z").getTime();
+  const res: Record<string, Record<string, number>> = {};
+  const used = new Set<string>();
+  for (const r of input.rows) {
+    if (!input.oldTabs.includes(r.tab) || excluded(r)) continue;
+    const t = (res[r.tab] ??= {});
+    const add = (k: string, n = 1) => (t[k] = (t[k] ?? 0) + n);
+    if (r.colour === "R") {
+      add("not joining");
+      continue;
+    }
+    add("rows");
+    let pids: string[] = [];
+    if (r.email) pids = byEmail.get(r.email.toLowerCase()) ?? [];
+    if (!pids.length && r.phone) {
+      const e = normalizePhoneE164(r.phone);
+      if (e) pids = byPhone.get(e) ?? [];
+    }
+    add(pids.length ? "person in CRM" : "new person");
+    const ticked = !!r.tick;
+    const t0 = new Date(Date.UTC(r.year ?? 2026, r.month - 1, r.day)).getTime();
+    const amount = r.amount && r.amount >= 100 ? r.amount : null;
+    if (amount) {
+      add("with amount");
+      add("amount RM", amount);
+    }
+    const txt = r.text.toLowerCase();
+    const grp = /\bsp:|stripe/.test(txt)
+      ? "SP remark"
+      : /ucan|bank|transfer|banked|fpx|duitnow|tng/.test(txt)
+        ? "bank remark"
+        : "no remark";
+    if (r.hrdc && /grant|approv|quotation/.test(txt)) add("grant remark");
+    if (!ticked && r.colour !== "G") {
+      add(
+        r.colour === "O" ? "pending (orange)" : "unclear (no tick, no colour)",
+      );
+      continue;
+    }
+    add("paid (tick or green)");
+    if (ticked) add(`ticked ${grp}`);
+    if (t0 < SP_START - 60 * DAY) {
+      add("before SalesProcess");
+      if (amount) add("before SalesProcess RM", amount);
+      continue;
+    }
+    const rx = courseRe(r.tab.toLowerCase().replace(/\s+/g, "-"));
+    const hit = amount
+      ? pids
+          .flatMap((id) => spByPerson.get(id) ?? [])
+          .filter(
+            (q) =>
+              (!rx || rx.test(q.product)) &&
+              Math.abs(q.net - amount) < 0.01 &&
+              q.refunded === 0 &&
+              q.paid_at.getTime() >= t0 - 180 * DAY &&
+              q.paid_at.getTime() <= t0 + 14 * DAY &&
+              !used.has(q.id),
+          )
+      : [];
+    if (hit.length >= 1) {
+      used.add(hit[0].id);
+      add("card match");
+      add("card match RM", amount ?? 0);
+    } else if (ticked) {
+      add(amount ? "ticked, no card record" : "ticked, no amount");
+      if (amount) add("ticked, no card record RM", amount);
+    }
+  }
+  for (const [tab, v] of Object.entries(res))
+    console.log("OLD", tab, JSON.stringify(v));
 }
 console.log("SEARCH", JSON.stringify(search));
 console.log("HELD", JSON.stringify(held), JSON.stringify(heldRm));
