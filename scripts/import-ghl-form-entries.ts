@@ -130,10 +130,11 @@ async function run() {
       const already = Object.entries(stats)
         .filter(([k]) => k.endsWith("skip, duplicate or already imported"))
         .reduce((n, [, v]) => n + v, 0);
-      const fresh = entries.length - already;
-      if (apply && fresh && rows.length / fresh < 0.5)
+      // Entries already imported prove the person was found before, so they
+      // count as found; a re-run with nothing new is fine.
+      if (apply && (rows.length + already) / entries.length < 0.5)
         throw new Error(
-          `refusing to apply: only ${rows.length} of ${fresh} entries found a person. Wrong database?`,
+          `refusing to apply: only ${rows.length + already} of ${entries.length} entries found a person. Wrong database?`,
         );
       if (apply)
         for (let i = 0; i < rows.length; i += 500)
