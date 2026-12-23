@@ -15,6 +15,7 @@ import {
   type HrdcTickState,
 } from "@/lib/deals/types";
 import { formatDate } from "@/lib/format/date";
+import { BukkuQuotation } from "./bukku-quotation";
 import { CompanySelect } from "./company-select";
 import { HrdcEmailDialog } from "./hrdc-email-dialog";
 import { PasteDetails } from "./paste-details";
@@ -30,6 +31,7 @@ export function HrdcPanel({
   canWriteBrochure,
   canConfirmMoney,
   whatsappReady,
+  bukkuReady,
   onChanged,
   onNotice,
 }: {
@@ -40,6 +42,8 @@ export function HrdcPanel({
   canConfirmMoney: boolean;
   // WhatsApp sending is set up on this site.
   whatsappReady: boolean;
+  // So is Bukku.
+  bukkuReady: boolean;
   onChanged: () => void;
   onNotice: (message: React.ReactNode) => void;
 }) {
@@ -65,7 +69,8 @@ export function HrdcPanel({
       deal.headcount &&
       deal.fundingType === "hrdc",
     ),
-    deal.hrdc.hasQuotation && deal.hrdc.hasBrochure,
+    Boolean(deal.hrdc.hasQuotation || deal.hrdc.quote?.link) &&
+      deal.hrdc.hasBrochure,
     Boolean(emailedAt),
     seats > 0 && seats >= (deal.headcount ?? 1),
     approved,
@@ -259,6 +264,14 @@ export function HrdcPanel({
             canWrite={canWrite}
             onSaved={() => {
               onNotice("Quotation saved.");
+              onChanged();
+            }}
+          />
+          <BukkuQuotation
+            deal={deal}
+            canCreate={canConfirmMoney && bukkuReady && !closed}
+            onSaved={(message) => {
+              onNotice(message);
               onChanged();
             }}
           />

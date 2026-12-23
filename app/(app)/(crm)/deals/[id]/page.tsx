@@ -6,6 +6,7 @@ import {
   canWriteEnrolment,
   permissionFor,
 } from "@/lib/auth/permissions";
+import { bukkuFromEnv } from "@/lib/bukku/client";
 import { watiFromEnv } from "@/lib/wati/send";
 import { DealDetailView } from "./deal-detail";
 
@@ -41,6 +42,7 @@ export default async function DealPage(props: PageProps<"/deals/[id]">) {
         enrol: canWriteEnrolment(user),
       }}
       whatsappReady={Boolean(watiFromEnv())}
+      bukkuReady={Boolean(bukkuFromEnv())}
       taskAccess={
         taskWrite.allowed
           ? { viewerId: user.id, assignedOnly: taskWrite.assignedOnly }

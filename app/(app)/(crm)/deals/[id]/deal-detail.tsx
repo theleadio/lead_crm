@@ -95,6 +95,7 @@ export function DealDetailView({
   id,
   access,
   whatsappReady,
+  bukkuReady,
   taskAccess,
 }: {
   id: string;
@@ -107,6 +108,7 @@ export function DealDetailView({
     enrol: boolean;
   };
   whatsappReady: boolean;
+  bukkuReady: boolean;
   // §9.14: who may add a task here, or null for no Add task (§6 task row).
   taskAccess: { viewerId: string; assignedOnly: boolean } | null;
 }) {
@@ -300,6 +302,7 @@ export function DealDetailView({
               canWriteBrochure={access.brochure}
               canConfirmMoney={access.confirmMoney}
               whatsappReady={whatsappReady}
+              bukkuReady={bukkuReady}
               onChanged={refresh}
               onNotice={setToast}
             />

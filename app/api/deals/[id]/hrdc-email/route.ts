@@ -37,6 +37,7 @@ export async function GET(request: NextRequest, ctx: Ctx) {
   if (r.kind === "not_found") return dealNotFound();
   return Response.json({
     to: r.to,
+    quotationLink: r.quotationLink,
     fields: r.fields,
     missing: r.missing,
   });

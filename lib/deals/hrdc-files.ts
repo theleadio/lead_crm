@@ -17,7 +17,7 @@ export type FileSaveResult =
 
 export const quotationPrefix = (dealId: string) => `deal/${dealId}`;
 
-// The Bukku quotation, uploaded by hand (no Bukku connection yet).
+// The quotation PDF, uploaded by hand. hrdc-bukku.ts makes one in Bukku.
 export async function saveQuotation(
   dealId: string,
   key: string,

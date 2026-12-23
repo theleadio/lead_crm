@@ -265,6 +265,11 @@ Corporate deals move through `new`, `quotation_sent`, `approved`, `claim`, `won`
 - **`course.hrdc_programme_code`, `hrdc_brochure_key`**: HRD Corp's course code and the brochure for the same email.
 - Open HRDC deals in New on the individual pipeline are moved to corporate, with an audit row each.
 
+## Migration 043 — HRDC fee and the Bukku quotation (23 Dec)
+
+- **`course.hrdc_fee_myr`**: what HRD Corp is charged per person, SST included. `list_price_myr` stays the self-paid rate. Filled for eight courses, with an audit row each; a fee already typed stays. An HRDC deal's Value is this times the headcount until staff type their own.
+- **`deal.hrdc_quote_id`, `hrdc_quote_number`, `hrdc_quote_link`**: the quotation in Bukku. Its PDF is `hrdc_document_key` (009); the grant email carries the link when there is no PDF.
+
 ## Migration 025 — `guest` seat funding (13 Nov)
 
 Adds `guest` to `enrolment_funding_type_check` (023). The LMS records it on one seat; before 025 the sync left that seat empty with a warning. Shawn's call on #76: widen the CHECK rather than store it as `internal`. Widens only, same constraint name; every 023 value still passes. Rollback is in the file header (clear `guest` seats first).

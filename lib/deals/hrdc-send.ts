@@ -28,6 +28,8 @@ const WHATSAPP_TEMPLATE = "hrdc_grant_reminder";
 
 export type HrdcEmailDraft = {
   to: string | null;
+  // Sent in place of the quotation PDF when there is none.
+  quotationLink: string | null;
   fields: HrdcEmailFields;
   // What stops it being sent, in words for the screen.
   missing: string[];
@@ -48,7 +50,8 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
   if (!isUuid(id)) return undefined;
   const [deal] = await db()`
     SELECT d.id, d.stage, d.version::int AS version, d.person_id, d.course_id,
-           d.funding_type, d.hrdc_document_key, d.hrdc_email_sent_at,
+           d.funding_type, d.hrdc_document_key, d.hrdc_quote_link,
+           d.hrdc_email_sent_at,
            d.hrdc_deadline_date::text AS deadline,
            coalesce(nullif(btrim(p.preferred_name), ''), p.full_name) AS name,
            p.email, co.name_en AS programme, co.hrdc_programme_code,
@@ -75,12 +78,15 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
   return deal;
 }
 
+const linkFor = (deal: postgres.Row): string | null =>
+  deal.hrdc_document_key ? null : deal.hrdc_quote_link;
+
 function missingFor(deal: postgres.Row): string[] {
   return [
     !deal.email && "an email address on the contact's page",
     deal.funding_type !== "hrdc" && "the funding type set to HRDC",
     !deal.course_id && "a course on this deal",
-    !deal.hrdc_document_key && "the quotation PDF",
+    !deal.hrdc_document_key && !deal.hrdc_quote_link && "the quotation PDF",
     deal.course_id &&
       !deal.hrdc_brochure_key &&
       "the brochure on the course page",
@@ -101,6 +107,7 @@ export async function hrdcEmailDraft(
   return {
     kind: "ok",
     to: deal.email,
+    quotationLink: linkFor(deal),
     fields: {
       name: deal.name ?? "",
       programme: deal.programme ?? "",
@@ -168,10 +175,13 @@ export async function sendHrdcEmail(
   if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return { kind: "not_configured" };
 
   const [quotation, brochure] = await Promise.all([
-    checkPdf(deal.hrdc_document_key, quotationPrefix(dealId), deps.read),
+    deal.hrdc_document_key
+      ? checkPdf(deal.hrdc_document_key, quotationPrefix(dealId), deps.read)
+      : null,
     checkPdf(deal.hrdc_brochure_key, brochurePrefix(deal.course_id), deps.read),
   ]);
-  if (!quotation.ok) return invalid(`Quotation: ${quotation.message}`);
+  if (quotation && !quotation.ok)
+    return invalid(`Quotation: ${quotation.message}`);
   if (!brochure.ok) return invalid(`Brochure: ${brochure.message}`);
 
   const pdf = (filename: string, bytes: Uint8Array) => ({
@@ -193,9 +203,9 @@ export async function sendHrdcEmail(
           from: env.EMAIL_FROM,
           to: [deal.email],
           reply_to: REPLY_TO,
-          ...hrdcEmail(fields),
+          ...hrdcEmail(fields, linkFor(deal)),
           attachments: [
-            pdf("Quotation.pdf", quotation.bytes),
+            ...(quotation ? [pdf("Quotation.pdf", quotation.bytes)] : []),
             pdf("Brochure.pdf", brochure.bytes),
           ],
         }),
