@@ -242,7 +242,12 @@ const klDay = async (offset: number) =>
   );
 async function lmsCohort(
   courseId: string,
-  opts: { startOffset?: number; endOffset?: number; language?: string; slug?: string } = {},
+  opts: {
+    startOffset?: number;
+    endOffset?: number;
+    language?: string;
+    slug?: string;
+  } = {},
 ) {
   return {
     id: crypto.randomUUID(),
@@ -278,7 +283,7 @@ it("class.created: makes the class like the sync, linked, hidden from the websit
   assert.equal(c.is_public, false);
   assert.equal(c.capacity, 30);
   assert.equal(c.mode, "in_person");
-  assert.equal(c.venue_name, "AI365 Hub");
+  assert.equal(c.venue_name, "AI365 Hub, Oval Damansara");
   assert.equal(c.lms_cohort_id, k.id);
   assert.equal(c.start, k.start_date.toISOString().slice(0, 10));
   // Sent again under a new message id: already there, nothing made twice.
@@ -292,7 +297,8 @@ it("class.created: adopts the class the CRM made for that date, keeping its code
   const k = await lmsCohort(courseId, { startOffset: 14 });
   const r = await created(k, [k]);
   assert.deepEqual(r, { kind: "applied", classId: crmClass });
-  const [c] = await db()`SELECT code, lms_cohort_id FROM class WHERE id = ${crmClass}`;
+  const [c] =
+    await db()`SELECT code, lms_cohort_id FROM class WHERE id = ${crmClass}`;
   assert.equal(c.code, code);
   assert.equal(c.lms_cohort_id, k.id);
   assert.equal(
@@ -319,7 +325,9 @@ it("class.created: ignored for an ended class, an unknown course, a free course,
   const missing = await lmsCohort(courseId);
   assert.equal((await created(missing, [])).kind, "ignored");
   assert.equal(
-    (await db()`SELECT count(*)::int AS n FROM class WHERE lms_cohort_id = ANY(${[ended.id, onCancelled.id, missing.id]})`)[0].n,
+    (
+      await db()`SELECT count(*)::int AS n FROM class WHERE lms_cohort_id = ANY(${[ended.id, onCancelled.id, missing.id]})`
+    )[0].n,
     0,
   );
 });
