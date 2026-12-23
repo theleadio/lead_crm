@@ -4,7 +4,7 @@
 // the date, form or campaign of the entry.
 //
 //   node --env-file=.env.local scripts/import-ghl-form-entries.ts \
-//     --facebook <csv> --widget <csv> --linkedin <csv>            dry run
+//     --all-forms <csv> --facebook <csv> --widget <csv> --linkedin <csv>   dry run
 //   ... --apply                                                    write
 //   ... --people-csv <crm People export>   dry run without a database
 //
@@ -26,6 +26,7 @@ import { readFileSync } from "node:fs";
 import postgres from "postgres";
 import { normalizePhoneE164 } from "../lib/format/phone.ts";
 import {
+  entriesFromAllForms,
   entriesFromFacebook,
   entriesFromLinkedin,
   entriesFromWidget,
@@ -45,6 +46,7 @@ const url = process.env.DATABASE_URL;
 
 const entries: FormEntry[] = [];
 const read = (f?: string) => (f ? parseCsv(readFileSync(f, "utf8")) : []);
+entries.push(...entriesFromAllForms(read(arg("--all-forms"))));
 entries.push(...entriesFromFacebook(read(arg("--facebook"))));
 entries.push(...entriesFromWidget(read(arg("--widget"))));
 entries.push(...entriesFromLinkedin(read(arg("--linkedin"))));
@@ -106,10 +108,25 @@ async function run() {
                    WHERE channel = 'import'
                      AND (external_ref LIKE 'ghl-fb:%'
                           OR external_ref LIKE 'ghl-widget:%'
-                          OR external_ref LIKE 'ghl-li:%')`
+                          OR external_ref LIKE 'ghl-li:%'
+                          OR external_ref LIKE 'ghl-sp:%')`
         ).map((r) => r.external_ref as string),
       );
-      const { rows, stats } = planEntryTouchpoints(entries, people, done);
+      const datedForms = new Set(
+        (
+          await tx`SELECT person_id, occurred_at FROM touchpoint
+                   WHERE channel = 'import' AND external_ref LIKE 'ghl-form:%'`
+        ).map(
+          (r) =>
+            `${r.person_id}|${Math.floor((r.occurred_at as Date).getTime() / 60000)}`,
+        ),
+      );
+      const { rows, stats } = planEntryTouchpoints(
+        entries,
+        people,
+        done,
+        datedForms,
+      );
       const already = Object.entries(stats)
         .filter(([k]) => k.endsWith("skip, duplicate or already imported"))
         .reduce((n, [, v]) => n + v, 0);

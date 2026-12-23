@@ -4,7 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cleanPhone,
+  entriesFromAllForms,
   entriesFromFacebook,
+  facebookAnswers,
   entriesFromWidget,
   namesAgree,
   parseCsv,
@@ -148,4 +150,66 @@ test("widget entries carry the page, not the page's full address", () => {
     },
   ]);
   assert.equal(e.formName, "Widget form: /en/workshop/claude-ai-mastery");
+});
+
+test("Facebook answers keep the answer only, never an invented question", () => {
+  assert.deepEqual(
+    facebookAnswers(
+      'yA8Tg0tVS44iZf7nhu1z Working professional , x3qDQVL597Wvi90BwYcV No , RpNnwMxFyu6NlzDgPq97 Just exploring "',
+    ),
+    ["Working professional", "No", "Just exploring"],
+  );
+  assert.deepEqual(facebookAnswers(""), []);
+  const [e] = entriesFromFacebook([
+    fb({ email: "a@x.com", customFields: "x3qDQVL597Wvi90BwYcV Yes" }),
+  ]);
+  assert.equal(
+    e.formName,
+    "Facebook lead form: Sep 2026 Webinar | LEAD | Sep | Answers: Yes",
+  );
+});
+
+test("an all-forms entry is labelled only 'SalesProcess form' plus its answers", () => {
+  const [e] = entriesFromAllForms([
+    {
+      "Submission Date": "Jun 3rd 2026, 2:05 pm",
+      Email: "a@x.com",
+      "Phone Number": "",
+      "Full Name": "Alice",
+      "Last Name 姓氏": "Tan",
+      URL: "https://ai.thelead.io/en/workshop/claude-ai-mastery?x=1",
+      "Are you applying for HRDC grant?": "Yes, HRDC",
+      "Your company name (Full name based on SSM for HRDC purpose)":
+        "Example Sdn Bhd",
+      "Company Address": '="-"',
+      "How many pax would you like to sign up?": "2",
+    },
+  ]);
+  assert.equal(e.name, "Alice Tan");
+  assert.equal(
+    e.formName,
+    "SalesProcess form | HRDC: Yes, HRDC | Company: Example Sdn Bhd | Seats: 2 | Page: /en/workshop/claude-ai-mastery",
+  );
+});
+
+test("an all-forms entry the dated-form import already copied is skipped", () => {
+  const entries = entriesFromAllForms([
+    {
+      "Submission Date": "Nov 18th 2026, 1:26 pm",
+      Email: "a@x.com",
+      URL: "",
+    },
+  ]);
+  const minute = Math.floor(Date.parse("2026-11-18T13:26:00+08:00") / 60000);
+  const { rows, stats } = planEntryTouchpoints(
+    entries,
+    people,
+    new Set(),
+    new Set([`p1|${minute}`]),
+  );
+  assert.equal(rows.length, 0);
+  assert.equal(
+    stats["allforms: skip, already in the CRM from a dated form"],
+    1,
+  );
 });

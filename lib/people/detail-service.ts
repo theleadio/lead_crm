@@ -304,7 +304,10 @@ export async function getPersonTimeline(
   const task = can(viewer, "task");
   const branches = [
     sql`SELECT occurred_at AS at, 'touchpoint' AS kind, channel AS a, utm_source AS b,
-               NULL::numeric AS amount, NULL::uuid AS record_id, NULL::text AS pipeline,
+               NULL::numeric AS amount, NULL::uuid AS record_id,
+               -- The form-entry import (ghl-fb / ghl-widget / ghl-li / ghl-sp)
+               -- keeps what staff should read in form_name.
+               CASE WHEN external_ref ~ '^ghl-(fb|widget|li|sp):' THEN form_name END AS pipeline,
                NULL::jsonb AS class
         FROM touchpoint WHERE person_id = ${pid}`,
     sql`SELECT coalesce(sent_at, created_at), 'message', channel, direction, NULL, id, NULL, NULL
@@ -355,6 +358,7 @@ export async function getPersonTimeline(
   const text = (r: (typeof rows)[number]): string => {
     switch (r.kind) {
       case "touchpoint":
+        if (r.pipeline) return `Form entry: ${r.pipeline}`;
         return `Came in via ${words(r.a)}${r.b ? ` (${r.b})` : ""}`;
       case "message":
         return `${r.a === "whatsapp" ? "WhatsApp message" : "Email"} ${r.b === "in" ? "received" : "sent"}`;

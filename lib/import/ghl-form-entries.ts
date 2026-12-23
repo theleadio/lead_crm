@@ -110,7 +110,7 @@ export function namesAgree(a: string, b: string): boolean {
   return ca.some((c) => jb.includes(c));
 }
 
-export type EntrySource = "facebook" | "widget" | "linkedin";
+export type EntrySource = "facebook" | "widget" | "linkedin" | "allforms";
 export type FormEntry = {
   source: EntrySource;
   ref: string; // external_ref, stable across re-runs
@@ -140,6 +140,16 @@ const fingerprint = (s: string) => {
   return h.toString(16).padStart(8, "0");
 };
 
+// customFields reads "<field id> <answer> , <field id> <answer>". The question
+// text is not in the export, so only the answers are kept, in field order.
+export function facebookAnswers(raw: string): string[] {
+  return raw
+    .split(" , ")
+    .map((part) => part.trim().match(/^[A-Za-z0-9]{20}\s+(.*)$/)?.[1] ?? "")
+    .map((a) => a.replace(/\s*"\s*$/, "").trim())
+    .filter(Boolean);
+}
+
 export function entriesFromFacebook(
   rows: Record<string, string>[],
 ): FormEntry[] {
@@ -158,8 +168,12 @@ export function entriesFromFacebook(
       ).trim(),
       occurredAt: at,
       formName: clip(
-        `Facebook lead form: ${(r["facebookFormName"] ?? "").trim()}${camp ? ` | ${camp}` : ""}`,
-        240,
+        `Facebook lead form: ${(r["facebookFormName"] ?? "").trim()}${camp ? ` | ${camp}` : ""}${
+          facebookAnswers(r["customFields"] ?? "").length
+            ? ` | Answers: ${facebookAnswers(r["customFields"] ?? "").join("; ")}`
+            : ""
+        }`,
+        600,
       ),
     });
   }
@@ -182,6 +196,63 @@ export function entriesFromWidget(rows: Record<string, string>[]): FormEntry[] {
       name: (r["name"] ?? "").trim(),
       occurredAt: at,
       formName: clip(`Widget form: ${page}${camp ? ` | ${camp}` : ""}`, 240),
+    });
+  }
+  return out;
+}
+
+// The all-forms export has no form name, only the page and the answers. The
+// row says "SalesProcess form" and then whatever answers are filled in.
+const cleanCell = (raw: string) =>
+  raw
+    .replace(/^="?|"$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+const junk = (v: string) => v === "" || /^(-|na|n\/a|nil)$/i.test(v);
+const ALLFORMS_ANSWERS: [string, string[]][] = [
+  ["HRDC", ["Are you applying for HRDC grant?"]],
+  ["Company", ["Your company name (Full name based on SSM for HRDC purpose)"]],
+  ["Address", ["Company Address"]],
+  ["Seats", ["How many pax would you like to sign up?"]],
+  [
+    "Sessions",
+    [
+      "Which session(s) would you like to sign up",
+      "Sessions",
+      "Course Selection",
+    ],
+  ],
+  ["Profession", ["Profession 专业"]],
+  ["Industry", ["你来自什么行业"]],
+];
+export function entriesFromAllForms(
+  rows: Record<string, string>[],
+): FormEntry[] {
+  const out: FormEntry[] = [];
+  for (const r of rows) {
+    const at = parseSubmissionDate(r["Submission Date"] ?? "");
+    if (!at) continue;
+    const email = (r["Email"] ?? "").trim().toLowerCase();
+    const page = pathOf(r["URL"] ?? "");
+    const parts = ["SalesProcess form"];
+    for (const [label, cols] of ALLFORMS_ANSWERS) {
+      const vals = cols
+        .map((c) => cleanCell(r[c] ?? ""))
+        .filter((v) => !junk(v));
+      if (vals.length) parts.push(`${label}: ${vals.join(" / ")}`);
+    }
+    if (page) parts.push(`Page: ${page}`);
+    const first =
+      cleanCell(r["Full Name"] ?? "") || cleanCell(r["Full Name 名字"] ?? "");
+    const last = cleanCell(r["Last Name 姓氏"] ?? "");
+    out.push({
+      source: "allforms",
+      ref: `ghl-sp:${fingerprint(`${email}|${at}|${page}|${parts.join("|")}`)}`,
+      email,
+      phone: cleanPhone(r["Phone Number"] ?? ""),
+      name: `${first} ${last}`.trim(),
+      occurredAt: at,
+      formName: clip(parts.join(" | "), 600),
     });
   }
   return out;
@@ -237,6 +308,10 @@ export function planEntryTouchpoints(
   entries: FormEntry[],
   people: PersonKey[],
   done: Set<string>,
+  // "<person id>|<epoch minute>" of the workshop-form entries the nightly
+  // import already copied (external_ref ghl-form:). An all-forms entry that
+  // lands on the same person and minute is that same submission.
+  datedForms: Set<string> = new Set(),
 ): { rows: EntryTouchpointRow[]; stats: Record<string, number> } {
   const stats: Record<string, number> = {};
   const bump = (k: string) => (stats[k] = (stats[k] ?? 0) + 1);
@@ -278,6 +353,15 @@ export function planEntryTouchpoints(
     }
     if (!person) {
       bump(`${e.source}: skip, no person in the CRM`);
+      continue;
+    }
+    if (
+      e.source === "allforms" &&
+      datedForms.has(
+        `${person.id}|${Math.floor(Date.parse(e.occurredAt) / 60000)}`,
+      )
+    ) {
+      bump(`${e.source}: skip, already in the CRM from a dated form`);
       continue;
     }
     seen.add(e.ref);
