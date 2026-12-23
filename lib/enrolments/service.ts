@@ -726,7 +726,7 @@ async function pointDealAtClass(
 
 // POST /api/enrolments — §9.11, §7.1. The Add control on the §9.10 Roster. One
 // transaction under the class row lock: the seat check, the insert and one
-// EnrolmentCreated (§11.1). The price comes from the class on the server —
+// EnrolmentCreated (§11.1). The price comes from the class (or the HRDC deal) on the server —
 // nothing in the body can set an amount (§8.3, §12.7) — and a reservation's
 // hold is left to the database to fill (§12.1, migration 007).
 export async function createEnrolment(
@@ -753,9 +753,12 @@ export async function createEnrolment(
       // HRDC deal takes any of the company's staff), and a class running a
       // different course than the deal would silently mis-link revenue to the
       // wrong course.
+      let priceMyr = cls.price_myr as string | null;
       if (body.dealId) {
         const [deal] = await sql`
-          SELECT d.id, d.course_id, c.course_id AS class_course_id
+          SELECT d.id, d.course_id, c.course_id AS class_course_id,
+                 CASE WHEN d.funding_type = 'hrdc' AND d.headcount > 0
+                      THEN round(d.amount_myr / d.headcount, 2) END AS hrdc_each
           FROM deal d, class c
           WHERE d.id = ${body.dealId} AND c.id = ${body.classId}
             AND d.deleted_at IS NULL
@@ -764,6 +767,8 @@ export async function createEnrolment(
         if (!deal) return { kind: "not_found" };
         if (deal.course_id && deal.course_id !== deal.class_course_id)
           return { kind: "deal_course_mismatch" };
+        // HRD Corp is charged the deal's fee per person, not the class price.
+        priceMyr = (deal.hrdc_each as string | null) ?? priceMyr;
 
         // The company's seat may be older than its HRDC deal (the sign-up
         // sheet's are): the deal takes that seat over, as it stands. Before
@@ -815,7 +820,7 @@ export async function createEnrolment(
                                status, payer_type, price_paid_myr, created_by)
         VALUES (${body.personId}, ${body.classId}, ${body.dealId ?? null},
                 ${body.bookerPersonId ?? null}, ${body.status},
-                ${body.payerType}, ${cls.price_myr}, ${viewer.id})
+                ${body.payerType}, ${priceMyr}, ${viewer.id})
         RETURNING id, version`;
 
       if (body.dealId)

@@ -12,6 +12,7 @@ import {
   CLASS_MODES,
   HOME_VENUE,
   ROOM_SEATS,
+  timeChoices,
 } from "@/lib/classes/types";
 import { NoticeDialog } from "./notice-dialog";
 import { versionHeaders } from "@/lib/api/version-headers";
@@ -62,6 +63,11 @@ const MODE_LABELS: Record<string, string> = {
   online: "Online",
   hybrid: "Hybrid — both",
 };
+
+const timeOptions = (current: string): [string, string][] => [
+  ["", "Not set"],
+  ...timeChoices(current).map((t) => [t, t] as [string, string]),
+];
 
 function valuesFrom(cls: ClassRecord): Values {
   return {
@@ -314,21 +320,21 @@ export function ClassForm({
           </Field>
           <Field label="Start time" error={fieldErrors.startTime}>
             {(id) => (
-              <Input
+              <Select
                 id={id}
-                type="time"
                 value={form.startTime}
-                onChange={(e) => set("startTime", e.target.value)}
+                onChange={(v) => set("startTime", v)}
+                options={timeOptions(form.startTime)}
               />
             )}
           </Field>
           <Field label="End time" error={fieldErrors.endTime}>
             {(id) => (
-              <Input
+              <Select
                 id={id}
-                type="time"
                 value={form.endTime}
-                onChange={(e) => set("endTime", e.target.value)}
+                onChange={(v) => set("endTime", v)}
+                options={timeOptions(form.endTime)}
               />
             )}
           </Field>

@@ -9,7 +9,7 @@ export function CopyButton({
   className,
 }: {
   text: string;
-  label?: string;
+  label?: React.ReactNode;
   className?: string;
 }) {
   const [done, setDone] = useState<"" | "ok" | "fail">("");
