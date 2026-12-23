@@ -1,0 +1,400 @@
+// Records each paid CRM payment in Bukku as ONE cash invoice (invoice and
+// payment together), for the one company whose token is set. Replaces
+// SalesProcess's "GHLto bukku" step, which stops on 31 Dec 2026.
+//
+// API facts are from the vendor docs (copy: /mnt/project-files/bukku-api/):
+//  - headers Authorization: Bearer <token>, Company-Subdomain, Accept and
+//    Content-Type application/json; staging https://api.staging.bukku.dev,
+//    production https://api.bukku.my; 600 requests a minute.
+//  - POST /contacts needs entity_type, legal_name, contact_code (<= 15 chars,
+//    A-Z 0-9 _ -), types; an individual also needs reg_no with reg_no_type.
+//  - POST /sales/invoices with payment_mode "cash" and deposit_items; no
+//    defaults are applied, so every id is sent from settings (finance picks
+//    them: income account, SST tax code, payment method, deposit account).
+//  - No idempotency key exists: payment_bukku is claimed first, number2 holds
+//    the CRM payment id, and after an unknown outcome the invoice list is
+//    searched for that id before anything is sent again.
+//
+// OFF unless BUKKU_TOKEN, BUKKU_SUBDOMAIN, BUKKU_SINCE and the 4 ids are set.
+// The production address is refused unless BUKKU_PRODUCTION_OK=yes. Nothing
+// here prints a token, a name or an IC number.
+//
+// A payment is held (not sent, not guessed) when the payer has no IC number
+// the docs' NRIC rule accepts: staff fix the person and it is picked up again.
+import { db } from "../sql.ts";
+
+export type BukkuEnv = Record<string, string | undefined>;
+
+export type BukkuConfig = {
+  base: string;
+  token: string;
+  subdomain: string;
+  since: Date;
+  methods: string[];
+  incomeAccountId: number;
+  taxCodeId: number;
+  paymentMethodId: number;
+  depositAccountId: number;
+  myinvoisAction: "NORMAL" | "VALIDATE" | "EXTERNAL" | null;
+};
+
+export const PRODUCTION_BASE = "https://api.bukku.my";
+
+const int = (v: string | undefined): number | null => {
+  const n = Number(v);
+  return v && Number.isInteger(n) && n > 0 ? n : null;
+};
+
+export function bukkuConfig(env: BukkuEnv): BukkuConfig | null {
+  const token = env.BUKKU_TOKEN?.trim();
+  const subdomain = env.BUKKU_SUBDOMAIN?.trim();
+  const since = env.BUKKU_SINCE ? new Date(env.BUKKU_SINCE) : null;
+  const base = (
+    env.BUKKU_API_BASE?.trim() || "https://api.staging.bukku.dev"
+  ).replace(/\/+$/, "");
+  const income = int(env.BUKKU_INCOME_ACCOUNT_ID);
+  const tax = int(env.BUKKU_TAX_CODE_ID);
+  const pm = int(env.BUKKU_PAYMENT_METHOD_ID);
+  const dep = int(env.BUKKU_DEPOSIT_ACCOUNT_ID);
+  if (!token || !subdomain || !since || Number.isNaN(since.getTime()))
+    return null;
+  if (!income || !tax || !pm || !dep) return null;
+  // The real company's books only with an explicit yes.
+  if (base === PRODUCTION_BASE && env.BUKKU_PRODUCTION_OK !== "yes")
+    return null;
+  const act = env.BUKKU_MYINVOIS_ACTION?.trim();
+  return {
+    base,
+    token,
+    subdomain,
+    since,
+    methods: (env.BUKKU_METHODS ?? "stripe_card,stripe_fpx")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    incomeAccountId: income,
+    taxCodeId: tax,
+    paymentMethodId: pm,
+    depositAccountId: dep,
+    myinvoisAction:
+      act === "NORMAL" || act === "VALIDATE" || act === "EXTERNAL" ? act : null,
+  };
+}
+
+export type HttpFetch = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string },
+) => Promise<{ status: number; json: () => Promise<unknown> }>;
+
+class Unknown extends Error {} // the request may or may not have been applied
+
+async function call(
+  cfg: BukkuConfig,
+  f: HttpFetch,
+  method: "GET" | "POST",
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; data: Record<string, unknown> }> {
+  let res;
+  try {
+    res = await f(cfg.base + path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Company-Subdomain": cfg.subdomain,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Unknown("no answer");
+  }
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = {};
+  }
+  return { status: res.status, data };
+}
+
+// "CRM-" + 11 hex digits of the person id, upper case: 15 characters, A-Z 0-9 -.
+export const contactCodeOf = (personId: string): string =>
+  "CRM-" + personId.replace(/-/g, "").slice(0, 11).toUpperCase();
+
+// Malaysian NRIC: 12 digits, with or without dashes. Anything else (a
+// passport, a typo) is held, not guessed.
+export function nricOf(ic: string | null): string | null {
+  const t = (ic ?? "").trim();
+  return /^\d{6}-?\d{2}-?\d{4}$/.test(t) ? t.replace(/-/g, "") : null;
+}
+
+type Pending = {
+  id: string;
+  amountMyr: string;
+  paidOn: string; // YYYY-MM-DD, Kuala Lumpur
+  personId: string | null;
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  ic: string | null;
+  courseName: string | null;
+  classStart: string | null;
+  priorStatus: string | null; // an existing payment_bukku row
+  priorAttempts: number;
+};
+
+const BASE_WHERE = (cfg: BukkuConfig) => db()`
+  p.status = 'succeeded' AND p.match_status = 'matched'
+  AND p.created_at >= ${cfg.since}
+  AND p.method = ANY(${cfg.methods})
+  AND COALESCE(p.notes, '') NOT LIKE 'SalesProcess charge%'
+  AND COALESCE(c.code, '') NOT ILIKE 'test-%'`;
+
+export async function pendingPayments(
+  cfg: BukkuConfig,
+  limit = 20,
+): Promise<Pending[]> {
+  const sql = db();
+  const rows = await sql`
+    SELECT p.id, p.amount_myr::text AS amount,
+           to_char(COALESCE(p.paid_at, p.created_at) AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD') AS paid_on,
+           per.id AS person_id, per.full_name, per.email, per.phone_e164, per.ic_number,
+           co.name_en AS course_name, c.start_date::text AS class_start,
+           b.status AS prior_status, COALESCE(b.attempts, 0) AS prior_attempts
+    FROM payment p
+    LEFT JOIN enrolment e ON e.id = p.enrolment_id
+    LEFT JOIN person per ON per.id = e.person_id
+    LEFT JOIN class c ON c.id = e.class_id
+    LEFT JOIN course co ON co.id = c.course_id
+    LEFT JOIN payment_bukku b ON b.payment_id = p.id
+    WHERE ${BASE_WHERE(cfg)}
+      AND (b.payment_id IS NULL
+           OR (b.status = 'held'
+               AND (COALESCE(b.held_reason, '') NOT LIKE 'contact_%' OR b.attempts < 3))
+           OR (b.status = 'failed' AND b.attempts < 3)
+           OR (b.status = 'sending' AND b.updated_at < now() - interval '10 minutes'))
+    ORDER BY p.created_at
+    LIMIT ${limit}`;
+  return rows.map((r) => ({
+    id: r.id as string,
+    amountMyr: r.amount as string,
+    paidOn: r.paid_on as string,
+    personId: (r.person_id as string | null) ?? null,
+    fullName: (r.full_name as string | null) ?? null,
+    email: (r.email as string | null) ?? null,
+    phone: (r.phone_e164 as string | null) ?? null,
+    ic: (r.ic_number as string | null) ?? null,
+    courseName: (r.course_name as string | null) ?? null,
+    classStart: (r.class_start as string | null) ?? null,
+    priorStatus: (r.prior_status as string | null) ?? null,
+    priorAttempts: Number(r.prior_attempts),
+  }));
+}
+
+export type BukkuResult = {
+  enabled: boolean;
+  sent: number;
+  failed: number;
+  held: number;
+  unknown: number;
+};
+
+const idOf = (
+  data: Record<string, unknown>,
+  key: "contact" | "transaction",
+): number | null => {
+  const o = data[key] as { id?: unknown } | undefined;
+  return o && Number.isInteger(o.id) ? (o.id as number) : null;
+};
+
+async function setStatus(
+  id: string,
+  status: "sent" | "failed" | "held" | "sending",
+  extra: {
+    invoiceId?: number | null;
+    reason?: string | null;
+    http?: number | null;
+  } = {},
+) {
+  await db()`
+    UPDATE payment_bukku
+    SET status = ${status}, bukku_invoice_id = COALESCE(${extra.invoiceId ?? null}, bukku_invoice_id),
+        held_reason = ${extra.reason ?? null}, http_status = ${extra.http ?? null}, updated_at = now()
+    WHERE payment_id = ${id}`;
+}
+
+async function contactFor(
+  cfg: BukkuConfig,
+  f: HttpFetch,
+  p: Pending,
+): Promise<
+  { id: number } | { held: string } | { failed: number | null } | "unknown"
+> {
+  const sql = db();
+  const [have] = await sql`
+    SELECT bukku_contact_id FROM bukku_contact WHERE person_id = ${p.personId}`;
+  if (have) return { id: have.bukku_contact_id as number };
+  const nric = nricOf(p.ic);
+  if (!nric) return { held: p.ic?.trim() ? "ic_not_nric" : "no_ic" };
+  if (!p.fullName?.trim()) return { held: "no_name" };
+  const code = contactCodeOf(p.personId as string);
+  try {
+    const r = await call(cfg, f, "POST", "/contacts", {
+      entity_type: "MALAYSIAN_INDIVIDUAL",
+      legal_name: p.fullName.trim().slice(0, 100),
+      contact_code: code,
+      types: ["customer"],
+      reg_no_type: "NRIC",
+      reg_no: nric,
+      ...(p.email ? { emails: [p.email] } : {}),
+      ...(p.phone ? { phones: [p.phone.replace(/\D/g, "")] } : {}),
+    });
+    const id = idOf(r.data, "contact");
+    if (r.status >= 200 && r.status < 300 && id) {
+      await sql`
+        INSERT INTO bukku_contact (person_id, bukku_contact_id, contact_code)
+        VALUES (${p.personId}, ${id}, ${code}) ON CONFLICT (person_id) DO NOTHING`;
+      return { id };
+    }
+    // Refused (for example a code that already exists): a person looks.
+    return { held: `contact_refused_${r.status}` };
+  } catch (e) {
+    if (e instanceof Unknown) return "unknown";
+    throw e;
+  }
+}
+
+// Has an invoice for this payment already been made? (after an unknown outcome)
+async function existingInvoice(
+  cfg: BukkuConfig,
+  f: HttpFetch,
+  paymentId: string,
+): Promise<number | null> {
+  const r = await call(
+    cfg,
+    f,
+    "GET",
+    `/sales/invoices?search=${encodeURIComponent(paymentId)}&payment_mode=cash`,
+  );
+  if (r.status !== 200) throw new Unknown("search failed");
+  const list = (r.data.transactions ?? []) as {
+    id?: number;
+    number2?: string;
+  }[];
+  const hit = list.find((t) => t.number2 === paymentId);
+  return hit && Number.isInteger(hit.id) ? (hit.id as number) : null;
+}
+
+export async function runBukku(
+  env: BukkuEnv,
+  f: HttpFetch = (u, i) => fetch(u, i),
+): Promise<BukkuResult> {
+  const cfg = bukkuConfig(env);
+  const out: BukkuResult = {
+    enabled: cfg !== null,
+    sent: 0,
+    failed: 0,
+    held: 0,
+    unknown: 0,
+  };
+  if (!cfg) return out;
+  const sql = db();
+  for (const p of await pendingPayments(cfg)) {
+    // Take the payment's turn first: one statement decides.
+    let taken: readonly unknown[];
+    if (p.priorStatus === null) {
+      taken = await sql`
+        INSERT INTO payment_bukku (payment_id, status) VALUES (${p.id}, 'sending')
+        ON CONFLICT (payment_id) DO NOTHING RETURNING payment_id`;
+    } else {
+      taken = await sql`
+        UPDATE payment_bukku SET status = 'sending', attempts = attempts + 1, updated_at = now()
+        WHERE payment_id = ${p.id} AND status = ${p.priorStatus} RETURNING payment_id`;
+    }
+    if (taken.length !== 1) continue;
+    try {
+      if (!p.personId) {
+        await setStatus(p.id, "held", { reason: "no_person" });
+        out.held++;
+        continue;
+      }
+      // After a crash or an unknown answer, look first: is it already there?
+      if (p.priorStatus === "sending" || p.priorAttempts > 0) {
+        const found = await existingInvoice(cfg, f, p.id);
+        if (found) {
+          await setStatus(p.id, "sent", { invoiceId: found });
+          out.sent++;
+          continue;
+        }
+      }
+      const c = await contactFor(cfg, f, p);
+      if (c === "unknown") {
+        await setStatus(p.id, "held", { reason: "contact_unknown_outcome" });
+        out.held++;
+        continue;
+      }
+      if ("held" in c) {
+        await setStatus(p.id, "held", { reason: c.held });
+        out.held++;
+        continue;
+      }
+      if ("failed" in c) {
+        await setStatus(p.id, "failed", { http: c.failed });
+        out.failed++;
+        continue;
+      }
+      const amount = Number(p.amountMyr);
+      const r = await call(cfg, f, "POST", "/sales/invoices", {
+        payment_mode: "cash",
+        contact_id: c.id,
+        number2: p.id,
+        date: p.paidOn,
+        currency_code: "MYR",
+        exchange_rate: 1,
+        tax_mode: "inclusive",
+        title: (p.courseName ?? "Course").slice(0, 255),
+        description:
+          `${p.courseName ?? "Course"}${p.classStart ? ` ${p.classStart}` : ""}`.slice(
+            0,
+            255,
+          ),
+        form_items: [
+          {
+            account_id: cfg.incomeAccountId,
+            description: `${p.courseName ?? "Course"}${p.classStart ? ` ${p.classStart}` : ""}`,
+            unit_price: amount,
+            quantity: 1,
+            tax_code_id: cfg.taxCodeId,
+          },
+        ],
+        deposit_items: [
+          {
+            payment_method_id: cfg.paymentMethodId,
+            account_id: cfg.depositAccountId,
+            amount,
+          },
+        ],
+        status: "ready",
+        ...(cfg.myinvoisAction ? { myinvois_action: cfg.myinvoisAction } : {}),
+      });
+      const invId = idOf(r.data, "transaction");
+      if (r.status >= 200 && r.status < 300 && invId) {
+        await setStatus(p.id, "sent", { invoiceId: invId, http: r.status });
+        out.sent++;
+      } else {
+        await setStatus(p.id, "failed", { http: r.status });
+        out.failed++;
+      }
+    } catch (e) {
+      if (e instanceof Unknown) {
+        // No answer: left as 'sending'; the next run searches before it sends.
+        out.unknown++;
+      } else {
+        throw e;
+      }
+    }
+  }
+  return out;
+}

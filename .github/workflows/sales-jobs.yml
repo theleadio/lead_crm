@@ -213,3 +213,45 @@ jobs:
         run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/social-run.ts
+
+  bukku:
+    # Records each new paid payment in Bukku as one cash invoice
+    # (lib/payments/bukku.ts). Skipped, not failed, until the settings below
+    # exist. BUKKU_SINCE (an ISO time) keeps history from being sent; the
+    # address defaults to Bukku's STAGING server.
+    concurrency: { group: bukku, cancel-in-progress: false }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
+      BUKKU_TOKEN: ${{ secrets.BUKKU_TOKEN }}
+      BUKKU_SUBDOMAIN: ${{ secrets.BUKKU_SUBDOMAIN }}
+      BUKKU_SINCE: ${{ vars.BUKKU_SINCE }}
+      BUKKU_API_BASE: ${{ vars.BUKKU_API_BASE }}
+      BUKKU_PRODUCTION_OK: ${{ vars.BUKKU_PRODUCTION_OK }}
+      BUKKU_INCOME_ACCOUNT_ID: ${{ vars.BUKKU_INCOME_ACCOUNT_ID }}
+      BUKKU_TAX_CODE_ID: ${{ vars.BUKKU_TAX_CODE_ID }}
+      BUKKU_PAYMENT_METHOD_ID: ${{ vars.BUKKU_PAYMENT_METHOD_ID }}
+      BUKKU_DEPOSIT_ACCOUNT_ID: ${{ vars.BUKKU_DEPOSIT_ACCOUNT_ID }}
+      BUKKU_MYINVOIS_ACTION: ${{ vars.BUKKU_MYINVOIS_ACTION }}
+      BUKKU_METHODS: ${{ vars.BUKKU_METHODS }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && [ -n "$BUKKU_TOKEN" ] && [ -n "$BUKKU_SUBDOMAIN" ] && [ -n "$BUKKU_SINCE" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Bukku settings not set: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/bukku-run.ts
