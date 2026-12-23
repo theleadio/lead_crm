@@ -14,7 +14,11 @@ import {
   TableHeader,
 } from "@/components/ui/table";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteCourse, permissionFor } from "@/lib/auth/permissions";
+import {
+  canWriteBrochure,
+  canWriteCourse,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
 import {
   classStatusBadge,
@@ -25,11 +29,12 @@ import { getCourse } from "@/lib/courses/service";
 import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
 import { classListQuerySchema } from "@/lib/validation/class-query";
+import { CourseBrochure } from "./brochure";
 import { EditCourse } from "./edit-course";
 
 // A course's own page, like every other record: what the course is, then its
 // classes with seats sold, so staff see how each run of it is selling. Edit
-// sits top right. Read-only otherwise; nothing here writes.
+// sits top right.
 export default async function CoursePage(props: PageProps<"/courses/[id]">) {
   const user = await getCurrentUser();
   // Every signed-in role reads courses and classes (§6 course/class row).
@@ -88,6 +93,7 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
       course.listPriceMyr ? formatMoneyMyr(course.listPriceMyr) : "Not set",
     ],
     ["HRDC claimable", course.hrdcClaimable ? "Yes" : "No"],
+    ["HRD Corp course code", course.hrdcProgrammeCode ?? "Not set"],
   ];
 
   return (
@@ -112,7 +118,7 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
 
       {/* One strip, label over value, so long values never wrap into a
           narrow column. */}
-      <dl className="border-line bg-surface-raised grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-5 text-sm sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="border-line bg-surface-raised grid grid-cols-2 gap-x-6 gap-y-4 rounded-md border p-5 text-sm sm:grid-cols-3 lg:grid-cols-6">
         {facts.map(([k, v]) => (
           <div key={k} className="min-w-0">
             <dt className="text-ink-muted text-xs">{k}</dt>
@@ -120,6 +126,16 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
           </div>
         ))}
       </dl>
+
+      {(course.hrdcClaimable ||
+        course.hrdcProgrammeCode ||
+        course.hasBrochure) && (
+        <CourseBrochure
+          courseId={course.id}
+          hasFile={course.hasBrochure}
+          canWrite={canWriteBrochure(user)}
+        />
+      )}
 
       <ClassTable
         title="Upcoming classes"

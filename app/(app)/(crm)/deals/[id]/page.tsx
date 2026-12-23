@@ -1,5 +1,12 @@
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteDeal, permissionFor } from "@/lib/auth/permissions";
+import {
+  canConfirmHrdcMoney,
+  canWriteBrochure,
+  canWriteDealIn,
+  canWriteEnrolment,
+  permissionFor,
+} from "@/lib/auth/permissions";
+import { watiFromEnv } from "@/lib/wati/send";
 import { DealDetailView } from "./deal-detail";
 
 // Spec §9.6. Hiding the form is UX only — GET and PATCH re-check (§6).
@@ -10,7 +17,7 @@ export default async function DealPage(props: PageProps<"/deals/[id]">) {
 
   // part_time has no deal access at all (§6), so the screen says so rather
   // than firing a request that can only come back 403. Same wording as 9.5.
-  if (!canRead)
+  if (!user || !canRead)
     return (
       <div
         role="alert"
@@ -22,13 +29,20 @@ export default async function DealPage(props: PageProps<"/deals/[id]">) {
       </div>
     );
 
-  const taskWrite = user ? permissionFor(user, "task", "write") : null;
+  const taskWrite = permissionFor(user, "task", "write");
   return (
     <DealDetailView
       id={id}
-      canWrite={user ? canWriteDeal(user) : false}
+      access={{
+        individual: canWriteDealIn(user, "individual"),
+        corporate: canWriteDealIn(user, "corporate"),
+        confirmMoney: canConfirmHrdcMoney(user),
+        brochure: canWriteBrochure(user),
+        enrol: canWriteEnrolment(user),
+      }}
+      whatsappReady={Boolean(watiFromEnv())}
       taskAccess={
-        user && taskWrite?.allowed
+        taskWrite.allowed
           ? { viewerId: user.id, assignedOnly: taskWrite.assignedOnly }
           : null
       }

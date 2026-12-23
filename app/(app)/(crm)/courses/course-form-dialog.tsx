@@ -23,6 +23,7 @@ export type CourseFormValues = {
   durationDays: string;
   listPriceMyr: string;
   hrdcClaimable: boolean;
+  hrdcProgrammeCode: string;
   isActive: boolean;
 };
 
@@ -34,6 +35,7 @@ export const EMPTY_COURSE: CourseFormValues = {
   durationDays: "1",
   listPriceMyr: "",
   hrdcClaimable: false,
+  hrdcProgrammeCode: "",
   isActive: true,
 };
 
@@ -46,6 +48,7 @@ export function valuesFrom(course: CourseListItem): CourseFormValues {
     durationDays: String(course.durationDays),
     listPriceMyr: course.listPriceMyr ?? "",
     hrdcClaimable: course.hrdcClaimable,
+    hrdcProgrammeCode: course.hrdcProgrammeCode ?? "",
     isActive: course.isActive,
   };
 }
@@ -280,6 +283,16 @@ function CourseForm({
         />
         HRDC claimable
       </label>
+      <Field label="HRD Corp course code" error={fieldErrors.hrdcProgrammeCode}>
+        {(id) => (
+          <Input
+            id={id}
+            placeholder="e.g. 10001793595"
+            value={form.hrdcProgrammeCode}
+            onChange={(e) => set("hrdcProgrammeCode", e.target.value)}
+          />
+        )}
+      </Field>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"

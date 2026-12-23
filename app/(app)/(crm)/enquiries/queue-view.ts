@@ -101,6 +101,8 @@ export type QueueAccess = {
   teamIds: string[];
   // §6 deal write: converting opens a deal, so it needs both.
   canWriteDeal?: boolean;
+  // Finance: converts any enquiry they can read, to an HRDC deal only.
+  hrdcConvertOnly?: boolean;
 };
 
 // Whether any row could offer an action: the Actions column shows.
@@ -125,7 +127,9 @@ export function rowActions(row: EnquiryRow, access: QueueAccess) {
     close: mayTouch && isActiveStatus(row.status),
     // Converting closes it too, and opens a deal.
     convert:
-      mayTouch && isActiveStatus(row.status) && Boolean(access.canWriteDeal),
+      isActiveStatus(row.status) &&
+      ((mayTouch && Boolean(access.canWriteDeal)) ||
+        Boolean(access.hrdcConvertOnly)),
   };
 }
 

@@ -3,18 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { stageLabel, type Pipeline } from "@/lib/deals/types";
+import {
+  PIPELINES,
+  pipelineLabel,
+  stageLabel,
+  type Pipeline,
+} from "@/lib/deals/types";
 import { formatMoneyMyr } from "@/lib/format/money";
 import type { HomePipelineTotals } from "@/lib/home/types";
 
 // Stage dots, in board order (§9.5). Colours come from the design's series
 // palette rather than meaning anything on their own.
 const DOTS = ["bg-chart-1", "bg-chart-2", "bg-success", "bg-lead-yellow"];
-
-const TABS: { pipeline: Pipeline; label: string }[] = [
-  { pipeline: "individual", label: "Individual" },
-  { pipeline: "corporate", label: "Corporate" },
-];
 
 export function DealsPanel({ totals }: { totals: HomePipelineTotals[] }) {
   const [pipeline, setPipeline] = useState<Pipeline>("individual");
@@ -34,20 +34,18 @@ export function DealsPanel({ totals }: { totals: HomePipelineTotals[] }) {
           aria-label="Pipeline"
           className="border-line bg-surface-raised flex gap-1 rounded-full border p-1"
         >
-          {TABS.map((tab) => (
+          {PIPELINES.map((p) => (
             <button
-              key={tab.pipeline}
+              key={p}
               type="button"
               role="tab"
-              aria-selected={pipeline === tab.pipeline}
-              onClick={() => setPipeline(tab.pipeline)}
+              aria-selected={pipeline === p}
+              onClick={() => setPipeline(p)}
               className={`focus-visible:outline-focus-ring rounded-full px-5 py-2 text-[13px] font-semibold focus-visible:outline-2 ${
-                pipeline === tab.pipeline
-                  ? "bg-primary text-on-blue"
-                  : "text-ink-muted"
+                pipeline === p ? "bg-primary text-on-blue" : "text-ink-muted"
               }`}
             >
-              {tab.label}
+              {pipelineLabel(p)}
             </button>
           ))}
         </div>
@@ -60,8 +58,7 @@ export function DealsPanel({ totals }: { totals: HomePipelineTotals[] }) {
         >
           <span className="flex items-center justify-between gap-2">
             <span className="text-[13px] text-[#2C3742]">
-              Open pipeline ·{" "}
-              {shown.pipeline === "individual" ? "Individual" : "Corporate"}
+              Open pipeline · {pipelineLabel(shown.pipeline)}
             </span>
             <span
               aria-hidden="true"

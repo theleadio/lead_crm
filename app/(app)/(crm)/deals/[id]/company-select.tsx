@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CompanyListItem } from "@/lib/companies/types";
 import type { ListResponse } from "@/lib/people/types";
@@ -10,13 +11,15 @@ import type { ListResponse } from "@/lib/people/types";
 // of the form, not a company_membership row. So it only reports the chosen
 // id upward and the Save button writes it.
 //
-// Creating a company stays on 9.4 — a deal screen is the wrong place to
-// mint one, and §12.5 only needs the deal pointed at an existing company.
+// A company nobody has yet is added here by name (Zixuan, 22 Dec 2026), so
+// staff don't leave the deal. The search has run by then, so what it might
+// duplicate is already on screen; the rest is filled in on 9.4.
 
 export function CompanySelect({
   value,
   currentName,
   disabled,
+  removable = true,
   onChange,
 }: {
   // The company id currently in the form, or "" for none.
@@ -24,6 +27,8 @@ export function CompanySelect({
   // The name of the deal's saved company, so it can be shown before any search.
   currentName: string | null;
   disabled?: boolean;
+  // False where the company can be changed but not taken off.
+  removable?: boolean;
   onChange: (companyId: string, name: string | null) => void;
 }) {
   const [q, setQ] = useState("");
@@ -37,6 +42,9 @@ export function CompanySelect({
   } | null>(null);
   // The label for whatever is selected — the saved name, or the one just picked.
   const [chosenName, setChosenName] = useState(currentName);
+
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   const term = q.trim();
   const searching = term.length >= 2;
@@ -82,6 +90,30 @@ export function CompanySelect({
     setQ("");
   }
 
+  async function add() {
+    setAdding(true);
+    setAddError(null);
+    try {
+      const res = await fetch("/api/companies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ legalName: term }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        setAddError(body.error?.message ?? "Couldn't add this company.");
+        return;
+      }
+      setChosenName(term);
+      onChange(body.id, term);
+      setQ("");
+    } catch {
+      setAddError("Couldn't add this company — check your connection.");
+    } finally {
+      setAdding(false);
+    }
+  }
+
   function clear() {
     setChosenName(null);
     onChange("", null);
@@ -93,7 +125,7 @@ export function CompanySelect({
       {value ? (
         <div className="border-line bg-surface flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
           <span>{chosenName ?? "Selected company"}</span>
-          {!disabled && (
+          {!disabled && removable && (
             <button
               type="button"
               onClick={clear}
@@ -112,15 +144,14 @@ export function CompanySelect({
           <Input
             id="companyId"
             type="search"
+            aria-label="Search companies"
             value={q}
             placeholder={value ? "Search to replace…" : "Search companies…"}
             onChange={(e) => setQ(e.target.value)}
             aria-describedby="company-select-hint"
           />
           <p id="company-select-hint" className="text-ink-muted text-xs">
-            {searching && !results
-              ? "Searching…"
-              : "Type at least 2 letters. Saved with the form. New companies are added on the Companies screen."}
+            {searching && !results ? "Searching…" : "Type at least 2 letters."}
           </p>
 
           {results?.error && (
@@ -154,6 +185,26 @@ export function CompanySelect({
                 </li>
               ))}
             </ul>
+          )}
+
+          {results &&
+            !results.error &&
+            !results.items.some(
+              (c) => c.legalName.toLowerCase() === term.toLowerCase(),
+            ) && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={adding}
+                onClick={add}
+              >
+                {adding ? "Adding…" : `Add “${term}” as a new company`}
+              </Button>
+            )}
+          {addError && (
+            <p role="alert" className="text-danger text-xs">
+              {addError}
+            </p>
           )}
         </>
       )}

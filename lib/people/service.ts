@@ -337,11 +337,12 @@ export async function createPerson(
     const sql = db();
     const [row] = await sql`
       INSERT INTO person (full_name, preferred_name, email, phone, phone_e164,
-                          whatsapp_e164, preferred_language, job_title, notes,
-                          needs_review, needs_review_reason, created_by)
+                          whatsapp_e164, preferred_language, job_title, ic_number,
+                          notes, needs_review, needs_review_reason, created_by)
       VALUES (${input.fullName}, ${blankToNull(input.preferredName)}, ${email},
               ${phone}, ${phoneE164}, ${phoneE164}, ${input.preferredLanguage},
-              ${blankToNull(input.jobTitle)}, ${blankToNull(input.notes)},
+              ${blankToNull(input.jobTitle)}, ${blankToNull(input.icNumber)},
+              ${blankToNull(input.notes)},
               ${needsReview}, ${reviewCode}, ${viewer.id})
       RETURNING id`;
     // §12.9: a manual create is not an activity — last_activity_at stays null.
@@ -364,6 +365,8 @@ export async function createPerson(
       before: null,
       after: {
         ...input,
+        // The audit log can't be erased, so it never holds the number.
+        icNumber: input.icNumber ? "••••" : undefined,
         needsReview,
         reviewReason:
           dup.kind === "soft" ? SOFT_REASON_TEXT[dup.on] : undefined,

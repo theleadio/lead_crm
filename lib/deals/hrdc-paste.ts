@@ -1,0 +1,249 @@
+// Sorts a customer's pasted reply (or an HRD Corp email) into a Grant ID and
+// people. Fixed rules, run in the browser: IC numbers go to no outside service.
+// It only suggests; staff check every field before anything is saved.
+
+export type PastedPerson = {
+  fullName: string;
+  icNumber: string;
+  phone: string;
+  email: string;
+  // Named as the company's contact, so they may not be attending themselves.
+  pic?: true;
+};
+type Detail = Exclude<keyof PastedPerson, "pic">;
+type Field = Detail | "grantId" | "company" | "address" | "ignore";
+
+// The first that matches wins, so "company name" is never a person's name.
+const LABELS: [Field, string][] = [
+  [
+    "ignore",
+    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|(?:company )?(?:registration|reg|ssm|roc)(?: (?:no|number))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|no",
+  ],
+  [
+    "company",
+    "(?:company|organi[sz]ation|employer)(?:['’]?s)?(?: name)?|name of (?:the )?company|公司(?:名称|名字|名)?",
+  ],
+  ["address", "(?:(?:company|billing|office) )?address|alamat|(?:公司)?地址"],
+  [
+    "grantId",
+    "grant(?: (?:approval|application))?(?: (?:id|no|number|ref|reference))?|application (?:id|no|number)",
+  ],
+  [
+    "icNumber",
+    "(?:(?:nric|mykad|ic|i/c|passport)(?: ?(?:/|or) ?(?:passport|ic))?)(?: (?:no|number))?|身份证(?:号码|号)?",
+  ],
+  [
+    "phone",
+    "(?:(?:pic|hr|contact person|person in charge)(?:['’]?s)? )?(?:contact|phone|mobile|tel|telephone|handphone|hand phone|hp|h/p|whatsapp)(?: (?:phone|no|number))*|(?:联络|联系)?(?:电话|手机|号码)(?:号码|号)?",
+  ],
+  [
+    "email",
+    "(?:(?:pic|hr|contact person|person in charge)(?:['’]?s)? )?e-?mail(?: (?:address|add|id))?|电邮|邮箱|电子邮件",
+  ],
+  [
+    "fullName",
+    "(?:(?:full|participants?|attendees?|employees?|staff|trainees?)(?:['’]?s)? )?names?|nama(?: penuh)?|(?:participant|attendee|trainee)s?|(?:contact person|person in charge|pic|hr)(?:['’]?s)?(?: (?:name|details?))?|负责人|联系人|姓名|名字",
+  ],
+];
+// Without the "No" of a table's first column: "IC No:" is one label.
+const ANY_LABEL = LABELS.map(([, l]) => l.replace(/\|no$/, "")).join("|");
+// "(as per IC)" or a number may follow a label. Then ":", ":-", "=" or " - ".
+const AFTER = "\\.?(?:\\s*\\([^)]*\\))?(?:\\s*\\d{1,2})?";
+const SEPARATOR = "\\s*(?:[:：=]-?|\\s[-–]\\s)";
+const LABEL = LABELS.map(
+  ([field, l]) =>
+    [
+      field,
+      new RegExp(`^(?:${l})${AFTER}(?:${SEPARATOR}\\s*(.*)|\\s*)$`, "i"),
+    ] as const,
+);
+// A label in the middle of a line starts a new part. Not after a word that
+// belongs to the label itself ("Full Name:", "Contact Number:").
+const INNER_LABEL = new RegExp(
+  `(?<!\\b(?:full|company|company['’]?s|participants?|participant['’]?s|attendees?|employees?|staff|trainees?|contact|training|course|programme|program|class|e-?mail|billing|office|hand|person in|job|date of|name of|name of the|pic|hr|person|charge))\\s+(?=(?:${ANY_LABEL})${AFTER}\\s*[:：=])`,
+  "gi",
+);
+const PIC = /^(?:pic|hr|contact person|person in charge)\b|^(?:负责人|联系人)/i;
+const COMPANY = /\b(?:sdn\.?\s*bhd|berhad|plt|pte\.?\s*ltd)\b/i;
+
+const EMAIL = /[^\s<>(),;:]+@[^\s<>(),;:]+\.[a-z]{2,}/i;
+// Written 6-2-4 it is an IC even with a mistyped date: staff see it and fix it.
+// Without the gaps, only a real date tells it from another long number.
+const IC =
+  /(?<!\d)(?:\d{6}\s?[-– ]\s?\d{2}\s?[-– ]\s?\d{4}|\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])-?\d{2}-?\d{4})(?!\d)/;
+const PHONE = /(?<![\d+])(?:\+\d|60|0)[\d\s().-]{7,16}\d(?!\d)/;
+// Letters of any script, with the marks names use: A/L, D'Cruz, Jr.
+const NAME = /^\p{L}[\p{L}\p{M}\s.'’/@-]{1,80}$/u;
+
+const blank = (): PastedPerson => ({
+  fullName: "",
+  icNumber: "",
+  phone: "",
+  email: "",
+});
+
+// Takes the email, IC and phone out of a part; what is left may be a name.
+function pick(part: string, found: Partial<PastedPerson>): string {
+  let rest = part;
+  const take = (field: Detail, pattern: RegExp) => {
+    const m = rest.match(pattern);
+    if (!m || found[field]) return;
+    found[field] = m[0].trim();
+    rest = rest.replace(m[0], " ");
+  };
+  take("email", EMAIL);
+  // 12 digits from 601 are a Malaysian mobile before they are an IC number.
+  const ic = rest.match(IC)?.[0];
+  if (ic && !/^601\d{9}$/.test(ic)) take("icNumber", IC);
+  take("phone", PHONE);
+  return rest.replace(/[()<>\s]+/g, " ").replace(/^[\s/-]+|[\s/-]+$/g, "");
+}
+
+const labelOf = (part: string) => {
+  for (const [field, re] of LABEL) {
+    const m = re.exec(part);
+    if (m)
+      return { field, value: (m[1] ?? "").trim(), bare: m[1] === undefined };
+  }
+  return null;
+};
+
+export const sameName = (a: string | null, b: string) => {
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return plain(b) !== "" && plain(a ?? "") === plain(b);
+};
+
+const digits = (s: string | null) => (s ?? "").replace(/\D/g, "").slice(-8);
+
+// Is this row the deal's contact? Companies often give one office phone or
+// email for everybody, so without the same name it is only "maybe".
+export function contactMatch(
+  p: PastedPerson,
+  contact: { name: string; email: string | null; phone: string | null },
+): "same" | "maybe" | null {
+  const shared =
+    (p.email && p.email.toLowerCase() === contact.email?.toLowerCase()) ||
+    (digits(p.phone) && digits(p.phone) === digits(contact.phone));
+  if (!shared) return null;
+  return sameName(contact.name, p.fullName) ? "same" : "maybe";
+}
+
+export function sortPasted(text: string): {
+  grantId: string;
+  company: string;
+  address: string;
+  people: PastedPerson[];
+} {
+  let grantId = "";
+  let company = "";
+  const address: string[] = [];
+  const people: PastedPerson[] = [];
+  let current: PastedPerson | null = null;
+  // A line of plain text: the name of whoever's details follow it.
+  let maybeName = "";
+  // A label with nothing after it: its value is on the next line.
+  let waiting: Field | null = null;
+  // An address runs on until a blank line, a label or someone's details.
+  let inAddress = false;
+  // "PIC:" on its own line: the next person is the PIC.
+  let picNext = false;
+
+  for (const raw of text.split(/\r?\n/)) {
+    // WhatsApp's *bold* marks say nothing.
+    const line = raw
+      .replace(/\*/g, "")
+      .replace(/^\s*(?:[-•·]+|\d{1,2}[.)])\s*/, "")
+      .trim();
+    if (!line) {
+      if (address.length) inAddress = false;
+      continue;
+    }
+    const start = labelOf(line);
+    if (start?.field === "address") {
+      inAddress = !address.length;
+      if (start.value && inAddress) address.push(start.value);
+      continue;
+    }
+    if (inAddress && !start && !EMAIL.test(line) && !IC.test(line)) {
+      address.push(raw.trim());
+      continue;
+    }
+    inAddress = false;
+
+    const parts = line
+      .replace(INNER_LABEL, "\t")
+      .split(/[\t|;,]+|\s[/·•]\s/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const labels = parts.map(labelOf);
+    // Bare labels side by side are a table's heading row.
+    if (parts.length > 1 && labels.every((l) => l?.bare)) {
+      waiting = null;
+      continue;
+    }
+
+    const found: Partial<PastedPerson> = {};
+    let loose = "";
+    let beside = "";
+    let pic = parts.some((part, i) => labels[i] && PIC.test(part));
+    parts.forEach((part, i) => {
+      const label = labels[i];
+      const field = label ? label.field : waiting;
+      const value = label ? label.value : part;
+      waiting = null;
+      if (label && !value) {
+        waiting = field;
+        if (field === "fullName") picNext = pic;
+      } else if (field === "ignore" || field === "address") return;
+      else if (field === "grantId") grantId ||= value;
+      else if (field === "company" || (!field && COMPANY.test(value)))
+        company ||= value;
+      else if (field === "icNumber")
+        found.icNumber ??= value.match(IC)?.[0] ?? value;
+      else {
+        const rest = pick(value, found);
+        if (field === "fullName" && rest) found.fullName ??= rest;
+        else if (!field && !loose && NAME.test(rest)) loose = rest;
+        // "abu 99-1": the name is still beside a number nobody can read.
+        else if (!field && !beside) {
+          const words = rest.replace(/[\s\d-]+$/, "");
+          if (NAME.test(words)) beside = words;
+        }
+      }
+    });
+
+    const details = Object.keys(found) as Detail[];
+    if (!details.length) {
+      // A line with numbers is more likely an address than a name.
+      if (loose && !/\d/.test(line)) maybeName = loose;
+      continue;
+    }
+    const name = found.fullName ?? (loose || beside || maybeName);
+    const here: PastedPerson | null = current;
+    if (
+      !here ||
+      details.some((f) => here[f]) ||
+      // Someone else's name came first.
+      (name && here.fullName)
+    ) {
+      people.push((current = blank()));
+      pic ||= picNext;
+      picNext = false;
+    }
+    Object.assign(current!, found);
+    if (pic) current!.pic = true;
+    if (name && !current!.fullName) current!.fullName = name;
+    maybeName = "";
+  }
+  // Only a PIC and nobody else: they are the one attending.
+  if (people.every((p) => p.pic)) people.forEach((p) => delete p.pic);
+  return {
+    grantId,
+    company,
+    address: address
+      .map((l) => l.replace(/[\s,]+$/, ""))
+      .filter(Boolean)
+      .join(", "),
+    people,
+  };
+}

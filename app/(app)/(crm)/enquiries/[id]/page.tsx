@@ -4,7 +4,11 @@ import { notFound } from "next/navigation";
 import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
 import { Badge } from "@/components/ui/badge";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteDeal, permissionFor } from "@/lib/auth/permissions";
+import {
+  canWriteDeal,
+  hrdcConvertOnly,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { mayUseEnquiries, teamsOf } from "@/lib/enquiries/access";
 import { enquiryDetail, type EnquiryDetail } from "@/lib/enquiries/detail";
 import { listCategories } from "@/lib/enquiries/routing";
@@ -43,6 +47,7 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
     assignedOnly: write.assignedOnly,
     teamIds,
     canWriteDeal: canWriteDeal(user),
+    hrdcConvertOnly: hrdcConvertOnly(user),
   };
   const row = detail.row;
   const can = rowActions(row, access);
@@ -247,7 +252,11 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
             categories={categories.filter((c) => c.active)}
             viewerId={user.id}
           />
-          <ConvertControl enquiry={row} canConvert={can.convert} />
+          <ConvertControl
+            enquiry={row}
+            canConvert={can.convert}
+            hrdcOnly={access.hrdcConvertOnly}
+          />
         </aside>
       </div>
     </div>

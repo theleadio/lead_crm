@@ -149,6 +149,20 @@ it("a deal staff marked Lost is never reopened by a new message", async () => {
   assert.equal((await dealOf(personId)).stage, "lost");
 });
 
+it("a deal on the HRDC board is never chased or closed by the clock", async () => {
+  const { personId, touchId } = await adLead("lead_form", "LEAD - HRDC", 1);
+  const [d] = await db()`
+    INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id, headcount, funding_type)
+    VALUES ('corporate', 'new', ${personId}, ${touchId}, 1, 'hrdc') RETURNING id`;
+  await age(d.id, 49);
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(personId)).stage, "new");
+  assert.equal(
+    (await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`).length,
+    0,
+  );
+});
+
 const adLeadFromCampaign = (campaignId: string) =>
   adLead("ctwa", null, 1, campaignId);
 

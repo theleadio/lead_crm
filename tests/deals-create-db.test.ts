@@ -85,7 +85,7 @@ it("an unowned deal stays unowned (§9.5 owner filter)", async () => {
 });
 
 it("a corporate deal may open without company, headcount or funding", async () => {
-  // §12.5 gates the way out of discovery, not the opening of the deal.
+  // §12.5 gates the way out of New, not the opening of the deal.
   const result = await createDeal(
     { pipeline: "corporate", personId: await anyPerson() },
     sales,
@@ -94,6 +94,27 @@ it("a corporate deal may open without company, headcount or funding", async () =
   if (result.kind !== "created") return;
   assert.equal(result.deal.company, null);
   assert.equal(result.deal.headcount, null);
+  assert.equal(result.deal.fundingType, "hrdc"); // the board is HRDC's
+});
+
+it("a deal opened with HRDC funding goes on the HRDC board; Finance may add one", async () => {
+  const finance: Viewer = { id: SEED_USERS.daphne, role: "finance" };
+  const personId = await anyPerson();
+  const r = await createDeal(
+    { pipeline: "individual", personId, fundingType: "hrdc" },
+    finance,
+  );
+  assert.ok(r.kind === "created");
+  assert.equal(r.deal.pipeline, "corporate");
+  const self = await createDeal(
+    { pipeline: "corporate", personId, fundingType: "self" },
+    finance,
+  );
+  assert.ok(self.kind === "created" && self.deal.fundingType === "hrdc");
+  assert.equal(
+    (await createDeal({ pipeline: "individual", personId }, finance)).kind,
+    "forbidden",
+  );
 });
 
 it("a merged-away person gets no deal", async () => {
@@ -168,14 +189,10 @@ it("only the roles with deal write may create (§6)", async () => {
   }
 });
 
-test("the create body refuses stage, classId and a lost reason", () => {
+test("the create body refuses stage and a lost reason", () => {
   const base = { pipeline: "individual", personId: crypto.randomUUID() };
   assert.equal(dealCreateSchema.safeParse(base).success, true);
-  for (const extra of [
-    { stage: "won" },
-    { classId: crypto.randomUUID() },
-    { lostReasonId: crypto.randomUUID() },
-  ])
+  for (const extra of [{ stage: "won" }, { lostReasonId: crypto.randomUUID() }])
     assert.equal(
       dealCreateSchema.safeParse({ ...base, ...extra }).success,
       false,

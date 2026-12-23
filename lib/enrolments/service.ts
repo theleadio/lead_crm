@@ -755,15 +755,18 @@ export async function createEnrolment(
 
       // §9.6: an enrolment created from a deal carries it, so the deal's
       // Enrolments panel and its class both fill. Checked rather than
-      // trusted: the deal has to be live and about this person, and a class
-      // running a different course than the deal would silently mis-link
-      // revenue to the wrong course.
+      // trusted: the deal has to be live and about this person (an
+      // HRDC deal takes any of the company's staff), and a class running a
+      // different course than the deal would silently mis-link revenue to the
+      // wrong course.
       if (body.dealId) {
         const [deal] = await sql`
           SELECT d.id, d.course_id, c.course_id AS class_course_id
           FROM deal d, class c
           WHERE d.id = ${body.dealId} AND c.id = ${body.classId}
-            AND d.deleted_at IS NULL AND d.person_id = ${body.personId}`;
+            AND d.deleted_at IS NULL
+            -- An HRDC deal seats the company's staff, not only its contact.
+            AND (d.person_id = ${body.personId} OR d.pipeline = 'corporate')`;
         if (!deal) return { kind: "not_found" };
         if (deal.course_id && deal.course_id !== deal.class_course_id)
           return { kind: "deal_course_mismatch" };
