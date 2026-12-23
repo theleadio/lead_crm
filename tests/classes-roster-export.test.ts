@@ -11,10 +11,10 @@ const HEADER = [
   "Status",
   "Holds a seat",
   "Payer",
-  "Price paid (MYR)",
-  "Remark",
-  "Enrolled",
   "Booked by",
+  "Price paid (MYR)",
+  "Reserved until",
+  "Enrolled",
 ];
 
 // One CSV record, counting the commas outside quotes (what a spreadsheet does).
@@ -45,10 +45,10 @@ test("a comma, a quote and a newline keep the column count", () => {
       "Confirmed",
       "Yes",
       "Company",
+      "HR, Officer",
       "1800.00",
       null,
       "06 Oct 2026",
-      "HR, Officer",
     ],
   ]);
   // The row holds a newline, so count the records by quote parity, not lines.

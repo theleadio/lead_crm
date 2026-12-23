@@ -518,16 +518,40 @@ export function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
       -- SalesProcess. The buyer is the enrolment's person, else the deal's;
       -- an unmatched payment has neither and drops out. One order per
       -- enrolment (else deal), so instalments count once.
-      -- shortcut: no dedupe against salesprocess_payment; a sale is in one
-      -- table or the other until someone imports old Stripe history into
-      -- payment, then match on the Stripe payment intent.
+      -- A sale is in one table or the other, except the SalesProcess charges
+      -- recorded as CRM payments (see the filter below), which are left out.
       SELECT coalesce(e.person_id, d.person_id), pn.id::text,
              'crm:' || coalesce(pn.enrolment_id, pn.deal_id)::text,
              pn.paid_at, pn.net_myr
       FROM payment_net pn
+      JOIN payment pm ON pm.id = pn.id
       LEFT JOIN enrolment e ON e.id = pn.enrolment_id
+      LEFT JOIN class tcl ON tcl.id = e.class_id
       LEFT JOIN deal d ON d.id = pn.deal_id
       WHERE pn.status IN ('succeeded', 'partially_refunded')
+        -- A test class (code TEST-...) is not revenue: the RM10 live-mode
+        -- payments of 9 to 11 Dec 2026 were tests on TEST-CRM-PAY-2026-12.
+        AND coalesce(tcl.code, '') NOT LIKE 'TEST-%'
+        -- A card payment recorded from a SalesProcess charge (22 Dec 2026,
+        -- charge-match.ts) is left out only when the SalesProcess table holds
+        -- the same sale: same buyer, same net amount, paid within 2 days.
+        -- salesprocess_payment stores no Stripe id, so that is the best key.
+        -- A sale only the CRM has (a stale copy, or after SalesProcess ends)
+        -- still counts.
+        AND NOT (
+          coalesce(pm.notes, '') LIKE 'SalesProcess charge %'
+          AND EXISTS (
+            SELECT 1 FROM salesprocess_payment dup
+            JOIN touchpoint db ON db.channel = 'import'
+                              AND db.external_ref = 'ghl:' || dup.ghl_contact_id
+            WHERE db.person_id = coalesce(e.person_id, d.person_id)
+              AND dup.live_mode
+              AND dup.status IN ('succeeded', 'partially_refunded')
+              AND dup.currency = 'MYR'
+              AND dup.amount_myr - dup.refunded_myr = pn.net_myr
+              AND abs(extract(epoch FROM dup.paid_at - pn.paid_at)) < 172800
+          )
+        )
         AND pn.paid_at >= (${q.from}::date::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur')
         AND pn.paid_at < ((${q.to}::date + 1)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur')
     )`;

@@ -3,7 +3,7 @@ import { kualaLumpurDay } from "@/lib/validation/report";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SeatBar } from "@/components/seat-bar";
-import { classStatusBadge, classTitle } from "@/lib/classes/types";
+import { classListBadge, classTitle } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
 import { HOME_CLASSES_MAX, type HomeClass } from "@/lib/home/types";
 import { CardPager } from "./card-pager";
@@ -87,7 +87,11 @@ export function ClassesPanel({ classes }: { classes: HomeClass[] }) {
 }
 
 function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
-  const status = classStatusBadge(c.status);
+  const status = classListBadge(
+    c.status,
+    c.sold + c.hrdc + c.pending,
+    c.capacity,
+  );
   const title = classTitle(c.code, c.courseName);
   const share = c.capacity > 0 ? c.sold / c.capacity : 0;
   const pct = Math.min(100, Math.round(share * 100));
@@ -103,17 +107,21 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
       : [c.venue, c.city].filter(Boolean).join(", ") || "Venue not set";
 
   return (
-    <Link
-      href={`/classes/${c.id}`}
-      className="border-line bg-surface-raised hover:bg-surface-muted focus-visible:outline-focus-ring flex h-full flex-col gap-4 rounded-md border p-5 focus-visible:outline-2 focus-visible:outline-offset-2"
-    >
+    // A stretched link, not a wrapping one: the pending-payment line inside is
+    // its own link, and a link cannot sit inside a link.
+    <div className="border-line bg-surface-raised hover:bg-surface-muted relative flex h-full flex-col gap-4 rounded-md border p-5">
+      <Link
+        href={`/classes/${c.id}`}
+        aria-label={`Open ${title}`}
+        className="focus-visible:outline-focus-ring absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+      />
       <span className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-[13px] font-bold" title={c.code}>
             {title}
           </span>
         </span>
-        <Badge variant={status.variant}>{status.label}</Badge>
+        {status && <Badge variant={status.variant}>{status.label}</Badge>}
       </span>
 
       <span className="text-ink-muted text-xs">
@@ -146,13 +154,18 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
           className="h-2"
         />
         {(c.hrdc > 0 || c.pending > 0) && (
-          <span className="text-ink-muted text-xs">
-            {[
-              c.hrdc > 0 ? `${c.hrdc} HRDC reserved` : null,
-              c.pending > 0 ? `${c.pending} pending payment` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+          <span className="text-ink text-sm font-semibold">
+            {c.hrdc > 0 && <>{c.hrdc} HRDC reserved</>}
+            {c.hrdc > 0 && c.pending > 0 && " · "}
+            {c.pending > 0 && (
+              <Link
+                href={`/classes/${c.id}?tab=roster&pending=1`}
+                className="text-blue-ink relative z-10 underline underline-offset-2"
+              >
+                {c.pending} pending payment
+                {c.pendingHrdc > 0 && ` (${c.pendingHrdc} HRDC)`}
+              </Link>
+            )}
           </span>
         )}
       </span>
@@ -172,12 +185,12 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
         </span>
       )}
 
-      <span className="mt-auto flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs">
+      <span className="mt-auto flex min-h-6 flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-ink-muted">
           {left} {left === 1 ? "seat" : "seats"} left · {startsLabel(days)}
         </span>
         {needsPush && <Badge variant="warning">Needs a push</Badge>}
       </span>
-    </Link>
+    </div>
   );
 }

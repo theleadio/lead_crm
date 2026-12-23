@@ -1,3 +1,4 @@
+import { NoAccess } from "../../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
@@ -34,7 +35,7 @@ export default async function PaymentMatchPage(
       after: { route: "/payments/[id]/match", method: "GET" },
       ip: clientIp(null),
     }).catch((err) => console.error("permission_denied audit failed", err));
-    notFound();
+    return <NoAccess />;
   }
 
   const { id } = await props.params;

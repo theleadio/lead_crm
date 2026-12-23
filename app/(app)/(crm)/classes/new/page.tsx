@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canWriteClass } from "@/lib/auth/permissions";
@@ -9,7 +10,8 @@ import { ClassForm } from "../class-form";
 // re-checks the §6 course/class row.
 export default async function NewClassPage() {
   const user = await getCurrentUser();
-  if (!user || !canWriteClass(user)) notFound();
+  if (!user) notFound();
+  if (!canWriteClass(user)) return <NoAccess />;
 
   // A new class may only point at a course still on offer (§9.5 v1.6).
   const courses = await listCourses(

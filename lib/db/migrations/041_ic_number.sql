@@ -1,22 +1,19 @@
 -- =============================================================================
--- LEAD CRM — migration 038 (22 Dec 2026)
--- Two fields for the class roster:
+-- LEAD CRM — migration 041 (23 Dec 2026)
 --   person.ic_number  the person's IC or passport number, as typed.
---   enrolment.remark  a staff note on one seat ("can't come, wants new dates").
--- erase_person() is 019's body plus these two columns, so a PDPA erase clears
--- them. merge_person() is unchanged: the app carries the IC number over.
+-- erase_person() is 019's body plus this column and 038's enrolment.remark, so
+-- a PDPA erase clears both. merge_person() is unchanged: the app carries the IC
+-- number over.
 --
--- Nothing is backfilled. Re-running is safe.
+-- Needs 038. Nothing is backfilled. Re-running is safe.
 -- Run this BEFORE the code that reads it is deployed.
 -- Rollback: re-run erase_person() from 019, then
 --   ALTER TABLE person DROP COLUMN ic_number;
---   ALTER TABLE enrolment DROP COLUMN remark;
 -- =============================================================================
 
 BEGIN;
 
 ALTER TABLE person ADD COLUMN IF NOT EXISTS ic_number text;
-ALTER TABLE enrolment ADD COLUMN IF NOT EXISTS remark text;
 
 CREATE OR REPLACE FUNCTION erase_person(p_person uuid, p_actor uuid, p_reason text)
 RETURNS void
@@ -52,7 +49,7 @@ BEGIN
     phone_e164          = NULL,
     whatsapp_e164       = NULL,
     job_title           = NULL,
-    ic_number           = NULL, -- 038
+    ic_number           = NULL, -- 041
     notes               = NULL,
     wati_contact_id     = NULL,
     stripe_customer_id  = NULL,
@@ -63,7 +60,7 @@ BEGIN
     deleted_at          = coalesce(deleted_at, now())
   WHERE id = ANY(v_ids);
 
-  UPDATE enrolment SET remark = NULL WHERE person_id = ANY(v_ids); -- 038
+  UPDATE enrolment SET remark = NULL WHERE person_id = ANY(v_ids); -- 041
   UPDATE message_log SET body = NULL WHERE person_id = ANY(v_ids);
   UPDATE enquiry     SET summary = NULL, resolution = NULL, subject = NULL WHERE person_id = ANY(v_ids); -- 019: subject
   -- 019: inbox text, attachment paths and enquiry notes.

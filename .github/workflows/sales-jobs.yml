@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       LMS_HANDOFF_ENABLED: ${{ secrets.LMS_HANDOFF_ENABLED }}
       LMS_WEBHOOK_URL: ${{ secrets.LMS_WEBHOOK_URL }}
       LMS_WEBHOOK_SECRET: ${{ secrets.LMS_WEBHOOK_SECRET }}
@@ -58,6 +60,8 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
       META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
     steps:
@@ -84,6 +88,9 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Two: a WhatsApp step sends from inside its transaction, and the sender
+      # saves outside it (outsideTransaction), which needs a second connection.
+      DB_POOL_MAX: "2"
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       # Optional: without them a WhatsApp step fails "not connected".
@@ -114,6 +121,8 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
       META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
       META_TEST_EVENT_CODE: ${{ secrets.META_TEST_EVENT_CODE }}
@@ -137,11 +146,16 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/sales/capi-run.ts
 
   email:
+    # After capi (see social).
+    needs: [capi]
+    if: ${{ !cancelled() }}
     concurrency: { group: email, cancel-in-progress: false }
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
@@ -167,11 +181,17 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/sales/email-run.ts
 
   social:
+    # After meta, so at most four lanes (lms, meta+social, automations,
+    # capi+email) hold connections at once: 1 + 1 + 2 + 1 = 5.
+    needs: [meta]
+    if: ${{ !cancelled() }}
     concurrency: { group: social, cancel-in-progress: false }
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
       FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
       FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
       META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}

@@ -1,0 +1,42 @@
+# Every night (and by hand): link new SalesProcess card charges to the CRM
+# sign-ups they paid for. Replaces the charge.succeeded Stripe event, which
+# will not be added because SalesProcess ends on 31 Dec 2026.
+#
+# Writes only EXACT matches (see scripts/stripe-charges-match.ts: succeeded
+# MYR charge, payer email or phone matches, one sold sign-up in the named
+# class with no payment, price equals the amount). Everything else is listed
+# as doubtful in the log, never written. The log carries no name, email or
+# phone: charge id tails, dates, amounts and enrolment id prefixes only.
+#
+# A failed run shows red in the Actions tab. GitHub can start a scheduled run
+# late or skip it, so check that it started each morning.
+name: stripe-charges-nightly
+
+on:
+  schedule:
+    - cron: "30 18 * * *" # 02:30 Malaysia time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stripe-charges-nightly
+  cancel-in-progress: false
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      # One connection only: the live pool is small (22 Dec outage).
+      DB_POOL_MAX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Link new charges (exact matches only)
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts --apply

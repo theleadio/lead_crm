@@ -1,6 +1,7 @@
 import type { Role } from "../auth/roles";
 import { canEditAutomations } from "../automations/admin";
-import { canSeePayments, paymentSummary } from "../payments/list";
+import { canSeePayments } from "../payments/list";
+import { newPaymentCount } from "../payments/seen";
 import { canUseSocial, listNeedsAction } from "../social/social";
 import { db } from "../sql";
 
@@ -14,7 +15,10 @@ export async function failedRunCount(): Promise<number> {
 }
 
 // The same count, with the automation that has the most of them.
-export async function failedRuns(): Promise<{ count: number; top: string | null }> {
+export async function failedRuns(): Promise<{
+  count: number;
+  top: string | null;
+}> {
   const rows = await db()`
     SELECT a.name, count(*)::int AS n
     FROM sales.automation_run r JOIN sales.automation a ON a.id = r.automation_id
@@ -47,8 +51,10 @@ export async function attentionCount(
   href: string,
 ): Promise<number> {
   try {
+    // Payments recorded since this person last opened Payments (Dr Lau,
+    // 22 Dec 2026). Unmatched payments stay on the Dashboard's Needs you.
     if (href === "/payments" && canSeePayments(viewer.role))
-      return (await paymentSummary(viewer)).unmatchedCount;
+      return await newPaymentCount(viewer);
     if (href === "/automations" && canEditAutomations(viewer.role))
       return await failedRunCount();
     if (href === "/social" && canUseSocial(viewer.role))

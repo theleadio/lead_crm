@@ -14,6 +14,7 @@ import { classLabel, enumLabel } from "@/lib/classes/types";
 import { getEnrolment } from "@/lib/enrolments/service";
 import {
   ENROLMENT_STATUS_BADGE,
+  SHEET_PAYMENT_LABEL,
   type EnrolmentDetail,
 } from "@/lib/enrolments/types";
 import { statusMoves } from "@/lib/enrolments/status-rules";
@@ -23,6 +24,7 @@ import { AddTask } from "../../tasks/task-dialog";
 import { CancelEnrolment } from "./cancel-enrolment";
 import { EditEnrolment } from "./edit-enrolment";
 import { HrdcTick } from "./hrdc-tick";
+import { AddProof } from "./add-proof";
 import { RecordPayment } from "./record-payment";
 import { StatusControl } from "./status-control";
 import { TransferDialog } from "./transfer-dialog";
@@ -193,7 +195,11 @@ export default async function EnrolmentDetailPage(
                           x.status.includes("refunded"),
                         )
                       ? "Refunded"
-                      : "Not paid yet"}
+                      : enrolment.coveredByName
+                        ? `Paid, covered by ${enrolment.coveredByName}'s payment`
+                        : enrolment.sheetPayment
+                          ? SHEET_PAYMENT_LABEL[enrolment.sheetPayment]
+                          : "Not paid yet"}
               </span>
             </Row>
           )}
@@ -303,6 +309,18 @@ export default async function EnrolmentDetailPage(
                     >
                       Proof
                     </a>
+                  ) : ["bank_transfer", "hrdc", "invoice"].includes(
+                      payment.method,
+                    ) ? (
+                    <span className="flex items-center gap-2">
+                      <Badge>No proof</Badge>
+                      {canRecordPayment(user) && (
+                        <AddProof
+                          paymentId={payment.id}
+                          enrolmentId={enrolment.id}
+                        />
+                      )}
+                    </span>
                   ) : (
                     NOT_SET
                   )}
@@ -317,6 +335,9 @@ export default async function EnrolmentDetailPage(
                   enrolmentId={enrolment.id}
                   version={enrolment.version}
                   pricePaidMyr={enrolment.pricePaidMyr}
+                  existingPaid={enrolment.payments
+                    .filter((x) => x.status === "succeeded")
+                    .map((x) => formatMoneyMyr(x.amountMyr))}
                 />
               </div>
             )}

@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { canExportClassLists } from "@/lib/auth/permissions";
 import { apiError, forbidden } from "@/lib/api/errors";
 import { toCsv } from "@/lib/format/csv";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, formatDateTime } from "@/lib/format/date";
 
 // GET /api/classes/:id/roster/export — §9.10 Export CSV, §6 export row
 // (super_admin full, operations "class lists"), audit-logged like the §9.1
@@ -36,20 +36,20 @@ export async function GET(
       "Status",
       "Holds a seat",
       "Payer",
-      "Price paid (MYR)",
-      "Remark",
-      "Enrolled",
       "Booked by",
+      "Price (MYR)",
+      "Reserved until",
+      "Enrolled",
     ],
     rows.map((r) => [
       r.personName,
       enumLabel(r.status),
       r.holdsSeat ? "Yes" : "No",
       enumLabel(r.payerType),
-      r.pricePaidMyr,
-      r.remark,
-      formatDate(r.createdAt),
       r.bookerName,
+      r.pricePaidMyr,
+      r.seatReservedUntil ? formatDateTime(r.seatReservedUntil) : null,
+      formatDate(r.createdAt),
     ]),
   );
 

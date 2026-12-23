@@ -44,6 +44,9 @@ export type EnquiryDetail = {
     at: string;
     kind: string;
     userName: string | null;
+    // For an `assigned` event: who it was handed from and to, by name.
+    fromName: string | null;
+    toName: string | null;
     before: Record<string, unknown> | null;
     after: Record<string, unknown> | null;
     note: string | null;
@@ -100,8 +103,13 @@ export async function enquiryDetail(
     enquiryRow(id),
     sql`
       SELECT ev.id, ev.created_at, ev.kind, ev.before, ev.after, ev.note,
-             u.full_name AS user_name
+             u.full_name AS user_name,
+             fu.full_name AS from_name, tu.full_name AS to_name
       FROM enquiry_event ev LEFT JOIN app_user u ON u.id = ev.user_id
+      LEFT JOIN app_user fu ON ev.kind = 'assigned'
+                           AND fu.id::text = ev.before ->> 'assignedUserId'
+      LEFT JOIN app_user tu ON ev.kind = 'assigned'
+                           AND tu.id::text = ev.after ->> 'assignedUserId'
       WHERE ev.enquiry_id = ${id}
       ORDER BY ev.created_at, ev.id`,
     e.conversation_id
@@ -163,6 +171,8 @@ export async function enquiryDetail(
       at: iso(ev.created_at),
       kind: ev.kind as string,
       userName: (ev.user_name as string | null) ?? null,
+      fromName: (ev.from_name as string | null) ?? null,
+      toName: (ev.to_name as string | null) ?? null,
       before: (ev.before as Record<string, unknown> | null) ?? null,
       after: (ev.after as Record<string, unknown> | null) ?? null,
       note: (ev.note as string | null) ?? null,

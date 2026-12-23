@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { closeDb, db } from "../../lib/sales/sql.ts";
 import {
   audienceSize,
+  consentSummary,
   duplicateCampaign,
   getCampaign,
   processEmailQueue,
@@ -279,4 +280,44 @@ it("duplicates any campaign into a new draft with the same email and audience", 
   assert.match(d?.bodyHtml ?? "", /<h2[^>]*>Hi<\/h2>/);
   const sales = await newUser("sales");
   await assert.rejects(duplicateCampaign(sales, c.id), EmailError);
+});
+
+it("the audience and the consent numbers follow a change at once: consent, tag, email, delete", async () => {
+  const tag = await newTag();
+  const before = await consentSummary();
+  const id = await person({ consent: true, tagId: tag });
+  const a = { tagIds: [tag], language: null };
+  assert.equal(await audienceSize(a), 1);
+  let now = await consentSummary();
+  assert.equal(now.withEmail, before.withEmail + 1);
+  assert.equal(now.consented, before.consented + 1);
+
+  // Withdrawing consent: still has an email, no longer reachable.
+  await db()`
+    INSERT INTO consent (person_id, purpose, is_granted, source, recorded_at)
+    VALUES (${id}, 'marketing_email', false, 'test', now() + interval '1 second')`;
+  assert.equal(await audienceSize(a), 0);
+  now = await consentSummary();
+  assert.equal(now.withEmail, before.withEmail + 1);
+  assert.equal(now.consented, before.consented);
+
+  // Granting again later wins over the withdrawal.
+  await db()`
+    INSERT INTO consent (person_id, purpose, is_granted, source, recorded_at)
+    VALUES (${id}, 'marketing_email', true, 'test', now() + interval '2 seconds')`;
+  assert.equal(await audienceSize(a), 1);
+
+  // Taking the tag off, changing the address to a bad one, deleting: each drops them.
+  await db()`DELETE FROM person_tag WHERE person_id = ${id} AND tag_id = ${tag}`;
+  assert.equal(await audienceSize(a), 0, "tag removed");
+  await db()`INSERT INTO person_tag (person_id, tag_id) VALUES (${id}, ${tag})`;
+  assert.equal(await audienceSize(a), 1);
+  await db()`UPDATE person SET email = 'not-an-address' WHERE id = ${id}`;
+  assert.equal(await audienceSize(a), 0, "bad address");
+  await db()`UPDATE person SET email = ${`${id}@mail.test`} WHERE id = ${id}`;
+  assert.equal(await audienceSize(a), 1);
+  await db()`UPDATE person SET deleted_at = now() WHERE id = ${id}`;
+  assert.equal(await audienceSize(a), 0, "deleted");
+  now = await consentSummary();
+  assert.equal(now.withEmail, before.withEmail, "deleted person not counted");
 });
