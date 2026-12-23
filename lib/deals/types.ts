@@ -195,11 +195,12 @@ export type DealDetail = {
   enrolments: DealEnrolment[];
 };
 
-// The nine fields 9.6 may write (proposal Q1). Absent means untouched;
+// The fields 9.6 may write (proposal Q1). Absent means untouched;
 // null means clear.
 export type DealUpdate = {
   companyId?: string | null;
   courseId?: string | null;
+  classId?: string | null;
   headcount?: number | null;
   amountMyr?: string | null;
   fundingType?: FundingType | null;

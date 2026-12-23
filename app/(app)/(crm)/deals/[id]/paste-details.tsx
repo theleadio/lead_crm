@@ -179,12 +179,12 @@ export function PasteDetails({
         const found = (await res.json()).data as TransferTarget[];
         if (ignore) return;
         setClasses(found);
-        // Kept if already picked; else the deal's class, or the only one.
+        // The deal's class, else what is already picked, or the only one.
         setClassId(
           (picked) =>
-            picked ||
-            (found.find((c) => c.id === dealClassId)?.id ??
-              (found.length === 1 ? found[0].id : "")),
+            found.find((c) => c.id === dealClassId)?.id ??
+            found.find((c) => c.id === picked)?.id ??
+            (found.length === 1 ? found[0].id : ""),
         );
       })
       .catch(() => {

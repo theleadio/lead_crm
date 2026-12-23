@@ -22,7 +22,7 @@ import { Toast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
 import {
   agingTone,
@@ -40,6 +40,7 @@ import {
   type Ref,
   type Stage,
 } from "@/lib/deals/types";
+import type { TransferTarget } from "@/lib/enrolments/types";
 import type { OwnerOption } from "@/lib/people/types";
 import { versionHeaders } from "@/lib/api/version-headers";
 
@@ -49,6 +50,7 @@ import { versionHeaders } from "@/lib/api/version-headers";
 type Form = {
   companyId: string;
   courseId: string;
+  classId: string;
   ownerId: string;
   headcount: string;
   amountMyr: string;
@@ -63,6 +65,7 @@ function toForm(d: DealDetail): Form {
   return {
     companyId: d.company?.id ?? "",
     courseId: d.course?.id ?? "",
+    classId: d.class?.id ?? "",
     ownerId: d.owner?.id ?? "",
     headcount: d.headcount == null ? "" : String(d.headcount),
     amountMyr: d.amountMyr ?? "",
@@ -675,6 +678,27 @@ function EditForm({
       .catch(() => setCourses([]));
   }, []);
 
+  // With seats taken, the class follows them (moved by a §9.11 transfer).
+  const hasSeats = deal.enrolments.some(
+    (e) => !["transferred", "cancelled", "refunded"].includes(e.status),
+  );
+  const [classes, setClasses] = useState<TransferTarget[]>([]);
+  useEffect(() => {
+    if (hasSeats || !form.courseId) return;
+    let ignore = false;
+    fetch(
+      `/api/classes?when=upcoming&filter[courseId]=${encodeURIComponent(form.courseId)}&limit=100`,
+    )
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .catch(() => ({ data: [] }))
+      .then((b) => {
+        if (!ignore) setClasses(b.data);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [hasSeats, form.courseId]);
+
   // Only needed while the deal is lost (§12.5 correction).
   useEffect(() => {
     if (deal.stage !== "lost") return;
@@ -819,7 +843,19 @@ function EditForm({
         <Select
           id="courseId"
           value={form.courseId}
-          onChange={set("courseId")}
+          onChange={(courseId) => {
+            // A class belongs to one course. Back on the deal's own course,
+            // its own class comes back too.
+            setClasses([]);
+            setForm((f) => ({
+              ...f,
+              courseId,
+              classId:
+                hasSeats || courseId === initial.courseId
+                  ? initial.classId
+                  : "",
+            }));
+          }}
           placeholder="No course"
           options={courses.map((c) => ({ value: c.id, label: c.name }))}
           // A course that is now inactive still shows while it is the
@@ -835,6 +871,41 @@ function EditForm({
         />
       </Field>
 
+      {hasSeats ? (
+        <ReadOnlyRow
+          label="Class"
+          value={deal.class?.name ?? null}
+          hint="Participants already have seats. To change it, transfer them."
+        />
+      ) : (
+        <Field id="classId" label="Class" error={fieldErrors.classId}>
+          <Select
+            id="classId"
+            value={form.classId}
+            onChange={set("classId")}
+            placeholder={
+              !form.courseId
+                ? "Pick the course first"
+                : classes.length
+                  ? "No class"
+                  : "No upcoming class"
+            }
+            options={classes.map((c) => ({
+              value: c.id,
+              label: `${c.code}, ${formatDateRange(c.startDate, c.endDate)} (${c.seatsAvailable} seats left)`,
+            }))}
+            // The deal's own class, when it is not an upcoming one.
+            extra={
+              deal.class &&
+              form.courseId === initial.courseId &&
+              !classes.some((c) => c.id === deal.class!.id)
+                ? { value: deal.class.id, label: deal.class.name }
+                : undefined
+            }
+          />
+        </Field>
+      )}
+
       <Field id="companyId" label="Company" error={fieldErrors.companyId}>
         {/* A corporate deal needs one before it can leave New (§12.5),
             so it must be possible to attach one here, not only clear it. */}
@@ -844,14 +915,6 @@ function EditForm({
           onChange={(companyId) => set("companyId")(companyId)}
         />
       </Field>
-
-      <ReadOnlyRow
-        label="Class"
-        value={deal.class?.name ?? null}
-        // §9.6: the enrolment owns it — created from this deal, or moved by a
-        // §9.11 transfer. Nothing to edit here.
-        hint="Chosen when you add participants"
-      />
 
       <Field id="headcount" label="Headcount" error={fieldErrors.headcount}>
         <Input

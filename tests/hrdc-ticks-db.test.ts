@@ -216,3 +216,43 @@ it("paying for a participant's seat makes them the student, not the contact", as
   assert.equal(await stage(staff), "student");
   assert.equal(await stage(d.personId), "lead");
 });
+
+it("the class is picked by hand until someone has a seat, and only of the deal's course", async () => {
+  const newClass = async (courseId: string, status = "open") => {
+    const [c] = await db()`
+      INSERT INTO class (course_id, code, start_date, end_date, language, mode,
+                         online_url, capacity, price_myr, status)
+      VALUES (${courseId}, ${`T-${crypto.randomUUID()}`}, '2027-06-01', '2027-06-01',
+              'en', 'online', 'https://example.com', 10, 100, ${status}) RETURNING id`;
+    return c.id as string;
+  };
+  const own = await course();
+  const other = await course();
+  const d = await deal("new", "corporate", own);
+  const [a, b, foreign, gone] = [
+    await newClass(own),
+    await newClass(own),
+    await newClass(other),
+    await newClass(own, "cancelled"),
+  ];
+  const save = async (patch: Parameters<typeof updateDeal>[1]) =>
+    updateDeal(d.id, patch, (await read(d.id)).version, finance);
+
+  assert.equal((await save({ classId: a })).kind, "ok");
+  assert.equal((await read(d.id)).class?.id, a);
+  for (const classId of [foreign, gone, crypto.randomUUID()])
+    assert.equal((await save({ classId })).kind, "invalid");
+  // Another course takes the old course's class off; both can change at once.
+  assert.equal((await save({ courseId: other })).kind, "ok");
+  assert.equal((await read(d.id)).class, null);
+  assert.equal((await save({ courseId: own, classId: b })).kind, "ok");
+
+  await db()`
+    INSERT INTO enrolment (person_id, class_id, deal_id, status)
+    VALUES (${d.personId}, ${b}, ${d.id}, 'payment_pending')`;
+  assert.equal((await save({ classId: a })).kind, "invalid");
+  assert.equal((await save({ classId: null })).kind, "invalid");
+  assert.equal((await save({ classId: b, headcount: 3 })).kind, "ok");
+  await db()`UPDATE enrolment SET status = 'cancelled' WHERE deal_id = ${d.id}`;
+  assert.equal((await save({ classId: a })).kind, "ok");
+});

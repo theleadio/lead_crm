@@ -200,6 +200,7 @@ export function NewDeal({
           personId,
           ...(company && { companyId: company }),
           ...(courseId && { courseId }),
+          ...(classId && { classId }),
           ...(amount.trim() && { amountMyr: amount.trim() }),
           ...(pipeline === "corporate" &&
             headcount.trim() && { headcount: Number(headcount) }),

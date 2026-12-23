@@ -70,7 +70,7 @@ test("deal update: stage is never writable here", () => {
 test("deal update: unknown keys and an empty body are refused", () => {
   assert.equal(patch({ pipeline: "corporate" }).success, false);
   assert.equal(patch({ personId: ID }).success, false);
-  assert.equal(patch({ classId: ID }).success, false);
+  assert.equal(patch({ classId: ID }).success, true);
   assert.equal(patch({ wonAt: "2026-09-30" }).success, false);
   assert.equal(patch({}).success, false);
 });

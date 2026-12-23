@@ -234,11 +234,12 @@ const ADVANCES = [
   "hrdc_approval_date",
 ];
 
-// The nine editable fields, mapped to their columns. Stage, pipeline, person,
-// class and the server-set timestamps are absent on purpose (proposal Q1).
+// The editable fields, mapped to their columns. Stage, pipeline, person and
+// the server-set timestamps are absent on purpose (proposal Q1).
 const COLUMNS = {
   companyId: "company_id",
   courseId: "course_id",
+  classId: "class_id",
   headcount: "headcount",
   amountMyr: "amount_myr",
   fundingType: "funding_type",
@@ -307,12 +308,24 @@ export async function updateDeal(
       }
     }
 
+    const classError = await checkClass(id, body, deal);
+    if (classError) return { kind: "invalid", fields: { classId: classError } };
+
     // Funding type off hrdc clears the three HRDC values in the same save
     // (§12.6 fields belong to hrdc funding only).
     const patch: Record<string, unknown> = {};
     for (const [key, column] of Object.entries(COLUMNS))
       if (body[key as keyof DealUpdate] !== undefined)
         patch[column] = body[key as keyof DealUpdate];
+    // Another course: a class of the old one goes, unless people sit in it.
+    if (
+      body.courseId !== undefined &&
+      body.courseId !== deal.course_id &&
+      body.classId === undefined &&
+      deal.class_id &&
+      !(await hasSeats(id))
+    )
+      patch.class_id = null;
     if (body.fundingType !== undefined && body.fundingType !== "hrdc") {
       patch.hrdc_grant_ref = null;
       patch.hrdc_approval_date = null;
@@ -432,6 +445,36 @@ async function checkReferences(
   return Object.keys(fields).length ? fields : null;
 }
 
+async function hasSeats(dealId: string): Promise<boolean> {
+  const rows = await db()`
+    SELECT 1 FROM enrolment
+    WHERE deal_id = ${dealId}
+      AND status NOT IN ('transferred', 'cancelled', 'refunded') LIMIT 1`;
+  return rows.length > 0;
+}
+
+// A deal's class can be picked by hand while nobody has a seat. After that it
+// follows the seats, or the deal and its participants would disagree.
+async function checkClass(
+  dealId: string | null,
+  body: { classId?: string | null; courseId?: string | null },
+  deal: { class_id?: string | null; course_id?: string | null },
+): Promise<string | null> {
+  if (body.classId === undefined || body.classId === (deal.class_id ?? null))
+    return null;
+  if (dealId && (await hasSeats(dealId)))
+    return "Participants already have seats. Transfer them to another class instead.";
+  if (!body.classId) return null;
+  const [cls] = await db()`
+    SELECT course_id, status FROM class WHERE id = ${body.classId}`;
+  if (!cls) return "That class doesn't exist.";
+  if (cls.status === "cancelled") return "That class is cancelled.";
+  const courseId = body.courseId === undefined ? deal.course_id : body.courseId;
+  return cls.course_id === courseId
+    ? null
+    : "That class is for another course.";
+}
+
 // §12.5 + proposal Q4: while the deal is lost, the reason may be swapped for
 // another active one. Never cleared, never set on another stage. A
 // correction, so no history row and no event.
@@ -494,6 +537,9 @@ export async function createDeal(
 
     const invalid = await checkReferences(body);
     if (invalid) return { kind: "invalid", fields: invalid };
+
+    const classError = await checkClass(null, body, {});
+    if (classError) return { kind: "invalid", fields: { classId: classError } };
 
     // Unowned is a choice the form can make (null), so only an absent
     // ownerId falls back to the person creating it.

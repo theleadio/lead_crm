@@ -79,6 +79,8 @@ const nullableUuid = uuid.nullable().optional();
 const dealFields = z.object({
   companyId: nullableUuid,
   courseId: nullableUuid,
+  // Free to pick until someone has a seat; then the enrolments own it (§9.6).
+  classId: nullableUuid,
   ownerId: nullableUuid,
   headcount: z
     .number()
@@ -109,8 +111,7 @@ export type DealUpdateBody = z.infer<typeof dealUpdateSchema>;
 // POST /api/deals — spec §7 "Create" (Zixuan), the New deal control on §9.5
 // and §9.2. The stage is not a field: every deal starts in `new` (§8.2 does
 // the same), and moves from there through POST /api/deals/:id/stage so the
-// history and DealStageChanged are never skipped. `classId` is not a field
-// either — the enrolment owns it (§9.6).
+// history and DealStageChanged are never skipped.
 // `lostReasonId` is dropped: only a lost deal has a reason, and a new deal
 // is in `new` (§12.5).
 export const dealCreateSchema = dealFields
