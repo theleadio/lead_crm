@@ -363,3 +363,28 @@ it("MyInvois action is sent only when set", async () => {
     srv.close();
   }
 });
+
+it("with BUKKU_ONLY_PAYMENT_ID only that one payment is sent", async () => {
+  const srv = await fake();
+  try {
+    const a = await payment();
+    const b = await payment();
+    const r = await runBukku({
+      ...env(srv.base),
+      BUKKU_ONLY_PAYMENT_ID: b.paymentId,
+    });
+    assert.equal(r.sent, 1);
+    const inv = srv.seen.filter((s) => s.url === "/sales/invoices");
+    assert.equal(inv.length, 1);
+    assert.equal(inv[0].body.number2, b.paymentId);
+    const rows =
+      await db()`SELECT 1 FROM payment_bukku WHERE payment_id = ${a.paymentId}`;
+    assert.equal(rows.length, 0);
+    // A value that is not an id sends nothing at all.
+    const n = srv.seen.length;
+    await runBukku({ ...env(srv.base), BUKKU_ONLY_PAYMENT_ID: "all" });
+    assert.equal(srv.seen.length, n);
+  } finally {
+    srv.close();
+  }
+});

@@ -237,6 +237,8 @@ jobs:
       BUKKU_DEPOSIT_ACCOUNT_ID: ${{ vars.BUKKU_DEPOSIT_ACCOUNT_ID }}
       BUKKU_MYINVOIS_ACTION: ${{ vars.BUKKU_MYINVOIS_ACTION }}
       BUKKU_METHODS: ${{ vars.BUKKU_METHODS }}
+      # When set, ONLY this payment id is sent (first real send, checked by finance).
+      BUKKU_ONLY_PAYMENT_ID: ${{ vars.BUKKU_ONLY_PAYMENT_ID }}
     steps:
       - name: Skip until configured
         id: ready

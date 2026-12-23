@@ -155,6 +155,7 @@ const BASE_WHERE = (cfg: BukkuConfig) => db()`
 export async function pendingPayments(
   cfg: BukkuConfig,
   limit = 20,
+  onlyPaymentId: string | null = null,
 ): Promise<Pending[]> {
   const sql = db();
   const rows = await sql`
@@ -170,6 +171,7 @@ export async function pendingPayments(
     LEFT JOIN course co ON co.id = c.course_id
     LEFT JOIN payment_bukku b ON b.payment_id = p.id
     WHERE ${BASE_WHERE(cfg)}
+      AND (${onlyPaymentId}::uuid IS NULL OR p.id = ${onlyPaymentId}::uuid)
       AND (b.payment_id IS NULL
            OR (b.status = 'held'
                AND (COALESCE(b.held_reason, '') NOT LIKE 'contact_%' OR b.attempts < 3))
@@ -301,7 +303,11 @@ export async function runBukku(
   };
   if (!cfg) return out;
   const sql = db();
-  for (const p of await pendingPayments(cfg)) {
+  // BUKKU_ONLY_PAYMENT_ID: send exactly this one payment and nothing else
+  // (for the first real send, checked by finance).
+  const only = env.BUKKU_ONLY_PAYMENT_ID?.trim() || null;
+  if (only && !/^[0-9a-f-]{36}$/i.test(only)) return out;
+  for (const p of await pendingPayments(cfg, 20, only)) {
     // Take the payment's turn first: one statement decides.
     let taken: readonly unknown[];
     if (p.priorStatus === null) {
