@@ -1,0 +1,47 @@
+# Imports SalesProcess form-entry history as touchpoints (23 Dec 2026), without
+# a browser. The entries (names, emails, phones) arrive ENCRYPTED through a
+# drop-box issue (see scripts/import-ghl-form-entries.ts); the log shows counts
+# only. apply=false (default) is a dry run against the live database and
+# writes nothing. Dispatched by hand only.
+name: form-import
+
+on:
+  workflow_dispatch:
+    inputs:
+      dropbox_issue:
+        description: "Number of the drop-box issue the encrypted entries are posted on"
+        required: true
+      apply:
+        description: "Write the history rows (off = dry run, counts only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: form-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      GITHUB_TOKEN: ${{ github.token }}
+      DROPBOX_ISSUE: ${{ github.event.inputs.dropbox_issue }}
+      # One connection only: the live pool is small (22 Dec outage).
+      DB_POOL_MAX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Dry run
+        if: github.event.inputs.apply != 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/import-ghl-form-entries.ts --dropbox "$DROPBOX_ISSUE"
+      - name: Apply
+        if: github.event.inputs.apply == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/import-ghl-form-entries.ts --dropbox "$DROPBOX_ISSUE" --apply

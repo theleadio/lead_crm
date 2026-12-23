@@ -7,9 +7,18 @@
 //     --all-forms <csv> --facebook <csv> --widget <csv> --linkedin <csv>   dry run
 //   ... --apply                                                    write
 //   ... --people-csv <crm People export>   dry run without a database
+//   ... --dropbox <issue>   (CI) the entries arrive encrypted, see below
 //
 // The CSVs are SalesProcess exports with personal data: keep them in the
 // private folder, never in the repo, and this script prints counts only.
+//
+// --dropbox <issue>: the repo and its Actions logs are public, so in CI the
+// entries (names, emails, phones) arrive encrypted through a drop-box issue,
+// like scripts/sheet-apply.ts: the job posts "JOBKEY <run> <base64 PEM>"; the
+// caller posts "IMPORT <run> <i>/<n> <blob>" comments (only the account that
+// dispatched the run is read), each blob an RSA-OAEP + AES-GCM encryption of a
+// base64 piece of the gzipped JSON array of entries. Env: GITHUB_TOKEN,
+// GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_ACTOR. The log shows counts only.
 //
 // Rules:
 //  - matched by email, else by phone when the name agrees and one person holds
@@ -23,6 +32,13 @@
 //  - --apply refuses when under half of the entries find a person (wrong
 //    database?).
 import { readFileSync } from "node:fs";
+import {
+  constants,
+  createDecipheriv,
+  generateKeyPairSync,
+  privateDecrypt,
+} from "node:crypto";
+import { gunzipSync } from "node:zlib";
 import postgres from "postgres";
 import { normalizePhoneE164 } from "../lib/format/phone.ts";
 import {
@@ -44,6 +60,7 @@ const apply = process.argv.includes("--apply");
 const peopleCsv = arg("--people-csv");
 const url = process.env.DATABASE_URL;
 
+const dropbox = arg("--dropbox");
 const entries: FormEntry[] = [];
 const read = (f?: string) => (f ? parseCsv(readFileSync(f, "utf8")) : []);
 entries.push(...entriesFromAllForms(read(arg("--all-forms"))));
@@ -62,7 +79,97 @@ function report(
   void rows;
 }
 
+function decryptBlob(blobB64: string, priv: string): string {
+  const b = Buffer.from(blobB64, "base64");
+  const wl = (b[0] << 8) | b[1];
+  const aes = privateDecrypt(
+    {
+      key: priv,
+      padding: constants.RSA_PKCS1_OAEP_PADDING,
+      oaepHash: "sha256",
+    },
+    b.subarray(2, 2 + wl),
+  );
+  const d = createDecipheriv("aes-256-gcm", aes, b.subarray(2 + wl, 14 + wl));
+  d.setAuthTag(b.subarray(14 + wl, 30 + wl));
+  return Buffer.concat([d.update(b.subarray(30 + wl)), d.final()]).toString(
+    "utf8",
+  );
+}
+
+async function gh(path: string, init?: RequestInit) {
+  const r = await fetch(
+    `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`,
+    {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+      },
+    },
+  );
+  if (!r.ok) throw new Error(`GitHub ${path} -> ${r.status}`);
+  return r.json();
+}
+
+// Posts a one-off public key, waits for all pieces from the dispatching
+// account and returns the decrypted entries.
+async function entriesFromDropbox(issue: string): Promise<FormEntry[]> {
+  const run = process.env.GITHUB_RUN_ID;
+  const actor = process.env.GITHUB_ACTOR;
+  if (!run || !actor) throw new Error("Handshake env is missing");
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 3072,
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  });
+  await gh(`/issues/${issue}/comments`, {
+    method: "POST",
+    body: JSON.stringify({
+      body: `JOBKEY ${run} ${Buffer.from(publicKey).toString("base64")}`,
+    }),
+  });
+  const prefix = `IMPORT ${run} `;
+  // Up to 20 minutes for the pieces.
+  for (let i = 0; i < 120; i++) {
+    await new Promise((r) => setTimeout(r, 10_000));
+    const pieces = new Map<number, string>();
+    let total = 0;
+    for (let page = 1; page <= 10; page++) {
+      const comments = (await gh(
+        `/issues/${issue}/comments?per_page=100&page=${page}`,
+      )) as { user: { login: string }; body: string }[];
+      for (const c of comments) {
+        if (c.user.login !== actor || !c.body.startsWith(prefix)) continue;
+        const [pos, blob] = c.body.slice(prefix.length).trim().split(/\s+/);
+        const m = /^(\d+)\/(\d+)$/.exec(pos ?? "");
+        if (!m || !blob) continue;
+        pieces.set(Number(m[1]), blob);
+        total = Number(m[2]);
+      }
+      if (comments.length < 100) break;
+    }
+    if (total > 0 && pieces.size === total) {
+      // Each piece is base64 of its own slice: decode one by one.
+      const chunks: Buffer[] = [];
+      for (let k = 1; k <= total; k++)
+        chunks.push(
+          Buffer.from(
+            decryptBlob(pieces.get(k) as string, privateKey),
+            "base64",
+          ),
+        );
+      return JSON.parse(
+        gunzipSync(Buffer.concat(chunks)).toString("utf8"),
+      ) as FormEntry[];
+    }
+  }
+  throw new Error("The entries did not arrive in time");
+}
+
 async function run() {
+  if (dropbox) entries.push(...(await entriesFromDropbox(dropbox)));
   if (!entries.length) {
     console.error("no entries: pass --facebook, --widget and/or --linkedin");
     process.exitCode = 2;
@@ -141,6 +248,18 @@ async function run() {
           await tx`INSERT INTO touchpoint ${tx(rows.slice(i, i + 500) as never)}
                    ON CONFLICT DO NOTHING`;
       report(rows, stats, apply ? "APPLIED" : "DRY RUN (nothing written)");
+      // Counts for checking the result: imported history rows by kind.
+      const [after] = await tx`
+        SELECT count(*)::int AS n,
+               count(DISTINCT person_id)::int AS people
+        FROM touchpoint
+        WHERE channel = 'import'
+          AND (external_ref LIKE 'ghl-fb:%' OR external_ref LIKE 'ghl-widget:%'
+               OR external_ref LIKE 'ghl-li:%' OR external_ref LIKE 'ghl-form:%'
+               OR external_ref LIKE 'ghl-sp:%')`;
+      console.log(
+        `ghl form entries: history rows in the CRM now ${after.n}, people ${after.people}`,
+      );
     });
   } catch (err) {
     console.error(err instanceof Error ? err.message : err);
