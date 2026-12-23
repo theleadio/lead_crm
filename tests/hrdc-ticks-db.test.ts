@@ -169,6 +169,66 @@ it("an HRDC deal takes a second person's seat; an Individual deal doesn't", asyn
   assert.equal((await seat(ind.id, await person())).kind, "not_found");
 });
 
+it("an HRDC deal takes over a company seat added before it, even in a full class", async () => {
+  const courseId = await course();
+  const [cls] = await db()`
+    INSERT INTO class (code, course_id, start_date, end_date, start_time, end_time,
+                       mode, online_url, language, capacity, status)
+    SELECT ${`T-${crypto.randomUUID()}`}, ${courseId}, start_date, end_date, start_time,
+           end_time, 'online', 'https://example.test', language, 2, 'open'
+    FROM class LIMIT 1 RETURNING id`;
+  const add = (personId: string, payer: "company" | "self", dealId?: string) =>
+    createEnrolment(
+      {
+        personId,
+        classId: cls.id,
+        dealId,
+        status: "payment_pending",
+        payerType: payer,
+      },
+      finance,
+    );
+  const staff = await person();
+  const self = await person();
+  const old = await add(staff, "company");
+  assert.ok(old.kind === "created");
+  await db()`UPDATE enrolment SET remark = 'Keep me' WHERE id = ${old.id}`;
+  assert.equal((await add(self, "self")).kind, "created");
+
+  // Another person's own deal doesn't take it.
+  const ind = await deal("new", "individual", courseId);
+  assert.notEqual((await add(staff, "company", ind.id)).kind, "created");
+
+  // The class is full now: the seat is theirs already, so none is needed.
+  const hrdc = await deal("quotation_sent", "corporate", courseId);
+  const linked = await add(staff, "company", hrdc.id);
+  assert.ok(linked.kind === "created");
+  assert.equal(linked.id, old.id);
+  const [e] = await db()`
+    SELECT deal_id, status, remark FROM enrolment WHERE id = ${old.id}`;
+  assert.deepEqual(
+    { ...e },
+    { deal_id: hrdc.id, status: "payment_pending", remark: "Keep me" },
+  );
+  const seen = await read(hrdc.id);
+  assert.equal(seen.enrolments.length, 1);
+  assert.equal(seen.class?.id, cls.id);
+  const [{ events }] = await db()`
+    SELECT count(*)::int AS events FROM event_outbox
+    WHERE aggregate_id = ${old.id} AND type = 'EnrolmentCreated'`;
+  assert.equal(events, 1);
+  const [audit] = await db()`
+    SELECT after FROM audit_log
+    WHERE entity = 'enrolment' AND entity_id = ${old.id} AND action = 'update'`;
+  assert.equal(audit.after.deal_id, hrdc.id);
+
+  // A seat on another deal, or one they pay for themselves, stays put.
+  await db()`UPDATE class SET capacity = 9 WHERE id = ${cls.id}`;
+  const other = await deal("new", "corporate", courseId);
+  assert.equal((await add(staff, "company", other.id)).kind, "duplicate");
+  assert.equal((await add(self, "company", other.id)).kind, "duplicate");
+});
+
 it("only Finance takes a deal out of Money in", async () => {
   const d = await deal("claim");
   await db()`UPDATE deal SET hrdc_jd14_at = now(), hrdc_claimed_at = now() WHERE id = ${d.id}`;
