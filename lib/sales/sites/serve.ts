@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "../sql.ts";
 import { applyValues, loadValues } from "./custom-values.ts";
 import { createHash } from "node:crypto";
-import { fullPageCode, SANDBOX_CSP } from "./embed.ts";
+import { fullPageBlock, SANDBOX_CSP, WHOLE_SANDBOX } from "./embed.ts";
 import { AUTO_HEIGHT } from "./render/auto-height.ts";
 import { FONTS_URL } from "./fonts.ts";
 import { holdingHtml } from "./holding.ts";
@@ -39,6 +39,10 @@ export type Resolved =
       site: SiteRow;
       values?: Map<string, string>;
       code?: string | null;
+      // The whole-page block's element id, for its framed address.
+      codeId?: string | null;
+      // The whole page has its own top bar: no website header mount.
+      codeOwnHeader?: boolean;
       path?: string;
       pageKind?: string;
     }
@@ -81,6 +85,7 @@ export async function resolve(
       JOIN sales.page_version v ON v.id = p.active_version_id AND v.status = 'published'
       JOIN sales.site s ON s.id = p.site_id
       WHERE p.id = ${r.page_id}`;
+    const whole = p ? fullPageBlock(p.project) : null;
     if (p)
       return {
         kind: "page",
@@ -89,7 +94,9 @@ export async function resolve(
         css: p.css,
         site: toSite(p as never),
         values: await loadValues(`${p.html}${p.css ?? ""}`),
-        code: fullPageCode(p.project),
+        code: whole?.html ?? null,
+        codeId: whole?.id ?? null,
+        codeOwnHeader: whole?.ownHeader ?? false,
         path,
         pageKind: p.page_kind as string,
       };
@@ -231,6 +238,42 @@ export function codeResponse(
   });
 }
 
+// A whole-page block on a funnel with a tracking pixel: the pixels need a
+// real origin (cookies), which the sandboxed document cannot give them. So
+// this page carries the head tags, pixels and runtime.js (views, attribution),
+// and shows the author's code in a sandboxed frame from the embed route, which
+// fills the screen below the website's header and scrolls on its own, so its
+// sticky and fixed parts and its vh units behave as on their own page. The
+// visitor's query (UTM) is passed to the frame, where the page's own script
+// reads it. The website's footer follows once the frame is scrolled through.
+const WHOLE_JS = `(function(){var f=document.getElementById("lp-whole");f.src=f.getAttribute("data-src")+location.search})()`;
+
+export function wholePageDocument(
+  page: {
+    pageId: string;
+    codeId: string;
+    codeOwnHeader?: boolean;
+    path?: string;
+    pageKind?: string;
+    values?: Map<string, string>;
+  },
+  site: Pick<SiteRow, "language" | "settings">,
+  nonce: string,
+): string {
+  // A design with its own top bar gets no header mount, so the website
+  // draws none (it fills the mounts by string replace). The footer stays.
+  const header = page.codeOwnHeader
+    ? ""
+    : `<div id="lead-site-header" data-variant="${page.pageKind === "checkout" ? "logo" : "full"}"></div>`;
+  const title = site.settings.seo.title || "Page";
+  const src = `/api/site/embed/${encodeURIComponent(page.pageId)}/${encodeURIComponent(page.codeId)}`;
+  const css = `html,body{margin:0}.lp-shell{display:flex;flex-direction:column;height:100vh;height:100dvh}.lp-shell>#lead-site-header,.lp-shell>header{flex:none}#lp-whole{flex:1;min-height:0;width:100%;border:0;display:block}`;
+  return `<!doctype html><html lang="${site.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site)}<style>${css}</style>${pixels(site.settings.pixels, nonce)}</head><body><div class="lp-shell">${header}<iframe id="lp-whole" title="${esc(title)}" data-src="${esc(src)}" sandbox="${WHOLE_SANDBOX}" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen"></iframe></div><div id="lead-site-footer"></div><script nonce="${nonce}">${WHOLE_JS}</script><script src="/site/runtime.js" defer></script></body></html>`;
+}
+
+const hasPixel = (p: SiteSettings["pixels"]) =>
+  Boolean(p.meta || p.google || p.linkedin || p.tiktok);
+
 // ponytail: no page-level SEO or linked-language model exists yet, so only
 // site SEO is used and `alternates` is supplied by the caller (none today).
 export function renderDocument(
@@ -264,6 +307,23 @@ export function csp(nonce: string): string {
 }
 
 export function pageResponse(r: Extract<Resolved, { kind: "page" }>): Response {
+  if (r.code && r.codeId && hasPixel(r.site.settings.pixels)) {
+    const nonce = newNonce();
+    const h = new Headers({
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=0, must-revalidate",
+      "Netlify-CDN-Cache-Control":
+        "public, s-maxage=31536000, stale-while-revalidate=60",
+      "Netlify-Cache-Tag": `page:${r.pageId}`,
+      "Content-Security-Policy": csp(nonce),
+    });
+    if (r.site.settings.seo.noindex || hiddenKind(r.pageKind))
+      h.set("X-Robots-Tag", "noindex");
+    return new Response(
+      wholePageDocument({ ...r, codeId: r.codeId }, r.site, nonce),
+      { headers: h },
+    );
+  }
   if (r.code) {
     return codeResponse({ ...r, code: r.code }, r.site, {
       "Cache-Control": "public, max-age=0, must-revalidate",

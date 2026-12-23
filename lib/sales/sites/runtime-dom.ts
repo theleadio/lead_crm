@@ -732,12 +732,14 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         .fbq;
       if (typeof fbq === "function") {
         try {
-          fbq(
-            "track",
-            kind === "order" ? "InitiateCheckout" : "Lead",
-            {},
-            { eventID: (kind === "order" ? "checkout:" : "lead:") + key },
-          );
+          // The order's amount, when the server gave one (MYR, before any coupon).
+          const value =
+            out.kind !== "text" && out.value !== undefined
+              ? { value: out.value, currency: "MYR" }
+              : {};
+          fbq("track", kind === "order" ? "InitiateCheckout" : "Lead", value, {
+            eventID: (kind === "order" ? "checkout:" : "lead:") + key,
+          });
         } catch {
           /* tracking must never break the form */
         }

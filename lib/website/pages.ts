@@ -94,7 +94,9 @@ export async function resolveWebsitePage(
       if (v) headers[k] = v;
     }
     out.document = {
-      html: addChromeMounts(await res.text(), variantFor(out.pageKind)),
+      html: addChromeMounts(await res.text(), variantFor(out.pageKind), {
+        header: !(r.code && r.codeOwnHeader),
+      }),
       headers,
     };
   }

@@ -104,6 +104,7 @@ async function created(res: Response) {
     ok: true;
     next: "checkout" | "hrdc_contact";
     checkoutUrl?: string;
+    amountMyr?: string;
     personId: string;
     dealId: string;
   };
@@ -124,6 +125,8 @@ it("a registration reserves a seat for 24 hours and answers with the payment pag
   );
   assert.equal(out.next, "checkout");
   assert.equal(out.checkoutUrl, "https://pay.test/1");
+  // The amount the session charges, for the page's InitiateCheckout value.
+  assert.equal(out.amountMyr, "3200.00");
 
   const [e] = await db()`
     SELECT status, seat_reserved_until, price_paid_myr, deal_id, payer_type
@@ -634,9 +637,13 @@ it("a replayed key answers with the same payment page and reserves nothing new",
   const stripe = fakeCheckout();
   const first = await created(await post(body, { checkout: stripe.port }));
   const again = await created(await post(body, { checkout: stripe.port }));
+  // The replay answers without the amount (it only reads the deal back).
+  const firstPage = { ...first };
+  delete firstPage.amountMyr;
+  assert.equal(again.amountMyr, undefined);
   assert.deepEqual(
     { ...again, next: again.next },
-    { ...first, next: first.next },
+    { ...firstPage, next: first.next },
     "same ids, same page",
   );
   assert.equal(stripe.calls.length, 1, "the provider is not called twice");

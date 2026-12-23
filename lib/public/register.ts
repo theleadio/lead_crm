@@ -24,8 +24,17 @@ import { captureLead, type LeadContext } from "./leads.ts";
 // and whether a sent link moves the deal to `checkout_sent` is O44, still
 // unanswered, so the stage is left alone.
 
+// amountMyr: what the new session charges before any coupon (the class price,
+// or the 2-pax price), for the page's InitiateCheckout value. A replayed
+// request (same key) answers without it.
 export type RegisterResult =
-  | { kind: "checkout"; personId: string; dealId: string; checkoutUrl: string }
+  | {
+      kind: "checkout";
+      personId: string;
+      dealId: string;
+      checkoutUrl: string;
+      amountMyr?: string;
+    }
   // The card form in the visitor's page: the session's client secret instead of
   // a payment URL. Only when the caller asked and a publishable key is set.
   | {
@@ -35,6 +44,7 @@ export type RegisterResult =
       clientSecret: string;
       publishableKey: string;
       uiMode: EmbeddedMode;
+      amountMyr?: string;
     }
   | { kind: "hrdc"; personId: string; dealId: string }
   | { kind: "class_unavailable" }
@@ -261,6 +271,7 @@ export async function register(
       clientSecret: session.clientSecret,
       publishableKey: embeddedKey,
       uiMode: embeddedMode(deps.env),
+      amountMyr,
     };
   }
 
@@ -269,6 +280,7 @@ export async function register(
     personId: lead.personId,
     dealId: lead.dealId,
     checkoutUrl: session.url,
+    amountMyr,
   };
 }
 

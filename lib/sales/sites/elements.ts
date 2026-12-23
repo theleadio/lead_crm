@@ -129,6 +129,9 @@ const schemas = {
     // "html" only: the code IS the page. The published address serves it on its
     // own (still sandboxed), so height and every other block are ignored.
     full: z.boolean().optional(),
+    // "full" only: the design has its own top bar, so thelead.io's header is
+    // left out (no header mount; the footer stays).
+    ownHeader: z.boolean().optional(),
     // "html" only: the frame takes its content's height instead of `height`.
     auto: z.boolean().optional(),
     height: z.number().int().min(50).max(3000),

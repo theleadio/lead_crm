@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
-import { crmLead, crmRegister, crmScheduleCached, resetCrmScheduleCache, setCrmFetch } from "../../lib/sales/sites/crm-api.ts";
+import {
+  crmLead,
+  crmRegister,
+  crmScheduleCached,
+  resetCrmScheduleCache,
+  setCrmFetch,
+} from "../../lib/sales/sites/crm-api.ts";
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[] = [];
@@ -10,7 +16,9 @@ const reply = (status: number, body: unknown) => {
     return new Response(JSON.stringify(body), { status });
   }) as typeof fetch);
 };
-const err = (code: string, extra: object = {}) => ({ error: { code, message: "x", ...extra } });
+const err = (code: string, extra: object = {}) => ({
+  error: { code, message: "x", ...extra },
+});
 
 beforeEach(() => {
   calls = [];
@@ -19,7 +27,12 @@ beforeEach(() => {
   process.env.PUBLIC_API_KEY = "k-secret";
 });
 
-const lead = { fullName: "Ali", email: "a@b.my", createDeal: false, attribution: { utmId: "1", utmAdId: "2" } };
+const lead = {
+  fullName: "Ali",
+  email: "a@b.my",
+  createDeal: false,
+  attribution: { utmId: "1", utmAdId: "2" },
+};
 const none = { clientIp: null };
 
 test("lead: URL, headers, body; 201 -> ok", async () => {
@@ -37,12 +50,21 @@ test("lead: URL, headers, body; 201 -> ok", async () => {
 test("no client ip -> header omitted", async () => {
   reply(201, { personId: "p", dealId: "d" });
   await crmLead(lead, none);
-  assert.equal((calls[0].init.headers as Record<string, string>)["X-Lead-Client-Ip"], undefined);
+  assert.equal(
+    (calls[0].init.headers as Record<string, string>)["X-Lead-Client-Ip"],
+    undefined,
+  );
 });
 
 test("400 validation_failed -> invalid with fields", async () => {
-  reply(400, err("validation_failed", { fields: { email: "Enter a valid email" } }));
-  assert.deepEqual(await crmLead(lead, none), { kind: "invalid", fields: { email: "Enter a valid email" } });
+  reply(
+    400,
+    err("validation_failed", { fields: { email: "Enter a valid email" } }),
+  );
+  assert.deepEqual(await crmLead(lead, none), {
+    kind: "invalid",
+    fields: { email: "Enter a valid email" },
+  });
 });
 
 test("429 -> limited; 403 captcha_failed -> captcha", async () => {
@@ -56,11 +78,18 @@ test("other failures -> error (401, other 403, 500, bad json, network, unconfigu
   const orig = console.error;
   console.error = () => {};
   try {
-    for (const [s, c] of [[401, "unauthorized"], [403, "origin_not_allowed"], [500, "server_error"], [503, "not_configured"]] as const) {
+    for (const [s, c] of [
+      [401, "unauthorized"],
+      [403, "origin_not_allowed"],
+      [500, "server_error"],
+      [503, "not_configured"],
+    ] as const) {
       reply(s, err(c));
       assert.deepEqual(await crmLead(lead, none), { kind: "error" }, String(s));
     }
-    setCrmFetch((async () => new Response("<html>", { status: 502 })) as typeof fetch);
+    setCrmFetch(
+      (async () => new Response("<html>", { status: 502 })) as typeof fetch,
+    );
     assert.deepEqual(await crmLead(lead, none), { kind: "error" });
     setCrmFetch((async () => {
       throw new DOMException("t", "TimeoutError");
@@ -88,13 +117,77 @@ test("errors never log the key, body or personal data", async () => {
   assert.ok(!/a@b\.my|Ali|k-secret|1\.2\.3\.4/.test(out), out);
 });
 
-const reg = { fullName: "Ali", phone: "0123456789", classCode: "AIA-2611-EN", returnUrl: "https://ai.thelead.io/x" };
+const reg = {
+  fullName: "Ali",
+  phone: "0123456789",
+  classCode: "AIA-2611-EN",
+  returnUrl: "https://ai.thelead.io/x",
+};
 
 test("register: 201 checkout -> url; posts to /register", async () => {
-  reply(201, { ok: true, next: "checkout", checkoutUrl: "https://checkout.stripe.com/s", personId: "p", dealId: "d" });
-  assert.deepEqual(await crmRegister(reg, none), { kind: "checkout", url: "https://checkout.stripe.com/s" });
+  reply(201, {
+    ok: true,
+    next: "checkout",
+    checkoutUrl: "https://checkout.stripe.com/s",
+    personId: "p",
+    dealId: "d",
+  });
+  assert.deepEqual(await crmRegister(reg, none), {
+    kind: "checkout",
+    url: "https://checkout.stripe.com/s",
+  });
   assert.equal(calls[0].url, "https://crm.test/api/public/register");
-  assert.equal(JSON.parse(calls[0].init.body as string).returnUrl, reg.returnUrl);
+  assert.equal(
+    JSON.parse(calls[0].init.body as string).returnUrl,
+    reg.returnUrl,
+  );
+});
+
+test("register: the CRM's amount comes back as valueMyr, only when it is a plain amount", async () => {
+  reply(201, {
+    ok: true,
+    next: "checkout",
+    checkoutUrl: "https://checkout.stripe.com/s",
+    amountMyr: "780.00",
+    personId: "p",
+    dealId: "d",
+  });
+  assert.deepEqual(await crmRegister(reg, none), {
+    kind: "checkout",
+    url: "https://checkout.stripe.com/s",
+    valueMyr: 780,
+  });
+  reply(201, {
+    ok: true,
+    next: "embedded",
+    clientSecret: "cs_live_x",
+    publishableKey: "pk_live_x",
+    uiMode: "embedded",
+    amountMyr: "380.5",
+    personId: "p",
+    dealId: "d",
+  });
+  assert.deepEqual(await crmRegister(reg, none), {
+    kind: "embedded",
+    clientSecret: "cs_live_x",
+    publishableKey: "pk_live_x",
+    uiMode: "embedded",
+    valueMyr: 380.5,
+  });
+  for (const bad of ["", "abc", "-1", "1e9", 780]) {
+    reply(201, {
+      ok: true,
+      next: "checkout",
+      checkoutUrl: "https://checkout.stripe.com/s",
+      amountMyr: bad,
+      personId: "p",
+      dealId: "d",
+    });
+    assert.deepEqual(await crmRegister(reg, none), {
+      kind: "checkout",
+      url: "https://checkout.stripe.com/s",
+    });
+  }
 });
 
 test("register: 409 no_seats -> full, class_unavailable -> closed", async () => {
@@ -126,12 +219,22 @@ test("utmId/utmAdId reach the request body unchanged, on both routes", async () 
   await crmLead({ fullName: "A", email: "a@b.my", attribution }, none);
   reply(201, { next: "hrdc_contact" });
   await crmRegister({ ...reg, attribution }, none);
-  for (const c of calls) assert.deepEqual(JSON.parse(c.init.body as string).attribution, attribution);
+  for (const c of calls)
+    assert.deepEqual(
+      JSON.parse(c.init.body as string).attribution,
+      attribution,
+    );
 });
 
 test("register: 400/429/403 map as for leads", async () => {
-  reply(400, err("validation_failed", { fields: { classCode: "Choose a class" } }));
-  assert.deepEqual(await crmRegister(reg, none), { kind: "invalid", fields: { classCode: "Choose a class" } });
+  reply(
+    400,
+    err("validation_failed", { fields: { classCode: "Choose a class" } }),
+  );
+  assert.deepEqual(await crmRegister(reg, none), {
+    kind: "invalid",
+    fields: { classCode: "Choose a class" },
+  });
   reply(429, err("rate_limited"));
   assert.deepEqual(await crmRegister(reg, none), { kind: "limited" });
   reply(403, err("captcha_failed"));
@@ -139,7 +242,12 @@ test("register: 400/429/403 map as for leads", async () => {
 });
 
 test("register: a checkout url that is not https://checkout.stripe.com is an error", async () => {
-  for (const u of ["https://evil.com/x", "http://checkout.stripe.com/x", "javascript:alert(1)", "https://checkout.stripe.com.evil.com/x"]) {
+  for (const u of [
+    "https://evil.com/x",
+    "http://checkout.stripe.com/x",
+    "javascript:alert(1)",
+    "https://checkout.stripe.com.evil.com/x",
+  ]) {
     reply(201, { ok: true, next: "checkout", checkoutUrl: u });
     assert.deepEqual(await crmRegister(reg, none), { kind: "error" });
   }
@@ -167,7 +275,10 @@ test("schedule: cached 60 s with one CRM call; errors are not cached", async () 
 
 test("register: 422 coupon_invalid is mapped", async () => {
   reply(422, err("coupon_invalid"));
-  const r = await crmRegister({ fullName: "A", email: "a@b.my", classCode: "X", couponCode: "NOPE" }, none);
+  const r = await crmRegister(
+    { fullName: "A", email: "a@b.my", classCode: "X", couponCode: "NOPE" },
+    none,
+  );
   assert.deepEqual(r, { kind: "coupon_invalid" });
   assert.equal(JSON.parse(calls[0].init.body as string).couponCode, "NOPE");
 });

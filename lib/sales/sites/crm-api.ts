@@ -70,12 +70,15 @@ type Common =
 export type CrmLeadResult =
   { kind: "ok"; personId: string; dealId: string | null } | Common;
 export type CrmRegisterResult =
-  | { kind: "checkout"; url: string }
+  // valueMyr: what the session charges before any coupon, when the CRM said,
+  // for the Meta InitiateCheckout value.
+  | { kind: "checkout"; url: string; valueMyr?: number }
   | {
       kind: "embedded";
       clientSecret: string;
       publishableKey: string;
       uiMode: "embedded_page" | "embedded";
+      valueMyr?: number;
     }
   | { kind: "full" }
   | { kind: "closed" }
@@ -103,6 +106,7 @@ type Raw = {
     clientSecret?: unknown;
     publishableKey?: unknown;
     uiMode?: unknown;
+    amountMyr?: unknown;
   } | null;
 } | null;
 
@@ -167,6 +171,15 @@ export async function crmLead(
   return failure(path, r);
 }
 
+// The register reply's amount ("780.00") as a number, only when it is one.
+export function valueOf(body: { amountMyr?: unknown } | null | undefined): {
+  valueMyr?: number;
+} {
+  const a = body?.amountMyr;
+  if (typeof a !== "string" || !/^\d{1,7}(\.\d{1,2})?$/.test(a)) return {};
+  return { valueMyr: Number(a) };
+}
+
 export async function crmRegister(
   input: CrmRegisterInput,
   ctx: Ctx,
@@ -182,7 +195,7 @@ export async function crmRegister(
     try {
       const u = new URL(r.body.checkoutUrl);
       if (u.protocol === "https:" && u.hostname === "checkout.stripe.com")
-        return { kind: "checkout", url: u.href };
+        return { kind: "checkout", url: u.href, ...valueOf(r.body) };
     } catch {}
     console.error("crm: unexpected checkout url");
     return { kind: "error" };
@@ -199,6 +212,7 @@ export async function crmRegister(
       clientSecret: r.body.clientSecret,
       publishableKey: r.body.publishableKey,
       uiMode: r.body.uiMode,
+      ...valueOf(r.body),
     };
   // HRDC claimed: the CRM contacts the company, no checkout URL.
   if (r?.status === 201 && r.body?.next === "hrdc_contact")

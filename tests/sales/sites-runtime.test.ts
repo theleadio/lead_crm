@@ -209,6 +209,33 @@ test("form success: message, https url, step falls back to thank-you", () => {
   }
 });
 
+test("checkout keeps the order value for InitiateCheckout, only when it is a number", () => {
+  assert.deepEqual(
+    checkoutSuccess("en", {
+      redirect: "https://checkout.stripe.com/c/pay/x",
+      value: 780,
+    }),
+    { kind: "go", url: "https://checkout.stripe.com/c/pay/x", value: 780 },
+  );
+  const embedded = {
+    embedded: {
+      clientSecret: "cs_live_abc",
+      publishableKey: "pk_live_abc",
+      uiMode: "embedded",
+    },
+  };
+  assert.equal(
+    (checkoutSuccess("en", { ...embedded, value: 240 }) as { value?: number })
+      .value,
+    240,
+  );
+  for (const bad of ["780", -1, Number.NaN, null])
+    assert.equal(
+      "value" in checkoutSuccess("en", { ...embedded, value: bad }),
+      false,
+    );
+});
+
 test("checkout redirects only to checkout.stripe.com", () => {
   assert.deepEqual(
     checkoutSuccess("en", { redirect: "https://checkout.stripe.com/c/pay/x" }),

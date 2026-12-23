@@ -35,3 +35,23 @@ for (const e of body.data) {
   );
 }
 console.log(`${body.data.length} endpoints`);
+
+// Which company's Stripe account this key belongs to: the business name only
+// (a company name, not a secret). A restricted key may not read it.
+const acc = await fetch("https://api.stripe.com/v1/account", {
+  headers: { authorization: `Bearer ${key}` },
+  signal: AbortSignal.timeout(20_000),
+});
+if (acc.ok) {
+  const a = (await acc.json()) as {
+    business_profile?: { name?: string | null };
+    settings?: { dashboard?: { display_name?: string | null } };
+  };
+  console.log(
+    `account name: ${a.business_profile?.name ?? a.settings?.dashboard?.display_name ?? "(none set)"}`,
+  );
+} else {
+  console.log(
+    `account name: Stripe answered ${acc.status}: this key cannot read it`,
+  );
+}

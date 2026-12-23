@@ -26,7 +26,10 @@ export const fbcFrom = (fbclid: string, ms: number) => `fb.1.${ms}.${fbclid}`;
 
 // Only a person who consented has their email/phone hashed and sent.
 export async function queueCapi(name: CapiName, e: CapiEvent): Promise<void> {
-  const email = e.consent && e.email?.trim() ? sha(e.email.trim().toLowerCase()) : undefined;
+  const email =
+    e.consent && e.email?.trim()
+      ? sha(e.email.trim().toLowerCase())
+      : undefined;
   const digits = e.phone?.replace(/\D/g, "");
   const phone = e.consent && digits ? sha(digits) : undefined;
   const event = {
@@ -43,21 +46,15 @@ export async function queueCapi(name: CapiName, e: CapiEvent): Promise<void> {
       ...(e.clientIp && { client_ip_address: e.clientIp }),
       ...(e.userAgent && { client_user_agent: e.userAgent }),
     },
-    ...(e.valueMyr !== undefined && { custom_data: { currency: "MYR", value: e.valueMyr } }),
+    ...(e.valueMyr !== undefined && {
+      custom_data: { currency: "MYR", value: e.valueMyr },
+    }),
   };
   const sql = db();
   await sql`
     INSERT INTO sales.capi_event (event_id, name, payload) VALUES (${e.eventId}, ${name}, ${sql.json(event)})
     ON CONFLICT (event_id) DO NOTHING`;
 }
-
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-};
 
 // One Purchase per payment traced to a step of a site with capi on (same join
 // as the stats; the event_id makes a rescan harmless).
@@ -67,10 +64,18 @@ async function queuePurchases(now: Date) {
     WHERE s.settings @> '{"capi": true}'`;
   if (!steps.length) return;
   const live = new Set(steps.map((s) => `${s.domain}${s.path}`));
-  for (const p of await attributedPayments(new Date(now.getTime() - 7 * 86_400_000), new Date(now.getTime() + 1))) {
-    const host = hostOf(p.landingUrl);
-    const path = pathOn(p.landingUrl, host);
-    if (!path || !live.has(`${host}${path}`)) continue;
+  const domains = [...new Set(steps.map((s) => s.domain as string))];
+  for (const p of await attributedPayments(
+    new Date(now.getTime() - 7 * 86_400_000),
+    new Date(now.getTime() + 1),
+  )) {
+    // pathOn counts thelead.io (where the pages are public) as the public host,
+    // which the sites are stored under; the URL's own host alone never matched.
+    const hit = domains.find((d) => {
+      const path = pathOn(p.landingUrl, d);
+      return path !== null && live.has(`${d}${path}`);
+    });
+    if (!hit) continue;
     await queueCapi("Purchase", {
       eventId: `purchase:${p.id}`,
       eventTime: p.paidAt,
@@ -91,7 +96,8 @@ const TOKEN_BACKOFF_MIN = 30;
 
 // Drops what is only needed to send: once an event is sent or failed its IP
 // and user agent are not kept.
-const strip = (sql: ReturnType<typeof db>) => sql`payload = jsonb_set(payload, '{user_data}', (payload->'user_data') - 'client_ip_address' - 'client_user_agent')`;
+const strip = (sql: ReturnType<typeof db>) =>
+  sql`payload = jsonb_set(payload, '{user_data}', (payload->'user_data') - 'client_ip_address' - 'client_user_agent')`;
 
 type Due = { id: string; payload: unknown; attempts: number };
 type Out = { sent: number; stop: boolean; was400: boolean };
@@ -113,7 +119,10 @@ const MAX_400_CALLS = 25;
 // BACKOFF_MIN[attempts-1] and fail on the 5th attempt.
 // ponytail: two genuinely bad events in different halves look like a config
 // fault and stop the run too; they get isolated once one of them is sent apart.
-export async function drainCapi(now: Date, fetchImpl: typeof fetch = fetch): Promise<{ sent: number; failed: number }> {
+export async function drainCapi(
+  now: Date,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ sent: number; failed: number }> {
   const token = process.env.META_CAPI_TOKEN;
   const pixel = process.env.META_PIXEL_ID;
   if (!token || !pixel) return { sent: 0, failed: 0 };
@@ -135,7 +144,9 @@ export async function drainCapi(now: Date, fetchImpl: typeof fetch = fetch): Pro
     WHERE id IN (
       SELECT id FROM sales.capi_event WHERE status = 'queued' AND next_attempt_at <= ${now}
       ORDER BY created_at LIMIT 1000 FOR UPDATE SKIP LOCKED)
-    RETURNING id, payload, attempts, created_at`) as unknown as (Due & { created_at: Date })[];
+    RETURNING id, payload, attempts, created_at`) as unknown as (Due & {
+    created_at: Date;
+  })[];
   due.sort((a, b) => a.created_at.getTime() - b.created_at.getTime());
   if (!due.length) return { sent: 0, failed: 0 };
 
@@ -153,11 +164,18 @@ export async function drainCapi(now: Date, fetchImpl: typeof fetch = fetch): Pro
       const res = await fetchImpl(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: rows.map((r) => r.payload), ...(test && { test_event_code: test }) }),
+        body: JSON.stringify({
+          data: rows.map((r) => r.payload),
+          ...(test && { test_event_code: test }),
+        }),
       });
       status = res.status;
       if (status >= 400) {
-        const e = ((await res.json().catch(() => null)) as { error?: { type?: string; code?: number } } | null)?.error;
+        const e = (
+          (await res.json().catch(() => null)) as {
+            error?: { type?: string; code?: number };
+          } | null
+        )?.error;
         oauth = e?.type === "OAuthException" || e?.code === 190;
       }
     } catch {
@@ -198,7 +216,9 @@ export async function drainCapi(now: Date, fetchImpl: typeof fetch = fetch): Pro
         await sql`UPDATE sales.capi_event SET status = 'failed', attempts = ${attempts}, last_error = ${error}, ${strip(sql)} WHERE id = ${r.id}`;
         failedNow++;
       } else {
-        const next = new Date(now.getTime() + BACKOFF_MIN[attempts - 1] * 60_000);
+        const next = new Date(
+          now.getTime() + BACKOFF_MIN[attempts - 1] * 60_000,
+        );
         await sql`UPDATE sales.capi_event SET attempts = ${attempts}, last_error = ${error}, next_attempt_at = ${next} WHERE id = ${r.id}`;
       }
     }

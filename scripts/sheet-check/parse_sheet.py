@@ -73,6 +73,28 @@ def read_tab(ws):
         p=col("wa", "phone", "whatsapp"), cm=col("comment"), st=col("status"),
         pd=col("paid"), r=col("remarks"), px=col("pax"), a=col("amount"),
     )
+    # Some tabs (AI Agents 20-21 and 25-26 Jan, AI Engineering 27-28 Jan) keep
+    # the amounts in a column with no "Amount" header: use the column to the
+    # right of the headers that holds mostly numbers between 100 and 20000
+    # (phone numbers are far larger), so an unlabelled amount column is not missed.
+    if ix["a"] < 0:
+        vals = list(ws.iter_rows(min_row=hr + 1, values_only=True))
+        best, bestn = -1, 0
+        for ci in range(len(header)):
+            if header[ci]:
+                continue
+            n = sum(
+                1
+                for row in vals
+                if ci < len(row)
+                and isinstance(row[ci], (int, float))
+                and not isinstance(row[ci], bool)
+                and 100 <= row[ci] <= 20000
+            )
+            if n > bestn:
+                best, bestn = ci, n
+        if bestn >= 1:
+            ix["a"] = best  # unlabelled amount column
     rows = []
     for r in range(hr + 1, ws.max_row + 1):
         cells = ws[r]

@@ -586,11 +586,22 @@ function General({ el, c }: { el: Element; c: C }) {
             />
           )}
           {p.mode === "html" && p.full ? (
-            <p style={{ fontSize: 12, opacity: 0.7 }}>
-              The page is this code only: other blocks, pixels and view counts
-              are left out. It fills any screen. Preview and the live page run
-              it.
-            </p>
+            <>
+              <p style={{ fontSize: 12, opacity: 0.7 }}>
+                The page is this code only: other blocks are left out. It fills
+                any screen. Preview and the live page run it. With a tracking
+                pixel set, the live page loads the pixel around it.
+              </p>
+              <Chips
+                label="thelead.io top bar"
+                value={p.ownHeader ? "own" : "site"}
+                options={[
+                  ["site", "Show the website's"],
+                  ["own", "Hide (the code has its own)"],
+                ]}
+                onPick={(v) => set({ ownHeader: v === "own" })}
+              />
+            </>
           ) : p.mode === "html" && p.auto ? null : (
             <SliderField
               label="Height"

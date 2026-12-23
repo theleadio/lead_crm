@@ -13,12 +13,14 @@ const uuid = z
     "Pick a course from the list",
   );
 
-// Trimmed: the unique index treats "AIA-1 " and "AIA-1" as two codes.
+// Trimmed: the unique index treats "AIA-1 " and "AIA-1" as two codes. Up to 100:
+// the course-yyyy-mm-dd-lang codes of long course names pass 50 (the Pro AI
+// Engineering 27 Jan code is 55) and the column has no limit.
 const code = z
   .string()
   .trim()
   .min(1, "Class code is required")
-  .max(50, "Class code is too long");
+  .max(100, "Class code is too long");
 // `time` columns are display only (§5); HH:MM is what the form sends.
 const time = z
   .string()
