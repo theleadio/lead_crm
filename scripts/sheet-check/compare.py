@@ -222,11 +222,25 @@ def main():
     print("CRM classes with open sign-ups and no tab:", stray or "none")
     # A confirmed seat with no price shows a blank Price on the roster. Count them
     # per class (test classes left out) so they are found before a person finds them.
+    # Not reported: a seat covered by another payer (companion: the payer's seat
+    # holds the payment) and a seat the sheet itself shows as RM0 (discounted).
+    zero_in_sheet = {
+        s["e"].lower()
+        for rows_ in sheet["tabs"].values()
+        for s in rows_
+        if s.get("e") and str(s.get("a", "")).strip() in ("0", "0.0", "0.00")
+    }
     noprice = collections.Counter(
         r["class_code"]
         for r in crm["rows"]
         if r["status"] == "confirmed"
         and not float(r.get("price") or 0)
+        and not r.get("companion")
+        and not any(
+            (r.get("full_name") or "").strip().lower().startswith(k)
+            for k in ex.get("price_known", set())
+        )
+        and (r.get("email") or "").lower() not in zero_in_sheet
         and "qr-check" not in (r["class_code"] or "")
         and not (r["class_code"] or "").lower().startswith("test")
     )
