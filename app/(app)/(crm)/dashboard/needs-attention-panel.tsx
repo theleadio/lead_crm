@@ -9,8 +9,8 @@ import {
 import type { HomeNeedsAttention } from "@/lib/home/types";
 
 // Spec §9.0. One row per item, and an item a role cannot act on is absent
-// rather than zero: operations approves notices but only reads people, sales
-// is the other way round. Unmatched Stripe payments (§11.3) are for the
+// rather than zero: sales edits people but cannot approve notices.
+// Unmatched Stripe payments (§11.3) are for the
 // roles that record payments: one opens its match screen, several open Tasks
 // filtered to the match tasks.
 export function NeedsAttentionPanel({ data }: { data: HomeNeedsAttention }) {

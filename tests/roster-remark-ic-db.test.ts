@@ -168,7 +168,7 @@ it("Edit keeps each role to its own fields", async () => {
   const parts = ["ic", "bookerPersonId", "price", "remark"] as const;
   const allowed = {
     sales: ["ic", "price"],
-    operations: ["bookerPersonId", "price", "remark"],
+    operations: ["ic", "bookerPersonId", "price", "remark"],
     support: ["ic"],
     management: [],
   } as Record<string, string[]>;

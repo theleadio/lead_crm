@@ -42,11 +42,13 @@ type Access = "F" | "E" | "R" | "A" | "-";
 // finance (22 Dec 2026, Zixuan): edits people and companies, writes payments
 // and enrolments like operations, edits tasks, reads the rest; no export,
 // merge or settings.
+// operations edits people since 23 Dec 2026 (Zixuan); companies stay read-only
+// (canWriteCompany).
 const MATRIX: Record<
   Resource,
   [Access, Access, Access, Access, Access, Access, Access, Access]
 > = {
-  person: ["F", "R", "R", "E", "E", "R", "A", "E"], // also covers company
+  person: ["F", "R", "R", "E", "E", "E", "A", "E"], // also covers company
   deal: ["F", "R", "R", "E", "E", "R", "-", "R"],
   enquiry: ["F", "R", "-", "R", "E", "R", "A", "R"],
   class: ["F", "R", "R", "R", "R", "F", "R", "R"], // also covers course
