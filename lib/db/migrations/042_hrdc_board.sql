@@ -50,7 +50,7 @@ WITH moved AS (
 )
 INSERT INTO audit_log (action, entity, entity_id, before, after)
 SELECT 'update', 'deal', id, '{"pipeline":"individual"}'::jsonb,
-       '{"pipeline":"corporate","source":"migration_039"}'::jsonb
+       '{"pipeline":"corporate","source":"migration_042"}'::jsonb
 FROM moved;
 
 -- Stage must belong to the deal's pipeline (Spec 12.5).
@@ -93,7 +93,7 @@ WITH coded AS (
 INSERT INTO audit_log (action, entity, entity_id, before, after)
 SELECT 'update', 'course', id, '{"hrdc_programme_code":null}'::jsonb,
        jsonb_build_object('hrdc_programme_code', hrdc_programme_code,
-                          'source', 'migration_039')
+                          'source', 'migration_042')
 FROM coded;
 
 COMMIT;
