@@ -107,11 +107,16 @@ async function Profit({
   });
   if (!p)
     return <Note>Couldn&apos;t load these numbers. Refresh the page.</Note>;
+  // Some prices are missing, so the real figures can only be higher.
+  const known = (myr: string) =>
+    p.unpricedSeats > 0
+      ? `At least ${formatMoneyMyr(myr)}`
+      : formatMoneyMyr(myr);
   const loss = p.profitMyr !== null && Number(p.profitMyr) < 0;
   return (
     <>
       <Line label="Sales from paid seats">
-        {p.salesMyr === null ? "Not recorded" : formatMoneyMyr(p.salesMyr)}
+        {p.salesMyr === null ? "Not recorded" : known(p.salesMyr)}
       </Line>
       <Line label="Payments recorded">{formatMoneyMyr(p.paymentsMyr)}</Line>
       <Line label="Ad spend">
@@ -121,9 +126,7 @@ async function Profit({
       </Line>
       <Line label={<b>{loss ? "Loss after ads" : "Profit after ads"}</b>}>
         <b className={loss ? "text-danger" : undefined}>
-          {p.profitMyr === null
-            ? "Can't tell yet"
-            : formatMoneyMyr(p.profitMyr)}
+          {p.profitMyr === null ? "Can't tell yet" : known(p.profitMyr)}
         </b>
       </Line>
       <Line label="Paid seats">{p.paidSeats}</Line>
@@ -140,9 +143,18 @@ async function Profit({
             price recorded, so their sales are missing here.
           </p>
         )}
+        {p.leadersClubSeats > 0 && (
+          <p className="text-sm">
+            {p.leadersClubSeats === 1
+              ? "1 LEADER Club seat counts"
+              : `${p.leadersClubSeats} LEADER Club seats count`}{" "}
+            as RM0 here. Their yearly fee isn&apos;t included.
+          </p>
+        )}
         <Note>
           Trainer, venue and food costs are not included. A seat with no payment
-          record, such as HRDC, counts at its recorded price.
+          record, such as HRDC, counts at its recorded price. Prices are as
+          charged, including any SST.
         </Note>
       </div>
     </>

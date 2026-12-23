@@ -10,17 +10,21 @@ import { db } from "../sql.ts";
 import { SOLD_STATUSES, seatTakenSql } from "./seats.ts";
 
 export type ClassProfit = {
-  // Null when seats are paid but none has a payment or a price recorded.
+  // Null when prices are missing and no other seat brought money.
   salesMyr: string | null;
   // What the payment records hold for this class, net of refunds.
   paymentsMyr: string;
   // Null when no Meta campaign linked to the class has any spend.
   adSpendMyr: string | null;
-  // Sales minus ad spend; null with the sales.
+  // Sales minus ad spend. Null with the sales, and null when it is below zero
+  // while prices are missing: that may be a gap in the records, not a loss.
   profitMyr: string | null;
   paidSeats: number;
   // Paid seats with neither a payment nor a price, so missing from the sales.
+  // The sales and the profit are then "at least".
   unpricedSeats: number;
+  // LEADER Club seats counted as RM0.
+  leadersClubSeats: number;
   waiting: number;
   costPerMetaSignupMyr: string | null;
 };
@@ -54,13 +58,23 @@ export async function classProfit(
                e.status IN ${sql(SOLD_STATUSES as readonly string[])} AS paid,
                e.status IN ('reserved', 'payment_pending')
                  AND ${seatTakenSql(sql)} AS waiting,
-               -- A free class has no price to be missing.
-               coalesce(e.price_paid_myr,
-                        CASE WHEN coalesce(k.price_myr, co.list_price_myr) = 0
-                             THEN 0 END) AS price
+               e.funding_type,
+               CASE
+                 WHEN e.price_paid_myr IS NOT NULL THEN e.price_paid_myr
+                 WHEN pay.net IS NOT NULL THEN NULL
+                 -- Never charged for this class: nothing is missing. A LEADER
+                 -- Club member pays yearly, for no single class. A refresher
+                 -- with no price stays unknown (Zixuan, 23 Dec 2026).
+                 WHEN e.funding_type IN ('internal', 'guest', 'leaders_club')
+                   OR coalesce(k.price_myr, co.list_price_myr) = 0 THEN 0
+                 -- An HRDC seat with no price of its own: the deal's fee each.
+                 WHEN d.funding_type = 'hrdc' AND d.headcount > 0
+                   THEN round(d.amount_myr / d.headcount, 2)
+               END AS price
         FROM enrolment e
         JOIN class k ON k.id = e.class_id
         JOIN course co ON co.id = k.course_id
+        LEFT JOIN deal d ON d.id = e.deal_id AND d.deleted_at IS NULL
         LEFT JOIN LATERAL (
           SELECT sum(pn.net_myr) AS net, sum(pn.refunded_amount_myr) AS refunded
           FROM payment_net pn
@@ -69,9 +83,14 @@ export async function classProfit(
         WHERE e.class_id = ${classId} AND e.status <> 'transferred'
       )
       SELECT coalesce(sum(s.net), 0)::numeric(14, 2)::text AS payments,
-             coalesce(sum(CASE WHEN s.paid
-                               THEN coalesce(s.price - coalesce(s.refunded, 0), s.net)
+             -- A refund on a payment shared by several seats may be for one of
+             -- the others, so a seat keeps its price while the money left covers it.
+             coalesce(sum(CASE WHEN s.paid AND s.price IS NOT NULL
+                               THEN greatest(s.price - coalesce(s.refunded, 0),
+                                             least(s.price, coalesce(s.net, 0)))
                                ELSE s.net END), 0)::numeric(14, 2)::text AS sales,
+             count(*) FILTER (WHERE s.paid AND s.funding_type = 'leaders_club'
+                                AND s.price = 0)::int AS leaders_club,
              count(*) FILTER (WHERE s.paid)::int AS paid_seats,
              count(*) FILTER (WHERE s.paid AND s.net IS NULL AND s.price IS NULL)
                ::int AS unpriced,
@@ -79,7 +98,10 @@ export async function classProfit(
              count(DISTINCT s.person_id) FILTER (
                WHERE s.paid AND f.occurred_at <= s.created_at)::int AS meta
       FROM seat s
-      LEFT JOIN first_touch f ON f.person_id = s.person_id`,
+      -- Only people this class's own campaigns found: its spend is theirs.
+      LEFT JOIN first_touch f ON f.person_id = s.person_id
+        AND f.campaign_id IN (SELECT meta_campaign_id FROM class_meta_campaign
+                              WHERE class_id = ${classId})`,
     sql`
       SELECT sum(m.spend)::numeric(14, 2)::text AS spend,
              bool_and(m.currency = 'MYR') AS all_myr
@@ -92,21 +114,20 @@ export async function classProfit(
 
   const adSpendMyr = ads.spend as string | null;
   const total = seats.sales as string;
-  const nothingKnown =
-    seats.unpriced > 0 &&
-    seats.unpriced === seats.paid_seats &&
-    Number(total) === 0;
+  const nothingKnown = seats.unpriced > 0 && Number(total) === 0;
   const salesMyr = nothingKnown ? null : total;
+  const profit = Number(total) - Number(adSpendMyr ?? 0);
   return {
     salesMyr,
     paymentsMyr: seats.payments,
     adSpendMyr,
     profitMyr:
-      salesMyr === null
+      nothingKnown || (seats.unpriced > 0 && profit < 0)
         ? null
-        : (Number(salesMyr) - Number(adSpendMyr ?? 0)).toFixed(2),
+        : profit.toFixed(2),
     paidSeats: seats.paid_seats,
     unpricedSeats: seats.unpriced,
+    leadersClubSeats: seats.leaders_club,
     waiting: seats.waiting,
     costPerMetaSignupMyr: costPer(adSpendMyr ?? "0", seats.meta),
   };

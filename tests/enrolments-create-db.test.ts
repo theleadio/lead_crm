@@ -278,6 +278,30 @@ it("a deal belonging to someone else is refused", async () => {
   assert.equal(result.kind, "not_found");
 });
 
+it("a seat from an HRDC deal records the deal's fee per person, not the class price", async () => {
+  const viewer = await newUser();
+  const courseId = await newCourse();
+  const classId = await newClass({ courseId, priceMyr: "780" });
+  for (const [headcount, price] of [
+    [2, "980.00"],
+    [null, "780.00"], // no headcount, no fee each: the class price
+  ] as const) {
+    const personId = await newPerson(`${crypto.randomUUID()}@lead.test`);
+    const dealId = await newDeal(personId, courseId);
+    await db()`UPDATE deal SET funding_type = 'hrdc', amount_myr = 1960,
+                 headcount = ${headcount} WHERE id = ${dealId}`;
+    const r = await createEnrolment(
+      { personId, classId, dealId, status: "reserved", payerType: "company" },
+      viewer,
+    );
+    assert.equal(r.kind, "created");
+    const [e] = await db()`
+      SELECT price_paid_myr::text AS price FROM enrolment
+      WHERE person_id = ${personId} AND class_id = ${classId}`;
+    assert.equal(e.price, price);
+  }
+});
+
 it("enrolmentCreateSchema takes an optional dealId and checks its shape", async () => {
   const base = {
     personId: crypto.randomUUID(),

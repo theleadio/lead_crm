@@ -41,13 +41,15 @@ async function seat(
   status: string,
   price: number | null,
   movedTo: string | null = null,
+  funding: string | null = null,
 ) {
   const [p] = await db()`
     INSERT INTO person (full_name) VALUES ('Money person') RETURNING id`;
   const [e] = await db()`
     INSERT INTO enrolment (person_id, class_id, status, price_paid_myr,
-                           transferred_to_enrolment_id)
-    VALUES (${p.id}, ${cls}, ${status}, ${price}, ${movedTo}) RETURNING id`;
+                           transferred_to_enrolment_id, funding_type)
+    VALUES (${p.id}, ${cls}, ${status}, ${price}, ${movedTo},
+            ${funding}) RETURNING id`;
   return e.id as string;
 }
 
@@ -72,6 +74,7 @@ async function spend(cls: string, amount: number) {
                                  impressions, clicks)
     VALUES (current_date, ${ACCOUNT}, ${c}, 'Money campaign', ${uid()}, 's',
             ${uid()}, 'a', 'MYR', ${amount}, 0, 0)`;
+  return c;
 }
 
 it("refunds come off, and a payment covering two seats counts once", async () => {
@@ -110,6 +113,74 @@ it("no price anywhere is unknown, not a loss; a free class is zero", async () =>
   assert.equal(f.salesMyr, "0.00");
   assert.equal(f.unpricedSeats, 0);
   assert.equal(f.adSpendMyr, null);
+});
+
+it("missing prices never show as a loss, only as at least a profit", async () => {
+  const v = await viewer();
+  const k = await newClass();
+  await seat(k, "confirmed", 900);
+  await seat(k, "confirmed", null, null, "refresher"); // stays unknown
+  await spend(k, 500);
+  const up = (await classProfit(k, v))!;
+  assert.deepEqual([up.profitMyr, up.unpricedSeats], ["400.00", 1]);
+  await spend(k, 5000);
+  const down = (await classProfit(k, v))!;
+  assert.deepEqual([down.salesMyr, down.profitMyr], ["900.00", null]);
+});
+
+it("one person's refund on a shared payment comes off once", async () => {
+  const v = await viewer();
+  const k = await newClass();
+  await pay(await seat(k, "confirmed", 780), 2340, 780);
+  await seat(k, "confirmed", 780);
+  await seat(k, "cancelled", 780);
+  assert.equal((await classProfit(k, v))!.salesMyr, "1560.00");
+});
+
+it("internal, guest and LEADER Club seats are RM0, a recorded price wins", async () => {
+  const v = await viewer();
+  const k = await newClass();
+  for (const f of ["internal", "guest", "leaders_club"])
+    await seat(k, "confirmed", null, null, f);
+  await seat(k, "confirmed", 100, null, "leaders_club");
+  const p = (await classProfit(k, v))!;
+  assert.deepEqual(
+    [p.salesMyr, p.unpricedSeats, p.leadersClubSeats],
+    ["100.00", 0, 1],
+  );
+
+  // One free seat among unknown ones is not a class that sold RM0.
+  const old = await newClass();
+  await seat(old, "confirmed", null, null, "leaders_club");
+  await seat(old, "confirmed", null);
+  assert.equal((await classProfit(old, v))!.salesMyr, null);
+});
+
+it("an HRDC deal's seat with no price counts the deal's fee per person", async () => {
+  const v = await viewer();
+  const k = await newClass();
+  const e = await seat(k, "confirmed", null);
+  const [d] = await db()`
+    INSERT INTO deal (person_id, pipeline, stage, funding_type, amount_myr, headcount)
+    SELECT person_id, 'corporate', 'quotation_sent', 'hrdc', 1960, 2
+    FROM enrolment WHERE id = ${e} RETURNING id`;
+  await db()`UPDATE enrolment SET deal_id = ${d.id} WHERE id = ${e}`;
+  assert.equal((await classProfit(k, v))!.salesMyr, "980.00");
+});
+
+it("cost per Meta sign-up counts only the class's own campaigns", async () => {
+  const v = await viewer();
+  const k = await newClass();
+  const own = await spend(k, 100);
+  const other = await spend(await newClass(), 100);
+  for (const c of [own, other]) {
+    const e = await seat(k, "confirmed", 900);
+    await db()`
+      INSERT INTO touchpoint (person_id, channel, occurred_at, utm_source, utm_campaign_id)
+      SELECT person_id, 'ctwa', now() - interval '1 day', 'facebook', ${c}
+      FROM enrolment WHERE id = ${e}`;
+  }
+  assert.equal((await classProfit(k, v))!.costPerMetaSignupMyr, "100.00");
 });
 
 it("part-timers are refused the profit", async () => {
