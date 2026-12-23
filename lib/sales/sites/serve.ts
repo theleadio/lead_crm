@@ -246,7 +246,10 @@ export function codeResponse(
 // sticky and fixed parts and its vh units behave as on their own page. The
 // visitor's query (UTM) is passed to the frame, where the page's own script
 // reads it. The website's footer follows once the frame is scrolled through.
-const WHOLE_JS = `(function(){var f=document.getElementById("lp-whole");f.src=f.getAttribute("data-src")+location.search})()`;
+// The visitor's query (UTM) and #part go to the frame, so thelead.io/<page>/#pricing
+// opens at that section. A later #part change (a top-bar link to #pricing)
+// moves the frame too: only the fragment differs, so it scrolls, no reload.
+export const WHOLE_JS = `(function(){var f=document.getElementById("lp-whole"),b=f.getAttribute("data-src")+location.search;f.src=b+location.hash;addEventListener("hashchange",function(){f.src=b+location.hash})})()`;
 
 export function wholePageDocument(
   page: {
