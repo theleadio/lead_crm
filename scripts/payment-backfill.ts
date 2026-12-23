@@ -338,6 +338,13 @@ for (const r of input.rows) {
     continue;
   }
   if (cands.length > 1) {
+    const narrowed = cands.filter((c) => {
+      const re = courseRe(c.code);
+      return !re || re.test(r.tab);
+    });
+    if (narrowed.length >= 1) cands.splice(0, cands.length, ...narrowed);
+  }
+  if (cands.length > 1) {
     out.push({
       ...base,
       seatId: "",
@@ -355,20 +362,21 @@ for (const r of input.rows) {
   }
   if (claimedSeat.has(s.id)) continue; // a second sheet row for the same seat
   claimedSeat.add(s.id);
-  if (s.paid) {
-    out.push({ ...o, cat: "ALREADY" });
-    continue;
-  }
+  const amount =
+    r.amount && r.amount >= 100 && r.amount <= 20000 ? r.amount : null;
+  const blankPrice = !s.price || Number(s.price) === 0;
   if (s.refresher) {
     out.push({ ...o, cat: "REFRESHER" });
     continue;
   }
-  const amount =
-    r.amount && r.amount >= 100 && r.amount <= 20000 ? r.amount : null;
-  const blankPrice = !s.price || Number(s.price) === 0;
   if (amount && blankPrice) priceFill.push({ seat: s, amount });
+  if (s.paid) {
+    out.push({ ...o, cat: "ALREADY" });
+    continue;
+  }
   const lab = labelOf(r);
-  if (lab && !s.sheetPayment) labels.push({ seat: s, label: lab });
+  if (process.env.LABELS === "true" && lab && !s.sheetPayment)
+    labels.push({ seat: s, label: lab });
   if (r.hrdc || s.funding === "hrdc") {
     out.push({ ...o, cat: "HRDC" });
     continue;
