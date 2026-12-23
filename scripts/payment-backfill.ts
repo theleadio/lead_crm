@@ -54,13 +54,12 @@ type Row = {
   text: string;
   hrdc: boolean;
 };
-type Input = { rows: Row[]; exclude: string[] };
+type Input = { rows: Row[]; exclude: string[]; onlyClass?: string };
 
 const resultKeyArg = process.argv[2];
 if (!resultKeyArg) throw new Error("Pass the base64 public key for the result");
 const resultKey = Buffer.from(resultKeyArg, "base64").toString();
 const apply = process.env.APPLY === "true";
-const onlyClass = process.env.ONLY_CLASS?.trim() || null;
 
 function encrypt(text: string, pub: string): string {
   const aes = randomBytes(32);
@@ -166,6 +165,7 @@ async function readInput(): Promise<Input> {
 }
 
 const input = await readInput();
+const onlyClass = input.onlyClass ?? process.env.ONLY_CLASS?.trim() ?? null;
 const sql = db();
 
 type Seat = {
