@@ -17,6 +17,7 @@ import {
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import { proofKeyFor, putPdf } from "../uploads/signer.ts";
+import { addressLines } from "./address-lines.ts";
 import { HRDC_TITLES } from "./hrdc-email.ts";
 import { NO_QUOTATION, quotationPrefix } from "./hrdc-files.ts";
 
@@ -161,7 +162,7 @@ export async function quotationDraft(
   const draft = {
     kind: "ok" as const,
     company: deal.company ?? "",
-    address: deal.address,
+    address: deal.address && addressLines(deal.address),
     known: false,
     noRegNo: false,
     title: HRDC_TITLES[deal.hrdc_programme_code] ?? "",
@@ -180,7 +181,9 @@ export async function quotationDraft(
       ...draft,
       known: true,
       company: contacts[0].legal_name,
-      address: contacts[0].billing_party ?? deal.address,
+      address: contacts[0].billing_party
+        ? addressLines(contacts[0].billing_party)
+        : draft.address,
       existing: (await freeQuotes(bukku, contacts[0], dealId)).map((q) => ({
         id: q.id,
         number: q.number,
@@ -285,7 +288,7 @@ export async function saveBukkuQuotation(
         contactId: contact.id,
         billingParty:
           // Bukku prints the customer's name above this.
-          contact.billing_party || deal.address || "",
+          addressLines(contact.billing_party || deal.address || ""),
         date: deal.today,
         title,
         product,

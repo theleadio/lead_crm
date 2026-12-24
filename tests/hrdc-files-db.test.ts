@@ -9,6 +9,7 @@ import {
   updateCourse,
 } from "../lib/courses/service.ts";
 import { brochureKey, saveBrochure } from "../lib/classes/brochure.ts";
+import { saveUserGuide, userGuideKey } from "../lib/courses/user-guide.ts";
 import { saveQuotation } from "../lib/deals/hrdc-files.ts";
 import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
 import { checkPdf } from "../lib/uploads/pdf.ts";
@@ -117,6 +118,29 @@ it("course: HRD Corp code is trimmed, blank clears it", async () => {
     "ok",
   );
   assert.equal((await getCourse(made.id))?.hrdcProgrammeCode, null);
+});
+
+it("course: Finance saves its user guide, Sales can't, and another course's file is refused", async () => {
+  const course = async () =>
+    (
+      await db()`
+        INSERT INTO course (code, name_en, track, duration_days)
+        VALUES (${`T-${crypto.randomUUID()}`}, 'Test', 'workshop', 1) RETURNING id`
+    )[0].id as string;
+  const id = await course();
+  const key = `course/${id}/${crypto.randomUUID()}`;
+  const kind = async (k: string, v: Viewer, bytes = PDF) =>
+    (await saveUserGuide(id, k, "HRDC User Guide - Test.pdf", v, stored(bytes)))
+      .kind;
+  assert.equal(await kind(key, sales), "forbidden");
+  assert.equal(await kind(`course/${await course()}/x`, finance), "invalid");
+  assert.equal(await kind(key, finance, PNG), "invalid");
+  assert.equal(await userGuideKey(id), null);
+  assert.equal(await kind(key, finance), "ok");
+  assert.equal(await userGuideKey(id), key);
+  const [c] =
+    await db()`SELECT hrdc_user_guide_name AS n FROM course WHERE id = ${id}`;
+  assert.equal(c.n, "HRDC User Guide - Test.pdf");
 });
 
 it("class: Finance saves its brochure, Sales can't, and another class's file is refused", async () => {

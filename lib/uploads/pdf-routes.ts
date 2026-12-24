@@ -5,7 +5,7 @@ import type { Viewer } from "@/lib/auth/permissions";
 import type { FileSaveResult } from "@/lib/deals/hrdc-files";
 import { proofKeyFor, signRead, signUpload } from "./signer";
 
-// The three answers the quotation and brochure routes share: a signed upload,
+// The three answers the quotation, brochure and user guide routes share: a signed upload,
 // the check-and-save, and a link that lasts a minute.
 
 export async function startUpload(prefix: string): Promise<Response> {
@@ -23,17 +23,21 @@ export async function startUpload(prefix: string): Promise<Response> {
   }
 }
 
-const saveSchema = z.strictObject({ key: z.string().min(1).max(200) });
+const saveSchema = z.strictObject({
+  key: z.string().min(1).max(200),
+  // The file's own name, for a record that keeps it.
+  name: z.string().trim().min(1).max(200).optional(),
+});
 
 export async function finishUpload(
   request: NextRequest,
   viewer: Viewer,
   what: { what: string; resource: "deal" | "class" },
-  save: (key: string) => Promise<FileSaveResult>,
+  save: (key: string, name: string | null) => Promise<FileSaveResult>,
 ): Promise<Response> {
   const parsed = saveSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return validationError(parsed.error);
-  const r = await save(parsed.data.key);
+  const r = await save(parsed.data.key, parsed.data.name ?? null);
   switch (r.kind) {
     case "ok":
       return Response.json({ ok: true });

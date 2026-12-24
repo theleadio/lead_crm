@@ -42,6 +42,9 @@ export function paymentStatusSql(sql: postgres.Sql) {
     WHEN e.sheet_payment IS NOT NULL THEN 'sheet_' || e.sheet_payment
     WHEN e.funding_type = 'refresher' THEN 'refresher'
     WHEN e.funding_type IN ('internal', 'guest', 'leaders_club') THEN 'free'
+    WHEN e.funding_type = 'hrdc' AND EXISTS (
+           SELECT 1 FROM deal d WHERE d.id = e.deal_id AND d.pipeline = 'corporate'
+             AND d.stage IN ('approved', 'claim', 'won')) THEN 'hrdc_approved'
     WHEN e.funding_type = 'hrdc' THEN 'hrdc'
     WHEN EXISTS (SELECT 1 FROM class cl WHERE cl.id = e.class_id AND cl.price_myr = 0) THEN 'free_class'
     WHEN EXISTS (SELECT 1 FROM class cl WHERE cl.id = e.class_id AND ${otherCopySql(sql, "e", "cl")}) THEN 'other_copy'

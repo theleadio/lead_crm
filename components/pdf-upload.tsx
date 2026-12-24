@@ -46,7 +46,7 @@ export function PdfUpload({
       const saved = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key }),
+        body: JSON.stringify({ key, name: file.name.slice(-200) }),
       });
       if (!saved.ok) return await failed(saved);
       onSaved();

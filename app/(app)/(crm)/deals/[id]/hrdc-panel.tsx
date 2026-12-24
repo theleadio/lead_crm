@@ -329,7 +329,7 @@ export function HrdcPanel({
           )}
         </Step>
 
-        <Step {...step(2)} title="Quotation and brochure">
+        <Step {...step(2)} title="Quotation, brochure and user guide">
           <PdfUpload
             label="Quotation"
             endpoint={`/api/deals/${deal.id}/quotation`}
@@ -375,6 +375,24 @@ export function HrdcPanel({
               This deal has no class yet. Press Edit to set it: each class has
               its own brochure.
             </p>
+          )}
+          {deal.course && (
+            <>
+              <PdfUpload
+                label="User guide"
+                endpoint={`/api/courses/${deal.course.id}/user-guide`}
+                hasFile={deal.hrdc.hasUserGuide}
+                canWrite={canWriteBrochure}
+                onSaved={() => {
+                  onNotice("User guide saved for this course.");
+                  onChanged();
+                }}
+              />
+              <p className="text-ink-muted text-xs">
+                This user guide is for {deal.course.name}, shared by every HRDC
+                deal for it.
+              </p>
+            </>
           )}
         </Step>
 
@@ -439,11 +457,17 @@ export function HrdcPanel({
                 "stage",
                 { toStage: on ? "approved" : "quotation_sent" },
                 on
-                  ? "Moved to Grant approved."
+                  ? "Moved to Grant approved. Participants waiting for payment are now confirmed."
                   : "Moved back to Quotation sent.",
               )
             }
           />
+          {!approved && !closed && (
+            <p className="text-ink-muted text-xs">
+              This also confirms the participants&apos; seats. Moving the deal
+              back later doesn&apos;t undo that.
+            </p>
+          )}
           {canWrite ? (
             <SaveField
               key={`approval-${deal.hrdcApprovalDate}`}

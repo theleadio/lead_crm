@@ -114,7 +114,7 @@ async function setup(o: { value?: string; headcount?: number } = {}) {
   await db()`UPDATE person SET email = ${`${crypto.randomUUID()}@lead.test`} WHERE id = ${personId}`;
   const [co] = await db()`
     INSERT INTO company (legal_name, billing_address, registration_no)
-    VALUES (${name}, '1 Jalan Satu', ' 202601000001 ') RETURNING id`;
+    VALUES (${name}, '1 Jalan Satu, 50450 Kuala Lumpur, Malaysia', ' 202601000001 ') RETURNING id`;
   const [c] = await db()`
     INSERT INTO course (code, name_en, track, duration_days, hrdc_programme_code)
     VALUES (${`T-${crypto.randomUUID()}`}, 'Any name', 'workshop', 1, '10001793595')
@@ -180,7 +180,7 @@ it("Create: a new customer, one line with SST inside, nothing emailed; number, l
   assert.equal(q.tax_mode, "inclusive");
   assert.equal(q.remarks, "Pay here");
   // Bukku prints the customer's name above it.
-  assert.equal(q.billing_party, "1 Jalan Satu");
+  assert.equal(q.billing_party, "1 Jalan Satu,\n50450 Kuala Lumpur\nMalaysia");
   assert.equal("email" in q, false);
   assert.equal(q.form_items.length, 1);
   assert.equal(q.form_items[0].unit_price, 3780);

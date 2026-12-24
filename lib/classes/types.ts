@@ -142,6 +142,7 @@ export type RosterRow = {
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;
+  companyName: string | null;
   icNumber: string | null;
   status: string;
   payerType: string;
@@ -177,6 +178,7 @@ export type RosterRow = {
 // value for money and dates. null is a cell that shows "—".
 const ROSTER_SORT = {
   name: (r) => r.personName,
+  company: (r) => r.companyName,
   icNumber: (r) => r.icNumber,
   status: (r) => enumLabel(r.status),
   seat: (r) => (r.holdsSeat ? 0 : 1),
