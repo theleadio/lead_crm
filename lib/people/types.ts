@@ -130,6 +130,8 @@ export type EnrolmentSummary = {
   status: string;
   pricePaidMyr: string | null;
   fundingType: string | null;
+  sheetPayment: string | null;
+  startDate: string;
 };
 
 export type PaymentSummary = {

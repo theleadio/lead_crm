@@ -75,6 +75,8 @@ export type CompanyDetail = {
         status: string;
         pricePaidMyr: string | null;
         fundingType: string | null;
+        sheetPayment: string | null;
+        startDate: string;
       }[]
     | null;
   // Net of refunds; null for roles that can't read payments (§6).

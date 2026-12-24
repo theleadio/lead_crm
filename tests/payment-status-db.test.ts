@@ -106,3 +106,49 @@ it("a seat with no price reads by its funding on the person page", async () => {
   assert.equal(noPriceLabel("self_funded"), "Not paid yet");
   assert.equal(noPriceLabel(null), "Not paid yet");
 });
+
+it("a past class with nothing found reads Payment not found, finance to check", async () => {
+  const viewer = await newUser();
+  const past = await newClass({ capacity: 10, startOffsetDays: -5 });
+  const a = await enrol(past, "completed", {
+    personId: await newPerson("Past Unfound", "+60120000041"),
+  });
+  const b = await enrol(past, "completed", {
+    personId: await newPerson("Past Sheet Paid", "+60120000042"),
+  });
+  await db()`UPDATE enrolment SET sheet_payment = 'paid' WHERE id = ${b}`;
+  const c = await enrol(past, "completed", {
+    personId: await newPerson("Past Guest", "+60120000043"),
+  });
+  await db()`UPDATE enrolment SET funding_type = 'guest' WHERE id = ${c}`;
+  const rows = await listRoster(past, viewer);
+  const by = (id: string) => rows.find((r) => r.id === id)?.paymentStatus;
+  assert.equal(by(a), "not_found");
+  assert.equal(by(b), "sheet_paid");
+  assert.equal(by(c), "free");
+});
+
+it("noPriceLabel follows the same order: sheet, funding, past class, not paid yet", () => {
+  const today = "2026-12-24";
+  assert.equal(
+    noPriceLabel("self_funded", "paid", "2026-01-01", today),
+    "Paid",
+  );
+  assert.equal(
+    noPriceLabel("self_funded", "hrdc_approved", "2026-01-01", today),
+    "HRDC approved",
+  );
+  assert.equal(noPriceLabel("guest", null, "2026-01-01", today), "Free");
+  assert.equal(
+    noPriceLabel("self_funded", null, "2026-12-23", today),
+    "Payment not found, finance to check",
+  );
+  assert.equal(
+    noPriceLabel("self_funded", null, "2026-12-24", today),
+    "Not paid yet",
+  );
+  assert.equal(
+    noPriceLabel("self_funded", null, "2027-01-09", today),
+    "Not paid yet",
+  );
+});

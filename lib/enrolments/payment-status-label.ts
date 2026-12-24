@@ -14,6 +14,7 @@ export type PaymentStatus =
   | "refresher"
   | "free"
   | "hrdc"
+  | "not_found"
   | "unpaid";
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
@@ -28,19 +29,40 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   refresher: "Refresher",
   free: "Free",
   hrdc: "HRDC",
+  not_found: "Payment not found, finance to check",
   unpaid: "Not paid yet",
 };
 
 // What to show for a seat with no price recorded (Shawn, 24 Dec 2026: no "No payment
-// record"). Wording only: it is not a payment and not revenue.
-export function noPriceLabel(fundingType: string | null | undefined): string {
-  if (fundingType === "refresher") return "Refresher";
+// record"). Wording only: it is not a payment and not revenue. Same order as
+// paymentStatusSql: what the sheet says, then the funding type, then a past
+// class with nothing found ("Payment not found, finance to check"), else
+// "Not paid yet" (the class has not started).
+const SHEET_LABEL: Record<string, string> = {
+  card: PAYMENT_STATUS_LABEL.sheet_card,
+  paid: PAYMENT_STATUS_LABEL.sheet_paid,
+  hrdc_approved: PAYMENT_STATUS_LABEL.sheet_hrdc_approved,
+  hrdc_quoted: PAYMENT_STATUS_LABEL.sheet_hrdc_quoted,
+};
+
+export function noPriceLabel(
+  fundingType: string | null | undefined,
+  sheetPayment?: string | null,
+  startDate?: string | null,
+  today: string = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+  }),
+): string {
+  if (sheetPayment && SHEET_LABEL[sheetPayment])
+    return SHEET_LABEL[sheetPayment];
+  if (fundingType === "refresher") return PAYMENT_STATUS_LABEL.refresher;
   if (
     fundingType === "internal" ||
     fundingType === "guest" ||
     fundingType === "leaders_club"
   )
-    return "Free";
-  if (fundingType === "hrdc") return "HRDC";
-  return "Not paid yet";
+    return PAYMENT_STATUS_LABEL.free;
+  if (fundingType === "hrdc") return PAYMENT_STATUS_LABEL.hrdc;
+  if (startDate && startDate < today) return PAYMENT_STATUS_LABEL.not_found;
+  return PAYMENT_STATUS_LABEL.unpaid;
 }

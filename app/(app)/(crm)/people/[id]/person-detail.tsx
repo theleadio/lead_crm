@@ -352,7 +352,11 @@ export function PersonDetailView({
                   <span>
                     {e.pricePaidMyr
                       ? formatMoneyMyr(e.pricePaidMyr)
-                      : noPriceLabel(e.fundingType)}
+                      : noPriceLabel(
+                          e.fundingType,
+                          e.sheetPayment,
+                          e.startDate,
+                        )}
                   </span>
                 </Row>
               ))}

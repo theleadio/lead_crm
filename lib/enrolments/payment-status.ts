@@ -28,5 +28,7 @@ export function paymentStatusSql(sql: postgres.Sql) {
     WHEN e.funding_type = 'refresher' THEN 'refresher'
     WHEN e.funding_type IN ('internal', 'guest', 'leaders_club') THEN 'free'
     WHEN e.funding_type = 'hrdc' THEN 'hrdc'
+    WHEN EXISTS (SELECT 1 FROM class cl WHERE cl.id = e.class_id
+                 AND cl.start_date < (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date) THEN 'not_found'
     ELSE 'unpaid' END`;
 }

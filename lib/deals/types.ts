@@ -122,6 +122,8 @@ export type DealEnrolment = {
   status: string;
   pricePaidMyr: string | null;
   fundingType: string | null;
+  sheetPayment: string | null;
+  startDate: string | null;
   personId: string;
   personName: string;
   personVersion: number;
