@@ -16,6 +16,7 @@ import {
   type WatiOpts,
 } from "../wati/send.ts";
 import { HRDC_TITLES, hrdcEmail, type HrdcEmailFields } from "./hrdc-email.ts";
+import { plainText } from "./message-marks.ts";
 import { quotationPrefix } from "./hrdc-files.ts";
 import { submitBy } from "./hrdc-submit-by.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
@@ -60,7 +61,7 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
            p.email, co.name_en AS programme, co.hrdc_programme_code,
            co.hrdc_user_guide_key, co.hrdc_user_guide_name,
            bc.id AS class_id, bc.hrdc_brochure_key,
-           bc.start_date::text AS class_start,
+           bc.start_date::text AS class_start, bc.end_date::text AS class_end,
            (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS today,
            (SELECT string_agg(pp.full_name, ', ' ORDER BY e.created_at)
             FROM enrolment e JOIN person pp ON pp.id = e.person_id
@@ -117,6 +118,9 @@ export async function hrdcEmailDraft(
       programmeCode: deal.hrdc_programme_code ?? "",
       submitBy: submitBy(deal.today, await loadHolidays()),
       trainingDate: deal.class_start ?? "",
+      trainingEnd:
+        deal.class_end === deal.class_start ? "" : (deal.class_end ?? ""),
+      subject: null,
       participants: deal.participants ?? "",
       claudeNote: true,
       ask:
@@ -136,7 +140,14 @@ const isDate = (s: string) =>
 // 900101-14-5678, with any dashes, dots, slashes or spaces, or none. Not a
 // phone number written with its +.
 const IC_NUMBER =
-  /(?<![\d+])\d{6}[\s\p{Pd}\u2212./_]*\d{2}[\s\p{Pd}\u2212./_]*\d{4}(?!\d)/u;
+  /(?<![\d+])\d{6}[\s\p{Pd}\u2212./_,·・]*\d{2}[\s\p{Pd}\u2212./_,·・]*\d{4}(?!\d)/u;
+// Full-width digits count too, and nothing invisible can split the number.
+const hasIc = (s: string) =>
+  IC_NUMBER.test(
+    plainText(s)
+      .normalize("NFKC")
+      .replace(/\p{Cf}/gu, ""),
+  );
 
 function fieldProblem(
   f: HrdcEmailFields,
@@ -150,22 +161,34 @@ function fieldProblem(
     return "Pick a submit-by date from today on.";
   if (f.trainingDate && !isDate(f.trainingDate))
     return "Pick a valid training date, or leave it blank.";
+  if (
+    f.trainingEnd &&
+    (!isDate(f.trainingEnd) || f.trainingEnd < f.trainingDate)
+  )
+    return "The last training day can't be before the first.";
+  if (f.subject !== null && !f.subject.trim()) return "Write the subject.";
   // Any digit here: a passport number has no fixed form. An edited message is
   // sent instead of this list, and is checked below.
   if (f.message === null && /\d/.test(f.participants))
     return "Write names only under Participants, with no numbers.";
-  if ([f.name, f.programme, f.programmeCode].some((s) => IC_NUMBER.test(s)))
+  if (
+    [f.name, f.programme, f.programmeCode, f.subject ?? ""].some((s) =>
+      hasIc(s),
+    )
+  )
     return "Leave IC numbers out of the email.";
   if (f.message !== null) {
-    if (!f.message.trim()) return "Write the message.";
+    // Checked as the customer reads it: a mark could sit inside a number.
+    const message = plainText(f.message);
+    if (!message.trim()) return "Write the message.";
     // The deal, the task and the WhatsApp reminder all use this date.
     const by = formatDate(f.submitBy);
-    if (!f.message.includes(by))
+    if (!message.includes(by))
       return `The message must say the submit-by date, ${by}. To use another date, press Undo my edits and change it above.`;
-    if (quotationLink && !f.message.includes(quotationLink))
+    if (quotationLink && !message.includes(quotationLink))
       return "Keep the quotation link in the message: there is no PDF to attach.";
     // Its own long number is not an IC.
-    if (IC_NUMBER.test(f.message.replaceAll(quotationLink ?? "\0", "")))
+    if (hasIc(message.replaceAll(quotationLink ?? "\0", "")))
       return "Leave IC numbers out of the email.";
   }
   return null;

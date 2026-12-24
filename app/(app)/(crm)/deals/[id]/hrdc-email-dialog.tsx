@@ -13,10 +13,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { versionHeaders } from "@/lib/api/version-headers";
-import { hrdcEmail, type HrdcEmailFields } from "@/lib/deals/hrdc-email";
+import {
+  hrdcEmail,
+  movedEnd,
+  standardMessage,
+  type HrdcEmailFields,
+} from "@/lib/deals/hrdc-email";
 import type { HrdcEmailDraft } from "@/lib/deals/hrdc-send";
 import { tooCloseToClass } from "@/lib/deals/hrdc-submit-by";
 import { formatDate } from "@/lib/format/date";
+import { MessageBox } from "./message-box";
 
 // The HRDC grant email: two wordings, changeable fields, a message staff can
 // edit in place, and the exact text shown before it goes. Mounted only while open, so each opening starts from
@@ -88,6 +94,9 @@ export function HrdcEmailDialog({
     setFields((f) => f && { ...f, ...patch });
   const mail =
     fields && hrdcEmail(fields, draft?.quotationLink, draft?.userGuide);
+  const standard = fields
+    ? standardMessage(fields, draft?.quotationLink, draft?.userGuide)
+    : "";
   // The fields fill in the message, so they rest once it is edited by hand.
   const edited = fields !== null && fields.message !== null;
 
@@ -140,11 +149,28 @@ export function HrdcEmailDialog({
                   />
                 </label>
                 <label className="text-sm" htmlFor="hrdc-training-date">
-                  Training date (in the subject)
+                  First training day (in the subject)
                   <DateField
                     id="hrdc-training-date"
                     value={fields.trainingDate}
-                    onChange={(trainingDate) => set({ trainingDate })}
+                    onChange={(trainingDate) =>
+                      set({
+                        trainingDate,
+                        trainingEnd: movedEnd(
+                          fields.trainingDate,
+                          fields.trainingEnd,
+                          trainingDate,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+                <label className="text-sm" htmlFor="hrdc-training-end">
+                  Last training day (blank if one day)
+                  <DateField
+                    id="hrdc-training-end"
+                    value={fields.trainingEnd}
+                    onChange={(trainingEnd) => set({ trainingEnd })}
                   />
                 </label>
                 <TextField
@@ -180,14 +206,45 @@ export function HrdcEmailDialog({
                 </p>
               )}
             <div className="space-y-1 text-sm">
-              <p className="text-ink-muted text-xs">Subject</p>
-              <p className="border-line bg-surface-sunken rounded-md border p-3 font-semibold">
-                {mail.subject}
+              <div className="flex min-h-9 items-center gap-3">
+                <label htmlFor="hrdc-subject">Subject</label>
+                {fields.subject !== null && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ml-auto"
+                    disabled={sending}
+                    onClick={() => {
+                      set({ subject: null });
+                      // This button goes away, so the cursor needs a new place.
+                      document.getElementById("hrdc-subject")?.focus();
+                    }}
+                  >
+                    Undo my subject
+                  </Button>
+                )}
+              </div>
+              <Input
+                id="hrdc-subject"
+                aria-describedby="hrdc-subject-hint"
+                maxLength={300}
+                disabled={sending}
+                value={mail.subject}
+                onChange={(e) => {
+                  const typed = e.target.value;
+                  const standard = hrdcEmail({ ...fields, subject: null });
+                  set({ subject: typed === standard.subject ? null : typed });
+                }}
+              />
+              <p id="hrdc-subject-hint" className="text-ink-muted text-xs">
+                {fields.subject === null
+                  ? "Filled in from the programme and the training days. You can edit it."
+                  : "Edited, for this email only. The programme and the days above no longer change it."}
               </p>
             </div>
             <div className="space-y-1 text-sm">
               <div className="flex flex-wrap items-center gap-3">
-                <label htmlFor="hrdc-message">Message</label>
+                <span id="hrdc-message-label">Message</span>
                 <select
                   aria-label="Ask the company for"
                   value={fields.ask}
@@ -207,34 +264,29 @@ export function HrdcEmailDialog({
                     type="button"
                     variant="outline"
                     disabled={sending}
-                    onClick={() => set({ message: null })}
+                    onClick={() => {
+                      set({ message: null });
+                      document.getElementById("hrdc-message")?.focus();
+                    }}
                   >
                     Undo my edits
                   </Button>
                 )}
               </div>
-              <textarea
+              <MessageBox
                 id="hrdc-message"
-                aria-describedby="hrdc-message-hint"
-                rows={18}
-                maxLength={10000}
+                labelledBy="hrdc-message-label"
+                describedBy="hrdc-message-hint"
                 disabled={sending}
-                value={fields.message ?? mail.text}
-                onChange={(e) => {
-                  const typed = e.target.value;
-                  const standard = hrdcEmail(
-                    { ...fields, message: null },
-                    draft.quotationLink,
-                    draft.userGuide,
-                  ).text;
-                  set({ message: typed === standard ? null : typed });
-                }}
-                className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring w-full rounded-md border p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                value={fields.message ?? standard}
+                onChange={(typed) =>
+                  set({ message: typed === standard ? null : typed })
+                }
               />
               <p id="hrdc-message-hint" className="text-ink-muted text-xs">
                 {edited
                   ? "Edited, for this email only. To change the fields above or the list, press Undo my edits first."
-                  : "Click in the message to edit it. The email shows the course code in yellow and the date in bold."}{" "}
+                  : "Click in the message to edit it. To mark words, select them and press Highlight or Bold."}{" "}
                 Leave IC and passport numbers out.
               </p>
             </div>

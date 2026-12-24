@@ -3,6 +3,7 @@
 // rolls back.
 import { after } from "node:test";
 import assert from "node:assert/strict";
+import { fromRuns } from "../lib/deals/message-marks.ts";
 import type { Viewer } from "../lib/auth/permissions.ts";
 import {
   hrdcEmailDraft,
@@ -146,6 +147,25 @@ it("draft: asks for the Grant ID only once every participant is in", async () =>
   assert.equal(await ask(), "details");
 });
 
+it("email: the subject has both days of the class, and an edited one is sent as typed", async () => {
+  const v = await newUser("finance");
+  const { id, classId } = await setup();
+  await db()`
+    UPDATE class SET start_date = '2099-01-25', end_date = '2099-01-26' WHERE id = ${classId}`;
+  const draft = await hrdcEmailDraft(id, v);
+  assert.ok(draft.kind === "ok");
+  assert.equal(draft.fields.trainingEnd, "2099-01-26");
+  const r = resend();
+  assert.deepEqual(await send(id, v, r), { kind: "sent" });
+  assert.match(r.calls[0].body.subject, / \| 25-26 Jan$/);
+  const again = resend();
+  const subject = "HRDC | AI Agents Foundation | 25-26 Jan";
+  assert.deepEqual(await send(id, v, again, { fields: { subject } }), {
+    kind: "sent",
+  });
+  assert.equal(again.calls[0].body.subject, subject);
+});
+
 it("email: an edited message is sent as typed, but keeps the date and the quotation link", async () => {
   const v = await newUser("finance");
   const { id } = await setup();
@@ -161,6 +181,29 @@ it("email: an edited message is sent as typed, but keeps the date and the quotat
   await refused("By 05 Jan 2099. Tan 900101 14 5678", /IC numbers/);
   await refused("By 05 Jan 2099. Tan 900101.14.5678", /IC numbers/);
   await refused("By 05 Jan 2099. Tan 900101/14/5678", /IC numbers/);
+  // Half in bold: still an IC number, and still the date.
+  const half = (a: string, b: string) =>
+    fromRuns([
+      { text: a, yellow: false, bold: true },
+      { text: b, yellow: true, bold: false },
+    ]);
+  await refused(`By 05 Jan 2099. ${half("900101-1", "4-5678")}`, /IC numbers/);
+  await refused(half(" ", "\n "), /message/);
+  for (const ic of [
+    "900101·14·5678",
+    "900101,14,5678",
+    "９００１０１-１４-５６７８",
+    "900101-1\u200b4-56\u00ad78",
+  ])
+    await refused(`By 05 Jan 2099. ${ic}`, /IC numbers/);
+  const split = resend();
+  assert.deepEqual(
+    await send(id, v, split, {
+      fields: { message: half("By 05 J", "an 2099") },
+    }),
+    { kind: "sent" },
+  );
+  assert.equal(split.calls[0].body.text, "By 05 Jan 2099");
 
   const link = "https://bukku.test/q/900101145678";
   await db()`
@@ -275,6 +318,12 @@ it("email: nothing leaves when something is missing or wrong", async () => {
   await refused(ok, { read: async (k) => (k.endsWith("/q") ? PNG : PDF) });
   await refused(ok, { fields: { programmeCode: " " } });
   await refused(ok, { fields: { trainingDate: "2027-02-31" } });
+  await refused(ok, {
+    fields: { trainingDate: "2027-01-26", trainingEnd: "2027-01-25" },
+  });
+  await refused(ok, { fields: { subject: "  " } });
+  await refused(ok, { fields: { subject: "HRDC 900101-14-5678" } });
+  await refused(ok, { fields: { name: "900101\uE000-14-5678" } });
   await refused(ok, { fields: { submitBy: "2020-01-01" } });
   await refused(ok, { fields: { submitBy: "2099-02-31" } });
   await refused(ok, { fields: { participants: "Tan 900101-14-5678" } });

@@ -1,7 +1,13 @@
 // The HRDC grant email: its submit-by date and its wording (22 Dec 2026).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hrdcEmail, type HrdcEmailFields } from "../lib/deals/hrdc-email.ts";
+import {
+  hrdcEmail,
+  movedEnd,
+  standardMessage,
+  type HrdcEmailFields,
+} from "../lib/deals/hrdc-email.ts";
+import { fromRuns, plainText } from "../lib/deals/message-marks.ts";
 import { submitBy, tooCloseToClass } from "../lib/deals/hrdc-submit-by.ts";
 
 const holidays = new Set(["2026-12-25", "2027-01-01"]);
@@ -25,6 +31,8 @@ const fields: HrdcEmailFields = {
   programmeCode: "10001793595",
   submitBy: "2026-12-22",
   trainingDate: "2027-01-13",
+  trainingEnd: "",
+  subject: null,
   participants: "Kim Yeng, Tan Mei Ling",
   claudeNote: true,
   ask: "details",
@@ -33,7 +41,7 @@ const fields: HrdcEmailFields = {
 
 test("wording: the whole email, as agreed", () => {
   const m = hrdcEmail(fields);
-  assert.equal(m.subject, "HRDC | AI Business Professional (13 January 2027)");
+  assert.equal(m.subject, "HRDC | AI Business Professional | 13 Jan");
   assert.equal(
     m.text,
     `Hi Kim Yeng,
@@ -62,6 +70,23 @@ Thank you.
 
 Best regards,
 LEAD`,
+  );
+});
+
+test("subject: every day of the class; staff's own subject wins", () => {
+  const dates = (trainingDate: string, trainingEnd: string) =>
+    hrdcEmail({ ...fields, trainingDate, trainingEnd }).subject.replace(
+      "HRDC | AI Business Professional | ",
+      "",
+    );
+  assert.equal(dates("2027-01-25", "2027-01-26"), "25-26 Jan");
+  assert.equal(dates("2027-01-31", "2027-02-01"), "31 Jan - 1 Feb");
+  assert.equal(dates("2026-12-31", "2027-01-01"), "31 Dec - 1 Jan");
+  assert.equal(dates("2027-01-05", "2027-01-05"), "5 Jan");
+  assert.equal(dates("2027-01-25", ""), "25 Jan");
+  assert.equal(
+    hrdcEmail({ ...fields, subject: "HRDC | AI Agents Foundation" }).subject,
+    "HRDC | AI Agents Foundation",
   );
 });
 
@@ -100,13 +125,79 @@ test("wording: Grant ID only asks for nothing else", () => {
   assert.doesNotMatch(text, /IC Number|Contact Number|attendees/);
 });
 
-test("an edited message goes as typed: escaped, code and date still marked", () => {
-  const typed = `${hrdcEmail(fields).text}\r\n\r\nP.S. <b>Free</b> parking`;
+test("an edited message goes as typed: escaped, with the yellow and the bold staff left in it", () => {
+  const typed = `${standardMessage(fields)}\r\n\r\nP.S. <b>Free</b> parking`;
   const m = hrdcEmail({ ...fields, message: typed });
-  assert.equal(m.text, typed.replace(/\r\n/g, "\n"));
-  assert.match(m.html, /<p>P\.S\. &#60;b&#62;Free&#60;\/b&#62; parking<\/p>$/);
+  assert.equal(m.text, plainText(typed).replace(/\r\n/g, "\n"));
+  assert.match(
+    m.html,
+    /<br><br>P\.S\. &#60;b&#62;Free&#60;\/b&#62; parking<\/div>$/,
+  );
   assert.match(m.html, /background:#ff0/);
   assert.match(m.html, /by <strong>22 Dec 2026<\/strong> to/);
+});
+
+// The message inside the one <div> that sets the font.
+const inner = (html: string) =>
+  html.match(/^<div style="[^"]*Arial[^"]*">(.*)<\/div>$/)?.[1];
+
+test("the email keeps the box's spaces and blank lines", () => {
+  const m = hrdcEmail({ ...fields, message: "a   b\n\n\n  c" });
+  assert.equal(inner(m.html), "a&#160;&#160; b<br><br><br>&#160; c");
+  assert.equal(m.text, "a   b\n\n\n  c");
+});
+
+test("moving the first day moves the last one with it", () => {
+  assert.equal(
+    movedEnd("2027-01-25", "2027-01-26", "2027-01-20"),
+    "2027-01-21",
+  );
+  assert.equal(
+    movedEnd("2027-01-30", "2027-01-31", "2027-01-31"),
+    "2027-02-01",
+  );
+  assert.equal(movedEnd("2027-01-13", "", "2027-01-12"), "");
+  assert.equal(movedEnd("2027-01-13", "2027-01-13", "2027-01-12"), "");
+  assert.equal(movedEnd("2027-01-25", "2027-01-26", ""), "");
+  assert.equal(movedEnd("", "2027-01-26", "2027-01-25"), "2027-01-26");
+  assert.equal(movedEnd("", "2027-01-26", "2027-01-27"), "");
+});
+
+test("marks: a changed course code stays yellow; staff can mark any words", () => {
+  const changed = hrdcEmail({
+    ...fields,
+    message: standardMessage(fields).replace(
+      "10001793595 AI Business",
+      "123 My",
+    ),
+  });
+  assert.match(
+    changed.html,
+    /<strong style="background:#ff0;color:#000">course code - 123 My Professional\.<\/strong>/,
+  );
+  const message = fromRuns([
+    { text: "Bring ", yellow: false, bold: false },
+    { text: "a lap", yellow: true, bold: false },
+    { text: "top\n\nand", yellow: true, bold: false },
+    { text: " ID", yellow: false, bold: true },
+  ]);
+  const m = hrdcEmail({ ...fields, message });
+  assert.equal(m.text, "Bring a laptop\n\nand ID");
+  assert.equal(
+    inner(m.html),
+    'Bring <span style="background:#ff0;color:#000">a laptop</span><br><br>' +
+      '<span style="background:#ff0;color:#000">and</span><strong> ID</strong>',
+  );
+});
+
+test("marks: a broken one still gives whole tags and no marks in the text", () => {
+  const [open] = fromRuns([{ text: "x", yellow: true, bold: false }]);
+  const m = hrdcEmail({ ...fields, message: `a ${open}b\nc` });
+  assert.equal(m.text, "a b\nc");
+  assert.equal(
+    inner(m.html),
+    'a <span style="background:#ff0;color:#000">b</span><br>c',
+  );
 });
 
 test("the course code is highlighted and the date is bold; no training date, no brackets", () => {

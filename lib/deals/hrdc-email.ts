@@ -1,4 +1,5 @@
 import { formatDate } from "../format/date.ts";
+import { fromRuns, marksToHtml, plainText } from "./message-marks.ts";
 
 // The HRDC grant email. Staff pick what it asks for and change the fields, or
 // edit the message itself before it goes (Mischa, 23 Dec 2026).
@@ -21,42 +22,69 @@ export type HrdcEmailFields = {
   submitBy: string;
   // YYYY-MM-DD, for the subject. Blank leaves it out.
   trainingDate: string;
+  // The class's last day, likewise. Blank for a one-day class.
+  trainingEnd: string;
+  // The subject as staff edited it, in place of the usual one.
+  subject: string | null;
   // Names, as typed. Blank leaves the line out.
   participants: string;
   claudeNote: boolean;
   // What the company is asked to send back: the Grant ID alone when we have
   // the participants already.
   ask: "grant_id" | "details";
-  // The whole message as staff edited it, in place of the wording below.
+  // The whole message as staff edited it, in place of the wording below, with
+  // its yellow and bold as in message-marks.ts.
   message: string | null;
 };
 
-// "13 January 2027", as staff write it in the subject.
-const longDate = (d: string) =>
-  new Date(d).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+// "25-26 Jan", as the team writes it in the subject (Daphne, 24 Dec 2026).
+function shortDates(start: string, end: string): string {
+  const day = (d: string) => String(Number(d.slice(8)));
+  const month = (d: string) => formatDate(d).split(" ")[1];
+  if (!end || end <= start) return `${day(start)} ${month(start)}`;
+  const last = `${day(end)} ${month(end)}`;
+  return start.slice(0, 7) === end.slice(0, 7)
+    ? `${day(start)}-${last}`
+    : `${day(start)} ${month(start)} - ${last}`;
+}
 
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// The last day after the first one moves: the class keeps its length. Blank
+// for a one-day class.
+export function movedEnd(
+  oldStart: string,
+  oldEnd: string,
+  start: string,
+): string {
+  if (!start || !oldEnd) return "";
+  if (!oldStart) return oldEnd > start ? oldEnd : "";
+  if (oldEnd <= oldStart) return "";
+  const length = Date.parse(oldEnd) - Date.parse(oldStart);
+  return new Date(Date.parse(start) + length).toISOString().slice(0, 10);
+}
 
+// The usual wording: the course code in yellow, the date in bold.
 // `quotationLink` is where the customer opens the quotation when its PDF
 // couldn't be fetched to attach. `userGuide`: the course's guide is attached.
-export function hrdcEmail(
+export function standardMessage(
   f: HrdcEmailFields,
   quotationLink: string | null = null,
   userGuide = false,
-): {
-  subject: string;
-  text: string;
-  html: string;
-} {
+): string {
   const participants = f.participants.trim();
-  const code = `course code - ${f.programmeCode} ${f.programme}.`;
-  const submitBy = f.submitBy ? formatDate(f.submitBy) : "…";
+  const code = fromRuns([
+    {
+      text: `course code - ${f.programmeCode} ${f.programme}.`,
+      yellow: true,
+      bold: true,
+    },
+  ]);
+  const submitBy = fromRuns([
+    {
+      text: f.submitBy ? formatDate(f.submitBy) : "…",
+      yellow: false,
+      bold: true,
+    },
+  ]);
   const blocks = [
     `Hi ${f.name},`,
     `${
@@ -83,23 +111,27 @@ Please note the free plan won't be sufficient for the exercises, so do get this 
     "Thank you.",
     "Best regards,\nLEAD",
   ].filter((b): b is string => Boolean(b));
-  const text = (f.message ?? blocks.join("\n\n")).replace(/\r\n/g, "\n");
+  return blocks.join("\n\n");
+}
+
+export function hrdcEmail(
+  f: HrdcEmailFields,
+  quotationLink: string | null = null,
+  userGuide = false,
+): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const marked = (
+    f.message ?? standardMessage(f, quotationLink, userGuide)
+  ).replace(/\r\n/g, "\n");
   return {
-    subject: `HRDC | ${f.programme}${f.trainingDate && ` (${longDate(f.trainingDate)})`}`,
-    text,
-    html: text
-      .trim()
-      .split(/\n{2,}/)
-      .map((b) => `<p>${esc(b).replace(/\n/g, "<br>")}</p>`)
-      .join("")
-      // Functions, so a "$" in a typed name is not read as a pattern.
-      .replace(
-        esc(code),
-        (s) => `<strong style="background:#ff0;color:#000">${s}</strong>`,
-      )
-      .replace(
-        `applications by ${submitBy}`,
-        () => `applications by <strong>${submitBy}</strong>`,
-      ),
+    subject:
+      f.subject ??
+      `HRDC | ${f.programme}${f.trainingDate && ` | ${shortDates(f.trainingDate, f.trainingEnd)}`}`,
+    text: plainText(marked),
+    // One block in the box's own font, so the customer gets what the box shows.
+    html: `<div style="font:14px/1.5 Arial,sans-serif;color:#222">${marksToHtml(marked.trim())}</div>`,
   };
 }
