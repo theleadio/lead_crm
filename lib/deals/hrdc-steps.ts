@@ -10,15 +10,17 @@ export function nextHrdcStep(
   done: boolean[],
   s: {
     closed: boolean;
-    // The website form is still to be checked. It can hold the company too.
+    // The website form's people are still to be checked.
     formWaiting: boolean;
+    // The deal has its company.
+    company: boolean;
     emailed: boolean;
     // The quotation is out, here or outside the CRM.
     applied: boolean;
   },
 ): number {
   if (s.closed) return -1;
-  if (s.formWaiting) return PARTICIPANTS;
+  if (s.formWaiting && s.company) return PARTICIPANTS;
   return done.findIndex(
     (d, i) =>
       !d &&

@@ -12,13 +12,12 @@ import {
   sortPasted,
   type PastedPerson,
 } from "@/lib/deals/hrdc-paste";
-import type { CompanyListItem } from "@/lib/companies/types";
 import type { DealDetail } from "@/lib/deals/types";
 import type { TransferTarget } from "@/lib/enrolments/types";
 import { formatDateRange } from "@/lib/format/date";
-import type { ListResponse, PersonDetail } from "@/lib/people/types";
+import type { PersonDetail } from "@/lib/people/types";
 import { SamePerson } from "./same-person";
-import { patchRecord } from "./save-field";
+import { messageOf, patchRecord } from "./save-field";
 
 const FIELDS = [
   ["fullName", "Full name"],
@@ -41,13 +40,6 @@ type Row = PastedPerson & {
   without?: ("email" | "phone")[];
   error: string | null;
   added: boolean;
-};
-
-const messageOf = async (res: Response, fallback: string): Promise<string> => {
-  const e = (await res.json().catch(() => null))?.error;
-  return (
-    Object.values(e?.fields ?? {})[0]?.toString() ?? e?.message ?? fallback
-  );
 };
 
 // Text pasted while creating a deal, carried to that deal's page. In memory
@@ -128,12 +120,8 @@ export function PasteDetails({
   const [form, setForm] = useState(
     start.people.length ? null : deal.hrdc.request,
   );
-  const newCompany = !deal.company && form?.companyName;
-  // Companies already here by that name; "" adds it as new.
-  const [companies, setCompanies] = useState<CompanyListItem[]>([]);
-  const [companyId, setCompanyId] = useState("");
-  // The name looked up: until then "Add new" could make a duplicate.
-  const [companyChecked, setCompanyChecked] = useState("");
+  // Finishing the form clears it, the company's name and address too.
+  const companyFirst = Boolean(form?.companyName && !deal.company);
   const box = useRef<HTMLDivElement>(null);
   const [classes, setClasses] = useState<TransferTarget[]>([]);
   const [classId, setClassId] = useState(start.classId);
@@ -146,31 +134,6 @@ export function PasteDetails({
     setRows(
       (all) => all && all.map((r) => (r.key === key ? { ...r, ...patch } : r)),
     );
-
-  useEffect(() => {
-    if (!newCompany) return;
-    let ignore = false;
-    fetch(
-      `/api/companies?filter[similarTo]=${encodeURIComponent(newCompany)}&limit=10`,
-    )
-      .then(async (res) => {
-        if (!res.ok) throw new Error();
-        const { data } = (await res.json()) as ListResponse<CompanyListItem>;
-        if (ignore) return;
-        setCompanies(data);
-        setCompanyChecked(newCompany);
-        setCompanyId((picked) => picked || (data[0]?.id ?? ""));
-      })
-      .catch(() => {
-        if (!ignore)
-          setError(
-            "Couldn't check the company list. Cancel, then open it again.",
-          );
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [newCompany]);
 
   const hasPeople = Boolean(rows?.length);
   const dealClassId = deal.class?.id;
@@ -312,55 +275,28 @@ export function PasteDetails({
       : { personId, error: await messageOf(res, "Couldn't add their seat.") };
   }
 
-  async function addCompany(): Promise<string> {
-    const res = await fetch("/api/companies", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        legalName: form!.companyName,
-        ...(form!.companyAddress && { billingAddress: form!.companyAddress }),
-      }),
-    });
-    if (!res.ok)
-      throw new Error(await messageOf(res, "Couldn't add this company."));
-    const { id } = await res.json();
-    // Kept, so a retry doesn't add it twice.
-    setCompanies((all) => [
-      ...all,
-      { id, legalName: form!.companyName } as CompanyListItem,
-    ]);
-    setCompanyId(id);
-    return id;
-  }
-
   async function save() {
     setSaving(true);
     setError(null);
     let saved = 0;
     let failed = 0;
     let grantSaved = false;
-    let companySaved = false;
     let settled = false;
     const done: string[] = [];
     try {
       const ref = grantId.trim();
       const newRef = ref && ref !== deal.hrdcGrantRef;
-      const company = newCompany && (companyId || (await addCompany()));
-      if (newRef || company) {
+      if (newRef) {
         const r = await patchRecord(
           `/api/deals/${deal.id}`,
           versionHeaders(deal.version),
-          {
-            ...(newRef && { hrdcGrantRef: ref }),
-            ...(company && { companyId: company }),
-          },
+          { hrdcGrantRef: ref },
         );
         if ("error" in r) {
           setError(r.error);
           return;
         }
-        grantSaved = Boolean(newRef);
-        companySaved = Boolean(company);
+        grantSaved = true;
       }
       // One at a time: two people can be fighting over the last seat.
       for (const row of waiting) {
@@ -394,10 +330,9 @@ export function PasteDetails({
       failed++;
     } finally {
       setSaving(false);
-      if (saved || grantSaved || companySaved || settled)
+      if (saved || grantSaved || settled)
         onSaved(
           [
-            companySaved && "Company saved.",
             grantSaved && "Grant ID saved.",
             saved && `${saved} participant${saved === 1 ? "" : "s"} added.`,
             failed && `${failed} still to check.`,
@@ -474,32 +409,6 @@ export function PasteDetails({
           : "Check these against the reply."}{" "}
         {!rows.some((r) => r.added) && "Nothing is saved yet."}
       </p>
-      {newCompany && (
-        <label className="block">
-          Company
-          <select
-            value={companyId}
-            disabled={saving}
-            onChange={(e) => setCompanyId(e.target.value)}
-            className="border-line-strong bg-surface-sunken text-ink mt-1 h-9 w-full rounded-sm border px-3 text-sm"
-          >
-            <option value="">Add new: {newCompany}</option>
-            {companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.legalName}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {form?.companyAddress && (
-        <p>
-          <span className="text-ink-muted block text-xs">
-            Company address (saved only when the company is added new)
-          </span>
-          {form.companyAddress}
-        </p>
-      )}
       {!form && (
         <details>
           <summary className="text-blue-ink cursor-pointer text-xs">
@@ -628,6 +537,9 @@ export function PasteDetails({
               : "This deal has no course yet. Press Edit to set it, then choose the class here."}
           </p>
         ))}
+      {companyFirst && (
+        <p className="text-warning">Save the company in step 1 first.</p>
+      )}
       {error && (
         <p role="alert" className="text-danger">
           {error}
@@ -640,7 +552,7 @@ export function PasteDetails({
             saving ||
             needsClass ||
             waiting.some((r) => r.existing && !choiceOf(r)) ||
-            (newCompany && companyChecked !== newCompany) ||
+            companyFirst ||
             (!form && !waiting.length && !grantId.trim())
           }
           onClick={save}

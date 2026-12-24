@@ -108,3 +108,14 @@ export async function patchRecord<T>(
       "Couldn't save.",
   };
 }
+
+// The server's own words for what went wrong.
+export const messageOf = async (
+  res: Response,
+  fallback: string,
+): Promise<string> => {
+  const e = (await res.json().catch(() => null))?.error;
+  return (
+    Object.values(e?.fields ?? {})[0]?.toString() ?? e?.message ?? fallback
+  );
+};

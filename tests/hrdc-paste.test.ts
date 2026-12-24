@@ -375,13 +375,16 @@ test("next step: the website form is checked first; otherwise the email asks", (
       {
         closed: false,
         formWaiting: false,
+        company: false,
         emailed: false,
         applied: false,
         ...o,
       },
     );
   assert.equal(at([]), 0);
-  assert.equal(at([], { formWaiting: true }), 1);
+  // The company is saved in step 1, then the people.
+  assert.equal(at([], { formWaiting: true, company: false }), 0);
+  assert.equal(at([], { formWaiting: true, company: true }), 1);
   assert.equal(at([0]), 2); // nobody given yet: quotation, then the email asks
   assert.equal(at([0, 2]), 3);
   assert.equal(at([0, 2, 3], { emailed: true, applied: true }), 1);

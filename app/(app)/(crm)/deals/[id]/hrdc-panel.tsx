@@ -18,6 +18,7 @@ import { nextHrdcStep } from "@/lib/deals/hrdc-steps";
 import { formatDate, formatDateRange } from "@/lib/format/date";
 import { BukkuQuotation } from "./bukku-quotation";
 import { CompanySelect } from "./company-select";
+import { FormCompany } from "./form-company";
 import { HrdcEmailDialog } from "./hrdc-email-dialog";
 import { PasteDetails } from "./paste-details";
 import { patchRecord, SaveField } from "./save-field";
@@ -56,7 +57,7 @@ export function HrdcPanel({
   const emailedAt = deal.hrdc.emailSentAt;
   const { brochureClass } = deal.hrdc;
   const [changingCompany, setChangingCompany] = useState(false);
-  // Finance checks the website form in step 2, and that saves the company too.
+  // The company on the website form, until the deal has one.
   const formCompany =
     canConfirmMoney && !closed && !deal.company
       ? deal.hrdc.request?.companyName
@@ -88,6 +89,7 @@ export function HrdcPanel({
   const next = nextHrdcStep(done, {
     closed,
     formWaiting: Boolean(deal.hrdc.request) && canConfirmMoney,
+    company: Boolean(deal.company),
     emailed: Boolean(emailedAt),
     applied: deal.stage !== "new" || Boolean(deal.hrdcGrantRef),
   });
@@ -167,7 +169,14 @@ export function HrdcPanel({
     <Panel title="HRDC checklist">
       <ol className="divide-line divide-y">
         <Step {...step(0)} title="Company and contact">
-          {canWrite && ((!deal.company && !formCompany) || changingCompany) ? (
+          {canWrite && formCompany && !changingCompany ? (
+            <FormCompany
+              name={formCompany}
+              address={deal.hrdc.request?.companyAddress ?? ""}
+              onSave={(companyId) => saveDeal({ companyId })}
+              onOther={() => setChangingCompany(true)}
+            />
+          ) : canWrite && (!deal.company || changingCompany) ? (
             <CompanySelect
               value={deal.company?.id ?? ""}
               currentName={deal.company?.name ?? null}
@@ -183,16 +192,7 @@ export function HrdcPanel({
             />
           ) : (
             <p className="text-sm">
-              {formCompany ? (
-                <>
-                  {formCompany}{" "}
-                  <span className="text-ink-muted">
-                    (from the website form, saved in step 2)
-                  </span>
-                </>
-              ) : (
-                (deal.company?.name ?? "No company")
-              )}
+              {deal.company?.name ?? "No company"}
               {canWrite && (
                 <button
                   type="button"
