@@ -57,6 +57,7 @@ export type EnrolmentDetail = {
   payerType: string;
   // The deal's company, else the one the person works for now.
   companyName: string | null;
+  companyId: string | null;
   // What the sign-up sheet says about the money; not a payment record.
   sheetPayment: SheetPayment | null;
   personId: string;

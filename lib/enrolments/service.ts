@@ -57,6 +57,7 @@ export async function getEnrolment(
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
            e.sheet_payment, ${paymentStatusSql(sql)} AS payment_status,
            coalesce(dc.legal_name, cur.legal_name) AS company_name,
+           coalesce(dc.id, cur.id) AS company_id,
            e.remark, e.signed_up_at, e.signup_source,
            st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
            st.channel AS touch_channel, st.form_name AS touch_form,
@@ -85,7 +86,7 @@ export async function getEnrolment(
     LEFT JOIN company dc ON dc.id = d.company_id AND dc.deleted_at IS NULL
       AND d.deleted_at IS NULL
     LEFT JOIN LATERAL (
-      SELECT cc.legal_name
+      SELECT cc.id, cc.legal_name
       FROM company_membership m JOIN company cc ON cc.id = m.company_id
       WHERE m.person_id = p.id AND m.end_date IS NULL AND cc.deleted_at IS NULL
       ORDER BY m.created_at LIMIT 1) cur ON true
@@ -107,6 +108,7 @@ export async function getEnrolment(
     status: r.status as EnrolmentStatus,
     payerType: r.payer_type as string,
     companyName: (r.company_name as string | null) ?? null,
+    companyId: (r.company_id as string | null) ?? null,
     sheetPayment: (r.sheet_payment as SheetPayment | null) ?? null,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),

@@ -26,6 +26,7 @@ import { formatDate } from "@/lib/format/date";
 import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
 import { SOLD_STATUSES } from "@/lib/classes/seats";
 import { AddEnrolment } from "./add-enrolment";
+import { AddSeveral } from "./add-several";
 import { RemarkCell } from "./remark-cell";
 
 // §9.10 Roster: who is in the class. Each row leads to the enrolment's own
@@ -38,12 +39,16 @@ import { RemarkCell } from "./remark-cell";
 
 export function RosterTab({
   classId,
+  classPriceMyr,
+  classLanguage,
   rows,
   canExport,
   canWriteEnrolment,
   pendingOnly,
 }: {
   classId: string;
+  classPriceMyr: string | null;
+  classLanguage: "en" | "zh";
   rows: RosterRow[];
   // §6 export row: super_admin full, operations "class lists".
   canExport: boolean;
@@ -60,6 +65,13 @@ export function RosterTab({
   if (pendingOnly) rows = rows.filter(isPending);
   const hrdc = rows.filter(isHrdc);
   if (hrdcOnly) rows = hrdc;
+  // Mostly blank otherwise: only for HRDC, or a company that paid by itself.
+  const showCompany =
+    hrdcOnly ||
+    rows.some(
+      (r) =>
+        r.payerType === "company" && r.fundingType !== "hrdc" && r.companyName,
+    );
   rows = sortRoster(rows, sort);
   const head = (label: string, column: RosterSortColumn) => (
     <SortableHead label={label} column={column} sort={sort} onSort={setSort} />
@@ -109,7 +121,16 @@ export function RosterTab({
               HRDC only ({hrdc.length})
             </Button>
           )}
-          {canWriteEnrolment && <AddEnrolment classId={classId} />}
+          {canWriteEnrolment && (
+            <>
+              <AddSeveral
+                classId={classId}
+                classPriceMyr={classPriceMyr}
+                classLanguage={classLanguage}
+              />
+              <AddEnrolment classId={classId} />
+            </>
+          )}
           {canExport && (
             <Button asChild variant="outline">
               {/* A download, not a navigation: the route answers with a CSV. */}
@@ -129,7 +150,7 @@ export function RosterTab({
           <TableHeader>
             <TableRow>
               {head("Name", "name")}
-              {hrdcOnly && head("Company", "company")}
+              {showCompany && head("Company", "company")}
               {!pendingOnly && head("IC number", "icNumber")}
               {head("Status", "status")}
               {!pendingOnly && head("Seat", "seat")}
@@ -143,7 +164,7 @@ export function RosterTab({
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyRow columns={(pendingOnly ? 6 : 9) + (hrdcOnly ? 1 : 0)}>
+              <EmptyRow columns={(pendingOnly ? 6 : 9) + (showCompany ? 1 : 0)}>
                 {pendingOnly
                   ? "Nobody is waiting to pay."
                   : "Nobody is enrolled in this class yet."}
@@ -166,7 +187,7 @@ export function RosterTab({
                     </Badge>
                   )}
                 </TableCell>
-                {hrdcOnly && (
+                {showCompany && (
                   <TableCell className="text-ink-muted">
                     {row.companyName ?? "—"}
                   </TableCell>

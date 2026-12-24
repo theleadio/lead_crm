@@ -227,7 +227,8 @@ test("a company is never a person: extra or hidden spaces, or only 'Name:' befor
 test("Sdn Bhd, Bhd or S/B always makes it the company, however it is written", () => {
   for (const [line, company] of [
     ["CONTOH BINA SDN.BHD.", "CONTOH BINA SDN.BHD."],
-    ["Name: Contoh Bina Sdn Bhd (123456-X)", "Contoh Bina Sdn Bhd (123456-X)"],
+    // The registration number has a field of its own.
+    ["Name: Contoh Bina Sdn Bhd (123456-X)", "Contoh Bina Sdn Bhd"],
     [
       "Name: Contoh Bina Sdn Bhd 202001012345",
       "Contoh Bina Sdn Bhd 202001012345",
@@ -515,6 +516,11 @@ test("same person or not: what matches, and what it means", () => {
     comparePerson(form, { ...old, email: null }).advice,
     /^Only the phone matches/,
   );
+  // Found by name alone, after a save whose answer was lost.
+  assert.match(
+    comparePerson(form, { ...old, email: null, phone: null }).advice,
+    /^Only the name matches/,
+  );
 });
 
 const inCrm = {
@@ -592,4 +598,331 @@ test("editing a row's email or phone asks again, but keeps a person it already a
     fullName: "Lee",
     error: null,
   });
+});
+
+test("how many are coming fills the headcount, not the address or a name", () => {
+  const sorted = sortPasted(`Company Name: Contoh Lee Sdn Bhd
+Company Address: 1, Jalan Contoh 5,
+81200 Johor Bahru
+Number of participants: 2
+PIC contact number : +60123456789
+PIC email address: jo@example.com`);
+  assert.equal(sorted.headcount, "2");
+  assert.equal(sorted.address, "1, Jalan Contoh 5, 81200 Johor Bahru");
+  assert.equal(sorted.people.length, 1);
+  assert.equal(sorted.people[0].email, "jo@example.com");
+  for (const line of ["No. of pax: 12", "Pax: 12 pax", "Participants: 12"]) {
+    const s = sortPasted(line);
+    assert.equal(s.headcount, "12", line);
+    assert.equal(s.people.length, 0, line);
+  }
+  // A name after the same word is still a person.
+  const named = sortPasted("Participant: Tan Mei Ling, mei@example.com");
+  assert.equal(named.headcount, undefined);
+  assert.equal(named.people[0].fullName, "Tan Mei Ling");
+});
+
+test("a numbered list with Email and Mobile lines, as Daphne gets them", () => {
+  const { people } = sortPasted(`Below are the details of all 3 participants:
+
+1. Tan Mei Ling
+Email: mei@example.com
+Mobile: 012-345 6789
+
+2. Lim Ah Beng
+Email: beng_01@example.com
+Mobile: 011-5555 2140
+
+3. Ali bin Hassan
+Email: ali@example.com
+Mobile: 011-1234 5678
+
+Kindly confirm receipt of our payment.`);
+  assert.deepEqual(
+    people.map((p) => [p.fullName, p.email, p.phone]),
+    [
+      ["Tan Mei Ling", "mei@example.com", "012-345 6789"],
+      ["Lim Ah Beng", "beng_01@example.com", "011-5555 2140"],
+      ["Ali bin Hassan", "ali@example.com", "011-1234 5678"],
+    ],
+  );
+});
+
+test("only a plain number of participants is the headcount", () => {
+  const people = (t: string) => sortPasted(t).people.map((p) => p.fullName);
+  // The label on its own line, then the list: nobody is lost.
+  assert.deepEqual(
+    people(
+      "No. of participants:\nTan Mei Ling 012-3456789\nLim Ah Kow 012-3456780",
+    ),
+    ["Tan Mei Ling", "Lim Ah Kow"],
+  );
+  for (const label of ["No. of staff:", "Number of employees:"])
+    assert.deepEqual(
+      people(`${label}\nTan Mei Ling 012-3456789\nLim Ah Kow 012-3456780`),
+      ["Tan Mei Ling", "Lim Ah Kow"],
+      label,
+    );
+  assert.deepEqual(people("No of pax:\nTan Mei Ling\n012-3456789"), [
+    "Tan Mei Ling",
+  ]);
+  for (const [text, headcount] of [
+    ["No of pax:\n12", "12"],
+    ["Number of participants: 2 (two)", "2"],
+    ["人数：3人", "3"],
+    ["Number of employees: 250\nNumber of participants: 2", "2"],
+    ["Number of participants: 1,200", undefined],
+    ["Number of participants: 10-15", undefined],
+  ] as const)
+    assert.equal(sortPasted(text).headcount, headcount, text);
+});
+
+test("the company's own details are the company's, wherever they are written", () => {
+  const list = ["Tan Wei Sample", "Lim Mei Sample", "Ooi Xin Sample"]
+    .map(
+      (n, i) =>
+        `${i + 1}. ${n}\nEmail: p${i + 1}@example.com\nMobile: 012-558 100${i + 1}`,
+    )
+    .join("\n\n");
+  const intro =
+    "Hi Daphne,\n\nBelow are the details of all 3 participants:\n\n";
+  const labelled = `Company Name: Contoh Case Sdn Bhd
+Registration No: 202601012345 (1234567-X)
+Company Address: 12, Jalan Contoh 3,
+81200 Johor Bahru
+Company Email: accounts@contoh.example.com
+Company Phone: 07-555 1234`;
+  const plain = `Contoh Case Sdn Bhd (1234567-X)
+12, Jalan Contoh 3,
+81200 Johor Bahru
+Tel: 07-555 1234
+Email: accounts@contoh.example.com`;
+  const short = labelled
+    .replace("Company Email", "Email")
+    .replace("Company Phone", "Contact No");
+  for (const company of [labelled, plain, short, `Hi Daphne,\n${short}`])
+    for (const text of [
+      `${company}\n\n${intro}${list}`,
+      `${intro}${list}\n\n${company}\n\nThank you.`,
+      `${company}\n${list}`,
+    ]) {
+      const s = sortPasted(text);
+      assert.deepEqual(
+        s.people.map((p) => [p.fullName, p.email, p.phone]),
+        [
+          ["Tan Wei Sample", "p1@example.com", "012-558 1001"],
+          ["Lim Mei Sample", "p2@example.com", "012-558 1002"],
+          ["Ooi Xin Sample", "p3@example.com", "012-558 1003"],
+        ],
+        text,
+      );
+      assert.equal(s.company, "Contoh Case Sdn Bhd", text);
+      assert.equal(s.address, "12, Jalan Contoh 3, 81200 Johor Bahru", text);
+      assert.equal(s.companyEmail, "accounts@contoh.example.com", text);
+      assert.match(s.registrationNo ?? "", /1234567-X/, text);
+    }
+
+  // A person's own form that also names their company stays the person's.
+  for (const text of [
+    "Tan Mei Ling\nCompany: Contoh Sdn Bhd\nEmail: mei@example.com\nPhone: 012-345 6789",
+    "Name: Tan Mei Ling\nCompany: Contoh Sdn Bhd\nEmail: mei@example.com\nPhone: 012-345 6789",
+    "Company: Contoh Sdn Bhd\nEmail: mei@example.com\nName: Tan Mei Ling\nPhone: 012-345 6789",
+  ]) {
+    const s = sortPasted(text);
+    assert.equal(s.people.length, 1, text);
+    assert.equal(s.people[0].email, "mei@example.com", text);
+    assert.equal(s.people[0].phone, "012-345 6789", text);
+    assert.equal(s.companyEmail, undefined, text);
+  }
+  // Nobody else in the message: whoever answers there is still the contact.
+  const only = sortPasted("Company: Contoh Sdn Bhd\nEmail: hr@example.com");
+  assert.equal(only.people[0].email, "hr@example.com");
+});
+
+// [text, people as "name|email|phone", company email, address]
+const kept: [string, string, string[], string?, string?][] = [
+  [
+    "a list right under an address with no label",
+    "Contoh Sdn Bhd\n12 Jalan Contoh, 50000 Kuala Lumpur\n1. Tan Mei Ling 012-3456789\n2. Lim Ah Kow 012-3456780",
+    ["Tan Mei Ling||012-3456789", "Lim Ah Kow||012-3456780"],
+    undefined,
+    "12 Jalan Contoh, 50000 Kuala Lumpur",
+  ],
+  [
+    "names and emails right under an address",
+    "Contoh Sdn Bhd\n12 Jalan Contoh, 50000 Kuala Lumpur\nTan Mei Ling\nmei@example.com\nLim Ah Kow\nlim@example.com",
+    ["Tan Mei Ling|mei@example.com|", "Lim Ah Kow|lim@example.com|"],
+    undefined,
+    "12 Jalan Contoh, 50000 Kuala Lumpur",
+  ],
+  ...[
+    "1 day AI Level 2 course",
+    "2 pax for Level 1",
+    "12 Jan 2027 Suite A",
+    "12345 grant approved",
+  ].map((line): [string, string, string[], string?, string?] => [
+    `not an address: ${line}`,
+    `Contoh Sdn Bhd\n${line}\nTan Mei Ling\nmei@example.com`,
+    ["Tan Mei Ling|mei@example.com|"],
+    undefined,
+    "",
+  ]),
+  [
+    "people without names",
+    "Company: Contoh Sdn Bhd\nmei@example.com 012-3456789\nlim@example.com 012-3456780",
+    ["|mei@example.com|012-3456789", "|lim@example.com|012-3456780"],
+  ],
+  [
+    "three emails under a company",
+    "Company: Contoh Sdn Bhd\na@example.com\nb@example.com\nc@example.com",
+    ["|a@example.com|", "|b@example.com|", "|c@example.com|"],
+  ],
+  [
+    "a table row without a name",
+    "Tan Mei Ling\tmei@example.com\t012-3456789\tContoh Sdn Bhd\n\tlim@example.com\t012-3456780\tContoh Sdn Bhd",
+    [
+      "Tan Mei Ling|mei@example.com|012-3456789",
+      "|lim@example.com|012-3456780",
+    ],
+  ],
+  [
+    "a person's work email, labelled as the company's",
+    "Name: Tan Mei Ling\nIC: 900101-10-1234\nCompany: Contoh Sdn Bhd\nCompany Email: mei@example.com\nCompany Phone: 012-3456789",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+  ],
+  [
+    "two people with a work email each",
+    "Name: Tan Mei Ling\nCompany: Contoh Sdn Bhd\nCompany Email: mei@example.com\n\nName: Lim Ah Kow\nCompany: Contoh Sdn Bhd\nCompany Email: lim@example.com",
+    ["Tan Mei Ling|mei@example.com|", "Lim Ah Kow|lim@example.com|"],
+  ],
+  [
+    "a person's email after the office phone",
+    "Name: Tan Mei Ling\nPhone: 012-3456789\nCompany: Contoh Sdn Bhd\nPhone: 03-55551234\nEmail: mei@example.com",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+  ],
+  [
+    "company details, then a labelled name with their own",
+    "Company: Contoh Sdn Bhd\nEmail: accounts@example.com\nPhone: 03-55551234\nName: Tan Mei Ling\nPhone: 012-3456789\nEmail: mei@example.com",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+    "accounts@example.com",
+  ],
+  [
+    "the only person has no other details",
+    "Company: Contoh Sdn Bhd\nEmail: mei@example.com\nPhone: 012-3456789\n\nName: Tan Mei Ling\nIC: 900101-10-1234",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+  ],
+  [
+    "a PIC under the company's details",
+    "Company: Contoh Sdn Bhd\nBilling Email: accounts@example.com\n\nPIC: Tan Mei Ling\nEmail: mei@example.com\nPhone: 012-3456789",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+    "accounts@example.com",
+  ],
+  [
+    "only an email and a greeting",
+    "Contoh Sdn Bhd\nDear Lim\nEmail: x@example.com",
+    ["|x@example.com|"],
+  ],
+  [
+    "a company signature under the list is nobody's",
+    "1. Tan Mei Ling\np1@example.com\n\n2. Lim Ah Kow\np2@example.com\n\nCompany: Contoh Sdn Bhd\nEmail: acc@example.com\nPhone: 03-55551234",
+    ["Tan Mei Ling|p1@example.com|", "Lim Ah Kow|p2@example.com|"],
+    "acc@example.com",
+  ],
+  [
+    "a signature under names and ICs",
+    "1. Tan Mei Ling\n900101-10-1234\n\n2. Lim Ah Kow\n900202-10-1234\n\nCompany: Contoh Sdn Bhd\nEmail: acc@example.com\nPhone: 03-55551234",
+    ["Tan Mei Ling||", "Lim Ah Kow||"],
+    "acc@example.com",
+  ],
+  [
+    "a signature under one person who has an email",
+    "Name: Tan Mei Ling\nEmail: mei@example.com\n\nCompany: Contoh Sdn Bhd\nEmail: acc@example.com\nPhone: 03-55551234",
+    ["Tan Mei Ling|mei@example.com|"],
+    "acc@example.com",
+  ],
+  [
+    "one person's email after a gap and the company",
+    "Name: Tan Mei Ling\nPhone: 012-3456789\n\nCompany: Contoh Sdn Bhd\nEmail: mei@example.com",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+  ],
+  [
+    "two people, each with a gap before the company",
+    "Name: Tan Mei Ling\nPhone: 012-3456789\n\nCompany: Contoh Sdn Bhd\nEmail: mei@example.com\n\nName: Lim Ah Kow\nPhone: 012-3456780\n\nCompany: Contoh Sdn Bhd\nEmail: lim@example.com",
+    [
+      "Tan Mei Ling|mei@example.com|012-3456789",
+      "Lim Ah Kow|lim@example.com|012-3456780",
+    ],
+  ],
+  [
+    "the company in brackets after each name",
+    "Tan Mei Ling (Contoh Sdn Bhd)\nPhone: 012-3456789\n\nLim Ah Kow (Contoh Sdn Bhd)\nPhone: 012-3456780",
+    ["Tan Mei Ling||012-3456789", "Lim Ah Kow||012-3456780"],
+  ],
+  [
+    "details above each name",
+    "Contoh Sdn Bhd\nmei@example.com\n012-3456789\nTan Mei Ling\n900101-10-1234\nlim@example.com\n013-3456780\nLim Ah Kow\n900202-10-1234",
+    [
+      "Tan Mei Ling|mei@example.com|012-3456789",
+      "Lim Ah Kow|lim@example.com|013-3456780",
+    ],
+  ],
+  [
+    "the company's details, then names with their own",
+    "Contoh Sdn Bhd\nacc@example.com\nTan Mei Ling 900101-10-1234\nLim Ah Kow 900202-10-1234",
+    ["Tan Mei Ling||", "Lim Ah Kow||"],
+    "acc@example.com",
+  ],
+  [
+    "a second person known only by IC",
+    "Tan Mei Ling\n900101-10-1234\nContoh Sdn Bhd\n900202-10-1234\n012-3456780",
+    ["Tan Mei Ling||", "||012-3456780"],
+  ],
+  [
+    "a name after an address that ends in a comma",
+    "Contoh Sdn Bhd\n12 Jalan Contoh, 50000 Kuala Lumpur,\nTan Mei Ling\nmei@example.com\nLim Ah Kow\nlim@example.com",
+    ["Tan Mei Ling|mei@example.com|", "Lim Ah Kow|lim@example.com|"],
+    undefined,
+    "12 Jalan Contoh, 50000 Kuala Lumpur",
+  ],
+  [
+    "the office's email and phone right under one person",
+    "Name: Tan Mei Ling\nEmail: mei@example.com\nCompany: Contoh Sdn Bhd\nEmail: acc@example.com\nPhone: 03-55551234",
+    ["Tan Mei Ling|mei@example.com|"],
+    "acc@example.com",
+  ],
+  [
+    "name, company and phone on one line",
+    "1. Tan Mei Ling (Contoh Sdn Bhd) 012-3456789\n2. Lim Ah Kow (Contoh Sdn Bhd) lim@example.com",
+    ["Tan Mei Ling||012-3456789", "Lim Ah Kow|lim@example.com|"],
+  ],
+  [
+    "a venue is not the company's address",
+    "Contoh Sdn Bhd\nVenue: 12 Jalan Contoh\n1. Tan Mei Ling 012-3456789",
+    ["Tan Mei Ling||012-3456789"],
+    undefined,
+    "",
+  ],
+];
+for (const [name, text, people, companyEmail, address] of kept)
+  test(`nobody and nothing is lost: ${name}`, () => {
+    const s = sortPasted(text);
+    assert.deepEqual(
+      s.people.map((p) => `${p.fullName}|${p.email}|${p.phone}`),
+      people,
+    );
+    assert.equal(s.companyEmail, companyEmail);
+    if (address !== undefined) assert.equal(s.address, address);
+    // Every email and phone in the text is somewhere in the answer.
+    const all = JSON.stringify(s);
+    for (const [v] of text.matchAll(/\S+@\S+|\b0\d[\d-]{7,}/g))
+      assert.ok(all.includes(v), v);
+  });
+
+test("only a registration number is one", () => {
+  const reg = (v: string) =>
+    sortPasted(`Company: Contoh Sdn Bhd\nRegistration: ${v}`).registrationNo;
+  assert.equal(reg("20 Jan 2027"), undefined);
+  assert.equal(reg("202601012345 (1234567-X)"), "202601012345 (1234567-X)");
+  assert.equal(reg("1234567-X"), "1234567-X");
+  assert.equal(reg("LLP0012345-LGN"), "LLP0012345-LGN");
 });

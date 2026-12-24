@@ -427,10 +427,10 @@ export async function attachMember(
     if (!person) return { kind: "person_not_found" };
 
     const [existing] = await sql`
-      SELECT 1 FROM company_membership
+      SELECT id FROM company_membership
       WHERE person_id = ${input.personId} AND company_id = ${companyId}
         AND end_date IS NULL`;
-    if (existing) return { kind: "duplicate" };
+    if (existing && !input.replaceCurrent) return { kind: "duplicate" };
 
     let ended: string[] = [];
     if (input.replaceCurrent)
@@ -439,8 +439,39 @@ export async function attachMember(
           UPDATE company_membership
           SET end_date = greatest(current_date, start_date)
           WHERE person_id = ${input.personId} AND end_date IS NULL
+            AND company_id <> ${companyId}
           RETURNING id`
       ).map((r) => r.id as string);
+
+    // Already here as well as elsewhere: only the other companies end.
+    if (existing) {
+      if (!ended.length) return { kind: "duplicate" };
+      const title = blankToNull(input.jobTitle);
+      if (title)
+        await sql`UPDATE company_membership SET job_title = ${title}
+                  WHERE id = ${existing.id}`;
+      await writeAudit({
+        userId: viewer.id,
+        action: "update",
+        entity: "company_membership",
+        entityId: existing.id,
+        before: null,
+        after: {
+          personId: input.personId,
+          companyId,
+          ...(title && { jobTitle: title }),
+          endedMemberships: ended,
+        },
+      });
+      return {
+        kind: "attached",
+        member: {
+          membershipId: existing.id,
+          personId: input.personId,
+          companyId,
+        },
+      };
+    }
 
     const jobTitle = blankToNull(input.jobTitle);
     const [row] = await sql`
