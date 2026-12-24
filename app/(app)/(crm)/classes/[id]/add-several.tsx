@@ -69,9 +69,12 @@ const JSON_POST = (body: object, headers = {}) => ({
 export function AddSeveral({
   classId,
   classPriceMyr,
+  classLanguage,
 }: {
   classId: string;
   classPriceMyr: string | null;
+  // What new people are written to in.
+  classLanguage: "en" | "zh";
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -86,6 +89,7 @@ export function AddSeveral({
         <SeveralDialog
           classId={classId}
           classPriceMyr={classPriceMyr}
+          classLanguage={classLanguage}
           onClose={(added) => {
             setOpen(false);
             if (added)
@@ -104,11 +108,14 @@ export function AddSeveral({
 function SeveralDialog({
   classId,
   classPriceMyr,
+  classLanguage,
   onClose,
   onSaved,
 }: {
   classId: string;
   classPriceMyr: string | null;
+  // What new people are written to in.
+  classLanguage: "en" | "zh";
   onClose: (added: number) => void;
   onSaved: () => void;
 }) {
@@ -222,7 +229,7 @@ function SeveralDialog({
     company: string | null,
     keep: (patch: Partial<Row>) => void,
   ): Promise<Partial<Row>> {
-    const person = await savePerson(row);
+    const person = await savePerson(row, false, classLanguage);
     if ("stop" in person) return person.stop;
     keep(person);
     const { personId } = person;

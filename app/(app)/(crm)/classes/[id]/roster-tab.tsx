@@ -40,6 +40,7 @@ import { RemarkCell } from "./remark-cell";
 export function RosterTab({
   classId,
   classPriceMyr,
+  classLanguage,
   rows,
   canExport,
   canWriteEnrolment,
@@ -47,6 +48,7 @@ export function RosterTab({
 }: {
   classId: string;
   classPriceMyr: string | null;
+  classLanguage: "en" | "zh";
   rows: RosterRow[];
   // §6 export row: super_admin full, operations "class lists".
   canExport: boolean;
@@ -121,7 +123,11 @@ export function RosterTab({
           )}
           {canWriteEnrolment && (
             <>
-              <AddSeveral classId={classId} classPriceMyr={classPriceMyr} />
+              <AddSeveral
+                classId={classId}
+                classPriceMyr={classPriceMyr}
+                classLanguage={classLanguage}
+              />
               <AddEnrolment classId={classId} />
             </>
           )}

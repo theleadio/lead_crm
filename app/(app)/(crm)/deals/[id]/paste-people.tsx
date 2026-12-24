@@ -67,6 +67,8 @@ export const choiceOf = (row: PasteRow): "same" | "new" | null =>
 export async function savePerson(
   row: PasteRow,
   unseen = false,
+  // For somebody new; an existing person keeps theirs.
+  preferredLanguage?: "en" | "zh",
 ): Promise<
   { personId: string; created?: boolean } | { stop: Partial<PasteRow> }
 > {
@@ -101,6 +103,7 @@ export async function savePerson(
         ...(row.email &&
           !row.without?.includes("email") && { email: row.email }),
         ...(row.jobTitle && { jobTitle: row.jobTitle }),
+        ...(preferredLanguage && { preferredLanguage }),
       }),
     }).catch(() => null);
     if (!res || res.status >= 500)
