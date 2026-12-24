@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/permissions";
 import { classLabel, enumLabel } from "@/lib/classes/types";
 import { getEnrolment } from "@/lib/enrolments/service";
+import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
 import {
   ENROLMENT_STATUS_BADGE,
   SHEET_PAYMENT_LABEL,
@@ -199,7 +200,9 @@ export default async function EnrolmentDetailPage(
                         ? `Paid, covered by ${enrolment.coveredByName}'s payment`
                         : enrolment.sheetPayment
                           ? SHEET_PAYMENT_LABEL[enrolment.sheetPayment]
-                          : "Not paid yet"}
+                          : PAYMENT_STATUS_LABEL[
+                              enrolment.paymentStatus ?? "unpaid"
+                            ]}
               </span>
             </Row>
           )}

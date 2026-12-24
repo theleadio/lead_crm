@@ -11,6 +11,8 @@ import { classLabel } from "../classes/types.ts";
 import { updatePerson } from "../people/detail-service.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
+import { mayReadPaymentStatus, paymentStatusSql } from "./payment-status.ts";
+import type { PaymentStatus } from "./payment-status-label.ts";
 import { linkParticipants } from "../deals/company-link.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
@@ -53,6 +55,7 @@ export async function getEnrolment(
            e.certificate_no, e.progress_pct, e.seat_reserved_until, e.cancelled_reason,
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
            e.hrdc_submitted, e.sheet_payment, e.remark, e.signed_up_at, e.signup_source,
+           ${paymentStatusSql(sql)} AS payment_status,
            st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
            st.channel AS touch_channel, st.form_name AS touch_form,
            -- Phones are read only to stand in for a missing name (§11.2);
@@ -94,6 +97,10 @@ export async function getEnrolment(
     payerType: r.payer_type as string,
     hrdcSubmitted: r.hrdc_submitted as boolean,
     sheetPayment: (r.sheet_payment as SheetPayment | null) ?? null,
+    // The same word as the lists (funding type, free class, past class with nothing found).
+    paymentStatus: mayReadPaymentStatus(viewer)
+      ? (r.payment_status as PaymentStatus)
+      : null,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
     icNumber: r.ic_number as string | null,

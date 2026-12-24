@@ -4,6 +4,7 @@ import { after } from "node:test";
 import assert from "node:assert/strict";
 import { listEnrolments } from "../lib/enrolments/list.ts";
 import { listRoster } from "../lib/classes/roster.ts";
+import { getEnrolment } from "../lib/enrolments/service.ts";
 import { noPriceLabel } from "../lib/enrolments/payment-status-label.ts";
 import { closeDb, db } from "../lib/sql.ts";
 import { enrolmentListQuerySchema } from "../lib/validation/enrolment-query.ts";
@@ -237,4 +238,27 @@ it("the new sheet words (24 Dec 2026) show on a past seat and are not revenue", 
   await assert.rejects(
     db()`UPDATE enrolment SET sheet_payment = 'nonsense' WHERE id = ${ids.refund}`,
   );
+});
+
+it("the single seat page reads the same word as the lists (24 Dec 2026)", async () => {
+  const viewer = await newUser();
+  const past = await newClass({ capacity: 10, startOffsetDays: -10 });
+  const future = await newClass({ capacity: 10, startOffsetDays: 10 });
+  const mk = async (classId: string, name: string, phone: string) =>
+    enrol(classId, "confirmed", { personId: await newPerson(name, phone) });
+  const notFound = await mk(past, "Past Nothing", "+60120000041");
+  const free = await mk(past, "Past Free", "+60120000042");
+  await db()`UPDATE enrolment SET funding_type = 'internal' WHERE id = ${free}`;
+  const hrdc = await mk(past, "Past Hrdc", "+60120000043");
+  await db()`UPDATE enrolment SET funding_type = 'hrdc', price_paid_myr = 3360 WHERE id = ${hrdc}`;
+  const later = await mk(future, "Future Nothing", "+60120000044");
+  const sales = await newUser("sales");
+  assert.equal(
+    (await getEnrolment(notFound, viewer))?.paymentStatus,
+    "not_found",
+  );
+  assert.equal((await getEnrolment(free, viewer))?.paymentStatus, "free");
+  assert.equal((await getEnrolment(hrdc, viewer))?.paymentStatus, "hrdc");
+  assert.equal((await getEnrolment(later, viewer))?.paymentStatus, "unpaid");
+  assert.equal((await getEnrolment(notFound, sales))?.paymentStatus, null);
 });
