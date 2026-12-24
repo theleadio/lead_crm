@@ -20,7 +20,7 @@ import { BukkuQuotation } from "./bukku-quotation";
 import { CompanySelect } from "./company-select";
 import { FormCompany } from "./form-company";
 import { HrdcEmailDialog } from "./hrdc-email-dialog";
-import { PasteDetails } from "./paste-details";
+import { PasteDetails, type PastedCompany } from "./paste-details";
 import { patchRecord, SaveField } from "./save-field";
 
 // The whole HRDC job in the order it happens, done from here without leaving
@@ -57,10 +57,17 @@ export function HrdcPanel({
   const emailedAt = deal.hrdc.emailSentAt;
   const { brochureClass } = deal.hrdc;
   const [changingCompany, setChangingCompany] = useState(false);
-  // The company on the website form, until the deal has one.
-  const formCompany =
+  const [pastedCompany, setPastedCompany] = useState<PastedCompany | null>(
+    null,
+  );
+  // The company from a pasted reply or the website form, until the deal has one.
+  const { request } = deal.hrdc;
+  const givenCompany =
     canConfirmMoney && !closed && !deal.company
-      ? deal.hrdc.request?.companyName
+      ? (pastedCompany ??
+        (request?.companyName
+          ? { name: request.companyName, address: request.companyAddress }
+          : null))
       : null;
 
   // Its own tick is the stage, so it is never stored twice.
@@ -169,10 +176,11 @@ export function HrdcPanel({
     <Panel title="HRDC checklist">
       <ol className="divide-line divide-y">
         <Step {...step(0)} title="Company and contact">
-          {canWrite && formCompany && !changingCompany ? (
+          {canWrite && givenCompany && !changingCompany ? (
             <FormCompany
-              name={formCompany}
-              address={deal.hrdc.request?.companyAddress ?? ""}
+              key={givenCompany.name}
+              {...givenCompany}
+              pasted={Boolean(pastedCompany)}
               onSave={(companyId) => saveDeal({ companyId })}
               onOther={() => setChangingCompany(true)}
             />
@@ -300,6 +308,8 @@ export function HrdcPanel({
           {canConfirmMoney && !closed && (
             <PasteDetails
               deal={deal}
+              company={givenCompany}
+              onCompany={setPastedCompany}
               onSaved={(message) => {
                 onNotice(message);
                 onChanged();

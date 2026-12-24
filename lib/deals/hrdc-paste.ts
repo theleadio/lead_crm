@@ -161,16 +161,23 @@ type Details = {
   jobTitle?: string | null;
 };
 
-// What the website form changes on the record of the same person: its details
-// are newer and fuller. A blank never wipes what we have, and the old name
+// What the website form or a pasted reply changes on the record of the same
+// person: its details are newer and fuller. A blank never wipes what we have, and the old name
 // stays as the one they go by. The caller checks two different ICs first.
 export function newerDetails(
   form: Details,
   old: Details & { preferredName: string | null },
 ): Partial<Details & { preferredName: string }> {
   const patch: Partial<Details & { preferredName: string }> = {};
-  for (const k of ["fullName", "email", "jobTitle"] as const)
-    if (form[k]?.trim() && form[k].trim() !== old[k]) patch[k] = form[k].trim();
+  if (form.fullName.trim() && !sameName(old.fullName, form.fullName))
+    patch.fullName = form.fullName.trim();
+  if (
+    plainEmail(form.email) &&
+    plainEmail(form.email) !== plainEmail(old.email)
+  )
+    patch.email = form.email!.trim();
+  if (form.jobTitle?.trim() && form.jobTitle.trim() !== old.jobTitle)
+    patch.jobTitle = form.jobTitle.trim();
   if (digits(form.phone) && digits(form.phone) !== digits(old.phone))
     patch.phone = form.phone;
   if (form.icNumber?.trim() && !old.icNumber) patch.icNumber = form.icNumber;

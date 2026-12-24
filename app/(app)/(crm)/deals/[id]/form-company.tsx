@@ -6,16 +6,18 @@ import type { CompanyListItem } from "@/lib/companies/types";
 import type { ListResponse } from "@/lib/people/types";
 import { messageOf } from "./save-field";
 
-// The company from the website form, to save on the deal: one already in the
+// The company from the website form or a pasted reply, to save on the deal: one already in the
 // CRM by a similar name, or a new one with the form's address.
 export function FormCompany({
   name,
   address,
+  pasted,
   onSave,
   onOther,
 }: {
   name: string;
   address: string;
+  pasted: boolean;
   // Puts the company on the deal. Returns what stopped it.
   onSave: (companyId: string) => Promise<string | void>;
   onOther: () => void;
@@ -86,8 +88,10 @@ export function FormCompany({
   return (
     <div className="border-line space-y-3 rounded-md border p-3 text-sm">
       <p className="text-ink-muted text-xs">
-        The company filled this in on the website. Check it, then press Save
-        company.
+        {pasted
+          ? "Found in the pasted reply."
+          : "The company filled this in on the website."}{" "}
+        Check it, then press Save company.
       </p>
       <label className="block">
         Company

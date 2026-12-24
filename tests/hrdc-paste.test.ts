@@ -360,6 +360,14 @@ test("the website form's details replace the old ones on the same person", () =>
     ),
     { fullName: "Siti Aminah binti Ali" },
   );
+  // The same name or email typed another way is not a change.
+  assert.deepEqual(
+    newerDetails(
+      { ...old, fullName: "SITI  A", email: "Siti@ABC.com" },
+      { ...old, fullName: "Siti A", email: "siti@abc.com" },
+    ),
+    {},
+  );
   // Saved once, there is nothing more to change.
   assert.deepEqual(
     newerDetails(form, { ...form, preferredName: "Siti A" }),

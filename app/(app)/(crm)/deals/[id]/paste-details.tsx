@@ -26,6 +26,8 @@ const FIELDS = [
   ["email", "Email"],
 ] as const;
 
+export type PastedCompany = { name: string; address: string };
+
 type Row = PastedPerson & {
   jobTitle?: string;
   // Their place in the website form's list, to take them off it once saved.
@@ -101,9 +103,14 @@ const formRows = (deal: DealDetail): Row[] | null =>
 // participant by hand.
 export function PasteDetails({
   deal,
+  company,
+  onCompany,
   onSaved,
 }: {
   deal: DealDetail;
+  // From the website form or the reply, still to be saved in step 1.
+  company: PastedCompany | null;
+  onCompany: (company: PastedCompany | null) => void;
   onSaved: (message: string) => void;
 }) {
   const [start] = useState<Carried>(() =>
@@ -120,8 +127,6 @@ export function PasteDetails({
   const [form, setForm] = useState(
     start.people.length ? null : deal.hrdc.request,
   );
-  // Finishing the form clears it, the company's name and address too.
-  const companyFirst = Boolean(form?.companyName && !deal.company);
   const box = useRef<HTMLDivElement>(null);
   const [classes, setClasses] = useState<TransferTarget[]>([]);
   const [classId, setClassId] = useState(start.classId);
@@ -168,12 +173,17 @@ export function PasteDetails({
   function sort() {
     const sorted = sortPasted(text);
     setError(null);
-    if (!sorted.grantId && !sorted.people.length) {
+    const found =
+      sorted.company && !deal.company
+        ? { name: sorted.company, address: sorted.address }
+        : null;
+    if (!sorted.grantId && !sorted.people.length && !found) {
       setError(
-        "Nothing found. Check that the text has a Grant ID, or a name with an IC, phone or email.",
+        "Nothing found. Check that the text has a company, a Grant ID, or a name with an IC, phone or email.",
       );
       return;
     }
+    onCompany(found);
     setForm(null);
     setGrantId(sorted.grantId);
     // The PIC is not a participant, unless they are in the list as well.
@@ -187,6 +197,7 @@ export function PasteDetails({
 
   function close() {
     clearCarried();
+    onCompany(null);
     setText("");
     setRows(null);
     setForm(null);
@@ -226,9 +237,8 @@ export function PasteDetails({
           : { error: await messageOf(res, "Couldn't add this person.") };
       }
       personId = (await res.json()).id as string;
-    } else if (row.icNumber || row.requestKey) {
-      // Someone already in the CRM: the website form's details replace theirs;
-      // from a pasted reply only a missing IC number is filled in.
+    } else {
+      // Someone already in the CRM: these details are newer than theirs.
       const res = await fetch(`/api/people/${personId}`);
       if (!res.ok)
         return { error: await messageOf(res, "Couldn't open their record.") };
@@ -242,11 +252,7 @@ export function PasteDetails({
           error:
             "Their record has a different IC number. Check which is right, then correct it here or on their page.",
         };
-      const patch = row.requestKey
-        ? newerDetails(row, person)
-        : person.icNumber
-          ? {}
-          : { icNumber: row.icNumber };
+      const patch = newerDetails(row, person);
       if (Object.keys(patch).length) {
         const r = await patchRecord(
           `/api/people/${personId}`,
@@ -371,7 +377,8 @@ export function PasteDetails({
           </Button>
         )}
         <label htmlFor="hrdc-paste" className="text-ink-muted text-xs">
-          Paste the company&apos;s reply (names, IC, phone, email, Grant ID)
+          Paste the company&apos;s reply (company, names, IC, phone, email,
+          Grant ID)
         </label>
         <textarea
           id="hrdc-paste"
@@ -490,7 +497,6 @@ export function PasteDetails({
               key={row.existing.id}
               row={row}
               existing={row.existing}
-              updates={Boolean(row.requestKey)}
               choice={choiceOf(row)}
               onSame={() =>
                 patchRow(row.key, {
@@ -537,7 +543,7 @@ export function PasteDetails({
               : "This deal has no course yet. Press Edit to set it, then choose the class here."}
           </p>
         ))}
-      {companyFirst && (
+      {company && (
         <p className="text-warning">Save the company in step 1 first.</p>
       )}
       {error && (
@@ -552,7 +558,7 @@ export function PasteDetails({
             saving ||
             needsClass ||
             waiting.some((r) => r.existing && !choiceOf(r)) ||
-            companyFirst ||
+            Boolean(company) ||
             (!form && !waiting.length && !grantId.trim())
           }
           onClick={save}

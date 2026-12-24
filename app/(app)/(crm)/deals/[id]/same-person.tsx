@@ -15,15 +15,12 @@ const MARK = {
 export function SamePerson({
   row,
   existing,
-  updates,
   choice,
   onSame,
   onNew,
 }: {
   row: PastedPerson;
   existing: { id: string; fullName: string };
-  // Choosing them replaces their details with the row's.
-  updates: boolean;
   choice: "same" | "new" | null;
   onSame: () => void;
   // The details they share, which the new person is added without.
@@ -103,9 +100,7 @@ export function SamePerson({
       <div role="radiogroup" aria-label={`Is this ${name}?`}>
         <label className="flex items-center gap-2 py-1">
           <input type="radio" checked={choice === "same"} onChange={onSame} />
-          {updates
-            ? `Same person: update ${name} with these details`
-            : `Same person: use ${name}`}
+          Same person: update {name} with these details
         </label>
         <label className="flex items-center gap-2 py-1">
           <input
