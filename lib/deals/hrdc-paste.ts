@@ -128,6 +128,31 @@ export function contactMatch(
   return sameName(contact.name, p.fullName) ? "same" : "maybe";
 }
 
+type Same = "same" | "different" | "unknown";
+const compare = (a: string, b: string): Same =>
+  !a || !b ? "unknown" : a === b ? "same" : "different";
+const plainId = (s: string | null) =>
+  (s ?? "").replace(/\W/g, "").toLowerCase();
+const plainEmail = (s: string | null) => (s ?? "").trim().toLowerCase();
+
+// Is this row the person already in the CRM? What matches, and what that
+// means, for staff to decide.
+export function comparePerson(form: PastedPerson, old: Details) {
+  const email = compare(plainEmail(form.email), plainEmail(old.email));
+  const phone = compare(digits(form.phone), digits(old.phone));
+  const icNumber = compare(plainId(form.icNumber), plainId(old.icNumber));
+  const shared = email === "same" ? "email" : "phone";
+  const advice =
+    icNumber === "same"
+      ? "Same IC number: this is the same person."
+      : icNumber === "different"
+        ? "Different IC numbers: this looks like another person."
+        : email === "same" && phone === "same"
+          ? "Same email and phone: probably the same person."
+          : `Only the ${shared} matches. It may be the office's shared ${shared}, so check the name or ask the company.`;
+  return { email, phone, icNumber, advice };
+}
+
 type Details = {
   fullName: string;
   email: string | null;

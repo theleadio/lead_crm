@@ -17,6 +17,7 @@ import type { DealDetail } from "@/lib/deals/types";
 import type { TransferTarget } from "@/lib/enrolments/types";
 import { formatDateRange } from "@/lib/format/date";
 import type { ListResponse, PersonDetail } from "@/lib/people/types";
+import { SamePerson } from "./same-person";
 import { patchRecord } from "./save-field";
 
 const FIELDS = [
@@ -35,6 +36,9 @@ type Row = PastedPerson & {
   personId: string | null;
   // Whoever already has this email or phone.
   existing: { id: string; fullName: string } | null;
+  // Staff said it isn't that person: added as new, without what they share.
+  notThem?: string;
+  without?: ("email" | "phone")[];
   error: string | null;
   added: boolean;
 };
@@ -59,9 +63,16 @@ let carried: (Carried & { dealId: string }) | null = null;
 export function carryPaste(dealId: string, paste: Carried) {
   carried = { dealId, ...paste };
 }
+const clearCarried = () => {
+  carried = null;
+};
 
-const inUse = (name: string | null) =>
-  `${name || "Someone"} already has this email or phone. If this is another person, remove the shared one here.`;
+const choiceOf = (row: Row): "same" | "new" | null =>
+  row.existing && row.personId === row.existing.id
+    ? "same"
+    : row.existing && row.notThem === row.existing.id
+      ? "new"
+      : null;
 
 // The deal's contact is in the CRM already, so their row starts on that record.
 const toRows = (
@@ -76,7 +87,7 @@ const toRows = (
       key,
       personId: match === "same" ? id : null,
       existing: match && { id, fullName: name },
-      error: match === "maybe" ? inUse(name) : null,
+      error: null,
       added: false,
     };
   });
@@ -135,16 +146,6 @@ export function PasteDetails({
     setRows(
       (all) => all && all.map((r) => (r.key === key ? { ...r, ...patch } : r)),
     );
-
-  useEffect(() => {
-    if (carried !== start) return;
-    box.current?.scrollIntoView({ block: "center" });
-    // Cleared first, so a second run of this effect can't save them twice.
-    if (!start.classId) return;
-    carried = null;
-    void save();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
-  }, [start]);
 
   useEffect(() => {
     if (!newCompany) return;
@@ -222,7 +223,7 @@ export function PasteDetails({
   }
 
   function close() {
-    carried = null;
+    clearCarried();
     setText("");
     setRows(null);
     setForm(null);
@@ -240,8 +241,10 @@ export function PasteDetails({
         body: JSON.stringify({
           fullName: row.fullName,
           ...(row.icNumber && { icNumber: row.icNumber }),
-          ...(row.phone && { phone: row.phone }),
-          ...(row.email && { email: row.email }),
+          ...(row.phone &&
+            !row.without?.includes("phone") && { phone: row.phone }),
+          ...(row.email &&
+            !row.without?.includes("email") && { email: row.email }),
           ...(row.jobTitle && { jobTitle: row.jobTitle }),
         }),
       });
@@ -256,10 +259,7 @@ export function PasteDetails({
         if (existing && sameName(existing.fullName, row.fullName))
           return addRow({ ...row, personId: existing.id, existing });
         return existing
-          ? {
-              existing,
-              error: inUse(existing.fullName),
-            }
+          ? { existing, error: null }
           : { error: await messageOf(res, "Couldn't add this person.") };
       }
       personId = (await res.json()).id as string;
@@ -409,6 +409,17 @@ export function PasteDetails({
     if (!failed) close();
   }
 
+  useEffect(() => {
+    if (carried !== start) return;
+    box.current?.scrollIntoView({ block: "center" });
+    // Cleared first, so a second run of this effect can't save them twice.
+    if (!start.classId) return;
+    clearCarried();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- saves what New deal carried here
+    void save();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
+  }, [start]);
+
   if (!rows)
     return (
       <div className="space-y-2">
@@ -550,6 +561,8 @@ export function PasteDetails({
                       // Other contact details may be someone else's.
                       ...((field === "phone" || field === "email") && {
                         existing: null,
+                        notThem: undefined,
+                        without: undefined,
                         personId: row.existing ? null : row.personId,
                       }),
                     })
@@ -564,21 +577,29 @@ export function PasteDetails({
             </p>
           )}
           {row.existing && !row.added && (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={row.personId === row.existing.id}
-                onChange={(e) =>
-                  patchRow(row.key, {
-                    personId: e.target.checked ? row.existing!.id : null,
-                    error: null,
-                  })
-                }
-              />
-              {row.requestKey
-                ? `Same person: update ${row.existing.fullName || "their record"} with these details`
-                : `Use ${row.existing.fullName || "the existing person"}`}
-            </label>
+            <SamePerson
+              key={row.existing.id}
+              row={row}
+              existing={row.existing}
+              updates={Boolean(row.requestKey)}
+              choice={choiceOf(row)}
+              onSame={() =>
+                patchRow(row.key, {
+                  personId: row.existing!.id,
+                  notThem: undefined,
+                  without: undefined,
+                  error: null,
+                })
+              }
+              onNew={(shared) =>
+                patchRow(row.key, {
+                  personId: null,
+                  notThem: row.existing!.id,
+                  without: [...(row.without ?? []), ...shared],
+                  error: null,
+                })
+              }
+            />
           )}
         </fieldset>
       ))}
@@ -618,6 +639,7 @@ export function PasteDetails({
           disabled={
             saving ||
             needsClass ||
+            waiting.some((r) => r.existing && !choiceOf(r)) ||
             (newCompany && companyChecked !== newCompany) ||
             (!form && !waiting.length && !grantId.trim())
           }

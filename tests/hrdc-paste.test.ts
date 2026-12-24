@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  comparePerson,
   contactMatch,
   newerDetails,
   sameName,
@@ -386,4 +387,40 @@ test("next step: the website form is checked first; otherwise the email asks", (
   assert.equal(at([0, 2, 3], { emailed: true, applied: true }), 1);
   assert.equal(at([0, 1], { applied: true }), 4); // quoted outside the CRM
   assert.equal(at([0], { closed: true, formWaiting: true }), -1);
+});
+
+test("same person or not: what matches, and what it means", () => {
+  const form = {
+    fullName: "Lee Wei",
+    icNumber: "900101-14-5678",
+    phone: "012-345 6789",
+    email: "HR@abc.com",
+  };
+  const old = {
+    fullName: "Jason Lee",
+    icNumber: null,
+    phone: "+60123456789",
+    email: "hr@abc.com",
+  };
+  const c = comparePerson(form, old);
+  assert.deepEqual([c.email, c.phone, c.icNumber], ["same", "same", "unknown"]);
+  assert.match(c.advice, /probably the same person/);
+  // The IC number settles it, whatever else matches.
+  assert.match(
+    comparePerson(form, { ...old, phone: null, icNumber: "900101145678" })
+      .advice,
+    /^Same IC number/,
+  );
+  const other = comparePerson(form, { ...old, icNumber: "850101145678" });
+  assert.equal(other.icNumber, "different");
+  assert.match(other.advice, /another person/);
+  // One shared detail is often the office's.
+  assert.match(
+    comparePerson(form, { ...old, phone: "+60199999999" }).advice,
+    /^Only the email matches/,
+  );
+  assert.match(
+    comparePerson(form, { ...old, email: null }).advice,
+    /^Only the phone matches/,
+  );
 });

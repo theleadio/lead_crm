@@ -56,6 +56,11 @@ export function HrdcPanel({
   const emailedAt = deal.hrdc.emailSentAt;
   const { brochureClass } = deal.hrdc;
   const [changingCompany, setChangingCompany] = useState(false);
+  // Finance checks the website form in step 2, and that saves the company too.
+  const formCompany =
+    canConfirmMoney && !closed && !deal.company
+      ? deal.hrdc.request?.companyName
+      : null;
 
   // Its own tick is the stage, so it is never stored twice.
   const approved = ["approved", "claim", "won"].includes(deal.stage);
@@ -162,7 +167,7 @@ export function HrdcPanel({
     <Panel title="HRDC checklist">
       <ol className="divide-line divide-y">
         <Step {...step(0)} title="Company and contact">
-          {canWrite && (!deal.company || changingCompany) ? (
+          {canWrite && ((!deal.company && !formCompany) || changingCompany) ? (
             <CompanySelect
               value={deal.company?.id ?? ""}
               currentName={deal.company?.name ?? null}
@@ -178,7 +183,16 @@ export function HrdcPanel({
             />
           ) : (
             <p className="text-sm">
-              {deal.company?.name ?? "No company"}
+              {formCompany ? (
+                <>
+                  {formCompany}{" "}
+                  <span className="text-ink-muted">
+                    (from the website form, saved in step 2)
+                  </span>
+                </>
+              ) : (
+                (deal.company?.name ?? "No company")
+              )}
               {canWrite && (
                 <button
                   type="button"
