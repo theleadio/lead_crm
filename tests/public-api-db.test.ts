@@ -289,7 +289,16 @@ test("CAPTCHA default: open until secret and both site keys are set; Turnstile c
 
 // ---- Rate limits -----------------------------------------------------------
 
+// The IP limit counts in clock minutes (rate_limit_take, 60 s window). Start a
+// burst early in a minute, so 11 calls cannot straddle the next one and
+// reset the count (the flaky "11th is not limited" failure).
+async function startOfFreshMinute() {
+  const left = 60_000 - (Date.now() % 60_000);
+  if (left < 20_000) await new Promise((r) => setTimeout(r, left + 100));
+}
+
 it("rate limit: 10 per IP per minute, the 11th is 429 with Retry-After, another IP is unaffected", async () => {
+  await startOfFreshMinute();
   const h = { "x-real-ip": "198.51.100.9" };
   for (let i = 0; i < 10; i++)
     assert.equal((await lead(form(), { headers: h })).status, 201);

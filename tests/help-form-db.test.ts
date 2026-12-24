@@ -158,6 +158,14 @@ it("the same idempotency key twice gives the same enquiry, once", async () => {
   assert.equal(b.replayed, true);
 });
 
+// The IP limit counts in clock minutes (rate_limit_take, 60 s window). Start a
+// burst early in a minute, so 11 calls cannot straddle the next one and
+// reset the count (the flaky "11th is not limited" failure).
+async function startOfFreshMinute() {
+  const left = 60_000 - (Date.now() % 60_000);
+  if (left < 20_000) await new Promise((r) => setTimeout(r, left + 100));
+}
+
 it("limits: 3 an hour per email, 10 a minute per IP", async () => {
   const email = `flood-${crypto.randomUUID().slice(0, 8)}@example.test`;
   for (let i = 0; i < CONTACT_LIMIT_PER_HOUR; i++)
@@ -170,6 +178,7 @@ it("limits: 3 an hour per email, 10 a minute per IP", async () => {
     "rate_limited",
   );
 
+  await startOfFreshMinute();
   const one = ip();
   const kinds: string[] = [];
   for (let i = 0; i < 11; i++)
