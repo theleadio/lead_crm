@@ -27,6 +27,13 @@ export const SHEET_PAYMENTS = [
   "paid",
   "hrdc_approved",
   "hrdc_quoted",
+  // 24 Dec 2026: what the sign-up sheet says for seats with no payment found (words only,
+  // no revenue, no payment record).
+  "refund",
+  "moved",
+  "invoice",
+  "not_marked",
+  "other_copy",
 ] as const;
 export type SheetPayment = (typeof SHEET_PAYMENTS)[number];
 
@@ -35,6 +42,11 @@ export const SHEET_PAYMENT_LABEL: Record<SheetPayment, string> = {
   paid: "Paid",
   hrdc_approved: "HRDC approved",
   hrdc_quoted: "Quotation sent, not paid",
+  refund: "Refund noted in the sheet",
+  moved: "Class changed, see sheet remark",
+  invoice: "Invoice sent",
+  not_marked: "Not marked paid in the sheet",
+  other_copy: "Counted in the other copy of this class",
 };
 
 export type EnrolmentDetail = {

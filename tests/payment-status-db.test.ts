@@ -204,3 +204,37 @@ it("a free class (price 0) reads Free class; a blank price never does; a duplica
   assert.equal(await by(dupB, seatB), "other_copy");
   assert.equal(await by(lonelyA, l1), "not_found");
 });
+
+it("the new sheet words (24 Dec 2026) show on a past seat and are not revenue", async () => {
+  const viewer = await newUser();
+  const classId = await newClass({ capacity: 10 });
+  const want: Record<string, string> = {
+    refund: "Refund noted in the sheet",
+    moved: "Class changed, see sheet remark",
+    invoice: "Invoice sent",
+    not_marked: "Not marked paid in the sheet",
+    other_copy: "Counted in the other copy of this class",
+  };
+  const ids: Record<string, string> = {};
+  let n = 20;
+  for (const key of Object.keys(want)) {
+    ids[key] = await enrol(classId, "confirmed", {
+      personId: await newPerson(`Word ${key}`, `+601200000${n++}`),
+    });
+    await db()`UPDATE enrolment SET sheet_payment = ${key} WHERE id = ${ids[key]}`;
+  }
+  const rows = await listRoster(classId, viewer);
+  for (const key of Object.keys(want))
+    assert.equal(
+      rows.find((r) => r.id === ids[key])?.paymentStatus,
+      `sheet_${key}`,
+    );
+  for (const [key, label] of Object.entries(want))
+    assert.equal(noPriceLabel("self_funded", key, "2026-01-01"), label);
+  const [{ n: pays }] = await db()`
+    SELECT count(*)::int AS n FROM payment WHERE enrolment_id = ANY(${Object.values(ids)})`;
+  assert.equal(pays, 0);
+  await assert.rejects(
+    db()`UPDATE enrolment SET sheet_payment = 'nonsense' WHERE id = ${ids.refund}`,
+  );
+});

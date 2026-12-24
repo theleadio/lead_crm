@@ -11,6 +11,11 @@ export type PaymentStatus =
   | "sheet_paid"
   | "sheet_hrdc_approved"
   | "sheet_hrdc_quoted"
+  | "sheet_refund"
+  | "sheet_moved"
+  | "sheet_invoice"
+  | "sheet_not_marked"
+  | "sheet_other_copy"
   | "refresher"
   | "free"
   | "hrdc"
@@ -28,6 +33,11 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   sheet_paid: "Paid",
   sheet_hrdc_approved: "HRDC approved",
   sheet_hrdc_quoted: "Quotation sent, not paid",
+  sheet_refund: "Refund noted in the sheet",
+  sheet_moved: "Class changed, see sheet remark",
+  sheet_invoice: "Invoice sent",
+  sheet_not_marked: "Not marked paid in the sheet",
+  sheet_other_copy: "Counted in the other copy of this class",
   refresher: "Refresher",
   free: "Free",
   hrdc: "HRDC",
@@ -47,6 +57,11 @@ const SHEET_LABEL: Record<string, string> = {
   paid: PAYMENT_STATUS_LABEL.sheet_paid,
   hrdc_approved: PAYMENT_STATUS_LABEL.sheet_hrdc_approved,
   hrdc_quoted: PAYMENT_STATUS_LABEL.sheet_hrdc_quoted,
+  refund: PAYMENT_STATUS_LABEL.sheet_refund,
+  moved: PAYMENT_STATUS_LABEL.sheet_moved,
+  invoice: PAYMENT_STATUS_LABEL.sheet_invoice,
+  not_marked: PAYMENT_STATUS_LABEL.sheet_not_marked,
+  other_copy: PAYMENT_STATUS_LABEL.sheet_other_copy,
 };
 
 export function noPriceLabel(
@@ -68,8 +83,6 @@ export function noPriceLabel(
   )
     return PAYMENT_STATUS_LABEL.free;
   if (fundingType === "hrdc") return PAYMENT_STATUS_LABEL.hrdc;
-  if (classFlags?.freeClass) return PAYMENT_STATUS_LABEL.free_class;
-  if (classFlags?.otherCopy) return PAYMENT_STATUS_LABEL.other_copy;
   if (classFlags?.freeClass) return PAYMENT_STATUS_LABEL.free_class;
   if (classFlags?.otherCopy) return PAYMENT_STATUS_LABEL.other_copy;
   if (startDate && startDate < today) return PAYMENT_STATUS_LABEL.not_found;
