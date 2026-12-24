@@ -127,6 +127,8 @@ function SeveralDialog({
   const [paidOn, setPaidOn] = useState(today);
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
+  // Known at once, unlike `busy`: two presses in one instant save only once.
+  const saving = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const waiting = rows?.filter((r) => !r.added) ?? [];
@@ -281,6 +283,8 @@ function SeveralDialog({
   }
 
   async function save() {
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError(null);
     let failed = 0;
@@ -306,6 +310,7 @@ function SeveralDialog({
           : "Couldn't save — check your connection.",
       );
     }
+    saving.current = false;
     setBusy(false);
   }
 
@@ -331,7 +336,10 @@ function SeveralDialog({
                   : null;
 
   return (
-    <Dialog open onOpenChange={(next) => !next && !busy && onClose(added)}>
+    <Dialog
+      open
+      onOpenChange={(next) => !next && !saving.current && onClose(added)}
+    >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add several people to this class</DialogTitle>
