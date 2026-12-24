@@ -1,7 +1,10 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { formatMoneyMyr } from "@/lib/format/money";
 import { LinkRow } from "@/components/link-row";
-import { EmptyRow, TableCard } from "@/components/list-kit";
+import { EmptyRow, SortableHead, TableCard } from "@/components/list-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +15,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { enumLabel, levelMix, type RosterRow } from "@/lib/classes/types";
+import {
+  enumLabel,
+  levelMix,
+  sortRoster,
+  type RosterRow,
+  type RosterSortColumn,
+} from "@/lib/classes/types";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
 import { SOLD_STATUSES } from "@/lib/classes/seats";
@@ -43,8 +52,14 @@ export function RosterTab({
   // ?pending=1: only the people holding a seat without having paid.
   pendingOnly: boolean;
 }) {
+  // Unset until a header is clicked: seat-holders first, then by name.
+  const [sort, setSort] = useState<string>();
   const all = rows;
   if (pendingOnly) rows = rows.filter(isPending);
+  rows = sortRoster(rows, sort);
+  const head = (label: string, column: RosterSortColumn) => (
+    <SortableHead label={label} column={column} sort={sort} onSort={setSort} />
+  );
   return (
     <div
       role="tabpanel"
@@ -97,16 +112,16 @@ export function RosterTab({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              {!pendingOnly && <TableHead>IC number</TableHead>}
-              <TableHead>Status</TableHead>
-              {!pendingOnly && <TableHead>Seat</TableHead>}
-              {!pendingOnly && <TableHead>Level</TableHead>}
-              <TableHead>Price</TableHead>
-              <TableHead>Payment</TableHead>
-              {!pendingOnly && <TableHead>Reserved until</TableHead>}
-              {!pendingOnly && <TableHead>Enrolled</TableHead>}
-              <TableHead>Remark</TableHead>
+              {head("Name", "name")}
+              {!pendingOnly && head("IC number", "icNumber")}
+              {head("Status", "status")}
+              {!pendingOnly && head("Seat", "seat")}
+              {!pendingOnly && head("Level", "level")}
+              {head("Price", "price")}
+              {head("Payment", "payment")}
+              {!pendingOnly && head("Reserved until", "reservedUntil")}
+              {!pendingOnly && head("Enrolled", "enrolled")}
+              {head("Remark", "remark")}
               {pendingOnly && <TableHead>Follow up</TableHead>}
             </TableRow>
           </TableHeader>
