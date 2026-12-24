@@ -8,6 +8,7 @@ import { raiseEvent } from "../events/raise.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealStageBody } from "../validation/deal.ts";
+import { confirmHrdcSeats } from "./hrdc-seats.ts";
 import {
   completeHrdcDeadlineTask,
   syncHrdcDeadlineTask,
@@ -161,6 +162,7 @@ export async function moveDealStage(
         );
       else if (waitsForGrant(deal.stage))
         await completeHrdcDeadlineTask(dealId, toStage, viewer);
+      await confirmHrdcSeats(dealId, viewer.id);
     }
 
     const [row] = await sql`SELECT ${cardSql(sql)} WHERE d.id = ${dealId}`;

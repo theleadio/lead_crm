@@ -457,11 +457,17 @@ export function HrdcPanel({
                 "stage",
                 { toStage: on ? "approved" : "quotation_sent" },
                 on
-                  ? "Moved to Grant approved."
+                  ? "Moved to Grant approved. Participants waiting for payment are now confirmed."
                   : "Moved back to Quotation sent.",
               )
             }
           />
+          {!approved && !closed && (
+            <p className="text-ink-muted text-xs">
+              This also confirms the participants&apos; seats. Moving the deal
+              back later doesn&apos;t undo that.
+            </p>
+          )}
           {canWrite ? (
             <SaveField
               key={`approval-${deal.hrdcApprovalDate}`}

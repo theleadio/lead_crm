@@ -12,6 +12,7 @@ import { updatePerson } from "../people/detail-service.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { linkParticipants } from "../deals/company-link.ts";
+import { confirmHrdcSeats } from "../deals/hrdc-seats.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
   EnrolmentCreate,
@@ -344,6 +345,11 @@ export async function insertConfirmedSeat(
     FROM class WHERE id = ${classId}
     RETURNING id`;
   return row.id as string;
+}
+
+async function versionOf(id: string): Promise<number> {
+  const [row] = await db()`SELECT version FROM enrolment WHERE id = ${id}`;
+  return Number(row.version);
 }
 
 async function classCode(classId: string): Promise<string> {
@@ -781,7 +787,7 @@ export async function createEnrolment(
             AND e.person_id = ${body.personId} AND e.class_id = ${body.classId}
             AND e.deal_id IS NULL AND e.payer_type = 'company'
             AND e.status NOT IN ('cancelled', 'refunded', 'transferred')
-          RETURNING e.id, e.version`;
+          RETURNING e.id`;
         if (linked) {
           await pointDealAtClass(body.dealId, body.classId, viewer);
           await linkParticipants(body.dealId, viewer.id);
@@ -793,10 +799,11 @@ export async function createEnrolment(
             before: { deal_id: null },
             after: { deal_id: body.dealId },
           });
+          await confirmHrdcSeats(body.dealId, viewer.id);
           return {
             kind: "created",
             id: linked.id as string,
-            version: Number(linked.version),
+            version: await versionOf(linked.id as string),
           };
         }
       }
@@ -855,10 +862,12 @@ export async function createEnrolment(
           payer_type: body.payerType,
         },
       });
+      // Added after the grant was approved.
+      if (body.dealId) await confirmHrdcSeats(body.dealId, viewer.id);
       return {
         kind: "created",
         id: created.id as string,
-        version: Number(created.version),
+        version: await versionOf(created.id as string),
       };
     });
   } catch (e) {
