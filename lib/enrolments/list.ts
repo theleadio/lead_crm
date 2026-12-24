@@ -78,7 +78,10 @@ function whereSql(sql: postgres.Sql, q: EnrolmentListQuery) {
     // "Paid by HRDC" (sheet: grant approved) is paid: nobody is chased for it.
     parts.push(
       sql`e.status IN ('reserved', 'payment_pending')
-          AND coalesce(e.sheet_payment, '') <> 'hrdc_approved'`,
+          AND coalesce(e.sheet_payment, '') <> 'hrdc_approved'
+          AND NOT (e.funding_type = 'hrdc' AND EXISTS (
+            SELECT 1 FROM deal d WHERE d.id = e.deal_id AND d.pipeline = 'corporate'
+              AND d.stage IN ('approved', 'claim', 'won')))`,
     );
   if (q.payerType) parts.push(sql`e.payer_type = ${q.payerType}`);
   // §5, not §6: whether the enrolment stores a price, never whether a payment
