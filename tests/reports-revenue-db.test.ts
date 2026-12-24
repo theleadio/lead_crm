@@ -361,3 +361,25 @@ it("revenue: a payment on a test class (code TEST-...) is not revenue", async ()
   });
   assert.equal(await paidInRange(v, RANGE), "680.00");
 });
+
+it("revenue: a SalesProcess payment matched to another person than its buyer counts once", async () => {
+  const v = await viewer();
+  const campaign = `c-${uid()}`;
+  const classId = await newClass();
+  const buyer = await lead(campaign);
+  const contact = uid();
+  await db()`
+    INSERT INTO touchpoint (person_id, channel, occurred_at, external_ref)
+    VALUES (${buyer}, 'import', '2031-03-09T04:00:00Z', ${`ghl:${contact}`})`;
+  await db()`
+    INSERT INTO salesprocess_payment (id, order_id, ghl_contact_id, status, amount_myr,
+                                      currency, live_mode, paid_at)
+    VALUES (${uid()}, ${uid()}, ${contact}, 'succeeded', 734.4, 'MYR', true,
+            '2031-03-15T03:59:20Z')`;
+  await crmPayment({
+    enrolment: await seat(await lead(campaign), classId),
+    amount: 734.4,
+    notes: "SalesProcess charge ch_companion",
+  });
+  assert.equal((await revenueOf(v, campaign))?.revenue, "734.40");
+});

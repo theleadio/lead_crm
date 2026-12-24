@@ -576,10 +576,10 @@ async function recordUnmatched(
         `deal ${String(paid.metadata.deal_id ?? "none")}.`,
     ].join("\n");
     await sql`
-      INSERT INTO task (type, title, payment_id, assigned_user_id, due_at,
+      INSERT INTO task (type, title, payment_id, due_at,
                         notes, source_key)
       VALUES ('match_payment', ${`Match a Stripe payment of RM ${paid.amountMyr}`},
-              ${payment.id}, ${await dutySuperAdmin()}, now(), ${notes},
+              ${payment.id}, now(), ${notes},
               ${`stripe:${paid.sessionId}:match`})
       ON CONFLICT (source_key) WHERE source_key IS NOT NULL DO NOTHING`;
 

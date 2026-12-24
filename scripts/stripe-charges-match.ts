@@ -10,7 +10,8 @@
 //    exactly one open sign-up in it that is sold (confirmed or beyond), has no
 //    succeeded payment, and whose price equals the charge amount;
 //  - that sign-up is claimed by only one charge.
-// Everything else is listed, never written.
+// The rest is listed. One the job still can't link a day after it was paid (from
+// 9 Dec 2026) is saved as an unmatched payment for the Match payment screen.
 //
 // Usage: node scripts/stripe-charges-match.ts [--apply] [--only=<last 8 of charge id>]
 // Needs DATABASE_URL and STRIPE_SECRET_KEY. The log shows no name, email or
@@ -25,8 +26,10 @@ import {
 } from "node:crypto";
 import {
   planCharge,
+  queueCharge,
   recordCharge,
   type SpCharge,
+  type Verdict,
 } from "../lib/sales/payments/charge-match.ts";
 import { closeDb, db } from "../lib/sql.ts";
 
@@ -65,6 +68,7 @@ const verdicts: Record<string, number> = {};
 const lines: string[] = [];
 const claimed = new Map<string, string>(); // enrolment id -> charge id
 const plans: { charge: SpCharge; enrolmentId: string }[] = [];
+const rest: { charge: SpCharge; verdict: Verdict }[] = [];
 for (const c of charges.sort((a, b) => a.created - b.created)) {
   if (only && !c.id.endsWith(only)) continue;
   const v = await planCharge(c, claimed);
@@ -74,6 +78,7 @@ for (const c of charges.sort((a, b) => a.created - b.created)) {
     `${v.verdict} | ${new Date(c.created * 1000).toISOString().slice(0, 10)} | ${c.id.slice(-8)} | RM ${(c.amount / 100).toFixed(2)} | ${v.extra}`,
   );
   if (v.enrolmentId) plans.push({ charge: c, enrolmentId: v.enrolmentId });
+  else rest.push({ charge: c, verdict: v });
 }
 
 // Optional --pubkey=<base64 PEM>: the sign-ups that still have no payment, with
@@ -127,6 +132,11 @@ if (apply) {
         ? `written payment ${id.slice(0, 8)} for enrolment ${enrolmentId.slice(0, 8)} (${c.id.slice(-8)})`
         : `skipped ${c.id.slice(-8)}: already has a payment`,
     );
+  }
+  for (const { charge: c, verdict } of rest) {
+    const id = await queueCharge(c, verdict, Date.now());
+    if (id)
+      console.log(`to match: ${c.id.slice(-8)} payment ${id.slice(0, 8)}`);
   }
 }
 await closeDb();

@@ -11,7 +11,6 @@ import {
   type StripeEvent,
 } from "../../lib/sales/payments/stripe-webhook.ts";
 import { closeDb, db } from "../../lib/sales/sql.ts";
-import { dutySuperAdmin } from "../../lib/sales/crm/people.ts";
 import { enrol, it, newClass, newCourse, newUser } from "./seed.ts";
 
 after(closeDb);
@@ -173,7 +172,6 @@ it("a late payment on a confirmed student is recorded without a status move", as
 });
 
 it("payment for a cancelled enrolment is stored unmatched with a match_payment task (§11.3)", async () => {
-  const admin = await newUser("super_admin");
   const classId = await newClass({ courseId: await newCourse() });
   const enrolmentId = await enrol(classId, "cancelled");
   const event = paidSession(enrolmentId);
@@ -190,9 +188,8 @@ it("payment for a cancelled enrolment is stored unmatched with a match_payment t
   assert.equal(t.type, "match_payment");
   assert.match(t.notes, /cancelled/);
   assert.match(t.notes, /meiling@example\.com/);
-  // The duty super admin is the longest-serving one; on a seeded test
-  // database that is a seed user, not the one this test made.
-  assert.equal(t.assigned_user_id, (await dutySuperAdmin()) ?? admin.id);
+  // Nobody's in particular: every payment-write role sees it (lib/tasks/mine.ts).
+  assert.equal(t.assigned_user_id, null);
   assert.equal((await enrolmentRow(enrolmentId)).status, "cancelled");
 });
 

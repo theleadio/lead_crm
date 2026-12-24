@@ -38,7 +38,11 @@ export type SpCharge = {
   description: string | null;
   receipt_email: string | null;
   receipt_url: string | null;
-  billing_details?: { email?: string | null; phone?: string | null };
+  billing_details?: {
+    name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
 };
 
 const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
@@ -144,6 +148,11 @@ export async function planCharge(
   };
 }
 
+const stripeReceipt = (c: SpCharge): string | null =>
+  c.receipt_url && /^https:\/\/[a-z.]*stripe\.com\//.test(c.receipt_url)
+    ? c.receipt_url
+    : null;
+
 // Writes the payment for an exact match; returns its id, or null when a
 // payment already exists (never links one charge or sign-up twice).
 export async function recordCharge(
@@ -160,10 +169,6 @@ export async function recordCharge(
     if (dup) return null;
     const [en] = await t`
       SELECT deal_id FROM enrolment WHERE id = ${enrolmentId} FOR UPDATE`;
-    const receipt =
-      c.receipt_url && /^https:\/\/[a-z.]*stripe\.com\//.test(c.receipt_url)
-        ? c.receipt_url
-        : null;
     const amount = (c.amount / 100).toFixed(2);
     const [p] = await t`
       INSERT INTO payment (enrolment_id, deal_id, match_status, method, status,
@@ -171,7 +176,7 @@ export async function recordCharge(
                            receipt_url, notes)
       VALUES (${enrolmentId}, ${en.deal_id}, 'matched', 'stripe_card',
               'succeeded', ${amount}, ${c.payment_intent},
-              ${new Date(c.created * 1000)}, ${receipt},
+              ${new Date(c.created * 1000)}, ${stripeReceipt(c)},
               ${`SalesProcess charge ${c.id}`})
       RETURNING id`;
     // The 005 trigger bumps `version`, so an open screen learns it is behind.
@@ -191,6 +196,94 @@ export async function recordCharge(
         method: "stripe_card",
         amount_myr: amount,
         source,
+      },
+    });
+    return p.id as string;
+  });
+}
+
+// What stopped the link, in words for the Match payment screen. A verdict that
+// is not here is not queued (linked, already recorded, or refunded).
+const QUEUE_REASONS: Record<string, string> = {
+  "already-has-payment":
+    "The payer's seat already has a payment. This one may be for another person",
+  "doubtful-second-charge-for-same-signup":
+    "The payer paid twice. This one may be for another person",
+  "doubtful-several-signups":
+    "The payer's contact details fit more than one student in the class",
+  "doubtful-no-open-signup-in-class":
+    "The payer has no seat in the class they paid for",
+  "doubtful-payer-not-in-crm": "The payer is not in the CRM",
+  "doubtful-no-email-or-phone": "The payment has no email or phone",
+  "doubtful-amount-differs": "The amount is not the seat's price",
+  "doubtful-refresher":
+    "The payer took this course before, so this may be for the earlier class",
+  "paid-but-not-confirmed-listed-only": "The payer's seat is not confirmed yet",
+};
+// Older payments were checked by hand (24 Dec 2026).
+const QUEUE_FROM = Date.parse("2026-12-09T00:00:00+08:00");
+// The sign-up often reaches the CRM after the payment: the nightly job gets a
+// day to link it alone.
+const QUEUE_AFTER_MS = 86400_000;
+
+// Saves a charge the job can't link as an unmatched payment with its
+// match_payment task, as the webhook does (§11.3). Returns the payment id, or
+// null when there is nothing to queue.
+export async function queueCharge(
+  c: SpCharge,
+  v: Verdict,
+  now: number,
+): Promise<string | null> {
+  const reason = QUEUE_REASONS[v.verdict];
+  const paidAt = new Date(c.created * 1000);
+  if (!reason || !c.payment_intent) return null;
+  if (+paidAt < QUEUE_FROM || now - +paidAt < QUEUE_AFTER_MS) return null;
+  const amount = (c.amount / 100).toFixed(2);
+  return withTransaction(async () => {
+    const t = db();
+    // A payment imported from SalesProcess or typed by hand has no Stripe id:
+    // the same amount within three minutes is the same money.
+    const [same] = await t`
+      SELECT 1 FROM payment
+      WHERE stripe_payment_intent_id IS NULL AND amount_myr = ${amount}
+        AND abs(extract(epoch FROM paid_at - ${paidAt}::timestamptz)) <= 180`;
+    if (same) return null;
+    // The note is the one recordCharge writes: reports and the Bukku sender
+    // know a SalesProcess payment by it.
+    const [p] = await t`
+      INSERT INTO payment (match_status, method, status, amount_myr,
+                           stripe_payment_intent_id, paid_at, receipt_url, notes)
+      VALUES ('unmatched', 'stripe_card', 'succeeded', ${amount},
+              ${c.payment_intent}, ${paidAt}, ${stripeReceipt(c)},
+              ${`SalesProcess charge ${c.id}`})
+      ON CONFLICT DO NOTHING
+      RETURNING id`;
+    if (!p) return null;
+    const payer = c.billing_details;
+    const notes = [
+      `Why: ${reason}.`,
+      `Paid for: ${c.description ?? "no description"}.`,
+      `Payer: ${payer?.name || "no name"}, ${payer?.email || c.receipt_email || "no email"}, ${payer?.phone || "no phone"}.`,
+    ].join("\n");
+    await t`
+      INSERT INTO task (type, title, payment_id, due_at,
+                        notes, source_key)
+      VALUES ('match_payment', ${`Match a Stripe payment of RM ${amount}`},
+              ${p.id}, now(), ${notes},
+              ${`stripe:${c.id}:match`})
+      ON CONFLICT (source_key) WHERE source_key IS NOT NULL DO NOTHING`;
+    await writeAudit({
+      userId: null,
+      action: "create",
+      entity: "payment",
+      entityId: p.id as string,
+      before: null,
+      after: {
+        match_status: "unmatched",
+        method: "stripe_card",
+        amount_myr: amount,
+        reason: v.verdict,
+        source: "salesprocess_charge_nightly",
       },
     });
     return p.id as string;

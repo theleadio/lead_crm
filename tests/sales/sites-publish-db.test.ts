@@ -162,10 +162,11 @@ it("publish and unpublish are audited", async () => {
   await publishPage(m, page.id, page.version);
   await unpublishPage(m, page.id);
   const rows = await audits("site_page", page.id);
-  assert.deepEqual(
-    rows.map((r) => r.after.what),
-    ["publish", "unpublish"],
-  );
+  // Both rows carry the test transaction's one time, so their order is chance.
+  assert.deepEqual(rows.map((r) => r.after.what).sort(), [
+    "publish",
+    "unpublish",
+  ]);
 });
 
 it("publishSite is all-or-nothing and writes a site audit row", async () => {

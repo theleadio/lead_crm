@@ -567,6 +567,16 @@ export function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
               AND dup.amount_myr - dup.refunded_myr = pn.net_myr
               AND abs(extract(epoch FROM dup.paid_at - pn.paid_at)) < 172800
           )
+          -- Matched by hand to somebody the buyer paid for (24 Dec 2026): the
+          -- buyer differs, so the amount and the minute it was paid decide.
+          OR EXISTS (
+            SELECT 1 FROM salesprocess_payment buy
+            WHERE buy.live_mode
+              AND buy.status IN ('succeeded', 'partially_refunded')
+              AND buy.currency = 'MYR'
+              AND buy.amount_myr - buy.refunded_myr = pn.net_myr
+              AND abs(extract(epoch FROM buy.paid_at - pn.paid_at)) <= 180
+          )
           )
         )
         AND pn.paid_at >= (${q.from}::date::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur')

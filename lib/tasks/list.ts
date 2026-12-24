@@ -10,6 +10,7 @@ import { formatMoneyMyr } from "../format/money.ts";
 import { displayName, type ListResponse } from "../people/types.ts";
 import { db } from "../sql.ts";
 import type { TaskListQuery } from "../validation/task.ts";
+import { mineSql } from "./mine.ts";
 import type { TaskAbout, TaskRow } from "./types.ts";
 
 // GET /api/tasks — the §9.14 list: open tasks, earliest due first so overdue
@@ -24,8 +25,7 @@ const and = (sql: postgres.Sql, parts: Fragment[]) =>
 function whereSql(sql: postgres.Sql, q: TaskListQuery, viewer: Viewer) {
   const { assignedOnly } = permissionFor(viewer, "task", "read");
   const parts: Fragment[] = [sql`t.done_at IS NULL`];
-  if (assignedOnly || q.mine)
-    parts.push(sql`t.assigned_user_id = ${viewer.id}`);
+  if (assignedOnly || q.mine) parts.push(mineSql(sql, viewer));
   if (q.assignee === "unassigned") parts.push(sql`t.assigned_user_id IS NULL`);
   else if (q.assignee) parts.push(sql`t.assigned_user_id = ${q.assignee}`);
   if (q.type) parts.push(sql`t.type = ${q.type}`);

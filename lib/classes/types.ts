@@ -1,4 +1,7 @@
-import type { PaymentStatus } from "../enrolments/payment-status-label.ts";
+import {
+  PAYMENT_STATUS_LABEL,
+  type PaymentStatus,
+} from "../enrolments/payment-status-label.ts";
 // Shapes and display rules for classes (spec §5 `class`, §9.8, §12.1). Pure
 // data — no database import — so both server and client components can use it.
 import { formatDateRange } from "../format/date.ts";
@@ -169,6 +172,50 @@ export type RosterRow = {
   email: string | null;
   phone: string | null;
 };
+
+// What each Roster column sorts by: the text on screen for words, the real
+// value for money and dates. null is a cell that shows "—".
+const ROSTER_SORT = {
+  name: (r) => r.personName,
+  icNumber: (r) => r.icNumber,
+  status: (r) => enumLabel(r.status),
+  seat: (r) => (r.holdsSeat ? 0 : 1),
+  // First-timers, then other returning people, Mastery, Certification, both.
+  level: (r) =>
+    r.firstTimer
+      ? 0
+      : 1 + (r.priorMastery ? 1 : 0) + (r.priorCertification ? 2 : 0),
+  price: (r) => (r.pricePaidMyr ? Number(r.pricePaidMyr) : null),
+  payment: (r) =>
+    r.paymentStatus ? PAYMENT_STATUS_LABEL[r.paymentStatus] : null,
+  reservedUntil: (r) => r.seatReservedUntil,
+  enrolled: (r) => r.createdAt,
+  remark: (r) => r.remark,
+} satisfies Record<string, (r: RosterRow) => string | number | null>;
+export type RosterSortColumn = keyof typeof ROSTER_SORT;
+
+// `column` ascending, `-column` descending (§7). Blank cells stay last both
+// ways, and equal rows keep the order they came in.
+export function sortRoster(
+  rows: RosterRow[],
+  sort: string | undefined,
+): RosterRow[] {
+  if (!sort) return rows;
+  const down = sort.startsWith("-");
+  const value: (r: RosterRow) => string | number | null =
+    ROSTER_SORT[(down ? sort.slice(1) : sort) as RosterSortColumn];
+  return [...rows].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    if (x === null || y === null)
+      return (x === null ? 1 : 0) - (y === null ? 1 : 0);
+    const order =
+      typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y), "en");
+    return down ? -order : order;
+  });
+}
 
 export type LevelMix = {
   seats: number;
