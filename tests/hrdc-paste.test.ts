@@ -593,3 +593,51 @@ test("editing a row's email or phone asks again, but keeps a person it already a
     error: null,
   });
 });
+
+test("how many are coming fills the headcount, not the address or a name", () => {
+  const sorted = sortPasted(`Company Name: Contoh Lee Sdn Bhd
+Company Address: 1, Jalan Contoh 5,
+81200 Johor Bahru
+Number of participants: 2
+PIC contact number : +60123456789
+PIC email address: jo@example.com`);
+  assert.equal(sorted.headcount, "2");
+  assert.equal(sorted.address, "1, Jalan Contoh 5, 81200 Johor Bahru");
+  assert.equal(sorted.people.length, 1);
+  assert.equal(sorted.people[0].email, "jo@example.com");
+  for (const line of ["No. of pax: 12", "Pax: 12 pax", "Participants: 12"]) {
+    const s = sortPasted(line);
+    assert.equal(s.headcount, "12", line);
+    assert.equal(s.people.length, 0, line);
+  }
+  // A name after the same word is still a person.
+  const named = sortPasted("Participant: Tan Mei Ling, mei@example.com");
+  assert.equal(named.headcount, undefined);
+  assert.equal(named.people[0].fullName, "Tan Mei Ling");
+});
+
+test("a numbered list with Email and Mobile lines, as Daphne gets them", () => {
+  const { people } = sortPasted(`Below are the details of all 3 participants:
+
+1. Tan Mei Ling
+Email: mei@example.com
+Mobile: 012-345 6789
+
+2. Lim Ah Beng
+Email: beng_01@example.com
+Mobile: 011-5555 2140
+
+3. Ali bin Hassan
+Email: ali@example.com
+Mobile: 011-1234 5678
+
+Kindly confirm receipt of our payment.`);
+  assert.deepEqual(
+    people.map((p) => [p.fullName, p.email, p.phone]),
+    [
+      ["Tan Mei Ling", "mei@example.com", "012-345 6789"],
+      ["Lim Ah Beng", "beng_01@example.com", "011-5555 2140"],
+      ["Ali bin Hassan", "ali@example.com", "011-1234 5678"],
+    ],
+  );
+});

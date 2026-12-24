@@ -1,50 +1,30 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { versionHeaders } from "@/lib/api/version-headers";
 import {
   type PastedPerson,
   contactMatch,
-  editRow,
-  personChange,
   sortPasted,
 } from "@/lib/deals/hrdc-paste";
 import type { DealDetail } from "@/lib/deals/types";
 import type { TransferTarget } from "@/lib/enrolments/types";
 import { classFullName } from "@/lib/classes/types";
-import type { PersonDetail } from "@/lib/people/types";
-import { SamePerson } from "./same-person";
-import { messageOf, patchRecord, takenBy, type Taken } from "./save-field";
-
-const FIELDS = [
-  ["fullName", "Full name"],
-  ["icNumber", "IC or passport"],
-  ["phone", "Phone"],
-  ["email", "Email"],
-] as const;
+import {
+  type PasteRow,
+  PersonFields,
+  choiceOf,
+  savePerson,
+} from "./paste-people";
+import { messageOf, patchRecord } from "./save-field";
 
 export type PastedCompany = { name: string; address: string };
 
-type Row = PastedPerson & {
-  jobTitle?: string;
+type Row = PasteRow & {
   // Their place in the website form's list, to take them off it once saved.
   requestKey?: string;
-  key: number;
-  // Their record, once it is made or chosen: a retry doesn't make it again.
-  personId: string | null;
-  // This row added them, so a retry must not add them again.
-  created?: boolean;
-  // Whoever already has this email or phone.
-  existing: { id: string; fullName: string } | null;
-  // Staff said it isn't that person: added as new, without what they share.
-  notThem?: string;
-  // Details that are somebody else's, left out.
-  without?: ("email" | "phone")[];
-  error: string | null;
-  added: boolean;
 };
 
 // Text pasted while creating a deal, carried to that deal's page. In memory
@@ -63,19 +43,6 @@ export function carryPaste(dealId: string, paste: Carried) {
 const clearCarried = () => {
   carried = null;
 };
-
-// Somebody else has this detail: said once, then saved without it.
-const leftOut = (row: Row, { field, name }: Taken): Partial<Row> => ({
-  without: [...(row.without ?? []), field],
-  error: `This ${field === "phone" ? "phone number" : "email"} already belongs to ${name}, so it will be left out. Press Save all to go on.`,
-});
-
-const choiceOf = (row: Row): "same" | "new" | null =>
-  row.existing && row.personId === row.existing.id
-    ? "same"
-    : row.existing && row.notThem === row.existing.id
-      ? "new"
-      : null;
 
 // The deal's contact is in the CRM already, so their row starts on that record.
 const toRows = (
@@ -220,56 +187,9 @@ export function PasteDetails({
 
   // One person: their record, then their seat. Returns what stopped it.
   async function addRow(row: Row, unseen: boolean): Promise<Partial<Row>> {
-    let { personId, created } = row;
-    if (!personId) {
-      const res = await fetch("/api/people", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: row.fullName,
-          ...(row.icNumber && { icNumber: row.icNumber }),
-          ...(row.phone &&
-            !row.without?.includes("phone") && { phone: row.phone }),
-          ...(row.email &&
-            !row.without?.includes("email") && { email: row.email }),
-          ...(row.jobTitle && { jobTitle: row.jobTitle }),
-        }),
-      });
-      if (!res.ok) {
-        const e = (
-          await res
-            .clone()
-            .json()
-            .catch(() => null)
-        )?.error;
-        const existing = e?.existing;
-        // Already said to be another person: they share this detail too.
-        if (existing && existing.id === row.notThem)
-          return leftOut(row, takenBy(e));
-        return existing
-          ? { existing, error: null }
-          : { error: await messageOf(res, "Couldn't add this person.") };
-      }
-      personId = (await res.json()).id as string;
-      created = true;
-    } else {
-      // Someone already in the CRM: these details are newer than theirs.
-      const res = await fetch(`/api/people/${personId}`);
-      if (!res.ok)
-        return { error: await messageOf(res, "Couldn't open their record.") };
-      const { person } = (await res.json()) as PersonDetail;
-      const change = personChange(row, person, unseen);
-      if ("error" in change) return change;
-      if (Object.keys(change.patch).length) {
-        const r = await patchRecord(
-          `/api/people/${personId}`,
-          versionHeaders(person.version),
-          change.patch,
-        );
-        if ("error" in r)
-          return r.taken ? leftOut(row, r.taken) : { error: r.error };
-      }
-    }
+    const person = await savePerson(row, unseen);
+    if ("stop" in person) return person.stop;
+    const { personId, created } = person;
     const res = await fetch("/api/enrolments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -454,79 +374,14 @@ export function PasteDetails({
         </label>
       )}
       {rows.map((row, i) => (
-        <fieldset
+        <PersonFields
           key={row.key}
-          disabled={row.added || saving}
-          className="border-line space-y-2 border-t pt-3"
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-medium">
-              Person {i + 1}
-              {row.jobTitle && (
-                <span className="text-ink-muted font-normal">
-                  {" "}
-                  · {row.jobTitle}
-                </span>
-              )}
-              {row.added && <span className="text-success"> added</span>}
-            </span>
-            {!row.added && (
-              <button
-                type="button"
-                aria-label={`Remove person ${i + 1}`}
-                title="Remove"
-                className="text-ink-muted hover:text-ink"
-                onClick={() => setRows(rows.filter((r) => r.key !== row.key))}
-              >
-                <X className="size-4" aria-hidden />
-              </button>
-            )}
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {FIELDS.map(([field, label]) => (
-              <label key={field} className="text-ink-muted text-xs">
-                {label}
-                <Input
-                  className="text-ink"
-                  value={row[field]}
-                  placeholder="Not found"
-                  onChange={(e) =>
-                    patchRow(row.key, editRow(row, field, e.target.value))
-                  }
-                />
-              </label>
-            ))}
-          </div>
-          {row.error && (
-            <p role="alert" className="text-danger">
-              {row.error}
-            </p>
-          )}
-          {row.existing && !row.added && !row.created && (
-            <SamePerson
-              key={row.existing.id}
-              row={row}
-              existing={row.existing}
-              choice={choiceOf(row)}
-              onSame={() =>
-                patchRow(row.key, {
-                  personId: row.existing!.id,
-                  notThem: undefined,
-                  without: undefined,
-                  error: null,
-                })
-              }
-              onNew={(shared) =>
-                patchRow(row.key, {
-                  personId: null,
-                  notThem: row.existing!.id,
-                  without: [...(row.without ?? []), ...shared],
-                  error: null,
-                })
-              }
-            />
-          )}
-        </fieldset>
+          row={row}
+          number={i + 1}
+          saving={saving}
+          onChange={(patch) => patchRow(row.key, patch)}
+          onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
+        />
       ))}
       {waiting.length > 0 &&
         (classes.length ? (

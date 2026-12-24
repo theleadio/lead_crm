@@ -46,8 +46,12 @@ type Pasted = ReturnType<typeof sortPasted> & {
   companyId: string;
 };
 
+// The people listed, or the number the message gives when it names fewer.
 const headcountOf = (p: Pasted) =>
-  String(p.attending.filter(Boolean).length || "");
+  String(
+    Math.max(p.attending.filter(Boolean).length, Number(p.headcount ?? 0)) ||
+      "",
+  );
 
 export function NewDeal({
   pipeline,
@@ -79,8 +83,14 @@ export function NewDeal({
     items: TransferTarget[];
   } | null>(null);
   const [classId, setClassId] = useState("");
+  // Typed here when the message has no name for the contact.
+  const [picName, setPicName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nameless =
+    pasted?.contact !== undefined &&
+    pasted.contact >= 0 &&
+    !pasted.people[pasted.contact]?.fullName;
 
   useEffect(() => {
     if (!open) return;
@@ -128,7 +138,8 @@ export function NewDeal({
   // Someone new, or whoever already has that email or phone.
   async function contactId(p: Pasted): Promise<string | null> {
     if (chosen) return chosen.id;
-    const { fullName, icNumber, phone, email } = p.people[p.contact];
+    const { icNumber, phone, email, ...pic } = p.people[p.contact];
+    const fullName = pic.fullName || picName.trim();
     const res = await fetch("/api/people", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -217,7 +228,13 @@ export function NewDeal({
       if (pasted)
         carryPaste(body.id, {
           text: pasted.text,
-          people: pasted.people.filter((_, i) => pasted.attending[i]),
+          people: pasted.people
+            .map((p, i) =>
+              i === pasted.contact && !p.fullName
+                ? { ...p, fullName: picName.trim() }
+                : p,
+            )
+            .filter((_, i) => pasted.attending[i]),
           classId,
         });
       // Straight to the new deal: company, funding type and the HRDC fields
@@ -244,6 +261,7 @@ export function NewDeal({
     setAmount("");
     setHeadcount("");
     setPasted(null);
+    setPicName("");
     setError(null);
   }
 
@@ -329,9 +347,11 @@ export function NewDeal({
               }}
               onSorted={(next) => {
                 setPasted(next);
+                setPicName("");
                 setChosen(person ?? null);
                 setError(null);
-                if (next.people.length) setHeadcount(headcountOf(next));
+                if (next.people.length || next.headcount)
+                  setHeadcount(headcountOf(next));
               }}
             />
           )}
@@ -372,6 +392,19 @@ export function NewDeal({
             </p>
           ) : (
             <PersonSearch onPick={setChosen} />
+          )}
+          {!chosen && pasted?.people[pasted.contact] && nameless && (
+            <label className="text-sm">
+              Contact&apos;s full name
+              <Input
+                value={picName}
+                onChange={(e) => {
+                  setPicName(e.target.value);
+                  setError(null);
+                }}
+                placeholder="The message has no name for them"
+              />
+            </label>
           )}
           {!chosen && pasted?.contact === -1 && pasted.people.length > 0 && (
             <PersonSearch
@@ -437,7 +470,9 @@ export function NewDeal({
               onClick={save}
               disabled={
                 (!chosen &&
-                  (!pasted?.people.length || pasted.contact === -1)) ||
+                  (!pasted?.people.length ||
+                    pasted.contact === -1 ||
+                    (nameless && !picName.trim()))) ||
                 saving
               }
             >

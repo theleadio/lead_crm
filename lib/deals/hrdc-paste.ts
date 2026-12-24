@@ -11,7 +11,8 @@ export type PastedPerson = {
   pic?: true;
 };
 type Detail = Exclude<keyof PastedPerson, "pic">;
-type Field = Detail | "grantId" | "company" | "address" | "ignore";
+type Field =
+  Detail | "grantId" | "company" | "address" | "headcount" | "ignore";
 
 // The first that matches wins, so "company name" is never a person's name.
 const LABELS: [Field, string][] = [
@@ -22,6 +23,10 @@ const LABELS: [Field, string][] = [
   [
     "company",
     "(?:company|organi[sz]ation|employer)(?:['’]?s)?(?: name)?|name of (?:the )?company|公司(?:名称|名字|名)?",
+  ],
+  [
+    "headcount",
+    "(?:total )?(?:number|no)\\.? of (?:participants?|attendees?|trainees?|employees?|staff|people|persons?|pax)|(?:total )?(?:pax|headcount|participants)(?= *[:：=] *\\d{1,3} *(?:pax|people|persons?)?$)|(?:参加)?人数",
   ],
   ["address", "(?:(?:company|billing|office) )?address|alamat|(?:公司)?地址"],
   [
@@ -60,7 +65,7 @@ const LABEL = LABELS.map(
 // A label in the middle of a line starts a new part. Not after a word that
 // belongs to the label itself ("Full Name:", "Contact Number:").
 const INNER_LABEL = new RegExp(
-  `(?<!\\b(?:full|company|company['’]?s|participants?|participant['’]?s|attendees?|employees?|staff|trainees?|contact|training|course|programme|program|class|e-?mail|billing|office|hand|person in|job|date of|name of|name of the|pic|hr|person|charge))\\s+(?=(?:${ANY_LABEL})${AFTER}\\s*[:：=])`,
+  `(?<!\\b(?:full|company|company['’]?s|participants?|participant['’]?s|attendees?|employees?|staff|trainees?|contact|training|course|programme|program|class|e-?mail|billing|office|hand|person in|job|date of|name of|name of the|of|total|pic|hr|person|charge))\\s+(?=(?:${ANY_LABEL})${AFTER}\\s*[:：=])`,
   "gi",
 );
 const PIC = /^(?:pic|hr|contact person|person in charge)\b|^(?:负责人|联系人)/i;
@@ -261,9 +266,12 @@ export function sortPasted(text: string): {
   grantId: string;
   company: string;
   address: string;
+  // How many are coming, when the text says so.
+  headcount?: string;
   people: PastedPerson[];
 } {
   let grantId = "";
+  let headcount = "";
   let company = "";
   // Used only when nothing in the text is clearly the company.
   let likely = "";
@@ -340,6 +348,8 @@ export function sortPasted(text: string): {
         if (field === "fullName") picNext = pic;
       } else if (field === "ignore" || field === "address") return;
       else if (field === "grantId") grantId ||= value;
+      else if (field === "headcount")
+        headcount ||= /\d+/.exec(value)?.[0] ?? "";
       else if (
         field === "company" ||
         ((!field || field === "fullName") && COMPANY.test(value))
@@ -396,6 +406,7 @@ export function sortPasted(text: string): {
       .map((l) => l.replace(/[\s,]+$/, ""))
       .filter(Boolean)
       .join(", "),
+    ...(headcount && { headcount }),
     people,
   };
 }

@@ -135,6 +135,7 @@ export default async function ClassDetailPage(
           // A fresh list per view, so "HRDC only" does not follow the link.
           key={search.pending === "1" ? "pending" : "all"}
           classId={id}
+          classPriceMyr={cls.priceMyr ?? course?.listPriceMyr ?? null}
           rows={await listRoster(id, user)}
           canExport={canExportClassLists(user)}
           // §6 enrolment row: super_admin and operations add; §9.11 owns the
