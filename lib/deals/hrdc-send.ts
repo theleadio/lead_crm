@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { writeAudit } from "../audit.ts";
 import { canWriteDealIn, type Viewer } from "../auth/permissions.ts";
 import { brochureClassJoin, brochurePrefix } from "../classes/brochure.ts";
+import { userGuidePrefix } from "../courses/user-guide.ts";
 import { loadHolidays } from "../enquiries/routing.ts";
 import { formatDate } from "../format/date.ts";
 import { personThread } from "../inbox/service.ts";
@@ -30,6 +31,8 @@ export type HrdcEmailDraft = {
   to: string | null;
   // Sent in place of the quotation PDF when there is none.
   quotationLink: string | null;
+  // The course's user guide goes with it. A course without one still sends.
+  userGuide: boolean;
   fields: HrdcEmailFields;
   // What stops it being sent, in words for the screen.
   missing: string[];
@@ -55,6 +58,7 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
            d.hrdc_deadline_date::text AS deadline,
            p.full_name AS name,
            p.email, co.name_en AS programme, co.hrdc_programme_code,
+           co.hrdc_user_guide_key,
            bc.id AS class_id, bc.hrdc_brochure_key,
            bc.start_date::text AS class_start,
            (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS today,
@@ -106,6 +110,7 @@ export async function hrdcEmailDraft(
     kind: "ok",
     to: deal.email,
     quotationLink: linkFor(deal),
+    userGuide: Boolean(deal.hrdc_user_guide_key),
     fields: {
       name: deal.name ?? "",
       programme: deal.programme ?? "",
@@ -195,15 +200,23 @@ export async function sendHrdcEmail(
   const env = deps.env ?? process.env;
   if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return { kind: "not_configured" };
 
-  const [quotation, brochure] = await Promise.all([
+  const [quotation, brochure, guide] = await Promise.all([
     deal.hrdc_document_key
       ? checkPdf(deal.hrdc_document_key, quotationPrefix(dealId), deps.read)
       : null,
     checkPdf(deal.hrdc_brochure_key, brochurePrefix(deal.class_id), deps.read),
+    deal.hrdc_user_guide_key
+      ? checkPdf(
+          deal.hrdc_user_guide_key,
+          userGuidePrefix(deal.course_id),
+          deps.read,
+        )
+      : null,
   ]);
   if (quotation && !quotation.ok)
     return invalid(`Quotation: ${quotation.message}`);
   if (!brochure.ok) return invalid(`Brochure: ${brochure.message}`);
+  if (guide && !guide.ok) return invalid(`User guide: ${guide.message}`);
 
   const pdf = (filename: string, bytes: Uint8Array) => ({
     filename,
@@ -226,10 +239,11 @@ export async function sendHrdcEmail(
           reply_to: REPLY_TO,
           // Until the CRM can show a sent email, the team finds it in this inbox.
           bcc: [REPLY_TO],
-          ...hrdcEmail(fields, linkFor(deal)),
+          ...hrdcEmail(fields, linkFor(deal), guide !== null),
           attachments: [
             ...(quotation ? [pdf("Quotation.pdf", quotation.bytes)] : []),
             pdf("Brochure.pdf", brochure.bytes),
+            ...(guide ? [pdf("HRDC User Guide.pdf", guide.bytes)] : []),
           ],
         }),
         signal: AbortSignal.timeout(20_000),

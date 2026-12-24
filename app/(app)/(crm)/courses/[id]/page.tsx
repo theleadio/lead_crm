@@ -14,7 +14,11 @@ import {
   TableHeader,
 } from "@/components/ui/table";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canWriteCourse, permissionFor } from "@/lib/auth/permissions";
+import {
+  canWriteBrochure,
+  canWriteCourse,
+  permissionFor,
+} from "@/lib/auth/permissions";
 import { listClasses } from "@/lib/classes/service";
 import {
   classStatusBadge,
@@ -22,10 +26,12 @@ import {
   type ClassListItem,
 } from "@/lib/classes/types";
 import { getCourse } from "@/lib/courses/service";
+import { userGuideKey } from "@/lib/courses/user-guide";
 import { formatDateRange } from "@/lib/format/date";
 import { formatMoneyMyr } from "@/lib/format/money";
 import { classListQuerySchema } from "@/lib/validation/class-query";
 import { EditCourse } from "./edit-course";
+import { CourseUserGuide } from "./user-guide";
 
 // A course's own page, like every other record: what the course is, then its
 // classes with seats sold, so staff see how each run of it is selling. Edit
@@ -40,7 +46,8 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
   const course = await getCourse(id);
   if (!course) notFound();
 
-  const [upcoming, past] = await Promise.all([
+  const [guide, upcoming, past] = await Promise.all([
+    userGuideKey(id),
     listClasses(
       classListQuerySchema.parse({
         when: "upcoming",
@@ -125,6 +132,14 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
           </div>
         ))}
       </dl>
+
+      {(course.hrdcProgrammeCode || guide) && (
+        <CourseUserGuide
+          courseId={id}
+          hasFile={guide !== null}
+          canWrite={canWriteBrochure(user)}
+        />
+      )}
 
       <ClassTable
         title="Upcoming classes"

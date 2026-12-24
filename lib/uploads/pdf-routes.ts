@@ -5,7 +5,7 @@ import type { Viewer } from "@/lib/auth/permissions";
 import type { FileSaveResult } from "@/lib/deals/hrdc-files";
 import { proofKeyFor, signRead, signUpload } from "./signer";
 
-// The three answers the quotation and brochure routes share: a signed upload,
+// The three answers the quotation, brochure and user guide routes share: a signed upload,
 // the check-and-save, and a link that lasts a minute.
 
 export async function startUpload(prefix: string): Promise<Response> {

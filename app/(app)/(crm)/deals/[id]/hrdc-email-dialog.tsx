@@ -86,7 +86,8 @@ export function HrdcEmailDialog({
 
   const set = (patch: Partial<HrdcEmailFields>) =>
     setFields((f) => f && { ...f, ...patch });
-  const mail = fields && hrdcEmail(fields, draft?.quotationLink);
+  const mail =
+    fields && hrdcEmail(fields, draft?.quotationLink, draft?.userGuide);
   // The fields fill in the message, so they rest once it is edited by hand.
   const edited = fields !== null && fields.message !== null;
 
@@ -97,10 +98,13 @@ export function HrdcEmailDialog({
           <DialogTitle>HRDC grant email</DialogTitle>
           <DialogDescription>
             {draft?.quotationLink
-              ? `To ${draft.to ?? "the contact"}, with the brochure attached and a link to the quotation.`
+              ? `To ${draft.to ?? "the contact"}, with the brochure${draft.userGuide ? " and the user guide" : ""} attached and a link to the quotation.`
               : draft?.to
-                ? `To ${draft.to}, with the quotation and the brochure attached.`
+                ? `To ${draft.to}, with the quotation${draft.userGuide ? ", the brochure and the user guide" : " and the brochure"} attached.`
                 : "The quotation and the brochure go with it."}
+            {draft &&
+              !draft.userGuide &&
+              " This course has no user guide yet, so none is attached."}
           </DialogDescription>
         </DialogHeader>
 
@@ -221,6 +225,7 @@ export function HrdcEmailDialog({
                   const standard = hrdcEmail(
                     { ...fields, message: null },
                     draft.quotationLink,
+                    draft.userGuide,
                   ).text;
                   set({ message: typed === standard ? null : typed });
                 }}

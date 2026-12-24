@@ -120,6 +120,7 @@ function dealSql(sql: postgres.Sql) {
     bc.id AS brochure_class_id, bc.start_date::text AS brochure_start,
     bc.end_date::text AS brochure_end,
     bc.hrdc_brochure_key IS NOT NULL AS has_brochure,
+    co.hrdc_user_guide_key IS NOT NULL AS has_user_guide,
     d.hrdc_email_sent_at, d.hrdc_request,
     d.won_at, d.lost_at, d.stage_changed_at, d.created_at,
     d.checkout_url, d.checkout_sent_at,
@@ -199,6 +200,7 @@ function toDetail(
         link: r.hrdc_quote_link,
       },
       hasBrochure: r.has_brochure,
+      hasUserGuide: r.has_user_guide,
       brochureClass: r.brochure_class_id && {
         id: r.brochure_class_id,
         startDate: r.brochure_start,

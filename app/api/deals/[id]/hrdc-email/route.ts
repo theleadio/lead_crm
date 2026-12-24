@@ -40,6 +40,7 @@ export async function GET(request: NextRequest, ctx: Ctx) {
   return Response.json({
     to: r.to,
     quotationLink: r.quotationLink,
+    userGuide: r.userGuide,
     fields: r.fields,
     missing: r.missing,
   });
