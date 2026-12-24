@@ -224,6 +224,8 @@ export async function sendHrdcEmail(
           from: env.EMAIL_FROM,
           to: [deal.email],
           reply_to: REPLY_TO,
+          // Until the CRM can show a sent email, the team finds it in this inbox.
+          bcc: [REPLY_TO],
           ...hrdcEmail(fields, linkFor(deal)),
           attachments: [
             ...(quotation ? [pdf("Quotation.pdf", quotation.bytes)] : []),
