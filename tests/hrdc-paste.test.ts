@@ -244,6 +244,35 @@ test("Sdn Bhd, Bhd or S/B always makes it the company, however it is written", (
   }
 });
 
+test("a last word like Trading or Enterprise makes it the company, unless a clear one is there", () => {
+  const rest = "\nName: Tan Mei Ling\nPhone: 012-345 6789";
+  for (const [line, company] of [
+    ["ABC Trading", "ABC Trading"],
+    ["Name: ABC Trading", "ABC Trading"],
+    ["Customer: Ah Seng Enterprise", "Ah Seng Enterprise"],
+    ["name: contoh maju holdings", "contoh maju holdings"],
+    ["Contoh Lim & Sons", "Contoh Lim & Sons"],
+    ["大地贸易公司", "大地贸易公司"],
+    // The clear one wins, wherever it is.
+    ["ABC Trading\nContoh Bina Sdn Bhd", "Contoh Bina Sdn Bhd"],
+    ["ABC Trading\nCompany: Contoh Bina", "Contoh Bina"],
+    // Not companies here.
+    ["HRD Corp", ""],
+    ["Professional AI Engineering", ""],
+    ["Human Resources", ""],
+    ["Trading", ""],
+  ]) {
+    const r = sortPasted(line + rest);
+    assert.equal(r.company, company, line);
+    assert.deepEqual(r.people, [person("Tan Mei Ling", "012-345 6789")], line);
+  }
+  const both = sortPasted(
+    "Name: Tan Mei Ling (ABC Trading)\nPhone: 012-345 6789",
+  );
+  assert.equal(both.company, "ABC Trading");
+  assert.deepEqual(both.people, [person("Tan Mei Ling", "012-345 6789")]);
+});
+
 test("a person written with their company: both are kept", () => {
   for (const line of [
     "Name: Tan Mei Ling (Contoh Sdn Bhd)",

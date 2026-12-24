@@ -65,6 +65,13 @@ const INNER_LABEL = new RegExp(
 );
 const PIC = /^(?:pic|hr|contact person|person in charge)\b|^(?:负责人|联系人)/i;
 const COMPANY = /\b(?:(?:sdn\.?\s*)?bhd|berhad|s\/b|plt|pte\.?\s*ltd)\b/i;
+// "ABC Trading": the last of a few words. Left out on purpose, as they also end
+// a course, a department or HRD Corp: Engineering, Marketing, Resources, Corp.
+const LIKELY_COMPANY =
+  /^(?:\S+\s+){1,5}(?:trading|enterprises?|holdings|industries|ventures?|construction|consultancy|consulting|associates|solutions|services|technologies|group|agency|limited|ltd|llp|inc|(?:&|and)\s+(?:co|sons|partners))\.?$|^\p{Script=Han}{2,}(?:公司|贸易|企业|集团)$/iu;
+const isCompany = (s: string) => COMPANY.test(s) || LIKELY_COMPANY.test(s);
+// "Customer: Contoh Sdn Bhd": a label we don't know is not part of its name.
+const unlabelled = (s: string) => s.replace(/^[^:：]{1,30}[:：]\s*/, "");
 // "Tan Mei Ling (Contoh Sdn Bhd)" or "Tan Mei Ling - Contoh Sdn Bhd". Not
 // "Contoh Tech (M) Sdn Bhd".
 const PERSON_OF = /^([^()]+?)\s*(?:\(([^()]+)\)|\s[-–]\s(.+))$/;
@@ -258,6 +265,8 @@ export function sortPasted(text: string): {
 } {
   let grantId = "";
   let company = "";
+  // Used only when nothing in the text is clearly the company.
+  let likely = "";
   const address: string[] = [];
   const people: PastedPerson[] = [];
   let current: PastedPerson | null = null;
@@ -319,8 +328,9 @@ export function sortPasted(text: string): {
       if (field === "fullName") {
         const [, who, a, b] = PERSON_OF.exec(value) ?? [];
         const of = a ?? b;
-        if (of && COMPANY.test(of) && !COMPANY.test(who)) {
-          company ||= of;
+        if (of && isCompany(of) && !isCompany(who)) {
+          if (COMPANY.test(of)) company ||= of;
+          else likely ||= of;
           value = who;
         }
       }
@@ -334,8 +344,12 @@ export function sortPasted(text: string): {
         field === "company" ||
         ((!field || field === "fullName") && COMPANY.test(value))
       )
-        // "Customer: Contoh Sdn Bhd": a label we don't know is not its name.
-        company ||= value.replace(/^[^:：]{1,30}[:：]\s*/, "");
+        company ||= unlabelled(value);
+      else if (
+        (!field || field === "fullName") &&
+        LIKELY_COMPANY.test(unlabelled(value))
+      )
+        likely ||= unlabelled(value);
       else if (field === "icNumber")
         found.icNumber ??= value.match(IC)?.[0] ?? value;
       else {
@@ -377,7 +391,7 @@ export function sortPasted(text: string): {
   if (people.every((p) => p.pic)) people.forEach((p) => delete p.pic);
   return {
     grantId,
-    company,
+    company: company || likely,
     address: address
       .map((l) => l.replace(/[\s,]+$/, ""))
       .filter(Boolean)
