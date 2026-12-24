@@ -14,11 +14,13 @@ import {
   type DealUpdate,
   type HrdcTickState,
 } from "@/lib/deals/types";
+import { nextHrdcStep } from "@/lib/deals/hrdc-steps";
 import { formatDate, formatDateRange } from "@/lib/format/date";
 import { BukkuQuotation } from "./bukku-quotation";
 import { CompanySelect } from "./company-select";
+import { FormCompany } from "./form-company";
 import { HrdcEmailDialog } from "./hrdc-email-dialog";
-import { PasteDetails } from "./paste-details";
+import { PasteDetails, type PastedCompany } from "./paste-details";
 import { patchRecord, SaveField } from "./save-field";
 
 // The whole HRDC job in the order it happens, done from here without leaving
@@ -55,6 +57,18 @@ export function HrdcPanel({
   const emailedAt = deal.hrdc.emailSentAt;
   const { brochureClass } = deal.hrdc;
   const [changingCompany, setChangingCompany] = useState(false);
+  const [pastedCompany, setPastedCompany] = useState<PastedCompany | null>(
+    null,
+  );
+  // The company from a pasted reply or the website form, until the deal has one.
+  const { request } = deal.hrdc;
+  const givenCompany =
+    canConfirmMoney && !closed && !deal.company
+      ? (pastedCompany ??
+        (request?.companyName
+          ? { name: request.companyName, address: request.companyAddress }
+          : null))
+      : null;
 
   // Its own tick is the stage, so it is never stored twice.
   const approved = ["approved", "claim", "won"].includes(deal.stage);
@@ -70,21 +84,22 @@ export function HrdcPanel({
       deal.headcount &&
       deal.fundingType === "hrdc",
     ),
+    seats > 0 && seats >= (deal.headcount ?? 1),
     Boolean(deal.hrdc.hasQuotation || deal.hrdc.quote?.link) &&
       deal.hrdc.hasBrochure,
     Boolean(emailedAt),
-    seats > 0 && seats >= (deal.headcount ?? 1),
     approved,
     deal.hrdc.jd14 !== null,
     deal.hrdc.claimed !== null,
     moneyIn,
   ];
-  // Once the quotation is out, here or outside the CRM, the files and the email
-  // (steps 2 and 3) are no longer what to do next.
-  const applied = deal.stage !== "new" || Boolean(deal.hrdcGrantRef);
-  const next = closed
-    ? -1
-    : done.findIndex((d, i) => !d && !(applied && (i === 1 || i === 2)));
+  const next = nextHrdcStep(done, {
+    closed,
+    formWaiting: Boolean(deal.hrdc.request) && canConfirmMoney,
+    company: Boolean(deal.company),
+    emailed: Boolean(emailedAt),
+    applied: deal.stage !== "new" || Boolean(deal.hrdcGrantRef),
+  });
   const step = (i: number) => ({ n: i + 1, done: done[i], next: next === i });
 
   // Saves on the deal, and says so when that moved it on.
@@ -161,20 +176,39 @@ export function HrdcPanel({
     <Panel title="HRDC checklist">
       <ol className="divide-line divide-y">
         <Step {...step(0)} title="Company and contact">
-          {canWrite && (!deal.company || changingCompany) ? (
-            <CompanySelect
-              value={deal.company?.id ?? ""}
-              currentName={deal.company?.name ?? null}
-              removable={false}
-              onChange={async (companyId) => {
-                setError(null);
-                const message = companyId
-                  ? await saveDeal({ companyId })
-                  : undefined;
-                if (message) setError(message);
-                else setChangingCompany(false);
-              }}
+          {canWrite && givenCompany && !changingCompany ? (
+            <FormCompany
+              key={givenCompany.name}
+              {...givenCompany}
+              pasted={Boolean(pastedCompany)}
+              onSave={(companyId) => saveDeal({ companyId })}
+              onOther={() => setChangingCompany(true)}
             />
+          ) : canWrite && (!deal.company || changingCompany) ? (
+            <>
+              {givenCompany && (
+                <button
+                  type="button"
+                  className="text-blue-ink text-xs underline"
+                  onClick={() => setChangingCompany(false)}
+                >
+                  Back to {givenCompany.name}
+                </button>
+              )}
+              <CompanySelect
+                value={deal.company?.id ?? ""}
+                currentName={deal.company?.name ?? null}
+                removable={false}
+                onChange={async (companyId) => {
+                  setError(null);
+                  const message = companyId
+                    ? await saveDeal({ companyId })
+                    : undefined;
+                  if (message) setError(message);
+                  else setChangingCompany(false);
+                }}
+              />
+            </>
           ) : (
             <p className="text-sm">
               {deal.company?.name ?? "No company"}
@@ -257,7 +291,45 @@ export function HrdcPanel({
           )}
         </Step>
 
-        <Step {...step(1)} title="Quotation and brochure">
+        <Step {...step(1)} title="Participants">
+          <p className="text-ink-muted text-sm">
+            {seats} of {deal.headcount ?? "?"} participants added
+          </p>
+          {!seats && !deal.hrdc.request && !emailedAt && (
+            <p className="text-ink-muted text-xs">
+              Don&apos;t have them yet? Go on to the next step: the grant email
+              can ask the company for them.
+            </p>
+          )}
+          {seats > 0 && (
+            <ul className="list-disc pl-5 text-sm">
+              {participants.map((e) => (
+                <li key={e.id}>
+                  <Link
+                    href={`/people/${e.personId}`}
+                    className="text-blue-ink hover:underline"
+                  >
+                    {e.personName}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* Finance and super admin add seats; the claim is theirs too. */}
+          {canConfirmMoney && !closed && (
+            <PasteDetails
+              deal={deal}
+              company={givenCompany}
+              onCompany={setPastedCompany}
+              onSaved={(message) => {
+                onNotice(message);
+                onChanged();
+              }}
+            />
+          )}
+        </Step>
+
+        <Step {...step(2)} title="Quotation and brochure">
           <PdfUpload
             label="Quotation"
             endpoint={`/api/deals/${deal.id}/quotation`}
@@ -306,7 +378,7 @@ export function HrdcPanel({
           )}
         </Step>
 
-        <Step {...step(2)} title="Grant email">
+        <Step {...step(3)} title="Grant email">
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span>
               {emailedAt ? `Sent ${formatDate(emailedAt)}` : "Not sent"}
@@ -340,34 +412,7 @@ export function HrdcPanel({
           </div>
         </Step>
 
-        <Step {...step(3)} title="Details from the company">
-          <p className="text-ink-muted text-sm">
-            {seats} of {deal.headcount ?? "?"} participants added
-          </p>
-          {seats > 0 && (
-            <ul className="list-disc pl-5 text-sm">
-              {participants.map((e) => (
-                <li key={e.id}>
-                  <Link
-                    href={`/people/${e.personId}`}
-                    className="text-blue-ink hover:underline"
-                  >
-                    {e.personName}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {/* Finance and super admin add seats; the claim is theirs too. */}
-          {canConfirmMoney && !closed && (
-            <PasteDetails
-              deal={deal}
-              onSaved={(message) => {
-                onNotice(message);
-                onChanged();
-              }}
-            />
-          )}
+        <Step {...step(4)}>
           {canWrite ? (
             <SaveField
               key={`grant-${deal.hrdcGrantRef}`}
@@ -379,9 +424,6 @@ export function HrdcPanel({
           ) : (
             <p className="text-sm">Grant ID: {deal.hrdcGrantRef ?? "—"}</p>
           )}
-        </Step>
-
-        <Step {...step(4)}>
           <Tick
             label="Grant approved"
             state={

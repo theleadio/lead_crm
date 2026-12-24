@@ -1,7 +1,16 @@
 // The paste box on an HRDC deal: a customer's reply sorted into people.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contactMatch, sameName, sortPasted } from "../lib/deals/hrdc-paste.ts";
+import {
+  comparePerson,
+  editRow,
+  personChange,
+  contactMatch,
+  newerDetails,
+  sameName,
+  sortPasted,
+} from "../lib/deals/hrdc-paste.ts";
+import { nextHrdcStep } from "../lib/deals/hrdc-steps.ts";
 
 const mei = {
   fullName: "Tan Mei Ling",
@@ -319,4 +328,190 @@ test("a row is the deal's contact only when the name matches too", () => {
     ),
     null,
   );
+});
+
+test("the website form's details replace the old ones on the same person", () => {
+  const old = {
+    fullName: "Siti A",
+    preferredName: null,
+    email: "siti@old.com",
+    phone: "+60123456789",
+    icNumber: null,
+    jobTitle: null,
+  };
+  const form = {
+    fullName: "Siti Aminah binti Ali",
+    icNumber: "900101145678",
+    phone: "0123456789",
+    email: "siti@abc.com",
+    jobTitle: "COO",
+  };
+  // The same phone, written another way, is left alone.
+  assert.deepEqual(newerDetails(form, old), {
+    fullName: "Siti Aminah binti Ali",
+    preferredName: "Siti A",
+    email: "siti@abc.com",
+    icNumber: "900101145678",
+    jobTitle: "COO",
+  });
+  // Blanks never wipe what we have, and a name they go by is kept.
+  assert.deepEqual(
+    newerDetails(
+      { ...form, email: "", phone: "", icNumber: "", jobTitle: "" },
+      { ...old, preferredName: "Siti" },
+    ),
+    { fullName: "Siti Aminah binti Ali" },
+  );
+  // The same name or email typed another way is not a change.
+  assert.deepEqual(
+    newerDetails(
+      { ...old, fullName: "SITI  A", email: "Siti@ABC.com" },
+      { ...old, fullName: "Siti A", email: "siti@abc.com" },
+    ),
+    {},
+  );
+  // Saved once, there is nothing more to change.
+  assert.deepEqual(
+    newerDetails(form, { ...form, preferredName: "Siti A" }),
+    {},
+  );
+});
+
+test("next step: the website form is checked first; otherwise the email asks", () => {
+  const none = Array(8).fill(false) as boolean[];
+  const at = (done: number[], o = {}) =>
+    nextHrdcStep(
+      none.map((_, i) => done.includes(i)),
+      {
+        closed: false,
+        formWaiting: false,
+        company: false,
+        emailed: false,
+        applied: false,
+        ...o,
+      },
+    );
+  assert.equal(at([]), 0);
+  // The company is saved in step 1, then the people.
+  assert.equal(at([], { formWaiting: true, company: false }), 0);
+  assert.equal(at([], { formWaiting: true, company: true }), 1);
+  assert.equal(at([0]), 2); // nobody given yet: quotation, then the email asks
+  assert.equal(at([0, 2]), 3);
+  assert.equal(at([0, 2, 3], { emailed: true, applied: true }), 1);
+  assert.equal(at([0, 1], { applied: true }), 4); // quoted outside the CRM
+  assert.equal(at([0], { applied: true }), 1); // and nobody given yet
+  assert.equal(at([0], { closed: true, formWaiting: true }), -1);
+});
+
+test("same person or not: what matches, and what it means", () => {
+  const form = {
+    fullName: "Lee Wei",
+    icNumber: "900101-14-5678",
+    phone: "012-345 6789",
+    email: "HR@abc.com",
+  };
+  const old = {
+    fullName: "Jason Lee",
+    icNumber: null,
+    phone: "+60123456789",
+    email: "hr@abc.com",
+  };
+  const c = comparePerson(form, old);
+  assert.deepEqual([c.email, c.phone, c.icNumber], ["same", "same", "unknown"]);
+  assert.match(c.advice, /probably the same person/);
+  // The IC number settles it, whatever else matches.
+  assert.match(
+    comparePerson(form, { ...old, phone: null, icNumber: "900101145678" })
+      .advice,
+    /^Same IC number/,
+  );
+  const other = comparePerson(form, { ...old, icNumber: "850101145678" });
+  assert.equal(other.icNumber, "different");
+  assert.match(other.advice, /another person/);
+  // One shared detail is often the office's.
+  assert.match(
+    comparePerson(form, { ...old, phone: "+60199999999" }).advice,
+    /^Only the email matches/,
+  );
+  assert.match(
+    comparePerson(form, { ...old, email: null }).advice,
+    /^Only the phone matches/,
+  );
+});
+
+const inCrm = {
+  fullName: "Lee Wei",
+  preferredName: null,
+  email: null,
+  phone: "0123456789",
+  icNumber: null,
+  jobTitle: "Clerk",
+};
+const given = {
+  fullName: "Lee Wei",
+  icNumber: "",
+  phone: "0123456789",
+  email: "office@abc.com",
+};
+
+test("saving a person again never brings back the detail they were added without", () => {
+  assert.deepEqual(personChange({ ...given, without: ["email"] }, inCrm), {
+    patch: {},
+  });
+  // Added by this row: a corrected name is not one they went by.
+  assert.deepEqual(
+    personChange(
+      { ...given, fullName: "Lee Wei Ming", without: ["email"], created: true },
+      inCrm,
+    ),
+    { patch: { fullName: "Lee Wei Ming" } },
+  );
+});
+
+test("details nobody has checked only fill blanks", () => {
+  const row = { ...given, phone: "0199999999", jobTitle: "Director" };
+  assert.deepEqual(personChange(row, inCrm, true), {
+    patch: { email: "office@abc.com" },
+  });
+  assert.deepEqual(personChange(row, inCrm), {
+    patch: {
+      email: "office@abc.com",
+      phone: "0199999999",
+      jobTitle: "Director",
+    },
+  });
+});
+
+test("two different IC numbers stop the save; the same one typed another way doesn't", () => {
+  const old = { ...inCrm, icNumber: "A1234567" };
+  assert.ok("error" in personChange({ ...given, icNumber: "B7654321" }, old));
+  assert.ok("patch" in personChange({ ...given, icNumber: "a 1234567" }, old));
+});
+
+test("editing a row's email or phone asks again, but keeps a person it already added", () => {
+  const row = {
+    personId: "p1",
+    existing: { id: "p1", fullName: "Lee" },
+    without: ["email", "phone"] as ("email" | "phone")[],
+  };
+  assert.deepEqual(editRow(row, "phone", "0111"), {
+    phone: "0111",
+    error: null,
+    existing: null,
+    notThem: undefined,
+    // Asked again with everything the row shows, or they could be added twice.
+    without: undefined,
+    personId: null,
+  });
+  const added = editRow(
+    { ...row, personId: "p2", created: true },
+    "email",
+    "a@b.my",
+  );
+  assert.equal(added.personId, "p2");
+  assert.deepEqual(added.without, ["phone"]);
+  assert.deepEqual(editRow(row, "fullName", "Lee"), {
+    fullName: "Lee",
+    error: null,
+  });
 });

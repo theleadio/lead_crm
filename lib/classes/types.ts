@@ -251,6 +251,19 @@ export function classLabel(
   return language === "zh" ? `${title} · Chinese` : title;
 }
 
+// A class on its own, with nothing beside it to say when or in which language:
+// "Claude AI Mastery, 09 Jan 2027, Chinese".
+export function classFullName(cls: {
+  code: string;
+  courseName: string;
+  language: string;
+  startDate: string;
+  endDate: string;
+}): string {
+  const dates = formatDateRange(cls.startDate, cls.endDate);
+  return `${classTitle(cls.code, cls.courseName)}, ${dates}, ${cls.language === "zh" ? "Chinese" : "English"}`;
+}
+
 // The person timeline's enrolment line: "Enrolment in AI Agentic Automation
 // Certification, 11 – 12 Nov 2026: confirmed".
 export function enrolmentLine(

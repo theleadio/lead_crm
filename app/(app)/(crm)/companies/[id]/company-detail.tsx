@@ -263,7 +263,7 @@ export function CompanyDetailView({
               {enrolments.map((e) => (
                 <Row key={e.id}>
                   <span>{e.personName}</span>
-                  <span>{e.classCode}</span>
+                  <span>{e.className}</span>
                   <span className="capitalize">{label(e.status)}</span>
                   <span>
                     {e.pricePaidMyr

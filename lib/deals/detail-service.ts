@@ -8,6 +8,7 @@ import {
   type Viewer,
 } from "../auth/permissions.ts";
 import { brochureClassJoin } from "../classes/brochure.ts";
+import { classFullName } from "../classes/types.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealCreateBody } from "../validation/deal.ts";
@@ -77,10 +78,13 @@ export async function getDealDetail(
         WHERE t.deal_id = ${id}
         ORDER BY (t.done_at IS NOT NULL), t.due_at NULLS LAST, t.id`,
     sql`SELECT e.id, e.status, e.price_paid_myr, c.code AS class_code,
+               cc.name_en AS course_name, c.language::text AS language,
+               c.start_date::text AS start_date, c.end_date::text AS end_date,
                e.person_id, p.full_name AS person_name, p.ic_number,
                p.version::int AS person_version
         FROM enrolment e JOIN person p ON p.id = e.person_id
         LEFT JOIN class c ON c.id = e.class_id
+        LEFT JOIN course cc ON cc.id = c.course_id
         WHERE e.deal_id = ${id} ORDER BY e.created_at`,
     sql`SELECT id, channel, category, status, first_message_at
         FROM enquiry WHERE deal_id = ${id}
@@ -123,7 +127,9 @@ function dealSql(sql: postgres.Sql) {
     p.version::int AS person_version,
     comp.id AS company_id, comp.legal_name AS company_name,
     co.id AS course_id, co.name_en AS course_name,
-    cl.id AS class_id, cl.code AS class_code,
+    cl.id AS class_id, cl.code AS class_code, clc.name_en AS class_course,
+    cl.language::text AS class_language, cl.start_date::text AS class_start,
+    cl.end_date::text AS class_end,
     u.id AS owner_id, u.full_name AS owner_name,
     lr.id AS lost_reason_id, lr.code AS lost_reason_code, lr.label_en AS lost_reason_label
   FROM deal d
@@ -131,6 +137,7 @@ function dealSql(sql: postgres.Sql) {
   LEFT JOIN company comp ON comp.id = d.company_id
   LEFT JOIN course co ON co.id = d.course_id
   LEFT JOIN class cl ON cl.id = d.class_id
+  LEFT JOIN course clc ON clc.id = cl.course_id
   ${brochureClassJoin(sql)}
   LEFT JOIN app_user u ON u.id = d.owner_user_id
   LEFT JOIN app_user jd ON jd.id = d.hrdc_jd14_by
@@ -154,7 +161,18 @@ function toDetail(
     person: { id: r.person_id, name: r.person_name },
     company: ref(r.company_id, r.company_name),
     course: ref(r.course_id, r.course_name),
-    class: ref(r.class_id, r.class_code),
+    class: r.class_id
+      ? {
+          id: r.class_id,
+          name: classFullName({
+            code: r.class_code,
+            courseName: r.class_course,
+            language: r.class_language,
+            startDate: r.class_start,
+            endDate: r.class_end,
+          }),
+        }
+      : null,
     owner: ref(r.owner_id, r.owner_name),
     headcount: r.headcount,
     amountMyr: r.amount_myr,
@@ -227,7 +245,15 @@ function toDetail(
       : null,
     enrolments: enrolments.map((e): DealEnrolment => ({
       id: e.id,
-      classCode: e.class_code,
+      className: e.class_code
+        ? classFullName({
+            code: e.class_code,
+            courseName: e.course_name,
+            language: e.language,
+            startDate: e.start_date,
+            endDate: e.end_date,
+          })
+        : null,
       status: e.status,
       pricePaidMyr: e.price_paid_myr,
       personId: e.person_id,

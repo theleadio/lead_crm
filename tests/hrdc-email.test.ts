@@ -27,6 +27,8 @@ const fields: HrdcEmailFields = {
   trainingDate: "2027-01-13",
   participants: "Kim Yeng, Tan Mei Ling",
   claudeNote: true,
+  ask: "details",
+  message: null,
 };
 
 test("wording: the whole email, as agreed", () => {
@@ -74,6 +76,24 @@ test("wording: the optional blocks leave no gap; names are escaped in HTML", () 
   assert.doesNotMatch(m.html, /<b>/);
   assert.match(m.html, /&#60;b&#62;x/);
   assert.match(m.html, /- Grant ID<br>/);
+});
+
+test("wording: Grant ID only asks for nothing else", () => {
+  const { text } = hrdcEmail({ ...fields, ask: "grant_id" });
+  assert.match(
+    text,
+    /\n\nOnce submitted, kindly provide the Grant ID for our records\.\n\n/,
+  );
+  assert.doesNotMatch(text, /IC Number|Contact Number|attendees/);
+});
+
+test("an edited message goes as typed: escaped, code and date still marked", () => {
+  const typed = `${hrdcEmail(fields).text}\r\n\r\nP.S. <b>Free</b> parking`;
+  const m = hrdcEmail({ ...fields, message: typed });
+  assert.equal(m.text, typed.replace(/\r\n/g, "\n"));
+  assert.match(m.html, /<p>P\.S\. &#60;b&#62;Free&#60;\/b&#62; parking<\/p>$/);
+  assert.match(m.html, /background:#ff0/);
+  assert.match(m.html, /by <strong>22 Dec 2026<\/strong> to/);
 });
 
 test("the course code is highlighted and the date is bold; no training date, no brackets", () => {

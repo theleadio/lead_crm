@@ -22,7 +22,8 @@ import { Toast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDate, formatDateRange } from "@/lib/format/date";
+import { formatDate } from "@/lib/format/date";
+import { classFullName } from "@/lib/classes/types";
 import { formatMoneyMyr } from "@/lib/format/money";
 import {
   agingTone,
@@ -321,7 +322,7 @@ export function DealDetailView({
                   >
                     {e.personName || "Unnamed"}
                   </Link>
-                  <span>{e.classCode ?? "—"}</span>
+                  <span>{e.className ?? "—"}</span>
                   {canWrite ? (
                     <SaveField
                       key={`ic-${e.icNumber}`}
@@ -350,7 +351,7 @@ export function DealDetailView({
                 </Row>
               ) : (
                 <Row key={e.id}>
-                  <span>{e.classCode ?? "—"}</span>
+                  <span>{e.className ?? "—"}</span>
                   <span className="capitalize">{label(e.status)}</span>
                   <span>
                     {e.pricePaidMyr
@@ -899,7 +900,7 @@ function EditForm({
             }
             options={classes.map((c) => ({
               value: c.id,
-              label: `${c.code}, ${formatDateRange(c.startDate, c.endDate)} (${c.seatsAvailable} seats left)`,
+              label: `${classFullName(c)} (${c.seatsAvailable} seats left)`,
             }))}
             // The deal's own class, when it is not an upcoming one.
             extra={

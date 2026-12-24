@@ -154,6 +154,8 @@ export const ENROLMENT_STATUS_BADGE: Record<string, BadgeVariant> = {
 export type TransferTarget = {
   id: string;
   code: string;
+  courseName: string;
+  language: string;
   startDate: string;
   endDate: string;
   seatsAvailable: number;

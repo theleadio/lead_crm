@@ -118,7 +118,7 @@ export type DealTask = {
 
 export type DealEnrolment = {
   id: string;
-  classCode: string | null;
+  className: string | null;
   status: string;
   pricePaidMyr: string | null;
   personId: string;

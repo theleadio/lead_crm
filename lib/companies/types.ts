@@ -71,7 +71,7 @@ export type CompanyDetail = {
     | {
         id: string;
         personName: string;
-        classCode: string;
+        className: string;
         status: string;
         pricePaidMyr: string | null;
       }[]

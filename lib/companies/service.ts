@@ -5,6 +5,7 @@ import {
   type Viewer,
 } from "../auth/permissions.ts";
 import { writeAudit } from "../audit.ts";
+import { classFullName } from "../classes/types.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
   CompanyCreate,
@@ -157,11 +158,14 @@ export async function getCompanyDetail(
 
   const enrolments = can("enrolment")
     ? await sql`
-        SELECT e.id, p.full_name AS person_name, cl.code AS class_code, e.status, e.price_paid_myr
+        SELECT e.id, p.full_name AS person_name, cl.code AS class_code, e.status, e.price_paid_myr,
+               co.name_en AS course_name, cl.language::text AS language,
+               cl.start_date::text AS start_date, cl.end_date::text AS end_date
         FROM enrolment e
         JOIN deal d ON d.id = e.deal_id
         JOIN person p ON p.id = e.person_id
         JOIN class cl ON cl.id = e.class_id
+        JOIN course co ON co.id = cl.course_id
         WHERE d.company_id = ${id} AND d.deleted_at IS NULL
         ORDER BY e.created_at DESC`
     : null;
@@ -225,7 +229,13 @@ export async function getCompanyDetail(
         enrolments?.map((e) => ({
           id: e.id,
           personName: e.person_name,
-          classCode: e.class_code,
+          className: classFullName({
+            code: e.class_code,
+            courseName: e.course_name,
+            language: e.language,
+            startDate: e.start_date,
+            endDate: e.end_date,
+          }),
           status: e.status,
           pricePaidMyr: e.price_paid_myr,
         })) ?? null,

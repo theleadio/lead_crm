@@ -52,14 +52,14 @@ export async function enrolmentWriteResponse(
       return apiError(
         409,
         "no_seats",
-        `${result.classCode} has no seats left. Free a seat in it, or choose another class.`,
+        "This class has no seats left. Free a seat in it, or choose another class.",
       );
     // §5: one live enrolment per person per class.
     case "duplicate":
       return apiError(
         409,
         "already_enrolled",
-        `This person already has an enrolment in ${result.classCode}. Open that enrolment instead.`,
+        "This person already has an enrolment in this class. Open that enrolment instead.",
         result.enrolmentId
           ? { existing: { id: result.enrolmentId, fullName: result.classCode } }
           : undefined,

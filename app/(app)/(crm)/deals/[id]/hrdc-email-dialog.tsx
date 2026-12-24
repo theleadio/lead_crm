@@ -18,8 +18,8 @@ import type { HrdcEmailDraft } from "@/lib/deals/hrdc-send";
 import { tooCloseToClass } from "@/lib/deals/hrdc-submit-by";
 import { formatDate } from "@/lib/format/date";
 
-// The HRDC grant email: fixed wording, changeable fields, and the exact text
-// shown before it goes. Mounted only while open, so each opening starts from
+// The HRDC grant email: two wordings, changeable fields, a message staff can
+// edit in place, and the exact text shown before it goes. Mounted only while open, so each opening starts from
 // the deal as it is now.
 export function HrdcEmailDialog({
   dealId,
@@ -87,6 +87,8 @@ export function HrdcEmailDialog({
   const set = (patch: Partial<HrdcEmailFields>) =>
     setFields((f) => f && { ...f, ...patch });
   const mail = fields && hrdcEmail(fields, draft?.quotationLink);
+  // The fields fill in the message, so they rest once it is edited by hand.
+  const edited = fields !== null && fields.message !== null;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -118,52 +120,54 @@ export function HrdcEmailDialog({
 
         {fields && mail && draft && (
           <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField
-                label="Name"
-                value={fields.name}
-                onChange={(name) => set({ name })}
-              />
-              <label className="text-sm" htmlFor="hrdc-submit-by">
-                Submit by
-                <DateField
-                  id="hrdc-submit-by"
-                  value={fields.submitBy}
-                  onChange={(submitBy) => set({ submitBy })}
+            <fieldset disabled={edited} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField
+                  label="Name"
+                  value={fields.name}
+                  onChange={(name) => set({ name })}
                 />
-              </label>
-              <label className="text-sm" htmlFor="hrdc-training-date">
-                Training date (in the subject)
-                <DateField
-                  id="hrdc-training-date"
-                  value={fields.trainingDate}
-                  onChange={(trainingDate) => set({ trainingDate })}
+                <label className="text-sm" htmlFor="hrdc-submit-by">
+                  Submit by
+                  <DateField
+                    id="hrdc-submit-by"
+                    value={fields.submitBy}
+                    onChange={(submitBy) => set({ submitBy })}
+                  />
+                </label>
+                <label className="text-sm" htmlFor="hrdc-training-date">
+                  Training date (in the subject)
+                  <DateField
+                    id="hrdc-training-date"
+                    value={fields.trainingDate}
+                    onChange={(trainingDate) => set({ trainingDate })}
+                  />
+                </label>
+                <TextField
+                  label="Programme"
+                  value={fields.programme}
+                  onChange={(programme) => set({ programme })}
                 />
+                <TextField
+                  label="HRD Corp course code"
+                  value={fields.programmeCode}
+                  onChange={(programmeCode) => set({ programmeCode })}
+                />
+              </div>
+              <TextField
+                label="Participants (names only, may be left blank)"
+                value={fields.participants}
+                onChange={(participants) => set({ participants })}
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={fields.claudeNote}
+                  onChange={(e) => set({ claudeNote: e.target.checked })}
+                />
+                Include the Claude Pro paragraph
               </label>
-              <TextField
-                label="Programme"
-                value={fields.programme}
-                onChange={(programme) => set({ programme })}
-              />
-              <TextField
-                label="HRD Corp course code"
-                value={fields.programmeCode}
-                onChange={(programmeCode) => set({ programmeCode })}
-              />
-            </div>
-            <TextField
-              label="Participants (names only, may be left blank)"
-              value={fields.participants}
-              onChange={(participants) => set({ participants })}
-            />
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={fields.claudeNote}
-                onChange={(e) => set({ claudeNote: e.target.checked })}
-              />
-              Include the Claude Pro paragraph
-            </label>
+            </fieldset>
             {fields.submitBy &&
               tooCloseToClass(fields.submitBy, fields.trainingDate || null) && (
                 <p role="status" className="text-warning text-sm">
@@ -178,12 +182,56 @@ export function HrdcEmailDialog({
               </p>
             </div>
             <div className="space-y-1 text-sm">
-              <p className="text-ink-muted text-xs">Message</p>
-              {/* The email's own HTML; hrdcEmail escapes everything typed. */}
-              <div
-                className="border-line bg-surface-sunken space-y-3 rounded-md border p-3"
-                dangerouslySetInnerHTML={{ __html: mail.html }}
+              <div className="flex flex-wrap items-center gap-3">
+                <label htmlFor="hrdc-message">Message</label>
+                <select
+                  aria-label="Ask the company for"
+                  value={fields.ask}
+                  disabled={edited || sending}
+                  onChange={(e) =>
+                    set({ ask: e.target.value as HrdcEmailFields["ask"] })
+                  }
+                  className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring ml-auto h-9 rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                >
+                  <option value="grant_id">Ask for Grant ID only</option>
+                  <option value="details">
+                    Ask for Grant ID and participant details
+                  </option>
+                </select>
+                {edited && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={sending}
+                    onClick={() => set({ message: null })}
+                  >
+                    Undo my edits
+                  </Button>
+                )}
+              </div>
+              <textarea
+                id="hrdc-message"
+                aria-describedby="hrdc-message-hint"
+                rows={18}
+                maxLength={10000}
+                disabled={sending}
+                value={fields.message ?? mail.text}
+                onChange={(e) => {
+                  const typed = e.target.value;
+                  const standard = hrdcEmail(
+                    { ...fields, message: null },
+                    draft.quotationLink,
+                  ).text;
+                  set({ message: typed === standard ? null : typed });
+                }}
+                className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring w-full rounded-md border p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
               />
+              <p id="hrdc-message-hint" className="text-ink-muted text-xs">
+                {edited
+                  ? "Edited, for this email only. To change the fields above or the list, press Undo my edits first."
+                  : "Click in the message to edit it. The email shows the course code in yellow and the date in bold."}{" "}
+                Leave IC and passport numbers out.
+              </p>
             </div>
           </>
         )}
