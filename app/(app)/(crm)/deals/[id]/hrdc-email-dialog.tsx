@@ -19,7 +19,7 @@ import { tooCloseToClass } from "@/lib/deals/hrdc-submit-by";
 import { formatDate } from "@/lib/format/date";
 
 // The HRDC grant email: two wordings, changeable fields, a message staff can
-// edit, and the exact text shown before it goes. Mounted only while open, so each opening starts from
+// edit in place, and the exact text shown before it goes. Mounted only while open, so each opening starts from
 // the deal as it is now.
 export function HrdcEmailDialog({
   dealId,
@@ -87,8 +87,8 @@ export function HrdcEmailDialog({
   const set = (patch: Partial<HrdcEmailFields>) =>
     setFields((f) => f && { ...f, ...patch });
   const mail = fields && hrdcEmail(fields, draft?.quotationLink);
-  // The fields fill in the message, so they rest while it is edited by hand.
-  const editing = fields !== null && fields.message !== null;
+  // The fields fill in the message, so they rest once it is edited by hand.
+  const edited = fields !== null && fields.message !== null;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -120,29 +120,7 @@ export function HrdcEmailDialog({
 
         {fields && mail && draft && (
           <>
-            <fieldset
-              disabled={editing}
-              className="flex flex-wrap gap-4 text-sm"
-            >
-              <legend className="mb-1">Ask the company for</legend>
-              {(
-                [
-                  ["grant_id", "Grant ID only"],
-                  ["details", "Grant ID and participant details"],
-                ] as const
-              ).map(([value, label]) => (
-                <label key={value} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="hrdc-ask"
-                    checked={fields.ask === value}
-                    onChange={() => set({ ask: value })}
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-            <fieldset disabled={editing} className="space-y-4">
+            <fieldset disabled={edited} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField
                   label="Name"
@@ -204,41 +182,56 @@ export function HrdcEmailDialog({
               </p>
             </div>
             <div className="space-y-1 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-ink-muted text-xs">Message</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={sending}
-                  onClick={() => set({ message: editing ? null : mail.text })}
+              <div className="flex flex-wrap items-center gap-3">
+                <label htmlFor="hrdc-message">Message</label>
+                <select
+                  aria-label="Ask the company for"
+                  value={fields.ask}
+                  disabled={edited || sending}
+                  onChange={(e) =>
+                    set({ ask: e.target.value as HrdcEmailFields["ask"] })
+                  }
+                  className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring ml-auto h-9 rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                 >
-                  {editing ? "Undo my edits" : "Edit message"}
-                </Button>
-              </div>
-              {editing ? (
-                <>
-                  <textarea
-                    aria-label="Message"
-                    aria-describedby="hrdc-message-hint"
-                    rows={18}
-                    maxLength={10000}
+                  <option value="grant_id">Ask for Grant ID only</option>
+                  <option value="details">
+                    Ask for Grant ID and participant details
+                  </option>
+                </select>
+                {edited && (
+                  <Button
+                    type="button"
+                    variant="outline"
                     disabled={sending}
-                    value={fields.message ?? ""}
-                    onChange={(e) => set({ message: e.target.value })}
-                    className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring w-full rounded-md border p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-                  />
-                  <p id="hrdc-message-hint" className="text-ink-muted text-xs">
-                    Changes this email only. Leave IC and passport numbers out.
-                    To change the fields above, press Undo my edits first.
-                  </p>
-                </>
-              ) : (
-                // The email's own HTML; hrdcEmail escapes everything typed.
-                <div
-                  className="border-line bg-surface-sunken space-y-3 rounded-md border p-3"
-                  dangerouslySetInnerHTML={{ __html: mail.html }}
-                />
-              )}
+                    onClick={() => set({ message: null })}
+                  >
+                    Undo my edits
+                  </Button>
+                )}
+              </div>
+              <textarea
+                id="hrdc-message"
+                aria-describedby="hrdc-message-hint"
+                rows={18}
+                maxLength={10000}
+                disabled={sending}
+                value={fields.message ?? mail.text}
+                onChange={(e) => {
+                  const typed = e.target.value;
+                  const standard = hrdcEmail(
+                    { ...fields, message: null },
+                    draft.quotationLink,
+                  ).text;
+                  set({ message: typed === standard ? null : typed });
+                }}
+                className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring w-full rounded-md border p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+              />
+              <p id="hrdc-message-hint" className="text-ink-muted text-xs">
+                {edited
+                  ? "Edited, for this email only. To change the fields above or the list, press Undo my edits first."
+                  : "Click in the message to edit it. The email shows the course code in yellow and the date in bold."}{" "}
+                Leave IC and passport numbers out.
+              </p>
             </div>
           </>
         )}
