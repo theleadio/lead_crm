@@ -1,5 +1,5 @@
 import { writeAudit } from "../audit.ts";
-import { paymentStatusSql } from "./payment-status.ts";
+import { mayReadPaymentStatus, paymentStatusSql } from "./payment-status.ts";
 import type { PaymentStatus } from "./payment-status-label.ts";
 import {
   canEditEnrolmentPrice,
@@ -13,8 +13,6 @@ import { classLabel } from "../classes/types.ts";
 import { updatePerson } from "../people/detail-service.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
-import { mayReadPaymentStatus, paymentStatusSql } from "./payment-status.ts";
-import type { PaymentStatus } from "./payment-status-label.ts";
 import { linkParticipants } from "../deals/company-link.ts";
 import { confirmHrdcSeats } from "../deals/hrdc-seats.ts";
 import { db, withTransaction } from "../sql.ts";
