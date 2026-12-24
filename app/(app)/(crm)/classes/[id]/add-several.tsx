@@ -126,6 +126,8 @@ function SeveralDialog({
   const [payer, setPayer] = useState<"company" | "self">("company");
   const [company, setCompany] = useState("");
   const [address, setAddress] = useState("");
+  const [registrationNo, setRegistrationNo] = useState("");
+  const [billingEmail, setBillingEmail] = useState("");
   // Companies already here by that name; "" adds it as new.
   const [matches, setMatches] = useState<CompanyOption[]>([]);
   const [companyId, setCompanyId] = useState("");
@@ -182,6 +184,8 @@ function SeveralDialog({
       await findCompany(sorted.company);
       setCompany(sorted.company);
       setAddress(sorted.address);
+      setRegistrationNo(sorted.registrationNo ?? "");
+      setBillingEmail(sorted.companyEmail ?? "");
       setPayer(sorted.company ? "company" : "self");
       setPics(sorted.people.filter((p) => p.pic));
       setRows(sorted.people.filter((p) => !p.pic).map(toRow));
@@ -212,7 +216,9 @@ function SeveralDialog({
       "/api/companies",
       JSON_POST({
         legalName: company.trim(),
-        ...(address.trim() && { billingAddress: address.trim() }),
+        billingAddress: address,
+        registrationNo,
+        billingEmail,
       }),
     );
     if (!res.ok)
@@ -439,14 +445,32 @@ function SeveralDialog({
                     </select>
                   </label>
                   {!companyId && (
-                    <label className="sm:col-span-2">
-                      Address of the new company (optional)
-                      <Input
-                        className="mt-1"
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                      />
-                    </label>
+                    <>
+                      <label>
+                        Registration no. (optional)
+                        <Input
+                          className="mt-1"
+                          value={registrationNo}
+                          onChange={(e) => setRegistrationNo(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Billing email (optional)
+                        <Input
+                          className="mt-1"
+                          value={billingEmail}
+                          onChange={(e) => setBillingEmail(e.target.value)}
+                        />
+                      </label>
+                      <label className="sm:col-span-2">
+                        Address of the new company (optional)
+                        <Input
+                          className="mt-1"
+                          value={address}
+                          onChange={(e) => setAddress(e.target.value)}
+                        />
+                      </label>
+                    </>
                   )}
                 </>
               )}

@@ -181,6 +181,8 @@ export function NewDeal({
       body: JSON.stringify({
         legalName: p.company,
         ...(p.address && { billingAddress: p.address }),
+        ...(p.registrationNo && { registrationNo: p.registrationNo }),
+        ...(p.companyEmail && { billingEmail: p.companyEmail }),
       }),
     });
     const body = await res.json();

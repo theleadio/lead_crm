@@ -18,13 +18,28 @@ type Field =
   | "address"
   | "headcount"
   | "staffCount"
+  | "registrationNo"
+  | "companyEmail"
+  | "companyPhone"
   | "ignore";
 
 // The first that matches wins, so "company name" is never a person's name.
 const LABELS: [Field, string][] = [
   [
     "ignore",
-    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|(?:company )?(?:registration|reg|ssm|roc)(?: (?:no|number))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|no",
+    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|no",
+  ],
+  [
+    "registrationNo",
+    "(?:company )?(?:registration|reg|ssm|roc|brn)\\.?(?: (?:no|number))?|company (?:no|number)",
+  ],
+  [
+    "companyEmail",
+    "(?:company|billing|accounts?|finance) e-?mail(?: address)?",
+  ],
+  [
+    "companyPhone",
+    "company (?:phone|tel|telephone|contact)(?: (?:no|number))?|(?:company )?fax(?: (?:no|number))?",
   ],
   [
     "company",
@@ -73,7 +88,7 @@ const LABEL = LABELS.map(
 // A label in the middle of a line starts a new part. Not after a word that
 // belongs to the label itself ("Full Name:", "Contact Number:").
 const INNER_LABEL = new RegExp(
-  `(?<!\\b(?:full|company|company['’]?s|participants?|participant['’]?s|attendees?|employees?|staff|trainees?|contact|training|course|programme|program|class|e-?mail|billing|office|hand|person in|job|date of|name of|name of the|of|total|pic|hr|person|charge))\\s+(?=(?:${ANY_LABEL})${AFTER}\\s*[:：=])`,
+  `(?<!\\b(?:full|company|company['’]?s|participants?|participant['’]?s|attendees?|employees?|staff|trainees?|contact|training|course|programme|program|class|e-?mail|billing|accounts?|finance|office|hand|person in|job|date of|name of|name of the|of|total|pic|hr|person|charge))\\s+(?=(?:${ANY_LABEL})${AFTER}\\s*[:：=])`,
   "gi",
 );
 const PIC = /^(?:pic|hr|contact person|person in charge)\b|^(?:负责人|联系人)/i;
@@ -89,6 +104,12 @@ const unlabelled = (s: string) => s.replace(/^[^:：]{1,30}[:：]\s*/, "");
 // "Contoh Tech (M) Sdn Bhd".
 const PERSON_OF = /^([^()]+?)\s*(?:\(([^()]+)\)|\s[-–]\s(.+))$/;
 
+// "Contoh Sdn Bhd (1234567-X)": the number after a company's name.
+const REG_NO = /\s*\(((?:\d{6,8}-[A-Z]|\d{12})[^)]*)\)\s*$/i;
+// An address with no label, under the company's name.
+const STREET =
+  /\d.*\b(?:jalan|jln|lorong|lot|taman|persiaran|lebuh|level|suite|unit)\b|\b\d{5}\s+\p{L}/iu;
+const GREETING = /^(?:hi|hello|dear|good (?:morning|afternoon|evening|day))\b/i;
 // "2", "12 pax", "2 (two)". Not "10-15".
 const COUNT =
   /^(\d{1,3})\s*(?:pax|people|persons?|participants?|[人位名])?\s*(?:\([^)]*\))?\.?$/i;
@@ -281,10 +302,13 @@ export function sortPasted(text: string): {
   address: string;
   // How many are coming, when the text says so.
   headcount?: string;
+  registrationNo?: string;
+  companyEmail?: string;
   people: PastedPerson[];
 } {
   let grantId = "";
   let headcount = "";
+  let registrationNo = "";
   let company = "";
   // Used only when nothing in the text is clearly the company.
   let likely = "";
@@ -297,6 +321,19 @@ export function sortPasted(text: string): {
   let waiting: Field | null = null;
   // An address runs on until a blank line, a label or someone's details.
   let inAddress = false;
+  // The lines right under a company's name are about the company, until a
+  // blank line or a person's name.
+  let inCompany = false;
+  // The company's own email and phone. `held` may still turn out to be the
+  // person's named next.
+  const contact: Partial<PastedPerson> = {};
+  let held: Partial<PastedPerson> = {};
+  const settle = () => {
+    contact.email ??= held.email;
+    contact.phone ??= held.phone;
+    held = {};
+    inCompany = false;
+  };
   // "PIC:" on its own line: the next person is the PIC.
   let picNext = false;
 
@@ -311,14 +348,25 @@ export function sortPasted(text: string): {
       .trim();
     if (!line) {
       if (address.length) inAddress = false;
+      settle();
       continue;
     }
     const start = labelOf(line);
     if (start?.field === "address") {
       inAddress = !address.length;
+      inCompany = true;
       if (start.value && inAddress) address.push(start.value);
       continue;
     }
+    if (
+      inCompany &&
+      !address.length &&
+      !start &&
+      STREET.test(line) &&
+      !EMAIL.test(line) &&
+      !PHONE.test(line)
+    )
+      inAddress = true;
     if (inAddress && !start && !EMAIL.test(line) && !IC.test(line)) {
       address.push(clean.trim());
       continue;
@@ -372,15 +420,25 @@ export function sortPasted(text: string): {
       )
         return;
       else if (field === "grantId") grantId ||= value;
-      else if (field === "headcount")
+      else if (field === "registrationNo") {
+        if (/\d{4}/.test(value)) registrationNo ||= value;
+      } else if (field === "companyEmail" || field === "companyPhone") {
+        const own: Partial<PastedPerson> = {};
+        pick(value, own);
+        contact.email ??= own.email;
+        contact.phone ??= own.phone;
+      } else if (field === "headcount")
         // "1,200" was split at its comma.
         headcount ||= /\d,\d/.test(line) ? "" : (COUNT.exec(value)?.[1] ?? "");
       else if (
         field === "company" ||
         ((!field || field === "fullName") && COMPANY.test(value))
-      )
-        company ||= unlabelled(value);
-      else if (
+      ) {
+        const number = REG_NO.exec(value)?.[1];
+        if (number) registrationNo ||= number;
+        company ||= unlabelled(value.replace(REG_NO, ""));
+        inCompany = true;
+      } else if (
         (!field || field === "fullName") &&
         LIKELY_COMPANY.test(unlabelled(value))
       )
@@ -402,11 +460,31 @@ export function sortPasted(text: string): {
     const details = Object.keys(found) as Detail[];
     if (!details.length) {
       // A line with numbers is more likely an address than a name.
-      if (loose && !/\d/.test(line)) maybeName = loose;
+      if (loose && !/\d/.test(line) && !GREETING.test(line)) {
+        maybeName = loose;
+        settle();
+      }
       continue;
     }
     const name = found.fullName ?? (loose || beside || maybeName);
     const here: PastedPerson | null = current;
+    if (
+      inCompany &&
+      !name &&
+      !pic &&
+      !picNext &&
+      !found.icNumber &&
+      // Somebody whose company comes in the middle of their own details.
+      (!here || held.email || held.phone || details.some((f) => here[f]))
+    ) {
+      held = { ...found, ...held };
+      continue;
+    }
+    if (inCompany && found.fullName && labels.some((l) => l)) {
+      Object.assign(found, { ...held, ...found });
+      held = {};
+    }
+    if (name) settle();
     if (
       !here ||
       details.some((f) => here[f]) ||
@@ -422,6 +500,12 @@ export function sortPasted(text: string): {
     if (name && !current!.fullName) current!.fullName = name;
     maybeName = "";
   }
+  settle();
+  // Nobody else is named: whoever answers there is the contact.
+  if (!people.length && (contact.email || contact.phone)) {
+    people.push({ ...blank(), ...contact });
+    delete contact.email;
+  }
   // Only a PIC and nobody else: they are the one attending.
   if (people.every((p) => p.pic)) people.forEach((p) => delete p.pic);
   return {
@@ -432,6 +516,8 @@ export function sortPasted(text: string): {
       .filter(Boolean)
       .join(", "),
     ...(headcount && { headcount }),
+    ...(registrationNo && { registrationNo }),
+    ...(contact.email && { companyEmail: contact.email }),
     people,
   };
 }

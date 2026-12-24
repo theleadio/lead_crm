@@ -227,7 +227,8 @@ test("a company is never a person: extra or hidden spaces, or only 'Name:' befor
 test("Sdn Bhd, Bhd or S/B always makes it the company, however it is written", () => {
   for (const [line, company] of [
     ["CONTOH BINA SDN.BHD.", "CONTOH BINA SDN.BHD."],
-    ["Name: Contoh Bina Sdn Bhd (123456-X)", "Contoh Bina Sdn Bhd (123456-X)"],
+    // The registration number has a field of its own.
+    ["Name: Contoh Bina Sdn Bhd (123456-X)", "Contoh Bina Sdn Bhd"],
     [
       "Name: Contoh Bina Sdn Bhd 202001012345",
       "Contoh Bina Sdn Bhd 202001012345",
@@ -674,4 +675,66 @@ test("only a plain number of participants is the headcount", () => {
     ["Number of participants: 10-15", undefined],
   ] as const)
     assert.equal(sortPasted(text).headcount, headcount, text);
+});
+
+test("the company's own details are the company's, wherever they are written", () => {
+  const list = ["Tan Wei Sample", "Lim Mei Sample", "Ooi Xin Sample"]
+    .map(
+      (n, i) =>
+        `${i + 1}. ${n}\nEmail: p${i + 1}@example.com\nMobile: 012-558 100${i + 1}`,
+    )
+    .join("\n\n");
+  const intro =
+    "Hi Daphne,\n\nBelow are the details of all 3 participants:\n\n";
+  const labelled = `Company Name: Contoh Case Sdn Bhd
+Registration No: 202601012345 (1234567-X)
+Company Address: 12, Jalan Contoh 3,
+81200 Johor Bahru
+Company Email: accounts@contoh.example.com
+Company Phone: 07-555 1234`;
+  const plain = `Contoh Case Sdn Bhd (1234567-X)
+12, Jalan Contoh 3,
+81200 Johor Bahru
+Tel: 07-555 1234
+Email: accounts@contoh.example.com`;
+  const short = labelled
+    .replace("Company Email", "Email")
+    .replace("Company Phone", "Contact No");
+  for (const company of [labelled, plain, short, `Hi Daphne,\n${short}`])
+    for (const text of [
+      `${company}\n\n${intro}${list}`,
+      `${intro}${list}\n\n${company}\n\nThank you.`,
+      `${company}\n${list}`,
+    ]) {
+      const s = sortPasted(text);
+      assert.deepEqual(
+        s.people.map((p) => [p.fullName, p.email, p.phone]),
+        [
+          ["Tan Wei Sample", "p1@example.com", "012-558 1001"],
+          ["Lim Mei Sample", "p2@example.com", "012-558 1002"],
+          ["Ooi Xin Sample", "p3@example.com", "012-558 1003"],
+        ],
+        text,
+      );
+      assert.equal(s.company, "Contoh Case Sdn Bhd", text);
+      assert.equal(s.address, "12, Jalan Contoh 3, 81200 Johor Bahru", text);
+      assert.equal(s.companyEmail, "accounts@contoh.example.com", text);
+      assert.match(s.registrationNo ?? "", /1234567-X/, text);
+    }
+
+  // A person's own form that also names their company stays the person's.
+  for (const text of [
+    "Tan Mei Ling\nCompany: Contoh Sdn Bhd\nEmail: mei@example.com\nPhone: 012-345 6789",
+    "Name: Tan Mei Ling\nCompany: Contoh Sdn Bhd\nEmail: mei@example.com\nPhone: 012-345 6789",
+    "Company: Contoh Sdn Bhd\nEmail: mei@example.com\nName: Tan Mei Ling\nPhone: 012-345 6789",
+  ]) {
+    const s = sortPasted(text);
+    assert.equal(s.people.length, 1, text);
+    assert.equal(s.people[0].email, "mei@example.com", text);
+    assert.equal(s.people[0].phone, "012-345 6789", text);
+    assert.equal(s.companyEmail, undefined, text);
+  }
+  // Nobody else in the message: whoever answers there is still the contact.
+  const only = sortPasted("Company: Contoh Sdn Bhd\nEmail: hr@example.com");
+  assert.equal(only.people[0].email, "hr@example.com");
 });
