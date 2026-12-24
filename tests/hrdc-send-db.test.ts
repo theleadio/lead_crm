@@ -106,7 +106,9 @@ const openTasks = (id: string) => db()`
 
 it("draft: filled from the deal, the course and the participants", async () => {
   const v = await newUser("finance");
-  const { id, email } = await setup();
+  const { id, email, personId } = await setup();
+  // Greeted by full name, not the name they go by.
+  await db()`UPDATE person SET preferred_name = 'KY' WHERE id = ${personId}`;
   const d = await hrdcEmailDraft(id, v);
   assert.ok(d.kind === "ok");
   assert.equal(d.to, email);

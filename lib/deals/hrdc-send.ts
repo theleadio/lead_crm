@@ -53,7 +53,7 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
            d.funding_type, d.headcount, d.hrdc_document_key, d.hrdc_quote_link,
            d.hrdc_email_sent_at,
            d.hrdc_deadline_date::text AS deadline,
-           coalesce(nullif(btrim(p.preferred_name), ''), p.full_name) AS name,
+           p.full_name AS name,
            p.email, co.name_en AS programme, co.hrdc_programme_code,
            bc.id AS class_id, bc.hrdc_brochure_key,
            bc.start_date::text AS class_start,
