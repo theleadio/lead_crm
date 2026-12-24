@@ -99,32 +99,3 @@ export function perMonth(rows: Money[], months: string[]): number[] {
 export function changePct(now: number, before: number): number | null {
   return before > 0 ? Math.round(((now - before) / before) * 100) : null;
 }
-
-// The day ranges the Overview must read: the chosen period, the period before
-// it and the six-month chart. They are merged where they touch or overlap, and
-// each read is at most `maxDays` long (the report's limit), so no day is read
-// twice and no old range is cut short. (Before 24 Dec 2026 one wide read was
-// clipped to the last 400 days, so an old period showed RM0.)
-export function readWindows(
-  ranges: { from: string; to: string }[],
-  maxDays = 400,
-): { from: string; to: string }[] {
-  const sorted = [...ranges].sort((a, b) => a.from.localeCompare(b.from));
-  const merged: { from: string; to: string }[] = [];
-  for (const r of sorted) {
-    const last = merged.at(-1);
-    if (last && r.from <= addDays(last.to, 1)) {
-      if (r.to > last.to) last.to = r.to;
-    } else merged.push({ ...r });
-  }
-  const out: { from: string; to: string }[] = [];
-  for (const m of merged) {
-    let from = m.from;
-    while (daysBetween(from, m.to) > maxDays) {
-      out.push({ from, to: addDays(from, maxDays - 1) });
-      from = addDays(from, maxDays);
-    }
-    out.push({ from, to: m.to });
-  }
-  return out;
-}

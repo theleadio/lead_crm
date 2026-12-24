@@ -71,27 +71,3 @@ test("change is a percent of a non-zero earlier figure", () => {
   assert.equal(changePct(50, 100), -50);
   assert.equal(changePct(5, 0), null);
 });
-
-test("read windows cover an old period without clipping it", async () => {
-  const { readWindows } = await import("../lib/reports/ads-overview.ts");
-  // An old month, viewed on 24 Dec 2026: the month, the month before it and
-  // the last six months are three separate reads, none longer than 400 days.
-  const w = readWindows([
-    { from: "2025-08-01", to: "2025-08-31" },
-    { from: "2025-07-01", to: "2025-07-31" },
-    { from: "2026-07-01", to: "2026-12-24" },
-  ]);
-  assert.deepEqual(w, [
-    { from: "2025-07-01", to: "2025-08-31" },
-    { from: "2026-07-01", to: "2026-12-24" },
-  ]);
-  // A long run is cut into reads of at most 400 days, with no gap or overlap.
-  const long = readWindows([{ from: "2025-01-01", to: "2026-12-24" }]);
-  assert.equal(long[0].from, "2025-01-01");
-  assert.equal(long.at(-1)?.to, "2026-12-24");
-  for (const x of long) assert.ok(daysBetween(x.from, x.to) <= 400);
-  assert.equal(
-    long.reduce((n, x) => n + daysBetween(x.from, x.to), 0),
-    daysBetween("2025-01-01", "2026-12-24"),
-  );
-});

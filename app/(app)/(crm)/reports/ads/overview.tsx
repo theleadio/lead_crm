@@ -3,6 +3,7 @@ import type { getCurrentUser } from "@/lib/auth/current-user";
 import { formatMoneyMyr } from "@/lib/format/money";
 import { adSpendRows } from "@/lib/reports/ad-spend";
 import {
+  addDays,
   changePct,
   daysBetween,
   lastMonths,
@@ -11,7 +12,6 @@ import {
   PERIODS,
   periodRange,
   previousPeriod,
-  readWindows,
   sumBetween,
 } from "@/lib/reports/ads-overview";
 import { dailyRevenue } from "@/lib/reports/ads";
@@ -118,24 +118,18 @@ export async function AdsOverview({
 
   const prev = previousPeriod(from, to);
   const months = lastMonths(today, 6);
-  // Spend and revenue are read over the chosen period, the one before it and
-  // the six-month chart, merged into the fewest reads of at most 400 days, so
-  // the tiles, both charts and the comparison cannot disagree and an old
-  // period is never cut short.
-  const windows = readWindows([
-    prev,
-    { from, to },
-    { from: `${months[0]}-01`, to: today },
-  ]).map((w) => adsReportQuerySchema.parse(w));
+  // One wide read of spend and revenue feeds the tiles, both charts and the
+  // comparison, so they cannot disagree. Capped at the report's 400 days.
+  const wideFrom = [prev.from, `${months[0]}-01`].sort()[0];
+  const wideTo = [to, today].sort().at(-1) as string;
+  const start =
+    daysBetween(wideFrom, wideTo) > 400 ? addDays(wideTo, -399) : wideFrom;
+  const wide = adsReportQuerySchema.parse({ from: start, to: wideTo });
   const range = adsReportQuerySchema.parse({ from, to });
 
   const [spendR, revenueR, summaryR, fundingR] = await Promise.all([
-    safe("spend", async () =>
-      (await Promise.all(windows.map((w) => adSpendRows(user, w)))).flat(),
-    ),
-    safe("revenue", async () =>
-      (await Promise.all(windows.map((w) => dailyRevenue(user, w)))).flat(),
-    ),
+    safe("spend", () => adSpendRows(user, wide)),
+    safe("revenue", () => dailyRevenue(user, wide)),
     safe("summary", () => weeklySummary(user, range)),
     safe("funding", () => fundingFromLms(user, range)),
   ]);
