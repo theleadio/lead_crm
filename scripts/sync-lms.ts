@@ -27,6 +27,7 @@ import {
   syncClassStatus,
   cohortsOnCancelledClass,
   cancelCutOver,
+  completeSeats,
   cutOverCancels,
   goneSeatCancels,
   MAX_GONE_CANCELS,
@@ -421,6 +422,8 @@ async function once() {
     // own ids), and LMS values the CRM doesn't know, counted for one warning.
     const adoptFunding: { id: string; funding: string }[] = [];
     const unknownFunding = new Map<string, number>();
+    // Seats already in the CRM whose class has ended in the LMS.
+    const ended: string[] = [];
     const enrols: Record<string, unknown>[] = [];
     for (const e of src.enrols) {
       if (onCancelled.has(e.cohort_id)) continue;
@@ -474,6 +477,7 @@ async function once() {
       // Matched to the LMS this run, so the cut-over below never cancels it.
       matched.add(id);
       const seen = haveEnrol.get(id);
+      if (finished && seen) ended.push(id);
       if (seen === seatSyncKey(funding)) {
         bump("enrolment", "same");
         continue;
@@ -523,6 +527,8 @@ async function once() {
     });
     for (const a of adopt)
       await tx`UPDATE enrolment SET status = ${a.status}, completed_at = ${a.completed_at} WHERE id = ${a.id} AND status = 'confirmed'`;
+    const completedNow = await completeSeats(tx, ended);
+    completedNow.forEach(() => bump("enrolment: completed", "update"));
     for (const f of adoptFunding) {
       const changed = await tx`
         UPDATE enrolment SET funding_type = ${f.funding}
