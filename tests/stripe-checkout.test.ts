@@ -18,13 +18,16 @@ import {
 
 const HOUR = 60 * 60 * 1000;
 
+// One fixed moment per run: the idempotency key hashes the expiry, so a clock
+// tick between two calls must not change it (the flaky key test).
+const NOW = Date.now();
 const input = (over: Partial<CheckoutInput> = {}): CheckoutInput => ({
   dealId: "d-1",
   enrolmentId: "e-1",
   classId: "c-1",
   amountMyr: "3200.00",
   productName: "AI Agentic Automation (AIA-2610-EN)",
-  expiresAt: new Date(Date.now() + 23 * HOUR),
+  expiresAt: new Date(NOW + 23 * HOUR),
   successUrl:
     "https://lead.test/register/thank-you?session_id={CHECKOUT_SESSION_ID}",
   cancelUrl: "https://lead.test/register/AIA-2610-EN",
@@ -141,9 +144,10 @@ test("one idempotency key per reservation, not per submission", async () => {
   // ...and changed parameters (a new return address) get a new key, because
   // Stripe answers idempotency_error to one key reused with other parameters.
   const other = fakeStripe();
-  await createCheckoutSession({ STRIPE_SECRET_KEY: "sk_test_x" }, other.fetch)(
-    input({ amountMyr: "11.00" }),
-  );
+  await createCheckoutSession(
+    { STRIPE_SECRET_KEY: "sk_test_x" },
+    other.fetch,
+  )(input({ amountMyr: "11.00" }));
   assert.notEqual(
     (other.calls[0].init.headers as Record<string, string>)["idempotency-key"],
     keys[0],
@@ -278,11 +282,28 @@ test("embedded session: ui_mode and return_url, no success or cancel url", () =>
 });
 
 test("embedded session answers with the client secret and no url", async () => {
-  const stripe = fakeStripe({ body: { id: "cs_test_1", url: null, client_secret: "cs_test_1_secret_x" } });
-  const r = await createCheckoutSession({ STRIPE_SECRET_KEY: "sk_test_x" }, stripe.fetch)(input({ embedded: "embedded_page" }));
-  assert.deepEqual(r, { kind: "ok", id: "cs_test_1", url: null, clientSecret: "cs_test_1_secret_x" });
+  const stripe = fakeStripe({
+    body: { id: "cs_test_1", url: null, client_secret: "cs_test_1_secret_x" },
+  });
+  const r = await createCheckoutSession(
+    { STRIPE_SECRET_KEY: "sk_test_x" },
+    stripe.fetch,
+  )(input({ embedded: "embedded_page" }));
+  assert.deepEqual(r, {
+    kind: "ok",
+    id: "cs_test_1",
+    url: null,
+    clientSecret: "cs_test_1_secret_x",
+  });
   assert.equal(stripe.calls.length, 1);
-  assert.match(String((stripe.calls[0].init.headers as Record<string, string>)["idempotency-key"]), /:embedded_page:[0-9a-f]{10}$/);
+  assert.match(
+    String(
+      (stripe.calls[0].init.headers as Record<string, string>)[
+        "idempotency-key"
+      ],
+    ),
+    /:embedded_page:[0-9a-f]{10}$/,
+  );
 });
 
 test("when Stripe refuses the embedded form the visitor still gets a hosted page", async () => {
@@ -291,14 +312,32 @@ test("when Stripe refuses the embedded form the visitor still gets a hosted page
     const body = new URLSearchParams(String(init.body as URLSearchParams));
     calls.push(body);
     return body.get("ui_mode")
-      ? new Response(JSON.stringify({ error: { type: "invalid_request_error", code: "parameter_invalid_enum" } }), { status: 400 })
-      : new Response(JSON.stringify({ id: "cs_test_2", url: "https://pay.test/s" }), { status: 200 });
+      ? new Response(
+          JSON.stringify({
+            error: {
+              type: "invalid_request_error",
+              code: "parameter_invalid_enum",
+            },
+          }),
+          { status: 400 },
+        )
+      : new Response(
+          JSON.stringify({ id: "cs_test_2", url: "https://pay.test/s" }),
+          { status: 200 },
+        );
   }) as unknown as typeof fetch;
   const err = console.error;
   console.error = () => {};
   try {
-    const r = await createCheckoutSession({ STRIPE_SECRET_KEY: "sk_test_x" }, f)(input({ embedded: "embedded_page" }));
-    assert.deepEqual(r, { kind: "ok", id: "cs_test_2", url: "https://pay.test/s" });
+    const r = await createCheckoutSession(
+      { STRIPE_SECRET_KEY: "sk_test_x" },
+      f,
+    )(input({ embedded: "embedded_page" }));
+    assert.deepEqual(r, {
+      kind: "ok",
+      id: "cs_test_2",
+      url: "https://pay.test/s",
+    });
   } finally {
     console.error = err;
   }
@@ -308,17 +347,32 @@ test("when Stripe refuses the embedded form the visitor still gets a hosted page
 });
 
 test("the publishable key must look like one, and ui_mode defaults to embedded_page", () => {
-  assert.equal(publishableKey({ STRIPE_PUBLISHABLE_KEY: "pk_test_abc123" }), "pk_test_abc123");
-  assert.equal(publishableKey({ STRIPE_PUBLISHABLE_KEY: "sk_test_abc123" }), null);
+  assert.equal(
+    publishableKey({ STRIPE_PUBLISHABLE_KEY: "pk_test_abc123" }),
+    "pk_test_abc123",
+  );
+  assert.equal(
+    publishableKey({ STRIPE_PUBLISHABLE_KEY: "sk_test_abc123" }),
+    null,
+  );
   assert.equal(publishableKey({}), null);
   assert.equal(embeddedMode({}), "embedded_page");
-  assert.equal(embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "embedded" }), "embedded");
-  assert.equal(embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "junk" }), "embedded_page");
+  assert.equal(
+    embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "embedded" }),
+    "embedded",
+  );
+  assert.equal(
+    embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "junk" }),
+    "embedded_page",
+  );
 });
 
 test("a two-person ticket puts the second seat on the session for the webhook", () => {
   const f = sessionBody(input({ companionEnrolmentId: "e-2" }), 36800);
   assert.equal(f.get("metadata[companion_enrolment_id]"), "e-2");
   assert.equal(f.get("metadata[enrolment_id]"), "e-1");
-  assert.equal(sessionBody(input(), 36800).get("metadata[companion_enrolment_id]"), null);
+  assert.equal(
+    sessionBody(input(), 36800).get("metadata[companion_enrolment_id]"),
+    null,
+  );
 });

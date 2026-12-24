@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { splitKnownOrders } from "../lib/jobs/known-orders.ts";
+import { splitKnownOrders } from "../scripts/known-orders.ts";
 
 const lines = [
   "order aaaa1111bbbb: product not in the list",

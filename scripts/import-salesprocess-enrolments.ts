@@ -22,7 +22,7 @@ import {
 } from "../lib/import/salesprocess-companion.ts";
 import { ROOM_SEATS } from "../lib/classes/types.ts";
 import { parseClassSlot, type ClassSlot } from "../lib/import/class-slot.ts";
-import { splitKnownOrders } from "../lib/jobs/known-orders.ts";
+import { splitKnownOrders } from "./known-orders.ts";
 import {
   IMPORT_CLASS_NOTE,
   ONLINE_COURSES,
