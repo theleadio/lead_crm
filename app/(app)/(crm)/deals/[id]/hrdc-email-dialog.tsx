@@ -140,11 +140,27 @@ export function HrdcEmailDialog({
                   />
                 </label>
                 <label className="text-sm" htmlFor="hrdc-training-date">
-                  Training date (in the subject)
+                  First training day (in the subject)
                   <DateField
                     id="hrdc-training-date"
                     value={fields.trainingDate}
-                    onChange={(trainingDate) => set({ trainingDate })}
+                    onChange={(trainingDate) =>
+                      set({
+                        trainingDate,
+                        // A last day now before the first one is dropped.
+                        ...(fields.trainingEnd < trainingDate || !trainingDate
+                          ? { trainingEnd: "" }
+                          : {}),
+                      })
+                    }
+                  />
+                </label>
+                <label className="text-sm" htmlFor="hrdc-training-end">
+                  Last training day (blank if one day)
+                  <DateField
+                    id="hrdc-training-end"
+                    value={fields.trainingEnd}
+                    onChange={(trainingEnd) => set({ trainingEnd })}
                   />
                 </label>
                 <TextField
@@ -180,9 +196,36 @@ export function HrdcEmailDialog({
                 </p>
               )}
             <div className="space-y-1 text-sm">
-              <p className="text-ink-muted text-xs">Subject</p>
-              <p className="border-line bg-surface-sunken rounded-md border p-3 font-semibold">
-                {mail.subject}
+              <div className="flex min-h-9 items-center gap-3">
+                <label htmlFor="hrdc-subject">Subject</label>
+                {fields.subject !== null && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ml-auto"
+                    disabled={sending}
+                    onClick={() => set({ subject: null })}
+                  >
+                    Undo my subject
+                  </Button>
+                )}
+              </div>
+              <Input
+                id="hrdc-subject"
+                aria-describedby="hrdc-subject-hint"
+                maxLength={300}
+                disabled={sending}
+                value={mail.subject}
+                onChange={(e) => {
+                  const typed = e.target.value;
+                  const standard = hrdcEmail({ ...fields, subject: null });
+                  set({ subject: typed === standard.subject ? null : typed });
+                }}
+              />
+              <p id="hrdc-subject-hint" className="text-ink-muted text-xs">
+                {fields.subject === null
+                  ? "Filled in from the programme and the training days. You can edit it."
+                  : "Edited, for this email only. The programme and the days above no longer change it."}
               </p>
             </div>
             <div className="space-y-1 text-sm">
@@ -234,9 +277,19 @@ export function HrdcEmailDialog({
               <p id="hrdc-message-hint" className="text-ink-muted text-xs">
                 {edited
                   ? "Edited, for this email only. To change the fields above or the list, press Undo my edits first."
-                  : "Click in the message to edit it. The email shows the course code in yellow and the date in bold."}{" "}
+                  : "Click in the message to edit it."}{" "}
                 Leave IC and passport numbers out.
               </p>
+            </div>
+            <div className="space-y-1 text-sm">
+              <p>Preview: what the customer sees</p>
+              {/* Sandboxed, on white as in a mailbox: nothing in it can run. */}
+              <iframe
+                title="Preview of the email"
+                sandbox=""
+                srcDoc={`<body style="margin:16px;background:#fff;color:#222;font:14px/1.5 Arial,sans-serif">${mail.html}</body>`}
+                className="border-line-strong h-80 w-full rounded-md border bg-white"
+              />
             </div>
           </>
         )}

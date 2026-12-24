@@ -21,6 +21,10 @@ export type HrdcEmailFields = {
   submitBy: string;
   // YYYY-MM-DD, for the subject. Blank leaves it out.
   trainingDate: string;
+  // The class's last day, likewise. Blank for a one-day class.
+  trainingEnd: string;
+  // The subject as staff edited it, in place of the usual one.
+  subject: string | null;
   // Names, as typed. Blank leaves the line out.
   participants: string;
   claudeNote: boolean;
@@ -31,14 +35,23 @@ export type HrdcEmailFields = {
   message: string | null;
 };
 
-// "13 January 2027", as staff write it in the subject.
-const longDate = (d: string) =>
-  new Date(d).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+// "25 & 26 January 2027", as staff write it in the subject. A dash when there
+// are days in between.
+function longDates(start: string, end: string): string {
+  const part = (d: string, o: Intl.DateTimeFormatOptions) =>
+    new Date(d).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+  const full = (d: string) =>
+    part(d, { day: "numeric", month: "long", year: "numeric" });
+  if (!end || end <= start) return full(start);
+  const first =
+    start.slice(0, 4) !== end.slice(0, 4)
+      ? full(start)
+      : start.slice(0, 7) !== end.slice(0, 7)
+        ? part(start, { day: "numeric", month: "long" })
+        : part(start, { day: "numeric" });
+  const nextDay = Date.parse(end) - Date.parse(start) === 86_400_000;
+  return `${first} ${nextDay ? "&" : "–"} ${full(end)}`;
+}
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -85,7 +98,9 @@ Please note the free plan won't be sufficient for the exercises, so do get this 
   ].filter((b): b is string => Boolean(b));
   const text = (f.message ?? blocks.join("\n\n")).replace(/\r\n/g, "\n");
   return {
-    subject: `HRDC | ${f.programme}${f.trainingDate && ` (${longDate(f.trainingDate)})`}`,
+    subject:
+      f.subject ??
+      `HRDC | ${f.programme}${f.trainingDate && ` (${longDates(f.trainingDate, f.trainingEnd)})`}`,
     text,
     html: text
       .trim()

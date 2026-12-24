@@ -25,6 +25,8 @@ const fields: HrdcEmailFields = {
   programmeCode: "10001793595",
   submitBy: "2026-12-22",
   trainingDate: "2027-01-13",
+  trainingEnd: "",
+  subject: null,
   participants: "Kim Yeng, Tan Mei Ling",
   claudeNote: true,
   ask: "details",
@@ -62,6 +64,30 @@ Thank you.
 
 Best regards,
 LEAD`,
+  );
+});
+
+test("subject: every day of the class; staff's own subject wins", () => {
+  const dates = (trainingDate: string, trainingEnd: string) =>
+    hrdcEmail({ ...fields, trainingDate, trainingEnd }).subject.slice(
+      "HRDC | AI Business Professional (".length,
+      -1,
+    );
+  assert.equal(dates("2027-01-25", "2027-01-26"), "25 & 26 January 2027");
+  assert.equal(dates("2027-01-25", "2027-01-27"), "25 – 27 January 2027");
+  assert.equal(
+    dates("2027-01-31", "2027-02-01"),
+    "31 January & 1 February 2027",
+  );
+  assert.equal(
+    dates("2026-12-31", "2027-01-01"),
+    "31 December 2026 & 1 January 2027",
+  );
+  assert.equal(dates("2027-01-25", "2027-01-25"), "25 January 2027");
+  assert.equal(dates("2027-01-25", ""), "25 January 2027");
+  assert.equal(
+    hrdcEmail({ ...fields, subject: "HRDC | AI Agents Foundation" }).subject,
+    "HRDC | AI Agents Foundation",
   );
 });
 

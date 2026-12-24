@@ -25,6 +25,9 @@ const bodySchema = z.strictObject({
   programmeCode: line,
   submitBy: z.string().max(10),
   trainingDate: z.string().max(10),
+  // A page opened before 24 Dec 2026 sends neither of these two.
+  trainingEnd: z.string().max(10).default(""),
+  subject: line.nullable().default(null),
   participants: z.string().trim().max(5000),
   claudeNote: z.boolean(),
   ask: z.enum(["grant_id", "details"]),
