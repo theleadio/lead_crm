@@ -84,7 +84,14 @@ def sheet_phone(p):
 
 def expected_label(r):
     rem = r["r"]
-    if re.search(r"grant approved", rem, re.I):
+    # HRDC (Shawn, 24 Dec): a row counts as approved when it is green or says the grant is approved
+    # (also "Grand approved", "Grant aproved", "Granrt approved", "MF: Approved"). A row that is
+    # neither is not approved. Conditional wording stays unlabelled.
+    if re.search(r"pending|refund once|once hrdc", rem, re.I):
+        return None
+    if re.search(r"\b(grant|grand|granrt)\s+a+pp?roved|\bMF:\s*approved\b", rem, re.I):
+        return "hrdc_approved"
+    if (r.get("st") or "").strip().upper() == "HRDC" and r.get("c") == "G":
         return "hrdc_approved"
     if re.search(r"(SP:|stripe)", rem, re.I):
         return "card"
