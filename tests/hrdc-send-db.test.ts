@@ -185,6 +185,8 @@ it("email: Finance sends it with both PDFs; the date, the task and the audit are
   assert.equal(headers["Idempotency-Key"], `hrdc-email-${id}-v${before}`);
   assert.deepEqual(body.to, [email]);
   assert.equal(body.reply_to, "hi@thelead.io");
+  // The team looks back at what was sent in this inbox.
+  assert.deepEqual(body.bcc, ["hi@thelead.io"]);
   assert.deepEqual(
     body.attachments.map((a: { filename: string }) => a.filename),
     ["Quotation.pdf", "Brochure.pdf"],
