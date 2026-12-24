@@ -31,10 +31,10 @@ export const SHEET_PAYMENTS = [
 export type SheetPayment = (typeof SHEET_PAYMENTS)[number];
 
 export const SHEET_PAYMENT_LABEL: Record<SheetPayment, string> = {
-  card: "Paid by card (sign-up sheet)",
-  paid: "Paid (sign-up sheet)",
-  hrdc_approved: "HRDC grant approved, payment not recorded (sign-up sheet)",
-  hrdc_quoted: "Quotation sent, not paid (sign-up sheet)",
+  card: "Paid by card",
+  paid: "Paid",
+  hrdc_approved: "HRDC approved, awaiting payment",
+  hrdc_quoted: "Quotation sent, not paid",
 };
 
 export type EnrolmentDetail = {

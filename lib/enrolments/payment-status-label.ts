@@ -18,9 +18,9 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   pending: "Pending",
   refunded: "Refunded",
   covered: "Paid, covered",
-  sheet_card: "Paid by card (sheet)",
-  sheet_paid: "Paid (sheet)",
-  sheet_hrdc_approved: "HRDC approved",
-  sheet_hrdc_quoted: "Quotation sent",
+  sheet_card: "Paid by card",
+  sheet_paid: "Paid",
+  sheet_hrdc_approved: "HRDC approved, awaiting payment",
+  sheet_hrdc_quoted: "Quotation sent, not paid",
   unpaid: "Not paid yet",
 };

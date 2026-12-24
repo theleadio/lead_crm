@@ -15,15 +15,18 @@ on:
       check:
         description: Which check to run
         type: choice
-        options: [both, stripe, salesprocess]
+        options: [both, stripe, salesprocess, api-dump]
         default: both
+      pubkey:
+        description: "api-dump only: base64 RSA public key the dump is encrypted with"
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   stripe:
-    if: inputs.check != 'salesprocess'
+    if: inputs.check == 'both' || inputs.check == 'stripe'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,7 +38,7 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
 
   salesprocess:
-    if: inputs.check != 'stripe'
+    if: inputs.check == 'both' || inputs.check == 'salesprocess'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -44,5 +47,19 @@ jobs:
         with: { node-version: 24 }
       - run: node --import=./scripts/ci-errors.mjs scripts/sales/check-salesprocess-channels.ts
         env:
+          SALESPROCESS_API_TOKEN: ${{ secrets.SALESPROCESS_API_TOKEN }}
+          SALESPROCESS_LOCATION_ID: ${{ secrets.SALESPROCESS_LOCATION_ID }}
+
+  api-dump:
+    if: inputs.check == 'api-dump'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --import=./scripts/ci-errors.mjs scripts/sales/sp-api-dump.ts "$PUBKEY"
+        env:
+          PUBKEY: ${{ inputs.pubkey }}
           SALESPROCESS_API_TOKEN: ${{ secrets.SALESPROCESS_API_TOKEN }}
           SALESPROCESS_LOCATION_ID: ${{ secrets.SALESPROCESS_LOCATION_ID }}
