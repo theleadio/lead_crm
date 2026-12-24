@@ -7,6 +7,7 @@ import { versionHeaders } from "@/lib/api/version-headers";
 import {
   type PastedPerson,
   contactMatch,
+  companyNote,
   sortPasted,
 } from "@/lib/deals/hrdc-paste";
 import type { DealDetail } from "@/lib/deals/types";
@@ -95,6 +96,8 @@ export function PasteDetails({
       : { text: "", people: [], classId: "" },
   );
   const [text, setText] = useState(start.text);
+  // What the text says about the company that is not saved from here.
+  const [aside, setAside] = useState<string[]>([]);
   const [grantId, setGrantId] = useState(() => sortPasted(start.text).grantId);
   const [rows, setRows] = useState<Row[] | null>(() =>
     start.people.length ? toRows(start.people, deal) : formRows(deal),
@@ -149,6 +152,13 @@ export function PasteDetails({
   function sort() {
     const sorted = sortPasted(text);
     setError(null);
+    // Step 1 shows the address of a company it is about to add.
+    setAside(
+      companyNote(
+        { ...sorted, address: deal.company ? sorted.address : "" },
+        false,
+      ),
+    );
     const found =
       sorted.company && !deal.company
         ? { name: sorted.company, address: sorted.address }
@@ -179,6 +189,7 @@ export function PasteDetails({
     clearCarried();
     onCompany(null);
     setText("");
+    setAside([]);
     setRows(null);
     setForm(null);
     setGrantId("");
@@ -356,6 +367,11 @@ export function PasteDetails({
           : "Check these against the reply."}{" "}
         {!rows.some((r) => r.added) && "Nothing is saved yet."}
       </p>
+      {aside.map((line) => (
+        <p key={line} className="text-ink-muted text-xs break-words">
+          {line} You can add it on the company&apos;s page.
+        </p>
+      ))}
       {!form && (
         <details>
           <summary className="text-blue-ink cursor-pointer text-xs">

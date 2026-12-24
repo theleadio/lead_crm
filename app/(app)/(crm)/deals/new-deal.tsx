@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import type { CompanyListItem } from "@/lib/companies/types";
 import type { CourseListItem } from "@/lib/courses/service";
 import { suggestDealValue } from "@/lib/deals/format";
-import { sameName, sortPasted } from "@/lib/deals/hrdc-paste";
+import { companyNote, sameName, sortPasted } from "@/lib/deals/hrdc-paste";
 import type { TransferTarget } from "@/lib/enrolments/types";
 import { classFullName } from "@/lib/classes/types";
 import { formatMoneyMyr } from "@/lib/format/money";
@@ -635,6 +635,14 @@ function PasteStart({
                   </option>
                 ))}
               </select>
+              {companyNote(pasted, !pasted.companyId).map((line) => (
+                <span
+                  key={line}
+                  className="text-ink-muted mt-1 block text-xs break-words"
+                >
+                  {line}
+                </span>
+              ))}
             </label>
           )}
         </>

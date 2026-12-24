@@ -16,7 +16,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { type SeatState, seatAndPay } from "@/lib/classes/seat-and-pay";
 import type { CompanyListItem } from "@/lib/companies/types";
-import { type PastedPerson, sortPasted } from "@/lib/deals/hrdc-paste";
+import {
+  type PastedPerson,
+  companyNote,
+  sortPasted,
+} from "@/lib/deals/hrdc-paste";
 import { formatMoneyMyr } from "@/lib/format/money";
 import type { ListResponse, PersonDetail } from "@/lib/people/types";
 import {
@@ -128,6 +132,7 @@ function SeveralDialog({
   const [address, setAddress] = useState("");
   const [registrationNo, setRegistrationNo] = useState("");
   const [billingEmail, setBillingEmail] = useState("");
+  const [companyPhone, setCompanyPhone] = useState("");
   // Companies already here by that name; "" adds it as new.
   const [matches, setMatches] = useState<CompanyOption[]>([]);
   const [companyId, setCompanyId] = useState("");
@@ -186,6 +191,7 @@ function SeveralDialog({
       setAddress(sorted.address);
       setRegistrationNo(sorted.registrationNo ?? "");
       setBillingEmail(sorted.companyEmail ?? "");
+      setCompanyPhone(sorted.companyPhone ?? "");
       setPayer(sorted.company ? "company" : "self");
       setPics(sorted.people.filter((p) => p.pic));
       setRows(sorted.people.filter((p) => !p.pic).map(toRow));
@@ -472,6 +478,25 @@ function SeveralDialog({
                       </label>
                     </>
                   )}
+                  {/* A new company's details are in the boxes above. */}
+                  {companyNote(
+                    companyId
+                      ? {
+                          address,
+                          registrationNo,
+                          companyEmail: billingEmail,
+                          companyPhone,
+                        }
+                      : { address: "", companyPhone },
+                    !companyId,
+                  ).map((line) => (
+                    <p
+                      key={line}
+                      className="text-ink-muted text-xs break-words sm:col-span-2"
+                    >
+                      {line}
+                    </p>
+                  ))}
                 </>
               )}
             </fieldset>

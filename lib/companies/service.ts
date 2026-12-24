@@ -446,6 +446,10 @@ export async function attachMember(
     // Already here as well as elsewhere: only the other companies end.
     if (existing) {
       if (!ended.length) return { kind: "duplicate" };
+      const title = blankToNull(input.jobTitle);
+      if (title)
+        await sql`UPDATE company_membership SET job_title = ${title}
+                  WHERE id = ${existing.id}`;
       await writeAudit({
         userId: viewer.id,
         action: "update",
@@ -455,6 +459,7 @@ export async function attachMember(
         after: {
           personId: input.personId,
           companyId,
+          ...(title && { jobTitle: title }),
           endedMemberships: ended,
         },
       });

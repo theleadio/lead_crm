@@ -19,6 +19,7 @@ type Field =
   | "headcount"
   | "staffCount"
   | "registrationNo"
+  | "billingEmail"
   | "companyEmail"
   | "companyPhone"
   | "ignore";
@@ -27,19 +28,18 @@ type Field =
 const LABELS: [Field, string][] = [
   [
     "ignore",
-    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|no",
+    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|fax(?: (?:no|number))?|dob|date of birth|remarks?|dietary|no",
   ],
   [
     "registrationNo",
     "(?:company )?(?:registration|reg|ssm|roc|brn)\\.?(?: (?:no|number))?|company (?:no|number)",
   ],
-  [
-    "companyEmail",
-    "(?:company|billing|accounts?|finance) e-?mail(?: address)?",
-  ],
+  // Always the company's; a "Company Email" may be a person's work email.
+  ["billingEmail", "(?:billing|accounts?|finance) e-?mail(?: address)?"],
+  ["companyEmail", "company e-?mail(?: address)?"],
   [
     "companyPhone",
-    "company (?:phone|tel|telephone|contact)(?: (?:no|number))?|(?:company )?fax(?: (?:no|number))?",
+    "company (?:phone|tel|telephone|contact)(?: (?:no|number))?",
   ],
   [
     "company",
@@ -106,9 +106,14 @@ const PERSON_OF = /^([^()]+?)\s*(?:\(([^()]+)\)|\s[-–]\s(.+))$/;
 
 // "Contoh Sdn Bhd (1234567-X)": the number after a company's name.
 const REG_NO = /\s*\(((?:\d{6,8}-[A-Z]|\d{12})[^)]*)\)\s*$/i;
-// An address with no label, under the company's name.
+// A registration number: 12 digits, or 6 to 8 with a letter. Not a date.
+const REGISTRATION = /\b(?:\d{12}|\d{6,8}(?:-?[A-Z])?)\b/i;
+// An address with no label, under the company's name: only a line with a street
+// is one, so a list of people under it is never read as more address.
 const STREET =
-  /\d.*\b(?:jalan|jln|lorong|lot|taman|persiaran|lebuh|level|suite|unit)\b|\b\d{5}\s+\p{L}/iu;
+  /\d.*\b(?:jalan|jln|lorong|persiaran|lebuh)\b|\b(?:jalan|jln|lorong|persiaran|lebuh)\b.*\d/i;
+// "PARTICIPANTS:" is a heading over a list, not one person's name label.
+const LIST_HEADING = /\b(?:participants?|attendees?|trainees?)\W*$/i;
 const GREETING = /^(?:hi|hello|dear|good (?:morning|afternoon|evening|day))\b/i;
 // "2", "12 pax", "2 (two)". Not "10-15".
 const COUNT =
@@ -296,7 +301,43 @@ export function editRow(
   };
 }
 
-export function sortPasted(text: string): {
+export function sortPasted(text: string): Sorted {
+  const { twoReadings, ...first } = read(text, true);
+  if (!twoReadings) return first;
+  // "Name: Tan" right under the company's email: that email was Tan's only if
+  // Tan has none of their own further down.
+  const { twoReadings: _, ...second } = read(text, false);
+  const nameless = (s: Sorted) => s.people.filter((p) => !p.fullName).length;
+  return nameless(second) < nameless(first) ? second : first;
+}
+
+// What the text says about the company itself, for staff to see: what is saved
+// with a new company, and what has no place to go.
+export function companyNote(
+  s: Pick<
+    Sorted,
+    "address" | "registrationNo" | "companyEmail" | "companyPhone"
+  >,
+  isNew: boolean,
+): string[] {
+  const saved = [
+    s.registrationNo && `registration no. ${s.registrationNo}`,
+    s.companyEmail && `billing email ${s.companyEmail}`,
+    s.address && `address ${s.address}`,
+  ].filter(Boolean);
+  const phone = s.companyPhone && `company phone ${s.companyPhone}`;
+  const lost = isNew ? [phone] : [...saved, phone];
+  return [
+    isNew && saved.length
+      ? `Saved with the new company: ${saved.join(", ")}.`
+      : "",
+    lost.some(Boolean)
+      ? `Also in the message, but not saved: ${lost.filter(Boolean).join(", ")}.`
+      : "",
+  ].filter(Boolean);
+}
+
+type Sorted = {
   grantId: string;
   company: string;
   address: string;
@@ -304,8 +345,15 @@ export function sortPasted(text: string): {
   headcount?: string;
   registrationNo?: string;
   companyEmail?: string;
+  companyPhone?: string;
   people: PastedPerson[];
-} {
+};
+
+function read(
+  text: string,
+  // Whether a labelled name owns the email and phone right above it.
+  nameOwnsAbove: boolean,
+): Sorted & { twoReadings: boolean } {
   let grantId = "";
   let headcount = "";
   let registrationNo = "";
@@ -321,18 +369,34 @@ export function sortPasted(text: string): {
   let waiting: Field | null = null;
   // An address runs on until a blank line, a label or someone's details.
   let inAddress = false;
+  // The same for one without a label, a line at a time.
+  let streetRunsOn = false;
   // The lines right under a company's name are about the company, until a
   // blank line or a person's name.
   let inCompany = false;
-  // The company's own email and phone. `held` may still turn out to be the
-  // person's named next.
-  const contact: Partial<PastedPerson> = {};
-  let held: Partial<PastedPerson> = {};
-  const settle = () => {
-    contact.email ??= held.email;
-    contact.phone ??= held.phone;
-    held = {};
+  // Whose details were being read when the company came.
+  let owner: PastedPerson | null = null;
+  // A blank line since the last of their details.
+  let gap = false;
+  // Rows that may be the company's own email and phone. They stay in `people`
+  // until the end, so nothing is lost when they turn out to be somebody.
+  let own: PastedPerson | null = null;
+  const owns: { row: PastedPerson; block: number }[] = [];
+  let block = 0;
+  let twoReadings = false;
+  let billingEmail = "";
+  const openCompany = () => {
+    if (inCompany) return;
+    inCompany = true;
+    block++;
+    own = null;
+    owner = owns.some((o) => o.row === current) ? null : current;
+  };
+  const closeCompany = () => {
     inCompany = false;
+    // What follows is somebody else's.
+    if (own && own === current && !own.fullName) current = null;
+    own = null;
   };
   // "PIC:" on its own line: the next person is the PIC.
   let picNext = false;
@@ -348,26 +412,39 @@ export function sortPasted(text: string): {
       .trim();
     if (!line) {
       if (address.length) inAddress = false;
-      settle();
+      gap = true;
+      closeCompany();
       continue;
     }
     const start = labelOf(line);
     if (start?.field === "address") {
       inAddress = !address.length;
-      inCompany = true;
+      openCompany();
       if (start.value && inAddress) address.push(start.value);
       continue;
     }
     if (
       inCompany &&
-      !address.length &&
       !start &&
-      STREET.test(line) &&
+      !/^\s*\d{1,2}[.)]\s/.test(raw) &&
       !EMAIL.test(line) &&
+      !PHONE.test(line) &&
+      !IC.test(line) &&
+      // The first line has a street; the next only follows a comma.
+      (address.length ? streetRunsOn : STREET.test(line))
+    ) {
+      address.push(clean.trim());
+      streetRunsOn = /,$/.test(line);
+      continue;
+    }
+    streetRunsOn = false;
+    if (
+      inAddress &&
+      !start &&
+      !EMAIL.test(line) &&
+      !IC.test(line) &&
       !PHONE.test(line)
-    )
-      inAddress = true;
-    if (inAddress && !start && !EMAIL.test(line) && !IC.test(line)) {
+    ) {
       address.push(clean.trim());
       continue;
     }
@@ -389,6 +466,9 @@ export function sortPasted(text: string): {
     const found: Partial<PastedPerson> = {};
     let loose = "";
     let beside = "";
+    // "Company Email:", or a company named on an earlier line.
+    let companyLabel = false;
+    const under = inCompany;
     let pic = parts.some((part, i) => labels[i] && PIC.test(part));
     parts.forEach((part, i) => {
       const label = labels[i];
@@ -412,7 +492,10 @@ export function sortPasted(text: string): {
       waiting = null;
       if (label && !value) {
         waiting = field;
-        if (field === "fullName") picNext = pic;
+        if (field === "fullName") {
+          picNext = pic;
+          if (LIST_HEADING.test(line)) closeCompany();
+        }
       } else if (
         field === "ignore" ||
         field === "address" ||
@@ -421,12 +504,17 @@ export function sortPasted(text: string): {
         return;
       else if (field === "grantId") grantId ||= value;
       else if (field === "registrationNo") {
-        if (/\d{4}/.test(value)) registrationNo ||= value;
-      } else if (field === "companyEmail" || field === "companyPhone") {
-        const own: Partial<PastedPerson> = {};
-        pick(value, own);
-        contact.email ??= own.email;
-        contact.phone ??= own.phone;
+        if (REGISTRATION.test(value)) registrationNo ||= value;
+      } else if (field === "billingEmail" && !billingEmail) {
+        billingEmail = EMAIL.exec(value)?.[0] ?? "";
+      } else if (
+        field === "billingEmail" ||
+        field === "companyEmail" ||
+        field === "companyPhone"
+      ) {
+        pick(value, found);
+        companyLabel = true;
+        openCompany();
       } else if (field === "headcount")
         // "1,200" was split at its comma.
         headcount ||= /\d,\d/.test(line) ? "" : (COUNT.exec(value)?.[1] ?? "");
@@ -437,7 +525,7 @@ export function sortPasted(text: string): {
         const number = REG_NO.exec(value)?.[1];
         if (number) registrationNo ||= number;
         company ||= unlabelled(value.replace(REG_NO, ""));
-        inCompany = true;
+        openCompany();
       } else if (
         (!field || field === "fullName") &&
         LIKELY_COMPANY.test(unlabelled(value))
@@ -462,29 +550,50 @@ export function sortPasted(text: string): {
       // A line with numbers is more likely an address than a name.
       if (loose && !/\d/.test(line) && !GREETING.test(line)) {
         maybeName = loose;
-        settle();
+        closeCompany();
       }
       continue;
     }
     const name = found.fullName ?? (loose || beside || maybeName);
-    const here: PastedPerson | null = current;
     if (
       inCompany &&
       !name &&
       !pic &&
       !picNext &&
-      !found.icNumber &&
-      // Somebody whose company comes in the middle of their own details.
-      (!here || held.email || held.phone || details.some((f) => here[f]))
+      // A table row that has its company in a column is a person.
+      (under || labels.some(Boolean))
     ) {
-      held = { ...found, ...held };
+      const rest: Partial<PastedPerson> = { ...found };
+      const whose = owner as PastedPerson | null;
+      // Their company came in the middle of their own details: they take what
+      // they lack. Not a "Company Email" after a blank line.
+      if (whose && !(companyLabel && gap))
+        for (const f of details)
+          if (!whose[f]) {
+            whose[f] = found[f]!;
+            delete rest[f];
+          }
+      const left = Object.keys(rest) as Detail[];
+      if (left.length) {
+        const row = own as PastedPerson | null;
+        if (!row || left.some((f) => row[f])) {
+          people.push((own = current = blank()));
+          owns.push({ row: own, block });
+        }
+        Object.assign(own!, rest);
+      }
       continue;
     }
-    if (inCompany && found.fullName && labels.some((l) => l)) {
-      Object.assign(found, { ...held, ...found });
-      held = {};
+    if (inCompany && own && own === current && found.fullName) {
+      twoReadings = true;
+      if (!nameOwnsAbove) closeCompany();
     }
-    if (name) settle();
+    if (name) {
+      inCompany = false;
+      own = null;
+    }
+    gap = false;
+    const here = current as PastedPerson | null;
     if (
       !here ||
       details.some((f) => here[f]) ||
@@ -500,11 +609,31 @@ export function sortPasted(text: string): {
     if (name && !current!.fullName) current!.fullName = name;
     maybeName = "";
   }
-  settle();
-  // Nobody else is named: whoever answers there is the contact.
-  if (!people.length && (contact.email || contact.phone)) {
-    people.push({ ...blank(), ...contact });
-    delete contact.email;
+  // One nameless row under a company, with real people elsewhere, is how to
+  // reach the company. Two or more are a list of people without names.
+  let companyPhone = "";
+  let companyEmail = billingEmail;
+  for (const { row, block: b } of owns) {
+    const others = people.filter((p) => p !== row);
+    if (row.fullName || row.icNumber || !others.length) continue;
+    if (owns.filter((o) => o.block === b).length > 1) continue;
+    const [only] = others;
+    if (others.length === 1 && !only.email && !only.phone) {
+      only.email = row.email;
+      only.phone = row.phone;
+    } else if (
+      (!companyEmail || !row.email || companyEmail === row.email) &&
+      (!companyPhone || !row.phone || companyPhone === row.phone)
+    ) {
+      companyEmail ||= row.email;
+      companyPhone ||= row.phone;
+    } else continue;
+    people.splice(people.indexOf(row), 1);
+  }
+  // Nobody at all: whoever answers there is the contact.
+  if (!people.length && companyEmail) {
+    people.push({ ...blank(), email: companyEmail });
+    companyEmail = "";
   }
   // Only a PIC and nobody else: they are the one attending.
   if (people.every((p) => p.pic)) people.forEach((p) => delete p.pic);
@@ -517,7 +646,9 @@ export function sortPasted(text: string): {
       .join(", "),
     ...(headcount && { headcount }),
     ...(registrationNo && { registrationNo }),
-    ...(contact.email && { companyEmail: contact.email }),
+    ...(companyEmail && { companyEmail }),
+    ...(companyPhone && { companyPhone }),
     people,
+    twoReadings,
   };
 }

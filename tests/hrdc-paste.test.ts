@@ -738,3 +738,110 @@ Email: accounts@contoh.example.com`;
   const only = sortPasted("Company: Contoh Sdn Bhd\nEmail: hr@example.com");
   assert.equal(only.people[0].email, "hr@example.com");
 });
+
+// [text, people as "name|email|phone", company email, address]
+const kept: [string, string, string[], string?, string?][] = [
+  [
+    "a list right under an address with no label",
+    "Contoh Sdn Bhd\n12 Jalan Contoh, 50000 Kuala Lumpur\n1. Tan Mei Ling 012-3456789\n2. Lim Ah Kow 012-3456780",
+    ["Tan Mei Ling||012-3456789", "Lim Ah Kow||012-3456780"],
+    undefined,
+    "12 Jalan Contoh, 50000 Kuala Lumpur",
+  ],
+  [
+    "names and emails right under an address",
+    "Contoh Sdn Bhd\n12 Jalan Contoh, 50000 Kuala Lumpur\nTan Mei Ling\nmei@example.com\nLim Ah Kow\nlim@example.com",
+    ["Tan Mei Ling|mei@example.com|", "Lim Ah Kow|lim@example.com|"],
+    undefined,
+    "12 Jalan Contoh, 50000 Kuala Lumpur",
+  ],
+  ...[
+    "1 day AI Level 2 course",
+    "2 pax for Level 1",
+    "12 Jan 2027 Suite A",
+    "12345 grant approved",
+  ].map((line): [string, string, string[], string?, string?] => [
+    `not an address: ${line}`,
+    `Contoh Sdn Bhd\n${line}\nTan Mei Ling\nmei@example.com`,
+    ["Tan Mei Ling|mei@example.com|"],
+    undefined,
+    "",
+  ]),
+  [
+    "people without names",
+    "Company: Contoh Sdn Bhd\nmei@example.com 012-3456789\nlim@example.com 012-3456780",
+    ["|mei@example.com|012-3456789", "|lim@example.com|012-3456780"],
+  ],
+  [
+    "three emails under a company",
+    "Company: Contoh Sdn Bhd\na@example.com\nb@example.com\nc@example.com",
+    ["|a@example.com|", "|b@example.com|", "|c@example.com|"],
+  ],
+  [
+    "a table row without a name",
+    "Tan Mei Ling\tmei@example.com\t012-3456789\tContoh Sdn Bhd\n\tlim@example.com\t012-3456780\tContoh Sdn Bhd",
+    [
+      "Tan Mei Ling|mei@example.com|012-3456789",
+      "|lim@example.com|012-3456780",
+    ],
+  ],
+  [
+    "a person's work email, labelled as the company's",
+    "Name: Tan Mei Ling\nIC: 900101-10-1234\nCompany: Contoh Sdn Bhd\nCompany Email: mei@example.com\nCompany Phone: 012-3456789",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+  ],
+  [
+    "two people with a work email each",
+    "Name: Tan Mei Ling\nCompany: Contoh Sdn Bhd\nCompany Email: mei@example.com\n\nName: Lim Ah Kow\nCompany: Contoh Sdn Bhd\nCompany Email: lim@example.com",
+    ["Tan Mei Ling|mei@example.com|", "Lim Ah Kow|lim@example.com|"],
+  ],
+  [
+    "a person's email after the office phone",
+    "Name: Tan Mei Ling\nPhone: 012-3456789\nCompany: Contoh Sdn Bhd\nPhone: 03-55551234\nEmail: mei@example.com",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+  ],
+  [
+    "company details, then a labelled name with their own",
+    "Company: Contoh Sdn Bhd\nEmail: accounts@example.com\nPhone: 03-55551234\nName: Tan Mei Ling\nPhone: 012-3456789\nEmail: mei@example.com",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+    "accounts@example.com",
+  ],
+  [
+    "the only person has no other details",
+    "Company: Contoh Sdn Bhd\nEmail: mei@example.com\nPhone: 012-3456789\n\nName: Tan Mei Ling\nIC: 900101-10-1234",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+  ],
+  [
+    "a PIC under the company's details",
+    "Company: Contoh Sdn Bhd\nBilling Email: accounts@example.com\n\nPIC: Tan Mei Ling\nEmail: mei@example.com\nPhone: 012-3456789",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+    "accounts@example.com",
+  ],
+  [
+    "only an email and a greeting",
+    "Contoh Sdn Bhd\nDear Lim\nEmail: x@example.com",
+    ["|x@example.com|"],
+  ],
+];
+for (const [name, text, people, companyEmail, address] of kept)
+  test(`nobody and nothing is lost: ${name}`, () => {
+    const s = sortPasted(text);
+    assert.deepEqual(
+      s.people.map((p) => `${p.fullName}|${p.email}|${p.phone}`),
+      people,
+    );
+    assert.equal(s.companyEmail, companyEmail);
+    if (address !== undefined) assert.equal(s.address, address);
+    // Every email and phone in the text is somewhere in the answer.
+    const all = JSON.stringify(s);
+    for (const [v] of text.matchAll(/\S+@\S+|\b0\d[\d-]{7,}/g))
+      assert.ok(all.includes(v), v);
+  });
+
+test("only a registration number is one", () => {
+  const reg = (v: string) =>
+    sortPasted(`Company: Contoh Sdn Bhd\nRegistration: ${v}`).registrationNo;
+  assert.equal(reg("20 Jan 2027"), undefined);
+  assert.equal(reg("202601012345 (1234567-X)"), "202601012345 (1234567-X)");
+  assert.equal(reg("1234567-X"), "1234567-X");
+});
