@@ -39,7 +39,5 @@ export async function PATCH(
   if (!parsed.success) return validationError(parsed.error, 422);
 
   const { id } = await ctx.params;
-  return userWriteResponse(
-    await updateUser(id, parsed.data, ifMatch, viewer),
-  );
+  return userWriteResponse(await updateUser(id, parsed.data, ifMatch, viewer));
 }

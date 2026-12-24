@@ -129,6 +129,11 @@ export type EnrolmentSummary = {
   classDates: string;
   status: string;
   pricePaidMyr: string | null;
+  fundingType: string | null;
+  sheetPayment: string | null;
+  startDate: string;
+  freeClass: boolean;
+  otherCopy: boolean;
 };
 
 export type PaymentSummary = {

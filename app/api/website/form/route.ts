@@ -56,7 +56,10 @@ export async function POST(req: NextRequest) {
             : r.after,
       });
     case "invalid":
-      return Response.json({ error: "invalid", fields: r.fields }, { status: 400 });
+      return Response.json(
+        { error: "invalid", fields: r.fields },
+        { status: 400 },
+      );
     case "captcha":
       return Response.json({ error: "captcha" }, { status: 400 });
     case "limited":

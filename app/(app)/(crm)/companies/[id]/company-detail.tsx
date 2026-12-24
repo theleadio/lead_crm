@@ -1,5 +1,6 @@
 "use client";
 
+import { noPriceLabel } from "@/lib/enrolments/payment-status-label";
 import { DateField } from "@/components/date-field";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -268,7 +269,12 @@ export function CompanyDetailView({
                   <span>
                     {e.pricePaidMyr
                       ? formatMoneyMyr(e.pricePaidMyr)
-                      : "No payment record"}
+                      : noPriceLabel(
+                          e.fundingType,
+                          e.sheetPayment,
+                          e.startDate,
+                          { freeClass: e.freeClass, otherCopy: e.otherCopy },
+                        )}
                   </span>
                 </Row>
               ))}

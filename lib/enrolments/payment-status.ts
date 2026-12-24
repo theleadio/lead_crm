@@ -10,6 +10,21 @@ export function mayReadPaymentStatus(viewer: Viewer): boolean {
   );
 }
 
+// A seat of the same person, on the same start day, in ANOTHER class (a duplicate copy of the
+// class, such as the hidden 14 Dec zh copy of the Penang workshop), where the status already
+// sits: a payment, a sheet label or a funding type. Aliases: enrolment `e`, its class `cl`.
+export function otherCopySql(sql: postgres.Sql, e = "e", cl = "cl") {
+  return sql`EXISTS (
+    SELECT 1 FROM enrolment oe JOIN class oc ON oc.id = oe.class_id
+    WHERE oe.person_id = ${sql.unsafe(e)}.person_id AND oe.id <> ${sql.unsafe(e)}.id
+      AND oc.id <> ${sql.unsafe(cl)}.id AND oc.start_date = ${sql.unsafe(cl)}.start_date
+      AND oe.status NOT IN ('cancelled', 'refunded', 'transferred')
+      AND (oe.sheet_payment IS NOT NULL
+           OR oe.funding_type IN ('hrdc', 'refresher', 'internal', 'guest', 'leaders_club')
+           OR EXISTS (SELECT 1 FROM payment op WHERE op.enrolment_id = oe.id
+                      AND op.status IN ('succeeded', 'partially_refunded'))))`;
+}
+
 // SQL over an `enrolment` aliased as `e`.
 export function paymentStatusSql(sql: postgres.Sql) {
   return sql`CASE
@@ -25,5 +40,12 @@ export function paymentStatusSql(sql: postgres.Sql) {
            WHERE be.person_id = e.booker_person_id AND be.class_id = e.class_id
              AND be.id <> e.id) THEN 'covered'
     WHEN e.sheet_payment IS NOT NULL THEN 'sheet_' || e.sheet_payment
+    WHEN e.funding_type = 'refresher' THEN 'refresher'
+    WHEN e.funding_type IN ('internal', 'guest', 'leaders_club') THEN 'free'
+    WHEN e.funding_type = 'hrdc' THEN 'hrdc'
+    WHEN EXISTS (SELECT 1 FROM class cl WHERE cl.id = e.class_id AND cl.price_myr = 0) THEN 'free_class'
+    WHEN EXISTS (SELECT 1 FROM class cl WHERE cl.id = e.class_id AND ${otherCopySql(sql, "e", "cl")}) THEN 'other_copy'
+    WHEN EXISTS (SELECT 1 FROM class cl WHERE cl.id = e.class_id
+                 AND cl.start_date < (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date) THEN 'not_found'
     ELSE 'unpaid' END`;
 }

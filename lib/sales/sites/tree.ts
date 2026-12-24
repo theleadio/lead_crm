@@ -1,9 +1,22 @@
 // Page model (spec §3): Page > Section > Row > Column > Element. The nesting
 // is fixed by the schema, so no other shape can be saved.
 import { z } from "zod";
-import { elementPropsSchema, ELEMENT_TYPES, rSchema, safeUrl, type ElementType } from "./elements.ts";
+import {
+  elementPropsSchema,
+  ELEMENT_TYPES,
+  rSchema,
+  safeUrl,
+  type ElementType,
+} from "./elements.ts";
 
-export { ELEMENT_TYPES, elementPropsSchema, defaultProps, safeUrl, type R, type ElementType } from "./elements.ts";
+export {
+  ELEMENT_TYPES,
+  elementPropsSchema,
+  defaultProps,
+  safeUrl,
+  type R,
+  type ElementType,
+} from "./elements.ts";
 
 export const MAX_PROJECT_BYTES = 1_500_000;
 export const MAX_SECTIONS = 200;
@@ -13,7 +26,16 @@ const name = z.string().max(120);
 const color = z.string().max(40);
 const anim = z.enum(["none", "fade", "up", "left", "zoom"]);
 
-export const PRESETS = { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "1/3+2/3": 2, "2/3+1/3": 2 } as const;
+export const PRESETS = {
+  "1": 1,
+  "2": 2,
+  "3": 3,
+  "4": 4,
+  "5": 5,
+  "6": 6,
+  "1/3+2/3": 2,
+  "2/3+1/3": 2,
+} as const;
 export type Preset = keyof typeof PRESETS;
 export const presetColumns = (preset: Preset): number => PRESETS[preset];
 
@@ -25,8 +47,14 @@ const elementSchema = z
     name,
     anim,
     box: z.object({
-      mt: z.number(), mb: z.number(), pt: z.number(), pr: z.number(), pb: z.number(), pl: z.number(),
-      bg: color, radius: z.number(),
+      mt: z.number(),
+      mb: z.number(),
+      pt: z.number(),
+      pr: z.number(),
+      pb: z.number(),
+      pl: z.number(),
+      bg: color,
+      radius: z.number(),
     }),
     props: z.unknown(),
   })
@@ -66,7 +94,10 @@ const rowSchema = z
     valign: z.enum(["start", "center", "end"]),
     cols: z.array(columnSchema).max(6),
   })
-  .refine((r) => r.cols.length === presetColumns(r.preset), { message: "column count must match preset", path: ["cols"] });
+  .refine((r) => r.cols.length === presetColumns(r.preset), {
+    message: "column count must match preset",
+    path: ["cols"],
+  });
 
 const sectionSchema = z.object({
   id,
@@ -75,7 +106,10 @@ const sectionSchema = z.object({
   // Link target for menu items and buttons: "#pricing" scrolls to this section.
   anchor: z
     .string()
-    .regex(/^[a-z][a-z0-9-]{0,39}$/, "use lowercase letters, digits and dashes, starting with a letter")
+    .regex(
+      /^[a-z][a-z0-9-]{0,39}$/,
+      "use lowercase letters, digits and dashes, starting with a letter",
+    )
     .optional(),
   width: z.enum(["full", "wide", "medium", "small"]),
   bg: color,
@@ -104,14 +138,24 @@ export const pageSchema = z
   .superRefine((page, ctx) => {
     const seen = new Set<string>();
     const dup = (id: string) => {
-      if (seen.has(id)) ctx.addIssue({ code: "custom", message: `duplicate id ${id}`, path: ["sections"] });
+      if (seen.has(id))
+        ctx.addIssue({
+          code: "custom",
+          message: `duplicate id ${id}`,
+          path: ["sections"],
+        });
       seen.add(id);
     };
     const anchors = new Set<string>();
     const walk = (s: z.infer<typeof sectionSchema>) => {
       dup(s.id);
       if (s.anchor) {
-        if (anchors.has(s.anchor)) ctx.addIssue({ code: "custom", message: `duplicate anchor #${s.anchor}`, path: ["sections"] });
+        if (anchors.has(s.anchor))
+          ctx.addIssue({
+            code: "custom",
+            message: `duplicate anchor #${s.anchor}`,
+            path: ["sections"],
+          });
         anchors.add(s.anchor);
       }
       for (const r of s.rows) {
@@ -138,7 +182,6 @@ export type Popup = z.infer<typeof popupSchema>;
 
 export const newId = (prefix: "s" | "r" | "c" | "e" | "p"): string =>
   `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
-
 
 // Which element props hold rich HTML (sanitised with sanitizeRich on save and
 // rendered as HTML). Every other string - button text, alt, labels, names - is

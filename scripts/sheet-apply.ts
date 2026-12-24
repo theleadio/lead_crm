@@ -48,6 +48,7 @@ import {
 import { createPerson } from "../lib/people/service.ts";
 import { updatePerson } from "../lib/people/detail-service.ts";
 import { writeAudit } from "../lib/audit.ts";
+import { newestCommentPages } from "../lib/github/comment-pages.ts";
 import { closeDb, db } from "../lib/sql.ts";
 
 type Person = {
@@ -157,9 +158,17 @@ async function readPlan(): Promise<Op[]> {
   // Wait up to 8 minutes for the plan from the dispatching account.
   for (let i = 0; i < 48; i++) {
     await new Promise((r) => setTimeout(r, 10_000));
-    const comments = (await gh(
-      `/issues/${issue}/comments?per_page=100&sort=created&direction=desc`,
-    )) as { user: { login: string }; body: string }[];
+    // The comments list is oldest first and capped at 100 a page: read the
+    // last two pages, or a busy drop-box issue hides the newest comment.
+    const total = ((await gh(`/issues/${issue}`)) as { comments: number })
+      .comments;
+    const comments = (
+      await Promise.all(
+        newestCommentPages(total).map((n) =>
+          gh(`/issues/${issue}/comments?per_page=100&page=${n}`),
+        ),
+      )
+    ).flat() as { user: { login: string }; body: string }[];
     const hit = comments.find(
       (c) => c.user.login === actor && c.body.startsWith(`PLAN ${run} `),
     );

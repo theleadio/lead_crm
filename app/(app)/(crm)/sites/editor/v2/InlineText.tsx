@@ -6,7 +6,13 @@
 // editor state ({{key}} shown as non-editable chips) and one `update` is
 // committed when editing ends (Done, Esc or a click outside), never per keystroke.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { chip, plainToRich, safeHref, serialize, toEditable } from "@/lib/sales/sites/richclient";
+import {
+  chip,
+  plainToRich,
+  safeHref,
+  serialize,
+  toEditable,
+} from "@/lib/sales/sites/richclient";
 import type { ValueRow } from "./types";
 
 type Props = {
@@ -21,14 +27,17 @@ type Props = {
   note: (m: string) => void;
 };
 
-const sel = (doc: Document, id: string) => `[data-node-id="${doc.defaultView?.CSS.escape(id) ?? id}"]`;
+const sel = (doc: Document, id: string) =>
+  `[data-node-id="${doc.defaultView?.CSS.escape(id) ?? id}"]`;
 
 export default function InlineText(p: Props) {
   const latest = useRef(p);
   const finishRef = useRef<(save: boolean, notify: boolean) => void>(() => {});
   const hostRef = useRef<HTMLElement | null>(null);
   const range = useRef<Range | null>(null);
-  const [box, setBox] = useState<{ x: number; y: number; h: number } | null>(null);
+  const [box, setBox] = useState<{ x: number; y: number; h: number } | null>(
+    null,
+  );
   const [menu, setMenu] = useState(false);
   useLayoutEffect(() => {
     latest.current = p;
@@ -36,7 +45,8 @@ export default function InlineText(p: Props) {
 
   useEffect(() => {
     const { doc, id } = latest.current;
-    const host = doc.querySelector(sel(doc, id))?.querySelector<HTMLElement>(".t") ?? null;
+    const host =
+      doc.querySelector(sel(doc, id))?.querySelector<HTMLElement>(".t") ?? null;
     if (!host) return void latest.current.onEnd();
     hostRef.current = host;
     const raw = latest.current.raw;
@@ -101,7 +111,8 @@ export default function InlineText(p: Props) {
     };
     // Tab or focus moving elsewhere ends the edit. (The window losing focus, e.g. the link prompt, does not.)
     const blur = (e: FocusEvent) => {
-      if (doc.hasFocus() && !host.contains(e.relatedTarget as Node | null)) finish(true, true);
+      if (doc.hasFocus() && !host.contains(e.relatedTarget as Node | null))
+        finish(true, true);
     };
     host.addEventListener("focusout", blur);
     host.addEventListener("keydown", key);
@@ -120,7 +131,9 @@ export default function InlineText(p: Props) {
     const r = host.getBoundingClientRect();
     const next = { x: r.left + w.scrollX, y: r.top + w.scrollY, h: r.height };
     // Layout read from the iframe after commit.
-    setBox((b) => (b && b.x === next.x && b.y === next.y && b.h === next.h ? b : next));
+    setBox((b) =>
+      b && b.x === next.x && b.y === next.y && b.h === next.h ? b : next,
+    );
   }, [p.tick, p.doc]);
 
   const run = (cmd: string) => {
@@ -141,19 +154,28 @@ export default function InlineText(p: Props) {
   };
   const link = () => {
     remember();
-    if (!range.current || range.current.collapsed) return p.note("Select the text you want to link first.");
-    const url = window.prompt("Link address (https://, mailto:, tel: or #)", "https://");
+    if (!range.current || range.current.collapsed)
+      return p.note("Select the text you want to link first.");
+    const url = window.prompt(
+      "Link address (https://, mailto:, tel: or #)",
+      "https://",
+    );
     restore();
     if (url === null) return;
     if (!url.trim()) return void p.doc.execCommand("unlink");
     const ok = safeHref(url);
-    if (!ok) return p.note("Links must start with https://, mailto:, tel: or #.");
+    if (!ok)
+      return p.note("Links must start with https://, mailto:, tel: or #.");
     p.doc.execCommand("createLink", false, ok);
   };
   const insertValue = (k: string) => {
     setMenu(false);
     restore();
-    p.doc.execCommand("insertHTML", false, chip(k, p.vals[k] ?? `{{${k}}}`) + "&nbsp;");
+    p.doc.execCommand(
+      "insertHTML",
+      false,
+      chip(k, p.vals[k] ?? `{{${k}}}`) + "&nbsp;",
+    );
   };
 
   if (!box) return null;
@@ -165,19 +187,42 @@ export default function InlineText(p: Props) {
         className="rte"
         role="toolbar"
         aria-label="Text formatting"
-        style={{ left: Math.max(4, Math.min(box.x, width - 330)), top: above ? box.y - 44 : box.y + box.h + 6 }}
+        style={{
+          left: Math.max(4, Math.min(box.x, width - 330)),
+          top: above ? box.y - 44 : box.y + box.h + 6,
+        }}
         onMouseDown={(e) => e.preventDefault()} // keep the selection in the page
       >
-        <button type="button" title="Bold" aria-label="Bold" onClick={() => run("bold")}>
+        <button
+          type="button"
+          title="Bold"
+          aria-label="Bold"
+          onClick={() => run("bold")}
+        >
           <b>B</b>
         </button>
-        <button type="button" title="Italic" aria-label="Italic" onClick={() => run("italic")}>
+        <button
+          type="button"
+          title="Italic"
+          aria-label="Italic"
+          onClick={() => run("italic")}
+        >
           <i>I</i>
         </button>
-        <button type="button" title="Underline" aria-label="Underline" onClick={() => run("underline")}>
+        <button
+          type="button"
+          title="Underline"
+          aria-label="Underline"
+          onClick={() => run("underline")}
+        >
           <u>U</u>
         </button>
-        <button type="button" title="Strikethrough" aria-label="Strikethrough" onClick={() => run("strikeThrough")}>
+        <button
+          type="button"
+          title="Strikethrough"
+          aria-label="Strikethrough"
+          onClick={() => run("strikeThrough")}
+        >
           <s>S</s>
         </button>
         <span className="s" />
@@ -197,18 +242,33 @@ export default function InlineText(p: Props) {
           {"{ }"}
         </button>
         <span className="s" />
-        <button type="button" className="done" title="Done" onClick={() => finishRef.current(true, true)}>
+        <button
+          type="button"
+          className="done"
+          title="Done"
+          onClick={() => finishRef.current(true, true)}
+        >
           Done
         </button>
         {menu && (
           <div className="menu rtem" role="menu">
             <h3>Custom values</h3>
             {p.list.map((v) => (
-              <button key={v.key} type="button" role="menuitem" onClick={() => insertValue(v.key)}>
-                {v.label} <span style={{ color: "var(--muted)" }}>{`{{${v.key}}}`}</span>
+              <button
+                key={v.key}
+                type="button"
+                role="menuitem"
+                onClick={() => insertValue(v.key)}
+              >
+                {v.label}{" "}
+                <span style={{ color: "var(--muted)" }}>{`{{${v.key}}}`}</span>
               </button>
             ))}
-            {p.list.length === 0 && <p className="note">No custom values yet. Add them from the Values panel.</p>}
+            {p.list.length === 0 && (
+              <p className="note">
+                No custom values yet. Add them from the Values panel.
+              </p>
+            )}
           </div>
         )}
       </div>

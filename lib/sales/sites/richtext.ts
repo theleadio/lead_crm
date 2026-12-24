@@ -13,7 +13,9 @@ export function sanitizeRich(html: string): string {
     transformTags: {
       a: (tag, attribs) => ({
         tagName: tag,
-        attribs: /^(https:|mailto:|tel:|#)/i.test((attribs.href ?? "").trim()) ? attribs : {},
+        attribs: /^(https:|mailto:|tel:|#)/i.test((attribs.href ?? "").trim())
+          ? attribs
+          : {},
       }),
     },
     disallowedTagsMode: "discard",

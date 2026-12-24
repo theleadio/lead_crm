@@ -540,7 +540,18 @@ export function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
         -- still counts.
         AND NOT (
           coalesce(pm.notes, '') LIKE 'SalesProcess charge %'
-          AND EXISTS (
+          AND (
+          -- An imported old sale names its SalesProcess payment ("sp:<id>"):
+          -- that is the same sale even when the seat sits on a duplicate
+          -- person record, which the buyer check below would not find.
+          EXISTS (
+            SELECT 1 FROM salesprocess_payment sx
+            WHERE pm.notes = 'SalesProcess charge sp:' || sx.id
+              AND sx.live_mode
+              AND sx.status IN ('succeeded', 'partially_refunded')
+              AND sx.currency = 'MYR'
+          )
+          OR EXISTS (
             SELECT 1 FROM salesprocess_payment dup
             JOIN touchpoint db ON db.channel = 'import'
                               AND db.external_ref = 'ghl:' || dup.ghl_contact_id
@@ -550,6 +561,7 @@ export function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
               AND dup.currency = 'MYR'
               AND dup.amount_myr - dup.refunded_myr = pn.net_myr
               AND abs(extract(epoch FROM dup.paid_at - pn.paid_at)) < 172800
+          )
           )
         )
         AND pn.paid_at >= (${q.from}::date::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur')

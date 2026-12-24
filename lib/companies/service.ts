@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { otherCopySql } from "../enrolments/payment-status.ts";
 import {
   canWriteCompany,
   permissionFor,
@@ -158,7 +159,7 @@ export async function getCompanyDetail(
 
   const enrolments = can("enrolment")
     ? await sql`
-        SELECT e.id, p.full_name AS person_name, cl.code AS class_code, e.status, e.price_paid_myr,
+        SELECT e.id, p.full_name AS person_name, cl.code AS class_code, e.status, e.price_paid_myr, e.funding_type, e.sheet_payment, (cl.price_myr = 0) AS free_class, ${otherCopySql(sql, "e", "cl")} AS other_copy,
                co.name_en AS course_name, cl.language::text AS language,
                cl.start_date::text AS start_date, cl.end_date::text AS end_date
         FROM enrolment e
@@ -238,6 +239,11 @@ export async function getCompanyDetail(
           }),
           status: e.status,
           pricePaidMyr: e.price_paid_myr,
+          fundingType: e.funding_type,
+          sheetPayment: e.sheet_payment,
+          startDate: e.start_date,
+          freeClass: e.free_class === true,
+          otherCopy: e.other_copy === true,
         })) ?? null,
       totalRevenueMyr: totalRevenue,
     },

@@ -3,6 +3,7 @@ import {
   BellRing,
   ChevronRight,
   CreditCard,
+  Copy,
   Info,
   UserSearch,
 } from "lucide-react";
@@ -49,6 +50,16 @@ export function NeedsAttentionPanel({ data }: { data: HomeNeedsAttention }) {
           icon: <CreditCard className="size-4.5" />,
           title: "Payments to match",
           hint: "Paid online, but not tied to a student yet",
+        },
+    data.duplicateClasses === null
+      ? null
+      : {
+          key: "duplicate-classes",
+          count: data.duplicateClasses,
+          href: "/classes",
+          icon: <Copy className="size-4.5" />,
+          title: "Classes entered twice",
+          hint: "Same course, day and language, both with sign-ups",
         },
   ].filter((r): r is NonNullable<typeof r> => r !== null && r.count > 0);
 

@@ -279,5 +279,8 @@ export function attributionPayload(
 }
 
 export const readTouch = parseTouch;
-export const touchFromUrl = (url: URL, referrer: string | null, now: Date = new Date()): Touch | null =>
-  touchFrom(url.toString(), referrer, now);
+export const touchFromUrl = (
+  url: URL,
+  referrer: string | null,
+  now: Date = new Date(),
+): Touch | null => touchFrom(url.toString(), referrer, now);

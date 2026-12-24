@@ -299,29 +299,42 @@ export async function needsAttention(
     throw new PermissionError("person");
 
   const sql = db();
-  const [needsReview, pendingNotices, unmatched] = await Promise.all([
-    mayReviewPeople
-      ? sql`SELECT count(*)::int AS n FROM person
+  const [needsReview, pendingNotices, unmatched, duplicates] =
+    await Promise.all([
+      mayReviewPeople
+        ? sql`SELECT count(*)::int AS n FROM person
             WHERE needs_review AND deleted_at IS NULL AND merged_into_id IS NULL`
-      : null,
-    mayApproveNotices
-      ? // Counted over the classes the panel's link actually shows, so the
-        // number and the page agree: it opens the §9.8 list filtered to
-        // pending notices, and that list is upcoming by default (§9.8). A
-        // stale notice left on a class that has already run is found with
-        // `?when=past&filter[pendingNotice]=true`.
-        sql`SELECT count(*)::int AS n
+        : null,
+      mayApproveNotices
+        ? // Counted over the classes the panel's link actually shows, so the
+          // number and the page agree: it opens the §9.8 list filtered to
+          // pending notices, and that list is upcoming by default (§9.8). A
+          // stale notice left on a class that has already run is found with
+          // `?when=past&filter[pendingNotice]=true`.
+          sql`SELECT count(*)::int AS n
             FROM class_notice n JOIN class c ON c.id = n.class_id
             WHERE n.status = 'pending' AND ${classWhenSql(sql, "upcoming")}`
-      : null,
-    // A full refund leaves the payment unmatched but nothing to match
-    // (lead_sales #36 withdraws its task), so it isn't counted.
-    mayMatchPayments
-      ? sql`SELECT count(*)::int AS n, min(id::text) AS one FROM payment
+        : null,
+      // A full refund leaves the payment unmatched but nothing to match
+      // (lead_sales #36 withdraws its task), so it isn't counted.
+      mayMatchPayments
+        ? sql`SELECT count(*)::int AS n, min(id::text) AS one FROM payment
             WHERE match_status = 'unmatched'
               AND status IN ('succeeded', 'partially_refunded')`
-      : null,
-  ]);
+        : null,
+      // Two classes of one course on one day and language, both with sign-ups.
+      mayApproveNotices
+        ? sql`SELECT count(*)::int AS n FROM (
+              SELECT c.course_id, c.start_date, c.language
+              FROM class c
+              WHERE c.status <> 'cancelled'
+                AND EXISTS (SELECT 1 FROM enrolment e
+                            WHERE e.class_id = c.id AND e.status <> 'cancelled')
+              GROUP BY c.course_id, c.start_date, c.language
+              HAVING count(*) > 1
+            ) g`
+        : null,
+    ]);
 
   return {
     needsReview: needsReview ? (needsReview[0].n as number) : null,
@@ -332,5 +345,6 @@ export async function needsAttention(
           paymentId: unmatched[0].n === 1 ? (unmatched[0].one as string) : null,
         }
       : null,
+    duplicateClasses: duplicates ? (duplicates[0].n as number) : null,
   };
 }

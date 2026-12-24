@@ -121,6 +121,11 @@ export type DealEnrolment = {
   className: string | null;
   status: string;
   pricePaidMyr: string | null;
+  fundingType: string | null;
+  sheetPayment: string | null;
+  startDate: string | null;
+  freeClass: boolean;
+  otherCopy: boolean;
   personId: string;
   personName: string;
   personVersion: number;

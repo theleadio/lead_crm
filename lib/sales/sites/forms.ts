@@ -86,7 +86,11 @@ export async function submitForm(
   const answers = checkAnswers(f.custom, raw.answers);
   if (!answers.ok) return { kind: "invalid", fields: answers.fields };
 
-  const { landing, q, attribution } = landingAndAttribution(page.path, raw, ctx.host);
+  const { landing, q, attribution } = landingAndAttribution(
+    page.path,
+    raw,
+    ctx.host,
+  );
 
   const input: CrmLeadInput = {
     idempotencyKey: raw.idempotencyKey,

@@ -22,7 +22,10 @@ export async function POST(request: NextRequest) {
   const store = imageStoreFromEnv(process.env);
   if (!store)
     return apiError(503, "not_configured", "Image upload is not set up yet.");
-  if (Number(request.headers.get("content-length")) > MAX_SOCIAL_IMAGE_BYTES + 65536)
+  if (
+    Number(request.headers.get("content-length")) >
+    MAX_SOCIAL_IMAGE_BYTES + 65536
+  )
     return apiError(413, "too_large", "The image is larger than 4 MB.");
 
   let file: FormDataEntryValue | null;
@@ -41,7 +44,10 @@ export async function POST(request: NextRequest) {
       { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name },
       store,
     );
-    return Response.json({ id: m.id, url: m.url, name: m.name }, { status: 201 });
+    return Response.json(
+      { id: m.id, url: m.url, name: m.name },
+      { status: 201 },
+    );
   } catch (e) {
     if (e instanceof SocialError)
       return e.code === "forbidden"

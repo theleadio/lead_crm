@@ -11,6 +11,17 @@ export type PaymentStatus =
   | "sheet_paid"
   | "sheet_hrdc_approved"
   | "sheet_hrdc_quoted"
+  | "sheet_refund"
+  | "sheet_moved"
+  | "sheet_invoice"
+  | "sheet_not_marked"
+  | "sheet_other_copy"
+  | "refresher"
+  | "free"
+  | "hrdc"
+  | "free_class"
+  | "other_copy"
+  | "not_found"
   | "unpaid";
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
@@ -18,9 +29,62 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   pending: "Pending",
   refunded: "Refunded",
   covered: "Paid, covered",
-  sheet_card: "Paid by card (sheet)",
-  sheet_paid: "Paid (sheet)",
+  sheet_card: "Paid by card",
+  sheet_paid: "Paid",
   sheet_hrdc_approved: "HRDC approved",
-  sheet_hrdc_quoted: "Quotation sent",
+  sheet_hrdc_quoted: "Quotation sent, not paid",
+  sheet_refund: "Refund noted in the sheet",
+  sheet_moved: "Class changed, see sheet remark",
+  sheet_invoice: "Invoice sent",
+  sheet_not_marked: "Not marked paid in the sheet",
+  sheet_other_copy: "Counted in the other copy of this class",
+  refresher: "Refresher",
+  free: "Free",
+  hrdc: "HRDC",
+  free_class: "Free class",
+  other_copy: "Counted in the other copy of this class",
+  not_found: "Payment not found, finance to check",
   unpaid: "Not paid yet",
 };
+
+// What to show for a seat with no price recorded (Shawn, 24 Dec 2026: no "No payment
+// record"). Wording only: it is not a payment and not revenue. Same order as
+// paymentStatusSql: what the sheet says, then the funding type, then a past
+// class with nothing found ("Payment not found, finance to check"), else
+// "Not paid yet" (the class has not started).
+const SHEET_LABEL: Record<string, string> = {
+  card: PAYMENT_STATUS_LABEL.sheet_card,
+  paid: PAYMENT_STATUS_LABEL.sheet_paid,
+  hrdc_approved: PAYMENT_STATUS_LABEL.sheet_hrdc_approved,
+  hrdc_quoted: PAYMENT_STATUS_LABEL.sheet_hrdc_quoted,
+  refund: PAYMENT_STATUS_LABEL.sheet_refund,
+  moved: PAYMENT_STATUS_LABEL.sheet_moved,
+  invoice: PAYMENT_STATUS_LABEL.sheet_invoice,
+  not_marked: PAYMENT_STATUS_LABEL.sheet_not_marked,
+  other_copy: PAYMENT_STATUS_LABEL.sheet_other_copy,
+};
+
+export function noPriceLabel(
+  fundingType: string | null | undefined,
+  sheetPayment?: string | null,
+  startDate?: string | null,
+  classFlags?: { freeClass?: boolean; otherCopy?: boolean },
+  today: string = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+  }),
+): string {
+  if (sheetPayment && SHEET_LABEL[sheetPayment])
+    return SHEET_LABEL[sheetPayment];
+  if (fundingType === "refresher") return PAYMENT_STATUS_LABEL.refresher;
+  if (
+    fundingType === "internal" ||
+    fundingType === "guest" ||
+    fundingType === "leaders_club"
+  )
+    return PAYMENT_STATUS_LABEL.free;
+  if (fundingType === "hrdc") return PAYMENT_STATUS_LABEL.hrdc;
+  if (classFlags?.freeClass) return PAYMENT_STATUS_LABEL.free_class;
+  if (classFlags?.otherCopy) return PAYMENT_STATUS_LABEL.other_copy;
+  if (startDate && startDate < today) return PAYMENT_STATUS_LABEL.not_found;
+  return PAYMENT_STATUS_LABEL.unpaid;
+}

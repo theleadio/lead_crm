@@ -9,36 +9,84 @@
 // is sized to its content (no inner scroll), so the stage scrolls and an
 // iframe-viewport rect equals a position inside `.frame` (the overlay's
 // offset parent). Hit-testing is closest("[data-node-id]") in the iframe.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { FONTS_URL } from "@/lib/sales/sites/fonts";
 import { pageCss } from "@/lib/sales/sites/render/css";
 import { PageView } from "@/lib/sales/sites/render/view";
 import { findPath } from "@/lib/sales/sites/editor-state";
-import { RICH_FIELDS, type Element as El, type Page, type Section } from "@/lib/sales/sites/tree";
+import {
+  RICH_FIELDS,
+  type Element as El,
+  type Page,
+  type Section,
+} from "@/lib/sales/sites/tree";
 import { serialize } from "@/lib/sales/sites/richclient";
 import { CANVAS_CSS } from "./canvas-css";
 import InlineText from "./InlineText";
 import SelectionChrome, { type ChromeActions } from "./SelectionChrome";
-import { DEV_W, type Dev, type SiteSettingsView, type StepInfo, type ValueRow } from "./types";
+import {
+  DEV_W,
+  type Dev,
+  type SiteSettingsView,
+  type StepInfo,
+  type ValueRow,
+} from "./types";
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 // Canvas-only copy of the page: {{key}} shown as a value chip. The real tree
 // (editor state) keeps the raw tokens; inline editing (Task 6) must read that.
 function withValues(page: Page, vals: Record<string, string>): Page {
-  const clean = (h: string) => serialize(new DOMParser().parseFromString(h, "text/html").body);
-  const tok = (h: string) => clean(h).replace(/\{\{([a-z][a-z0-9_]{1,40})\}\}/g, (m, k: string) => `<span class="mv" title="${m}">${esc(vals[k] ?? m)}</span>`);
+  const clean = (h: string) =>
+    serialize(new DOMParser().parseFromString(h, "text/html").body);
+  const tok = (h: string) =>
+    clean(h).replace(
+      /\{\{([a-z][a-z0-9_]{1,40})\}\}/g,
+      (m, k: string) =>
+        `<span class="mv" title="${m}">${esc(vals[k] ?? m)}</span>`,
+    );
   const fixEl = (e: El): El => {
     const kind = RICH_FIELDS[e.type];
     const p = e.props as Record<string, unknown>;
-    if (kind === "text" && typeof p.text === "string") return { ...e, props: { ...p, text: tok(p.text) } };
+    if (kind === "text" && typeof p.text === "string")
+      return { ...e, props: { ...p, text: tok(p.text) } };
     if (kind === "items" && Array.isArray(p.items))
-      return { ...e, props: { ...p, items: p.items.map((i: unknown) => (Array.isArray(i) ? i.map((x) => tok(String(x))) : tok(String(i)))) } };
+      return {
+        ...e,
+        props: {
+          ...p,
+          items: p.items.map((i: unknown) =>
+            Array.isArray(i) ? i.map((x) => tok(String(x))) : tok(String(i)),
+          ),
+        },
+      };
     return e;
   };
-  const fix = (s: Section): Section => ({ ...s, rows: s.rows.map((r) => ({ ...r, cols: r.cols.map((c) => ({ ...c, els: c.els.map(fixEl) })) })) });
-  return { ...page, sections: page.sections.map(fix), popups: page.popups.map((p) => ({ ...p, sections: p.sections.map(fix) })) };
+  const fix = (s: Section): Section => ({
+    ...s,
+    rows: s.rows.map((r) => ({
+      ...r,
+      cols: r.cols.map((c) => ({ ...c, els: c.els.map(fixEl) })),
+    })),
+  });
+  return {
+    ...page,
+    sections: page.sections.map(fix),
+    popups: page.popups.map((p) => ({ ...p, sections: p.sections.map(fix) })),
+  };
 }
 
 // Device and popup mode are classes/attributes on the iframe body (the editor stylesheet keys off them).
@@ -47,7 +95,8 @@ function setBodyMode(doc: Document, dev: Dev, popup: boolean) {
   doc.body.classList.toggle("popmode", popup);
 }
 
-const SRC_DOC = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body></body></html>";
+const SRC_DOC =
+  '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>';
 
 type Props = {
   page: Page;
@@ -87,13 +136,26 @@ export default function Canvas(p: Props) {
     const pop = p.popupId ? full.popups.find((x) => x.id === p.popupId) : null;
     return pop ? { ...full, sections: pop.sections, popups: [] } : full;
   }, [p.page, p.values, p.popupId]);
-  const css = useMemo(() => pageCss(p.page, { settings: p.settings }), [p.page, p.settings]);
-  const ctx = useMemo(() => ({ steps: p.steps.map((s) => ({ id: s.id, path: s.path })), pageId: p.pageId, forEditor: true }), [p.steps, p.pageId]);
+  const css = useMemo(
+    () => pageCss(p.page, { settings: p.settings }),
+    [p.page, p.settings],
+  );
+  const ctx = useMemo(
+    () => ({
+      steps: p.steps.map((s) => ({ id: s.id, path: s.path })),
+      pageId: p.pageId,
+      forEditor: true,
+    }),
+    [p.steps, p.pageId],
+  );
 
   // Hit-testing and keys inside the iframe document.
   useEffect(() => {
     if (!doc) return;
-    const idOf = (t: EventTarget | null) => (t as Element | null)?.closest?.("[data-node-id]")?.getAttribute("data-node-id") ?? null;
+    const idOf = (t: EventTarget | null) =>
+      (t as Element | null)
+        ?.closest?.("[data-node-id]")
+        ?.getAttribute("data-node-id") ?? null;
     const over = (e: MouseEvent) => {
       window.clearTimeout(leave.current);
       setHov(idOf(e.target));
@@ -112,7 +174,8 @@ export default function Canvas(p: Props) {
       const id = idOf(e.target);
       const f = id ? findPath(latest.current.page, id) : null;
       if (!id || !f || f.node.kind !== "el" || latest.current.readOnly) return;
-      if (!["headline", "sub", "para", "icon-text"].includes(f.node.type)) return;
+      if (!["headline", "sub", "para", "icon-text"].includes(f.node.type))
+        return;
       latest.current.onSelect(id);
       setEditing(id);
     };
@@ -134,7 +197,8 @@ export default function Canvas(p: Props) {
   useEffect(() => {
     if (!doc) return;
     const fit = () => {
-      if (frameRef.current) frameRef.current.style.height = `${Math.ceil(doc.body.getBoundingClientRect().height)}px`;
+      if (frameRef.current)
+        frameRef.current.style.height = `${Math.ceil(doc.body.getBoundingClientRect().height)}px`;
       setTick((n) => n + 1);
     };
     const ro = new ResizeObserver(fit);
@@ -164,20 +228,38 @@ export default function Canvas(p: Props) {
   useEffect(() => {
     if (!doc || !p.scrollTo) return;
     const id = p.scrollTo.id;
-    const n = doc.querySelector(`[data-node-id="${doc.defaultView?.CSS.escape(id) ?? id}"]`);
+    const n = doc.querySelector(
+      `[data-node-id="${doc.defaultView?.CSS.escape(id) ?? id}"]`,
+    );
     n?.scrollIntoView({ block: "center" });
   }, [doc, p.scrollTo]);
 
   // A popup or a deleted node must not stay hovered.
   const editNode = editing ? findPath(p.page, editing)?.node : null;
   const editId = editNode && editNode.kind === "el" ? editNode.id : null;
-  const hovId = editId ? null : hov && doc?.querySelector(`[data-node-id="${doc.defaultView?.CSS.escape(hov) ?? hov}"]`) ? hov : null;
+  const hovId = editId
+    ? null
+    : hov &&
+        doc?.querySelector(
+          `[data-node-id="${doc.defaultView?.CSS.escape(hov) ?? hov}"]`,
+        )
+      ? hov
+      : null;
   useEffect(() => () => window.clearTimeout(leave.current), []);
   const keepHover = useCallback(() => window.clearTimeout(leave.current), []);
 
   return (
-    <div className="frame" style={{ width: `min(${DEV_W[p.dev]}px, 100%)` }} data-canvas-frame>
-      <iframe ref={frameRef} title="Page canvas" srcDoc={SRC_DOC} onLoad={() => setDoc(frameRef.current?.contentDocument ?? null)} />
+    <div
+      className="frame"
+      style={{ width: `min(${DEV_W[p.dev]}px, 100%)` }}
+      data-canvas-frame
+    >
+      <iframe
+        ref={frameRef}
+        title="Page canvas"
+        srcDoc={SRC_DOC}
+        onLoad={() => setDoc(frameRef.current?.contentDocument ?? null)}
+      />
       {doc &&
         createPortal(
           <>
@@ -204,7 +286,11 @@ export default function Canvas(p: Props) {
           doc.body,
         )}
       {doc && p.empty && !p.readOnly && (
-        <button type="button" className="emptyadd" onClick={(e) => p.onEmptyAdd(e.currentTarget)}>
+        <button
+          type="button"
+          className="emptyadd"
+          onClick={(e) => p.onEmptyAdd(e.currentTarget)}
+        >
           + Add section
         </button>
       )}

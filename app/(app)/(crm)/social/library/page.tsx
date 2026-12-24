@@ -32,8 +32,8 @@ export default async function LibraryPage({
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">Image library</h1>
       <p className="text-ink-muted mt-1 text-sm">
-        Images here can be added to any post. They are stored at a public
-        link, because Facebook fetches them from there.
+        Images here can be added to any post. They are stored at a public link,
+        because Facebook fetches them from there.
       </p>
       <ResultNote code={result} />
       <div className="mt-6">
@@ -49,9 +49,16 @@ export default async function LibraryPage({
       ) : (
         <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {media.map((m) => (
-            <li key={m.id} className="border-line rounded-xl border p-2 text-xs">
+            <li
+              key={m.id}
+              className="border-line rounded-xl border p-2 text-xs"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element -- library images are already sized by the uploader */}
-              <img src={m.url} alt={m.name || "Library image"} className="aspect-square w-full rounded-lg object-cover" />
+              <img
+                src={m.url}
+                alt={m.name || "Library image"}
+                className="aspect-square w-full rounded-lg object-cover"
+              />
               <p className="mt-1 truncate font-medium" title={m.name}>
                 {m.name || "(no name)"}
               </p>
@@ -60,7 +67,10 @@ export default async function LibraryPage({
               </p>
               <form action={removeMediaAction} className="mt-1">
                 <input type="hidden" name="id" value={m.id} />
-                <SubmitButton className="text-danger cursor-pointer underline" pending="Removing…">
+                <SubmitButton
+                  className="text-danger cursor-pointer underline"
+                  pending="Removing…"
+                >
                   Remove
                 </SubmitButton>
               </form>

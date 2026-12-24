@@ -1,6 +1,14 @@
 const COPY = {
-  en: { title: "This page is not available", body: "This event has ended or the page has moved. See our upcoming classes.", cta: "See upcoming classes" },
-  zh: { title: "此页面暂不可用", body: "此活动已结束，或页面已移动。请查看我们即将开课的课程。", cta: "查看即将开课的课程" },
+  en: {
+    title: "This page is not available",
+    body: "This event has ended or the page has moved. See our upcoming classes.",
+    cta: "See upcoming classes",
+  },
+  zh: {
+    title: "此页面暂不可用",
+    body: "此活动已结束，或页面已移动。请查看我们即将开课的课程。",
+    cta: "查看即将开课的课程",
+  },
 } as const;
 
 export function holdingHtml(language: "en" | "zh"): string {

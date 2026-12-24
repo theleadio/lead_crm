@@ -10,9 +10,16 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { getCurrentUser, type CurrentUser } from "@/lib/sales/auth/current-user";
+import {
+  getCurrentUser,
+  type CurrentUser,
+} from "@/lib/sales/auth/current-user";
 import { canEditAutomations } from "@/lib/sales/automations/admin";
-import { canEditEmail, consentSummary, listCampaigns } from "@/lib/sales/email/marketing";
+import {
+  canEditEmail,
+  consentSummary,
+  listCampaigns,
+} from "@/lib/sales/email/marketing";
 import { failedRuns, unsubscribedAfter } from "@/lib/sales/home/attention";
 import {
   canSeePayments,
@@ -21,7 +28,12 @@ import {
 } from "@/lib/sales/payments/list";
 import { canViewSites } from "@/lib/sales/sites/permissions";
 import { klDay, siteSummaries } from "@/lib/sales/sites/stats";
-import { CHANNEL_LABEL, mytDay, mytTime, STATE_LABEL } from "@/lib/sales/social/planner";
+import {
+  CHANNEL_LABEL,
+  mytDay,
+  mytTime,
+  STATE_LABEL,
+} from "@/lib/sales/social/planner";
 import {
   canUseSocial,
   listNeedsAction,
@@ -63,7 +75,9 @@ function greeting(now: Date): string {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-const icon = (I: LucideIcon) => <I className="size-[18px]" aria-hidden="true" />;
+const icon = (I: LucideIcon) => (
+  <I className="size-[18px]" aria-hidden="true" />
+);
 
 export default async function HomePage() {
   const user = await getCurrentUser();
@@ -71,7 +85,10 @@ export default async function HomePage() {
   const now = new Date();
   // "Wednesday, 25 Nov", as in the demo.
   const part = (o: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "Asia/Kuala_Lumpur" }).format(now);
+    new Intl.DateTimeFormat("en-GB", {
+      ...o,
+      timeZone: "Asia/Kuala_Lumpur",
+    }).format(now);
   const today = `${part({ weekday: "long" })}, ${part({ day: "numeric" })} ${part({ month: "short" })}`;
   const r = user.role;
 
@@ -153,7 +170,10 @@ function Panel({
     <section className="border-line min-w-0 rounded-[14px] border p-4">
       <div className="mb-2.5 flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">{title}</h2>
-        <Link href={href} className="text-ink-muted hover:text-ink text-[13px] underline">
+        <Link
+          href={href}
+          className="text-ink-muted hover:text-ink text-[13px] underline"
+        >
           {linkText}
         </Link>
       </div>
@@ -233,7 +253,9 @@ async function SitesTile({ user }: { user: CurrentUser }) {
   let optins = 0;
   for (const s of sums.values()) optins += s.optins;
   const days = Array.from({ length: 7 }, (_, i) =>
-    klDay(new Date(new Date(`${from}T12:00:00+08:00`).getTime() + i * 86_400_000)),
+    klDay(
+      new Date(new Date(`${from}T12:00:00+08:00`).getTime() + i * 86_400_000),
+    ),
   );
   return (
     <StatTile
@@ -258,7 +280,10 @@ async function SocialPanel() {
   if (!data) return null;
   const [upcoming, needs] = data;
   const today = mytDay(now);
-  const shown = [...needs, ...upcoming.filter((p) => !needs.some((x) => x.id === p.id))].slice(0, 5);
+  const shown = [
+    ...needs,
+    ...upcoming.filter((p) => !needs.some((x) => x.id === p.id)),
+  ].slice(0, 5);
   return (
     <Panel title="Coming up on social" href="/social" linkText="Open planner">
       {shown.length === 0 ? (
@@ -298,8 +323,9 @@ async function SocialPanel() {
                         ? `Today, ${mytTime(p.scheduledAt)}`
                         : myt(p.scheduledAt))}
                     {" · "}
-                    {p.channels.map((c) => CHANNEL_LABEL[c.channel]).join(", ") ||
-                      "No channel"}
+                    {p.channels
+                      .map((c) => CHANNEL_LABEL[c.channel])
+                      .join(", ") || "No channel"}
                   </span>
                 </span>
                 <Badge tone={stateTone(p.state)}>{STATE_LABEL[p.state]}</Badge>
@@ -318,15 +344,21 @@ async function EmailPanel() {
   );
   if (!data) return null;
   const [campaigns, consent] = data;
-  const last = campaigns.find((c) => c.status === "sending" || c.status === "sent");
-  const unsub = last ? await safe("unsubscribes", () => unsubscribedAfter(last.id)) : null;
+  const last = campaigns.find(
+    (c) => c.status === "sending" || c.status === "sent",
+  );
+  const unsub = last
+    ? await safe("unsubscribes", () => unsubscribedAfter(last.id))
+    : null;
   return (
     <Panel title="Last email campaign" href="/email" linkText="All campaigns">
       {last ? (
         <Link href={`/email/${last.id}`} className="block">
           <span className="flex items-center gap-2">
             <span className="truncate font-medium">{last.name}</span>
-            <Badge tone={emailTone(last.status)}>{EMAIL_STATUS[last.status]}</Badge>
+            <Badge tone={emailTone(last.status)}>
+              {EMAIL_STATUS[last.status]}
+            </Badge>
           </span>
           <span className="text-ink-muted mt-1 mb-3 block text-sm">
             {last.sentAt
@@ -334,7 +366,8 @@ async function EmailPanel() {
               : last.queuedAt
                 ? `Started ${myt(last.queuedAt)}`
                 : ""}
-            {last.recipientCount != null && ` · ${plural(last.recipientCount, "person", "people")}`}
+            {last.recipientCount != null &&
+              ` · ${plural(last.recipientCount, "person", "people")}`}
           </span>
           <span className="grid grid-cols-3 gap-3">
             <Figure label="Sent" value={n(last.counts.sent)} />
@@ -343,7 +376,10 @@ async function EmailPanel() {
               value={n(last.counts.failed)}
               alert={last.counts.failed > 0}
             />
-            <Figure label="Unsubscribed" value={unsub == null ? "—" : n(unsub)} />
+            <Figure
+              label="Unsubscribed"
+              value={unsub == null ? "—" : n(unsub)}
+            />
           </span>
         </Link>
       ) : (

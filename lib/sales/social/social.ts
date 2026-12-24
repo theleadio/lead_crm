@@ -4,10 +4,7 @@ import type { Role } from "../auth/roles.ts";
 import { isUuid } from "../crm/people.ts";
 import { imageType, type ImageStore } from "../sites/images.ts";
 import { db, withTransaction } from "../sql.ts";
-import {
-  publishToFacebook,
-  type FacebookConfig,
-} from "./facebook.ts";
+import { publishToFacebook, type FacebookConfig } from "./facebook.ts";
 import {
   isAuto,
   isChannel,
@@ -101,8 +98,7 @@ export async function uploadMedia(
   store: ImageStore,
 ): Promise<Media> {
   await guard(actor, "upload a social image");
-  if (file.bytes.length === 0)
-    throw new SocialError("invalid", "file_empty");
+  if (file.bytes.length === 0) throw new SocialError("invalid", "file_empty");
   if (file.bytes.length > MAX_SOCIAL_IMAGE_BYTES)
     throw new SocialError("invalid", "image_too_big");
   const type = imageType(file.bytes);
@@ -110,7 +106,10 @@ export async function uploadMedia(
     throw new SocialError("invalid", "image_type");
   const key = `social/${crypto.randomUUID()}.${type.ext}`;
   const url = await store(key, file.bytes, type.mime);
-  const name = file.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 200);
+  const name = file.name
+    .replace(/[\u0000-\u001f]/g, "")
+    .trim()
+    .slice(0, 200);
   const [r] = await db()`
     INSERT INTO sales.social_media (created_by, url, storage_key, mime, bytes, name)
     VALUES (${actor.id}, ${url}, ${key}, ${type.mime}, ${file.bytes.length}, ${name})
@@ -300,8 +299,7 @@ export type PostInput = {
 
 function checkInput(input: PostInput, now: Date) {
   const body = input.body.replace(/\r\n/g, "\n").trim();
-  if (body.length > MAX_BODY)
-    throw new SocialError("invalid", "text_too_long");
+  if (body.length > MAX_BODY) throw new SocialError("invalid", "text_too_long");
   const link = input.link.trim() || null;
   if (link) {
     let ok = false;
@@ -310,8 +308,7 @@ function checkInput(input: PostInput, now: Date) {
     } catch {
       ok = false;
     }
-    if (!ok || link.length > 2000)
-      throw new SocialError("invalid", "bad_link");
+    if (!ok || link.length > 2000) throw new SocialError("invalid", "bad_link");
   }
   const mediaIds = [...new Set(input.mediaIds)];
   if (!mediaIds.every(isUuid))
@@ -322,12 +319,10 @@ function checkInput(input: PostInput, now: Date) {
   if (!channels.every(isChannel))
     throw new SocialError("invalid", "unknown_channel");
   if (input.intent === "schedule") {
-    if (channels.length === 0)
-      throw new SocialError("invalid", "pick_channel");
+    if (channels.length === 0) throw new SocialError("invalid", "pick_channel");
     if (!body && mediaIds.length === 0 && !link)
       throw new SocialError("invalid", "empty_post");
-    if (!input.scheduledAt)
-      throw new SocialError("invalid", "pick_time");
+    if (!input.scheduledAt) throw new SocialError("invalid", "pick_time");
     if (input.scheduledAt.getTime() < now.getTime() - 60_000)
       throw new SocialError("invalid", "time_passed");
   }
@@ -445,8 +440,7 @@ export async function markPosted(
         AND p.id = c.post_id AND p.status = 'scheduled'
         AND c.status IN ('pending', 'failed')
       RETURNING c.post_id`;
-    if (!r)
-      throw new SocialError("invalid", "cant_mark");
+    if (!r) throw new SocialError("invalid", "cant_mark");
     await writeAudit({
       userId: actor.id,
       action: "update",

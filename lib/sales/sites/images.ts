@@ -16,7 +16,8 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export class ImageError extends Error {}
 
-const starts = (b: Uint8Array, sig: number[], at = 0) => sig.every((v, i) => b[at + i] === v);
+const starts = (b: Uint8Array, sig: number[], at = 0) =>
+  sig.every((v, i) => b[at + i] === v);
 
 // An SVG can carry script, so it is accepted only as plain shapes: parsed in
 // XML mode and rebuilt from an allowlist of elements and presentational
@@ -24,18 +25,69 @@ const starts = (b: Uint8Array, sig: number[], at = 0) => sig.every((v, i) => b[a
 // rewritten file would not be what the editor chose), and what is stored is
 // the rebuilt file, never the original bytes.
 const SVG_TAGS = [
-  "svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "defs", "linearGradient",
-  "radialGradient", "stop", "title", "desc", "text", "tspan", "clipPath", "mask",
+  "svg",
+  "g",
+  "path",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "rect",
+  "defs",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "title",
+  "desc",
+  "text",
+  "tspan",
+  "clipPath",
+  "mask",
 ];
 const SVG_ATTRS = [
-  "viewBox", "width", "height", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points", "fill",
-  "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "opacity", "fill-opacity", "stroke-opacity",
-  "transform", "offset", "stop-color", "stop-opacity", "gradientUnits", "gradientTransform", "id", "clip-path",
-  "mask", "xmlns", "font-size", "font-family", "text-anchor",
+  "viewBox",
+  "width",
+  "height",
+  "d",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "x",
+  "y",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "points",
+  "fill",
+  "stroke",
+  "stroke-width",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "opacity",
+  "fill-opacity",
+  "stroke-opacity",
+  "transform",
+  "offset",
+  "stop-color",
+  "stop-opacity",
+  "gradientUnits",
+  "gradientTransform",
+  "id",
+  "clip-path",
+  "mask",
+  "xmlns",
+  "font-size",
+  "font-family",
+  "text-anchor",
 ];
 const SVG_NS = "http://www.w3.org/2000/svg";
 // Only same-file references (url(#id)) are allowed inside a value.
-const BAD_VALUE = /url\(\s*["']?\s*(?!#)|javascript:|data:|@import|&#|&[a-z]+;/i;
+const BAD_VALUE =
+  /url\(\s*["']?\s*(?!#)|javascript:|data:|@import|&#|&[a-z]+;/i;
 
 // The rebuilt SVG, or null when it held anything outside the allowlist.
 export function sanitizeSvg(text: string): string | null {
@@ -44,13 +96,22 @@ export function sanitizeSvg(text: string): string | null {
   const out = sanitizeHtml(text, {
     allowedTags: SVG_TAGS,
     allowedAttributes: { "*": SVG_ATTRS },
-    parser: { xmlMode: true, lowerCaseTags: false, lowerCaseAttributeNames: false },
+    parser: {
+      xmlMode: true,
+      lowerCaseTags: false,
+      lowerCaseAttributeNames: false,
+    },
     disallowedTagsMode: "discard",
     transformTags: {
       "*": (tagName, attribs) => {
         if (!SVG_TAGS.includes(tagName)) clean = false;
         for (const [k, v] of Object.entries(attribs)) {
-          if (!SVG_ATTRS.includes(k) || BAD_VALUE.test(v) || (k === "xmlns" && v !== SVG_NS)) clean = false;
+          if (
+            !SVG_ATTRS.includes(k) ||
+            BAD_VALUE.test(v) ||
+            (k === "xmlns" && v !== SVG_NS)
+          )
+            clean = false;
         }
         return { tagName, attribs };
       },
@@ -60,20 +121,37 @@ export function sanitizeSvg(text: string): string | null {
 }
 
 export function imageType(b: Uint8Array): { ext: string; mime: string } | null {
-  if (starts(b, [0x89, 0x50, 0x4e, 0x47])) return { ext: "png", mime: "image/png" };
+  if (starts(b, [0x89, 0x50, 0x4e, 0x47]))
+    return { ext: "png", mime: "image/png" };
   if (starts(b, [0xff, 0xd8, 0xff])) return { ext: "jpg", mime: "image/jpeg" };
-  if (starts(b, [0x52, 0x49, 0x46, 0x46]) && starts(b, [0x57, 0x45, 0x42, 0x50], 8))
+  if (
+    starts(b, [0x52, 0x49, 0x46, 0x46]) &&
+    starts(b, [0x57, 0x45, 0x42, 0x50], 8)
+  )
     return { ext: "webp", mime: "image/webp" };
-  const head = new TextDecoder().decode(b.subarray(0, 1024)).replace(/^﻿/, "").trimStart();
-  if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(head))
+  const head = new TextDecoder()
+    .decode(b.subarray(0, 1024))
+    .replace(/^﻿/, "")
+    .trimStart();
+  if (
+    /^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(
+      head,
+    )
+  )
     return { ext: "svg", mime: "image/svg+xml" };
   return null;
 }
 
 // Saves the bytes under the key and answers with the public https link.
-export type ImageStore = (key: string, bytes: Uint8Array, mime: string) => Promise<string>;
+export type ImageStore = (
+  key: string,
+  bytes: Uint8Array,
+  mime: string,
+) => Promise<string>;
 
-export function imageStoreFromEnv(env: Record<string, string | undefined>): ImageStore | null {
+export function imageStoreFromEnv(
+  env: Record<string, string | undefined>,
+): ImageStore | null {
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   // The bucket name is not a secret, so it has a default (as the payment
@@ -94,13 +172,21 @@ export function imageStoreFromEnv(env: Record<string, string | undefined>): Imag
   };
 }
 
-export function checkImage(bytes: Uint8Array): { ext: string; mime: string; bytes: Uint8Array } {
-  if (bytes.length > MAX_IMAGE_BYTES) throw new ImageError("The image is larger than 5 MB.");
+export function checkImage(bytes: Uint8Array): {
+  ext: string;
+  mime: string;
+  bytes: Uint8Array;
+} {
+  if (bytes.length > MAX_IMAGE_BYTES)
+    throw new ImageError("The image is larger than 5 MB.");
   const type = imageType(bytes);
   if (!type) throw new ImageError("Use a JPG, PNG, WebP or SVG image.");
   if (type.ext !== "svg") return { ...type, bytes };
   const svg = sanitizeSvg(new TextDecoder().decode(bytes));
-  if (svg === null) throw new ImageError("SVG contains unsupported content — export as plain shapes");
+  if (svg === null)
+    throw new ImageError(
+      "SVG contains unsupported content — export as plain shapes",
+    );
   return { ...type, bytes: new TextEncoder().encode(svg) };
 }
 
