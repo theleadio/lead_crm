@@ -37,22 +37,15 @@ export type HrdcEmailFields = {
   message: string | null;
 };
 
-// "25 & 26 January 2027", as staff write it in the subject. A dash when there
-// are days in between.
-function longDates(start: string, end: string): string {
-  const part = (d: string, o: Intl.DateTimeFormatOptions) =>
-    new Date(d).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
-  const full = (d: string) =>
-    part(d, { day: "numeric", month: "long", year: "numeric" });
-  if (!end || end <= start) return full(start);
-  const first =
-    start.slice(0, 4) !== end.slice(0, 4)
-      ? full(start)
-      : start.slice(0, 7) !== end.slice(0, 7)
-        ? part(start, { day: "numeric", month: "long" })
-        : part(start, { day: "numeric" });
-  const nextDay = Date.parse(end) - Date.parse(start) === 86_400_000;
-  return `${first} ${nextDay ? "&" : "–"} ${full(end)}`;
+// "25-26 Jan", as the team writes it in the subject (Daphne, 24 Dec 2026).
+function shortDates(start: string, end: string): string {
+  const day = (d: string) => String(Number(d.slice(8)));
+  const month = (d: string) => formatDate(d).split(" ")[1];
+  if (!end || end <= start) return `${day(start)} ${month(start)}`;
+  const last = `${day(end)} ${month(end)}`;
+  return start.slice(0, 7) === end.slice(0, 7)
+    ? `${day(start)}-${last}`
+    : `${day(start)} ${month(start)} - ${last}`;
 }
 
 // The last day after the first one moves: the class keeps its length. Blank
@@ -136,7 +129,7 @@ export function hrdcEmail(
   return {
     subject:
       f.subject ??
-      `HRDC | ${f.programme}${f.trainingDate && ` (${longDates(f.trainingDate, f.trainingEnd)})`}`,
+      `HRDC | ${f.programme}${f.trainingDate && ` | ${shortDates(f.trainingDate, f.trainingEnd)}`}`,
     text: plainText(marked),
     // One block in the box's own font, so the customer gets what the box shows.
     html: `<div style="font:14px/1.5 Arial,sans-serif;color:#222">${marksToHtml(marked.trim())}</div>`,

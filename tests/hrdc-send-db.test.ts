@@ -157,9 +157,9 @@ it("email: the subject has both days of the class, and an edited one is sent as 
   assert.equal(draft.fields.trainingEnd, "2099-01-26");
   const r = resend();
   assert.deepEqual(await send(id, v, r), { kind: "sent" });
-  assert.match(r.calls[0].body.subject, /\(25 & 26 January 2099\)$/);
+  assert.match(r.calls[0].body.subject, / \| 25-26 Jan$/);
   const again = resend();
-  const subject = "HRDC | AI Agents Foundation (25 & 26 January 2099)";
+  const subject = "HRDC | AI Agents Foundation | 25-26 Jan";
   assert.deepEqual(await send(id, v, again, { fields: { subject } }), {
     kind: "sent",
   });

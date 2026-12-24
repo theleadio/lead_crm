@@ -41,7 +41,7 @@ const fields: HrdcEmailFields = {
 
 test("wording: the whole email, as agreed", () => {
   const m = hrdcEmail(fields);
-  assert.equal(m.subject, "HRDC | AI Business Professional (13 January 2027)");
+  assert.equal(m.subject, "HRDC | AI Business Professional | 13 Jan");
   assert.equal(
     m.text,
     `Hi Kim Yeng,
@@ -75,22 +75,15 @@ LEAD`,
 
 test("subject: every day of the class; staff's own subject wins", () => {
   const dates = (trainingDate: string, trainingEnd: string) =>
-    hrdcEmail({ ...fields, trainingDate, trainingEnd }).subject.slice(
-      "HRDC | AI Business Professional (".length,
-      -1,
+    hrdcEmail({ ...fields, trainingDate, trainingEnd }).subject.replace(
+      "HRDC | AI Business Professional | ",
+      "",
     );
-  assert.equal(dates("2027-01-25", "2027-01-26"), "25 & 26 January 2027");
-  assert.equal(dates("2027-01-25", "2027-01-27"), "25 – 27 January 2027");
-  assert.equal(
-    dates("2027-01-31", "2027-02-01"),
-    "31 January & 1 February 2027",
-  );
-  assert.equal(
-    dates("2026-12-31", "2027-01-01"),
-    "31 December 2026 & 1 January 2027",
-  );
-  assert.equal(dates("2027-01-25", "2027-01-25"), "25 January 2027");
-  assert.equal(dates("2027-01-25", ""), "25 January 2027");
+  assert.equal(dates("2027-01-25", "2027-01-26"), "25-26 Jan");
+  assert.equal(dates("2027-01-31", "2027-02-01"), "31 Jan - 1 Feb");
+  assert.equal(dates("2026-12-31", "2027-01-01"), "31 Dec - 1 Jan");
+  assert.equal(dates("2027-01-05", "2027-01-05"), "5 Jan");
+  assert.equal(dates("2027-01-25", ""), "25 Jan");
   assert.equal(
     hrdcEmail({ ...fields, subject: "HRDC | AI Agents Foundation" }).subject,
     "HRDC | AI Agents Foundation",
