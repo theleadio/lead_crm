@@ -11,7 +11,6 @@
 // payment, and whose price equals the charge amount.
 import { writeAudit } from "../../audit.ts";
 import { db, withTransaction } from "../../sql.ts";
-import { dutySuperAdmin } from "../crm/people.ts";
 
 // Description of the SalesProcess product -> class code of the CRM class.
 export const CLASS_RULES: [RegExp, RegExp][] = [
@@ -267,10 +266,10 @@ export async function queueCharge(
       `Payer: ${payer?.name || "no name"}, ${payer?.email || c.receipt_email || "no email"}, ${payer?.phone || "no phone"}.`,
     ].join("\n");
     await t`
-      INSERT INTO task (type, title, payment_id, assigned_user_id, due_at,
+      INSERT INTO task (type, title, payment_id, due_at,
                         notes, source_key)
       VALUES ('match_payment', ${`Match a Stripe payment of RM ${amount}`},
-              ${p.id}, ${await dutySuperAdmin()}, now(), ${notes},
+              ${p.id}, now(), ${notes},
               ${`stripe:${c.id}:match`})
       ON CONFLICT (source_key) WHERE source_key IS NOT NULL DO NOTHING`;
     await writeAudit({

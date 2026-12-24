@@ -176,9 +176,10 @@ it("a payment the job can't link goes to Match payment once, after a day", async
     ],
   );
   const tasks = await db()`
-    SELECT type, notes FROM task WHERE payment_id = ${id} AND done_at IS NULL`;
+    SELECT type, notes, assigned_user_id FROM task WHERE payment_id = ${id} AND done_at IS NULL`;
   assert.equal(tasks.length, 1);
   assert.equal(tasks[0].type, "match_payment");
+  assert.equal(tasks[0].assigned_user_id, null);
   assert.match(tasks[0].notes, /already has a payment/);
   assert.match(tasks[0].notes, /Buyer Name/);
   assert.equal(await queueCharge(c, v!, paidAt(c) + DAY), null);

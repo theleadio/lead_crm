@@ -3,6 +3,7 @@
 // three PATCH actions with If-Match, the one-open-task indexes, the due-time
 // rule and the audit rows. Every test makes its own users and records inside
 // a rolled-back transaction. Skipped without DATABASE_URL.
+import { myTasks } from "../lib/home/service.ts";
 import { after } from "node:test";
 import assert from "node:assert/strict";
 import type { Viewer } from "../lib/auth/permissions.ts";
@@ -199,6 +200,40 @@ it("a match_payment task is about its payment: the match screen for payment-writ
   const forSales = await about(sales);
   assert.equal(forSales?.href, null);
   assert.equal(forSales?.label, forOps?.label);
+});
+
+it("an unassigned match_payment task is in My tasks for every payment-write role, and only them", async () => {
+  const [pay] = await db()`
+    INSERT INTO payment (match_status, method, status, amount_myr, paid_at)
+    VALUES ('unmatched', 'stripe_card', 'succeeded', '734.40', now())
+    RETURNING id`;
+  const [t] = await db()`
+    INSERT INTO task (type, title, payment_id, due_at)
+    VALUES ('match_payment', 'Match a Stripe payment', ${pay.id},
+            now() - interval '30 years')
+    RETURNING id`;
+  const other = await newTask({ due: "-30 years" });
+  const sees = async (viewer: Viewer) => {
+    const mine = (await list(viewer)).data.map((r) => r.id);
+    const home = (await myTasks(viewer)).tasks.map((r) => r.id);
+    assert.ok(!mine.includes(other), "other unassigned tasks stay out");
+    assert.equal(mine.includes(t.id), home.includes(t.id), "Home agrees");
+    return mine.includes(t.id);
+  };
+  const finance = await newUser("finance");
+  for (const v of [
+    finance,
+    await newUser("super_admin"),
+    await newUser("operations"),
+  ])
+    assert.equal(await sees(v), true, v.role);
+  for (const role of ["management", "sales", "part_time"] as const)
+    assert.equal(await sees(await newUser(role)), false, role);
+
+  // Taken by one person, it leaves the others' lists.
+  await db()`UPDATE task SET assigned_user_id = ${finance.id} WHERE id = ${t.id}`;
+  assert.equal(await sees(finance), true);
+  assert.equal(await sees(await newUser("operations")), false);
 });
 
 it("a part-timer's task about a deal links to the person, no course", async () => {
