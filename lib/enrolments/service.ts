@@ -1,4 +1,6 @@
 import { writeAudit } from "../audit.ts";
+import { paymentStatusSql } from "./payment-status.ts";
+import type { PaymentStatus } from "./payment-status-label.ts";
 import {
   canEditEnrolmentPrice,
   canWriteEnrolment,
@@ -55,8 +57,9 @@ export async function getEnrolment(
            e.booker_person_id, e.price_paid_myr, e.onboarding_step,
            e.certificate_no, e.progress_pct, e.seat_reserved_until, e.cancelled_reason,
            e.completed_at, e.transferred_to_enrolment_id, e.created_at,
-           e.hrdc_submitted, e.sheet_payment, e.remark, e.signed_up_at, e.signup_source,
-           ${paymentStatusSql(sql)} AS payment_status,
+           e.sheet_payment, ${paymentStatusSql(sql)} AS payment_status,
+           coalesce(dc.legal_name, cur.legal_name) AS company_name,
+           e.remark, e.signed_up_at, e.signup_source,
            st.occurred_at AS touch_at, st.utm_source AS touch_utm_source,
            st.channel AS touch_channel, st.form_name AS touch_form,
            -- Phones are read only to stand in for a missing name (§11.2);
@@ -80,6 +83,14 @@ export async function getEnrolment(
     JOIN course co ON co.id = c.course_id
     LEFT JOIN person b ON b.id = e.booker_person_id
     LEFT JOIN deal d ON d.id = e.deal_id
+    -- As on the roster: the deal's company, else the one they work for now.
+    LEFT JOIN company dc ON dc.id = d.company_id AND dc.deleted_at IS NULL
+      AND d.deleted_at IS NULL
+    LEFT JOIN LATERAL (
+      SELECT cc.legal_name
+      FROM company_membership m JOIN company cc ON cc.id = m.company_id
+      WHERE m.person_id = p.id AND m.end_date IS NULL AND cc.deleted_at IS NULL
+      ORDER BY m.created_at LIMIT 1) cur ON true
     LEFT JOIN touchpoint st ON st.id = d.source_touchpoint_id
     LEFT JOIN enrolment te ON te.id = e.transferred_to_enrolment_id
     LEFT JOIN class tc ON tc.id = te.class_id
@@ -90,13 +101,14 @@ export async function getEnrolment(
   const capacity = r.capacity as number;
   const confirmedCount = r.confirmed_count as number;
   const reservedCount = r.reserved_count as number;
+  const payments = await readPayments(id, r.deal_id as string | null, viewer);
   return {
     id: r.id as string,
     // bigint comes back as a string from postgres.js.
     version: Number(r.version),
     status: r.status as EnrolmentStatus,
     payerType: r.payer_type as string,
-    hrdcSubmitted: r.hrdc_submitted as boolean,
+    companyName: (r.company_name as string | null) ?? null,
     sheetPayment: (r.sheet_payment as SheetPayment | null) ?? null,
     // The same word as the lists (funding type, free class, past class with nothing found).
     paymentStatus: mayReadPaymentStatus(viewer)
@@ -160,7 +172,8 @@ export async function getEnrolment(
       (r.touch_channel as string | null),
     // §6 payment row: null where the viewer may not read payments at all, so
     // no access and an empty list read differently on screen.
-    payments: await readPayments(id, r.deal_id as string | null, viewer),
+    payments,
+    paymentStatus: payments ? (r.payment_status as PaymentStatus) : null,
     coveredByName: await coveredBy(
       id,
       r.booker_person_id as string | null,
@@ -470,41 +483,6 @@ export async function changeEnrolmentStatus(
     }
     throw e;
   }
-}
-
-// "HRDC submitted" tick (Daphne and Dr Lau, 11 Dec 2026). Only moves the
-// person on the seat bar, from "pending" to "HRDC reserved"; the seat rule
-// is untouched (a pending seat already holds a seat), so no seat check here.
-export async function setHrdcSubmitted(
-  id: string,
-  hrdcSubmitted: boolean,
-  ifMatch: number,
-  viewer: Viewer,
-): Promise<EnrolmentWriteResult> {
-  if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
-  if (!isUuid(id)) return { kind: "not_found" };
-  return withTransaction(async (): Promise<EnrolmentWriteResult> => {
-    const sql = db();
-    const [before] = await sql`
-      SELECT version, hrdc_submitted FROM enrolment
-      WHERE id = ${id} FOR UPDATE`;
-    if (!before) return { kind: "not_found" };
-    if (Number(before.version) !== ifMatch) return { kind: "stale" };
-    const [updated] = await sql`
-      UPDATE enrolment SET hrdc_submitted = ${hrdcSubmitted}
-      WHERE id = ${id} AND version = ${ifMatch}
-      RETURNING version`;
-    if (!updated) return { kind: "stale" };
-    await writeAudit({
-      userId: viewer.id,
-      action: "update",
-      entity: "enrolment",
-      entityId: id,
-      before: { hrdcSubmitted: before.hrdc_submitted as boolean },
-      after: { hrdcSubmitted },
-    });
-    return { kind: "ok", id, version: Number(updated.version) };
-  });
 }
 
 // What the sign-up sheet says about the money (22 Dec 2026). Not a payment:

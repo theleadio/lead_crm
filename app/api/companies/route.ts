@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const parsed = companyListQuerySchema.safeParse({
     q: sp.get("q") ?? undefined,
-    hrdcRegistered: sp.get("filter[hrdcRegistered]") ?? undefined,
+    hrdcDeal: sp.get("filter[hrdcDeal]") ?? undefined,
     hasOpenDeal: sp.get("filter[hasOpenDeal]") ?? undefined,
     similarTo: sp.get("filter[similarTo]") ?? undefined,
     registrationNo: sp.get("filter[registrationNo]") ?? undefined,

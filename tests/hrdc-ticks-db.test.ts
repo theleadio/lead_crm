@@ -9,6 +9,7 @@ import { moveDealStage } from "../lib/deals/stage-service.ts";
 import { listRoster } from "../lib/classes/roster.ts";
 import {
   createEnrolment,
+  getEnrolment,
   transferEnrolment,
 } from "../lib/enrolments/service.ts";
 import { stageSql } from "../lib/people/lifecycle.ts";
@@ -462,6 +463,15 @@ it("a seat added through an HRDC deal is HRDC-funded, with its company on the ro
   assert.equal(row.fundingType, "hrdc");
   assert.equal(row.paymentStatus, "hrdc");
   assert.equal(row.companyName, co.legal_name);
+  // The enrolment page says the same as the roster.
+  const page = await getEnrolment(viaDeal.id, finance);
+  assert.equal(page?.paymentStatus, "hrdc");
+  assert.equal(page?.companyName, co.legal_name);
+  assert.equal(page?.dealId, d.id);
+  assert.equal(
+    (await getEnrolment(noDeal.id, finance))?.paymentStatus,
+    "unpaid",
+  );
   assert.equal((await rowOf(noDeal.id)).fundingType, null);
   assert.equal((await rowOf(noDeal.id)).companyName, null);
   assert.equal((await rowOf(selfPaid.id)).fundingType, null);
@@ -483,6 +493,10 @@ it("a seat added through an HRDC deal is HRDC-funded, with its company on the ro
   await moveDealStage(d.id, { toStage: "approved" }, finance);
   const approved = await rowOf(viaDeal.id);
   assert.equal(approved.paymentStatus, "hrdc_approved");
+  assert.equal(
+    (await getEnrolment(viaDeal.id, finance))?.paymentStatus,
+    "hrdc_approved",
+  );
   const moved = await transferEnrolment(
     viaDeal.id,
     { toClassId: await newClass(courseId) },

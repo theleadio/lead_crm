@@ -18,9 +18,6 @@ import { versionHeaders } from "@/lib/api/version-headers";
 export type CompanyFormValues = {
   legalName: string;
   registrationNo: string;
-  industry: string;
-  sizeBand: string;
-  hrdcRegistered: boolean;
   billingAddress: string;
   billingEmail: string;
   ownerId: string;
@@ -29,9 +26,6 @@ export type CompanyFormValues = {
 export const EMPTY_COMPANY: CompanyFormValues = {
   legalName: "",
   registrationNo: "",
-  industry: "",
-  sizeBand: "",
-  hrdcRegistered: false,
   billingAddress: "",
   billingEmail: "",
   ownerId: "",
@@ -241,35 +235,6 @@ function CompanyForm({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Industry" error={fieldErrors.industry}>
-            {(id) => (
-              <Input
-                id={id}
-                value={form.industry}
-                onChange={(e) => set("industry", e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label="Size" error={fieldErrors.sizeBand}>
-            {(id) => (
-              <Input
-                id={id}
-                placeholder="e.g. 51-200"
-                value={form.sizeBand}
-                onChange={(e) => set("sizeBand", e.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.hrdcRegistered}
-            onChange={(e) => set("hrdcRegistered", e.target.checked)}
-          />
-          HRDC registered
-        </label>
         <Field label="Billing email" error={fieldErrors.billingEmail}>
           {(id) => (
             <Input

@@ -96,8 +96,7 @@ export async function listClasses(
                ${seatCountSql(sql, true)} AS reserved_count,
                ${seatPartSql(sql, "sold")} AS sold_count,
                ${seatPartSql(sql, "hrdc")} AS hrdc_count,
-               ${seatPartSql(sql, "pending")} AS pending_count,
-               ${seatPartSql(sql, "pendingHrdc")} AS pending_hrdc_count
+               ${seatPartSql(sql, "pending")} AS pending_count
         FROM class c JOIN course co ON co.id = c.course_id
         WHERE ${where}
         ORDER BY ${orderSql(sql, q)}
@@ -133,7 +132,6 @@ function toItem(r: Record<string, unknown>): ClassListItem {
     soldCount: r.sold_count as number,
     hrdcCount: r.hrdc_count as number,
     pendingCount: r.pending_count as number,
-    pendingHrdcCount: r.pending_hrdc_count as number,
     // An oversold class reports no seats left rather than a negative number
     // (§12.1, nothing here can oversell — 9.9 and 9.11 hold that lock).
     seatsAvailable: Math.max(0, capacity - confirmedCount - reservedCount),
@@ -179,8 +177,7 @@ export async function getClass(
            ${seatCountSql(sql, true)} AS reserved_count,
            ${seatPartSql(sql, "sold")} AS sold_count,
            ${seatPartSql(sql, "hrdc")} AS hrdc_count,
-           ${seatPartSql(sql, "pending")} AS pending_count,
-               ${seatPartSql(sql, "pendingHrdc")} AS pending_hrdc_count
+           ${seatPartSql(sql, "pending")} AS pending_count
     FROM class c JOIN course co ON co.id = c.course_id
     WHERE c.id = ${id}`;
   if (!r) return null;

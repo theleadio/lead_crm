@@ -132,6 +132,8 @@ export default async function ClassDetailPage(
       )}
       {tab === "roster" && (
         <RosterTab
+          // A fresh list per view, so "HRDC only" does not follow the link.
+          key={search.pending === "1" ? "pending" : "all"}
           classId={id}
           rows={await listRoster(id, user)}
           canExport={canExportClassLists(user)}
@@ -198,15 +200,14 @@ function ClassHeader({
             </span>
             <span className="text-ink text-base font-semibold">
               {cls.soldCount} sold ·{" "}
-              {cls.hrdcCount > 0 && <>{cls.hrdcCount} HRDC reserved · </>}
-              {cls.pendingCount > 0 ? (
+              {/* One link: its list holds everyone who hasn't paid, HRDC too. */}
+              {cls.hrdcCount + cls.pendingCount > 0 ? (
                 <Link
                   href={`/classes/${cls.id}?tab=roster&pending=1`}
                   className="text-blue-ink underline underline-offset-2"
                 >
+                  {cls.hrdcCount > 0 && `${cls.hrdcCount} HRDC reserved · `}
                   {cls.pendingCount} pending payment
-                  {cls.pendingHrdcCount > 0 &&
-                    ` (${cls.pendingHrdcCount} HRDC)`}
                 </Link>
               ) : (
                 <>0 pending payment</>

@@ -22,7 +22,7 @@ import {
   type RosterRow,
   type RosterSortColumn,
 } from "@/lib/classes/types";
-import { formatDate, formatDateTime } from "@/lib/format/date";
+import { formatDate } from "@/lib/format/date";
 import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
 import { SOLD_STATUSES } from "@/lib/classes/seats";
 import { AddEnrolment } from "./add-enrolment";
@@ -76,7 +76,7 @@ export function RosterTab({
           <p className="text-ink-muted text-sm">
             {pendingOnly ? (
               <>
-                {rows.length} pending payment
+                {rows.length} not paid yet
                 {rows.filter((r) => r.fundingType === "hrdc").length > 0 &&
                   ` (${rows.filter((r) => r.fundingType === "hrdc").length} HRDC)`}
                 .{" "}
@@ -129,14 +129,13 @@ export function RosterTab({
           <TableHeader>
             <TableRow>
               {head("Name", "name")}
-              {!pendingOnly && head("Company", "company")}
+              {hrdcOnly && head("Company", "company")}
               {!pendingOnly && head("IC number", "icNumber")}
               {head("Status", "status")}
               {!pendingOnly && head("Seat", "seat")}
               {!pendingOnly && head("Level", "level")}
               {head("Price", "price")}
               {head("Payment", "payment")}
-              {!pendingOnly && head("Reserved until", "reservedUntil")}
               {!pendingOnly && head("Enrolled", "enrolled")}
               {head("Remark", "remark")}
               {pendingOnly && <TableHead>Follow up</TableHead>}
@@ -144,7 +143,7 @@ export function RosterTab({
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyRow columns={pendingOnly ? 6 : 11}>
+              <EmptyRow columns={(pendingOnly ? 6 : 9) + (hrdcOnly ? 1 : 0)}>
                 {pendingOnly
                   ? "Nobody is waiting to pay."
                   : "Nobody is enrolled in this class yet."}
@@ -167,7 +166,7 @@ export function RosterTab({
                     </Badge>
                   )}
                 </TableCell>
-                {!pendingOnly && (
+                {hrdcOnly && (
                   <TableCell className="text-ink-muted">
                     {row.companyName ?? "—"}
                   </TableCell>
@@ -215,13 +214,6 @@ export function RosterTab({
                     ? PAYMENT_STATUS_LABEL[row.paymentStatus]
                     : "—"}
                 </TableCell>
-                {!pendingOnly && (
-                  <TableCell className="text-ink-muted">
-                    {row.seatReservedUntil
-                      ? formatDateTime(row.seatReservedUntil)
-                      : "—"}
-                  </TableCell>
-                )}
                 {!pendingOnly && (
                   <TableCell className="text-ink-muted">
                     {formatDate(row.createdAt)}
