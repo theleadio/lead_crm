@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/format/date";
+import { formatDate } from "../format/date.ts";
 
 // "Signed up on" must not show the import date as if it were the real
 // sign-up date. When no real date is known the CRM falls back to created_at;
