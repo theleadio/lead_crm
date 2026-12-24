@@ -25,6 +25,9 @@ on:
       pubkey:
         description: "Base64 RSA public key; the charges list is then logged encrypted"
         default: ""
+      days:
+        description: "Charges list: how many days back (1 to 400)"
+        default: "120"
       match:
         description: "Link SalesProcess charges to sign-ups (list only unless apply is ticked)"
         type: boolean
@@ -66,6 +69,7 @@ jobs:
       ONLY: ${{ github.event.inputs.only }}
       PUBKEY2: ${{ github.event.inputs.pubkey2 }}
       PUBKEY: ${{ github.event.inputs.pubkey }}
+      DAYS: ${{ github.event.inputs.days }}
       # One connection is enough here.
       DB_POOL_MAX: "1"
     steps:
@@ -81,7 +85,7 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-reconcile.ts "$HOURS"
       - name: List charges (read only, no names or emails in the log)
         if: env.CHARGES == 'true' && env.APPLY != 'true'
-        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-list.ts 120 "$PUBKEY"
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-list.ts "${DAYS:-120}" "$PUBKEY"
       - name: Match SalesProcess charges (list only)
         if: env.MATCH == 'true' && env.APPLY != 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts ${ONLY:+--only=$ONLY} ${PUBKEY2:+--pubkey=$PUBKEY2}
