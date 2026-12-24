@@ -62,6 +62,7 @@ const METHOD_LABEL: Record<string, string> = {
   bank_transfer: "Bank transfer",
   hrdc: "HRDC",
   invoice: "Invoice",
+  not_stated: "Not stated",
 };
 
 const STATUS_LABEL: Record<string, string> = {

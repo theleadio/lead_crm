@@ -75,7 +75,14 @@ function whereSql(sql: postgres.Sql, q: EnrolmentListQuery) {
   if (q.courseId) parts.push(sql`c.course_id = ${q.courseId}`);
   if (q.status) parts.push(sql`e.status = ${q.status}`);
   if (q.needsAction)
-    parts.push(sql`e.status IN ('reserved', 'payment_pending')`);
+    // "Paid by HRDC" (sheet: grant approved) is paid: nobody is chased for it.
+    parts.push(
+      sql`e.status IN ('reserved', 'payment_pending')
+          AND coalesce(e.sheet_payment, '') <> 'hrdc_approved'
+          AND NOT (e.funding_type = 'hrdc' AND EXISTS (
+            SELECT 1 FROM deal d WHERE d.id = e.deal_id AND d.pipeline = 'corporate'
+              AND d.stage IN ('approved', 'claim', 'won')))`,
+    );
   if (q.payerType) parts.push(sql`e.payer_type = ${q.payerType}`);
   // §5, not §6: whether the enrolment stores a price, never whether a payment
   // arrived — a `payment` join would hand support different rows (design 2).

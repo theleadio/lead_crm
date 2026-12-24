@@ -170,11 +170,15 @@ export async function getCompanyDetail(
                co.name_en AS course_name, cl.language::text AS language,
                cl.start_date::text AS start_date, cl.end_date::text AS end_date
         FROM enrolment e
-        JOIN deal d ON d.id = e.deal_id
+        LEFT JOIN deal d ON d.id = e.deal_id AND d.deleted_at IS NULL
         JOIN person p ON p.id = e.person_id
         JOIN class cl ON cl.id = e.class_id
         JOIN course co ON co.id = cl.course_id
-        WHERE d.company_id = ${id} AND d.deleted_at IS NULL
+        -- A seat belongs to the company through its deal, or through the person's current
+        -- membership (imported seats have no deal).
+        WHERE (d.company_id = ${id}
+               OR EXISTS (SELECT 1 FROM company_membership m
+                          WHERE m.company_id = ${id} AND m.person_id = e.person_id AND m.end_date IS NULL))
         ORDER BY e.created_at DESC`
     : null;
 
@@ -185,8 +189,14 @@ export async function getCompanyDetail(
       SELECT coalesce(sum(pay.amount_myr - pay.refunded_amount_myr), 0)::text AS total
       FROM payment pay
       LEFT JOIN enrolment e ON e.id = pay.enrolment_id
-      JOIN deal d ON d.id = coalesce(pay.deal_id, e.deal_id)
-      WHERE d.company_id = ${id} AND d.deleted_at IS NULL
+      LEFT JOIN deal d ON d.id = coalesce(pay.deal_id, e.deal_id) AND d.deleted_at IS NULL
+      WHERE (d.company_id = ${id}
+             ${
+               viewer.role === "sales"
+                 ? sql``
+                 : sql`OR EXISTS (SELECT 1 FROM company_membership m
+                          WHERE m.company_id = ${id} AND m.person_id = e.person_id AND m.end_date IS NULL)`
+             })
         AND pay.status IN ('succeeded', 'partially_refunded', 'refunded')
         ${viewer.role === "sales" ? sql`AND d.owner_user_id = ${viewer.id}` : sql``}`;
     totalRevenue = r.total;

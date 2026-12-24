@@ -32,8 +32,8 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   covered: "Paid, covered",
   sheet_card: "Paid by card",
   sheet_paid: "Paid",
-  sheet_hrdc_approved: "HRDC approved",
-  sheet_hrdc_quoted: "Quotation sent, not paid",
+  sheet_hrdc_approved: "Paid by HRDC",
+  sheet_hrdc_quoted: "HRDC pending, not paid yet",
   sheet_refund: "Refund noted in the sheet",
   sheet_moved: "Class changed, see sheet remark",
   sheet_invoice: "Invoice sent",
@@ -41,8 +41,11 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   sheet_other_copy: "Counted in the other copy of this class",
   refresher: "Refresher",
   free: "Free",
-  hrdc: "HRDC",
-  hrdc_approved: "HRDC approved",
+  // 24 Dec 2026: HRDC mark with no sheet result yet. Many past ones may be approved, so it
+  // must not read "not paid".
+  hrdc: "HRDC, status not on file",
+  // The seat's HRDC deal is at Grant approved or later: the same word as the sheet's approval.
+  hrdc_approved: "Paid by HRDC",
   free_class: "Free class",
   other_copy: "Counted in the other copy of this class",
   not_found: "Payment not found, finance to check",

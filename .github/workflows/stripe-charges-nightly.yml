@@ -40,3 +40,5 @@ jobs:
       - run: npm ci --omit=dev --ignore-scripts
       - name: Link new charges (exact matches only)
         run: node --import=./scripts/ci-errors.mjs scripts/stripe-charges-match.ts --apply
+      - name: Copy Stripe refunds the SalesProcess table lacks (raises only)
+        run: node --import=./scripts/ci-errors.mjs scripts/stripe-refunds-copy.ts 30 --apply

@@ -40,8 +40,8 @@ export type SheetPayment = (typeof SHEET_PAYMENTS)[number];
 export const SHEET_PAYMENT_LABEL: Record<SheetPayment, string> = {
   card: "Paid by card",
   paid: "Paid",
-  hrdc_approved: "HRDC approved",
-  hrdc_quoted: "Quotation sent, not paid",
+  hrdc_approved: "Paid by HRDC",
+  hrdc_quoted: "HRDC pending, not paid yet",
   refund: "Refund noted in the sheet",
   moved: "Class changed, see sheet remark",
   invoice: "Invoice sent",
