@@ -761,9 +761,11 @@ export async function createEnrolment(
       // different course than the deal would silently mis-link revenue to the
       // wrong course.
       let priceMyr = cls.price_myr as string | null;
+      let fundingType: string | null = null;
       if (body.dealId) {
         const [deal] = await sql`
           SELECT d.id, d.course_id, c.course_id AS class_course_id,
+                 d.pipeline = 'corporate' AND d.funding_type = 'hrdc' AS hrdc,
                  CASE WHEN d.funding_type = 'hrdc' AND d.headcount > 0
                       THEN round(d.amount_myr / d.headcount, 2) END AS hrdc_each
           FROM deal d, class c
@@ -776,12 +778,15 @@ export async function createEnrolment(
           return { kind: "deal_course_mismatch" };
         // HRD Corp is charged the deal's fee per person, not the class price.
         priceMyr = (deal.hrdc_each as string | null) ?? priceMyr;
+        if (deal.hrdc && body.payerType === "company") fundingType = "hrdc";
 
         // The company's seat may be older than its HRDC deal (the sign-up
         // sheet's are): the deal takes that seat over, as it stands. Before
         // the seat check, because no new seat is needed.
         const [linked] = await sql`
-          UPDATE enrolment e SET deal_id = ${body.dealId}
+          UPDATE enrolment e SET deal_id = ${body.dealId},
+            funding_type = coalesce(e.funding_type,
+              CASE WHEN d.funding_type = 'hrdc' THEN 'hrdc' END)
           FROM deal d
           WHERE d.id = ${body.dealId} AND d.pipeline = 'corporate'
             AND e.person_id = ${body.personId} AND e.class_id = ${body.classId}
@@ -826,10 +831,11 @@ export async function createEnrolment(
 
       const [created] = await sql`
         INSERT INTO enrolment (person_id, class_id, deal_id, booker_person_id,
-                               status, payer_type, price_paid_myr, created_by)
+                               status, payer_type, price_paid_myr, funding_type,
+                               created_by)
         VALUES (${body.personId}, ${body.classId}, ${body.dealId ?? null},
                 ${body.bookerPersonId ?? null}, ${body.status},
-                ${body.payerType}, ${priceMyr}, ${viewer.id})
+                ${body.payerType}, ${priceMyr}, ${fundingType}, ${viewer.id})
         RETURNING id, version`;
 
       if (body.dealId) {
@@ -936,10 +942,11 @@ export async function transferEnrolment(
 
       const [created] = await sql`
         INSERT INTO enrolment (person_id, class_id, deal_id, booker_person_id,
-                               status, payer_type, price_paid_myr, created_by)
+                               status, payer_type, price_paid_myr, funding_type,
+                               created_by)
         VALUES (${before.person_id}, ${toClassId}, ${before.deal_id},
                 ${before.booker_person_id}, 'confirmed', ${before.payer_type},
-                ${before.price_paid_myr}, ${viewer.id})
+                ${before.price_paid_myr}, ${before.funding_type}, ${viewer.id})
         RETURNING id`;
 
       if (before.deal_id)
