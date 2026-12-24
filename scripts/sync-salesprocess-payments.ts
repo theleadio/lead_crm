@@ -95,7 +95,11 @@ try {
       await tx`
         INSERT INTO salesprocess_payment ${tx(changed.slice(i, i + 500))}
         ON CONFLICT (id) DO UPDATE SET
-          status = EXCLUDED.status, refunded_myr = EXCLUDED.refunded_myr,
+          -- A refund copied from Stripe (scripts/stripe-refunds-copy.ts) is never
+          -- lowered by a sync that does not know it.
+          status = CASE WHEN salesprocess_payment.refunded_myr > EXCLUDED.refunded_myr
+                        THEN salesprocess_payment.status ELSE EXCLUDED.status END,
+          refunded_myr = GREATEST(EXCLUDED.refunded_myr, salesprocess_payment.refunded_myr),
           amount_myr = EXCLUDED.amount_myr, product = EXCLUDED.product,
           synced_at = now()`;
 
