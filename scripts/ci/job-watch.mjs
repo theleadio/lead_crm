@@ -7,6 +7,7 @@ export const WATCHED = [
   { file: "wati.yml", maxHours: 3 },
   { file: "stripe-charges-nightly.yml", maxHours: 30 },
   { file: "daily-sync.yml", maxHours: 30 },
+  { file: "salesprocess-orders.yml", maxHours: 4 },
 ];
 
 // runs: newest first, as the GitHub API returns them.

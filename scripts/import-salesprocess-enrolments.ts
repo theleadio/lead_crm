@@ -8,7 +8,17 @@
 // notes start "Imported from SalesProcess.". The log is public: counts,
 // product names and class codes only, never a buyer or an order id.
 import postgres from "postgres";
-import { fetchOrder } from "../lib/import/salesprocess-api.ts";
+import {
+  fetchContact,
+  fetchCustomFieldDefs,
+  fetchOrder,
+} from "../lib/import/salesprocess-api.ts";
+import {
+  companionOf,
+  type Companion,
+  type ContactField,
+  type FieldDef,
+} from "../lib/import/salesprocess-companion.ts";
 import { ROOM_SEATS } from "../lib/classes/types.ts";
 import { parseClassSlot, type ClassSlot } from "../lib/import/class-slot.ts";
 import {
@@ -32,6 +42,7 @@ import {
 } from "../lib/import/salesprocess-january.ts";
 
 type Order = {
+  paymentMethod?: unknown;
   items?: {
     name?: string;
     price?: { name?: string };
@@ -98,8 +109,15 @@ type Plan = {
   contact: string;
   paidAt: Date;
   slot: ClassSlot;
+  // The one succeeded, unrefunded transaction of a recent January order: its
+  // payment is written on the buyer's seat in the same step (note "sp:<tx>", so
+  // Reports counts the sale once, from the SalesProcess table).
+  payTx?: { id: string; amount: number; paidAt: Date; method: string };
 };
 let writeMs = 0;
+// Pair orders still without a second seat after pass 2 (see pass 3).
+const pairOpen: Cand[] = [];
+const pairLine = new Map<string, string>(); // order id -> its alert line
 
 try {
   // Pass 1: reads and API fetches only, no transaction. The seat trigger locks
@@ -252,9 +270,28 @@ try {
       bump("skip: unknown product");
       continue;
     }
+    const okTx = o.txns
+      .map((t, i) => ({ t, id: o.ids[i] }))
+      .filter((x) => x.t.status === "succeeded" && x.t.refunded_myr === 0);
+    const payTx =
+      fixedClass &&
+      state === "paid" &&
+      okTx.length === 1 &&
+      Date.now() - paidAt.getTime() < RECENT_MS
+        ? {
+            id: okTx[0].id,
+            amount: okTx[0].t.amount_myr,
+            paidAt: okTx[0].t.paid_at,
+            // The order's own payment method, when it says FPX; else card.
+            method: /fpx/i.test(JSON.stringify(order.paymentMethod ?? ""))
+              ? "stripe_fpx"
+              : "stripe_card",
+          }
+        : undefined;
     plans.push({
       fixedClass,
       pair,
+      payTx,
       orderId,
       state,
       priceMyr,
@@ -327,6 +364,23 @@ try {
       ).map((r) => [r.external_ref as string, r.person_id as string]),
     );
 
+    // One payment on the buyer's seat for the order's transaction, never twice:
+    // not if any CRM payment already carries the sale's note or the seat has one.
+    const linkPayment = async (
+      enrolId: string,
+      orderId: string,
+      t: NonNullable<Plan["payTx"]>,
+    ) => {
+      const res = await tx`
+        INSERT INTO payment (enrolment_id, match_status, method, status, amount_myr, paid_at, notes)
+        SELECT ${enrolId}, 'matched', ${t.method}, 'succeeded', ${t.amount}, ${t.paidAt},
+               ${`SalesProcess charge sp:${t.id}`}
+        WHERE NOT EXISTS (SELECT 1 FROM payment q
+                          WHERE q.notes IN (${`SalesProcess charge sp:${t.id}`}, ${`SalesProcess charge sp:${orderId}`})
+                             OR (q.enrolment_id = ${enrolId} AND q.status IN ('succeeded','partially_refunded')))`;
+      bump(res.count ? "payment linked" : "payment already there");
+    };
+
     for (const id of refunds) {
       const res = await tx`
         UPDATE enrolment SET status = 'refunded' WHERE id = ${id} AND status = 'confirmed'`;
@@ -344,11 +398,15 @@ try {
       slot,
       fixedClass,
       pair,
+      payTx,
     } of plans) {
       const enrolId = enrolmentIdFor(orderId);
       if (fixedClass) pairReg[orderId] = pair ? fixedClass : "";
       if (enrolById.has(enrolId)) {
         bump("skip: already settled");
+        // A seat this import made earlier may still lack its payment.
+        if (payTx && importIds.has(enrolId))
+          await linkPayment(enrolId, orderId, payTx);
         continue;
       }
       const key = `${courseCode}|${slot.start}`;
@@ -465,6 +523,7 @@ try {
         }
         active.set(`${p}|${classId}`, enrolId);
         bump(`insert enrolment: ${classCode}`);
+        if (payTx) await linkPayment(enrolId, orderId, payTx);
       } else if (holder) {
         // No import enrolment exists (else it was refunded above): another row holds the seat.
         bump("refund held by another row");
@@ -538,12 +597,120 @@ try {
           }
           handledBySeat = linked.length > 0 || inClass;
         }
-        if (!handledBySeat) attention.push(`order ${c.orderId}: ${c.why}`);
+        if (!handledBySeat) {
+          const line = `order ${c.orderId}: ${c.why}`;
+          attention.push(line);
+          if (c.pair) {
+            pairOpen.push(c);
+            pairLine.set(c.orderId, line);
+          }
+        }
       }
     }
     writeMs = Date.now() - wStart;
     if (!apply) throw new Error("dry-run");
   });
+
+  // Pass 3 (apply only): the second person of a pair ticket, read from the
+  // buyer's sign-up form answers on the SalesProcess contact. Everything must
+  // be clear: a name and a usable email or phone, not the buyer's own, not
+  // shared with anyone already in the CRM, the buyer seated, room in the class,
+  // one pair order by that buyer. Otherwise the alert stays for a person.
+  if (apply && pairOpen.length) {
+    const found = new Map<string, Companion>();
+    let defs: FieldDef[] | null = null;
+    try {
+      defs = await fetchCustomFieldDefs<FieldDef>();
+    } catch {
+      bump("companion: field list not readable");
+    }
+    for (const c of pairOpen) {
+      if (!defs) break;
+      try {
+        const contact = await fetchContact<{ customFields?: ContactField[] }>(
+          c.contact,
+        );
+        const r = companionOf(defs, contact.customFields ?? []);
+        if (r.ok) found.set(c.orderId, r.companion);
+        else bump(`companion: ${r.reason}`);
+      } catch {
+        bump("companion: contact not readable");
+      }
+    }
+    if (found.size)
+      await sql.begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(${SYNC_LOCK_KEY})`;
+        for (const c of pairOpen) {
+          const comp = found.get(c.orderId);
+          if (!comp || !c.classCode) continue;
+          const skip = (why: string) => bump(`companion: ${why}`);
+          const [seat] = await tx`
+            SELECT e.person_id, e.status, e.class_id, cl.capacity, class_seats_taken(e.class_id) AS taken,
+                   p.email_norm, p.phone_e164
+            FROM enrolment e JOIN class cl ON cl.id = e.class_id JOIN person p ON p.id = e.person_id
+            WHERE e.id = ${enrolmentIdFor(c.orderId)} AND cl.code = ${c.classCode}
+              AND e.status NOT IN ('cancelled','refunded','transferred')`;
+          if (!seat) {
+            skip("buyer has no live seat");
+            continue;
+          }
+          const sameBuyer = Object.entries(pairReg).filter(
+            ([id, code]) =>
+              code === c.classCode && orders.get(id)?.contact === c.contact,
+          ).length;
+          if (sameBuyer > 1) {
+            skip("buyer has more than one pair order");
+            continue;
+          }
+          if (
+            (comp.email && comp.email === seat.email_norm) ||
+            (comp.phone && comp.phone === seat.phone_e164)
+          ) {
+            skip("same contact as the buyer");
+            continue;
+          }
+          const [clash] = await tx`
+            SELECT 1 AS x FROM person
+            WHERE deleted_at IS NULL AND merged_into_id IS NULL
+              AND ((${comp.email}::text IS NOT NULL AND email_norm = ${comp.email})
+                OR (${comp.phone9}::text IS NOT NULL AND phone_e164 LIKE ${"%" + (comp.phone9 ?? "none")}))
+            LIMIT 1`;
+          if (clash) {
+            skip("email or phone already belongs to someone in the CRM");
+            continue;
+          }
+          if (Number(seat.taken) + 1 > Number(seat.capacity)) {
+            skip("class full");
+            continue;
+          }
+          try {
+            await tx.savepoint(async (sp) => {
+              const [np] = await sp`
+                INSERT INTO person (full_name, email, phone, phone_e164, whatsapp_e164, preferred_language, notes)
+                VALUES (${comp.name}, ${comp.email}, ${comp.phone}, ${comp.phone}, ${comp.phone},
+                        ${/-zh/.test(c.classCode!) ? "zh" : "en"},
+                        'Added by the SalesProcess import: second person of a 2-person ticket, details from the sign-up form.')
+                RETURNING id`;
+              await sp`
+                INSERT INTO enrolment (person_id, class_id, status, payer_type, price_paid_myr,
+                                       booker_person_id, signed_up_at, signup_source)
+                VALUES (${np.id}, ${seat.class_id}, ${seat.status}, 'self', 0,
+                        ${seat.person_id}, ${c.paidAt}, 'import')`;
+            });
+          } catch (e) {
+            if (isNoSeats(e)) {
+              skip("class full");
+              continue;
+            }
+            throw e;
+          }
+          bump("companion seated");
+          const line = pairLine.get(c.orderId);
+          const at = line ? attention.indexOf(line) : -1;
+          if (at >= 0) attention.splice(at, 1);
+        }
+      });
+  } else if (!apply && pairOpen.length) bump("companion: not run in a dry run");
 } catch (e) {
   if (!(e instanceof Error && e.message === "dry-run")) {
     console.error(e instanceof Error ? e.message : e);

@@ -49,12 +49,13 @@ test("cancelled and still-running runs are ignored", () => {
 test("no runs at all is reported", () => {
   assert.match(String(judge("a.yml", 3, [], now)), /no finished run/);
 });
-test("the workflow runs hourly and watches the four jobs", () => {
+test("the workflow runs hourly and watches the five jobs", () => {
   const yml = readFileSync(".github/workflows/job-watch.yml", "utf8");
   assert.match(yml, /cron: "17 \* \* \* \*"/);
   assert.deepEqual(WATCHED.map((w: { file: string }) => w.file).sort(), [
     "daily-sync.yml",
     "sales-jobs.yml",
+    "salesprocess-orders.yml",
     "stripe-charges-nightly.yml",
     "wati.yml",
   ]);

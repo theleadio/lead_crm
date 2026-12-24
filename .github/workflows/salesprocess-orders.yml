@@ -1,0 +1,62 @@
+# New SalesProcess buyers into the CRM within the hour, until SalesProcess ends
+# on 31 Dec 2026 (set the Actions variable SALESPROCESS_ENDED to true then).
+# Runs the paid-order part of the nightly job: contacts (so a new buyer exists),
+# transactions, then paid orders -> seats (buyer, the second person of a pair
+# ticket, the payment on the buyer's seat). Same scripts as daily-sync, each safe
+# to re-run. No customer message is sent. No website deploy.
+#
+# One live-CRM job at a time: this run does nothing (and ends green) when
+# daily-sync, the nightly Stripe match, sheet-apply or the sign-up dump is
+# running. Logs are public: counts and order ids only, no names.
+name: salesprocess-orders
+
+on:
+  schedule:
+    - cron: "50 * * * *" # hourly, away from 02:30 and 03:00 MYT and the :33 sheet check
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+# This workflow never overlaps itself.
+concurrency:
+  group: salesprocess-orders
+  cancel-in-progress: false
+
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+  SALESPROCESS_API_TOKEN: ${{ secrets.SALESPROCESS_API_TOKEN }}
+  SALESPROCESS_LOCATION_ID: ${{ secrets.SALESPROCESS_LOCATION_ID }}
+
+jobs:
+  orders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Skip when SalesProcess has ended or another live-CRM job runs
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENDED: ${{ vars.SALESPROCESS_ENDED }}
+        run: |
+          if [ "$ENDED" = "true" ]; then echo "skip=ended" >> "$GITHUB_OUTPUT"; exit 0; fi
+          busy=$(gh api "repos/${{ github.repository }}/actions/runs?status=in_progress&per_page=50" \
+            --jq '[.workflow_runs[] | select(.path | test("daily-sync|stripe-charges-nightly|sheet-apply|crm-signups-dump|form-import")) ] | length')
+          if [ "$busy" != "0" ]; then echo "skip=busy" >> "$GITHUB_OUTPUT"; echo "another live-CRM job is running: skipped"; exit 0; fi
+          echo "skip=no" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.skip == 'no'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.skip == 'no'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.gate.outputs.skip == 'no'
+        run: npm ci --ignore-scripts
+      # A new buyer must be a CRM person (touchpoint ghl:<contact>) before the
+      # seat step can find them.
+      - if: steps.gate.outputs.skip == 'no'
+        run: node --import=./scripts/ci-errors.mjs scripts/import-ghl-contacts.ts --from-api --apply
+      - if: steps.gate.outputs.skip == 'no'
+        run: node --import=./scripts/ci-errors.mjs scripts/sync-salesprocess-payments.ts --apply
+      - if: steps.gate.outputs.skip == 'no'
+        run: node --import=./scripts/ci-errors.mjs scripts/import-salesprocess-enrolments.ts --apply

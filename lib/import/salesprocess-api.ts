@@ -153,3 +153,26 @@ export async function fetchFormSubmissions<T>(formId: string): Promise<T[]> {
   }
   return all;
 }
+
+// One contact with its custom fields (the sign-up form answers, e.g. the
+// companion of a 2-person ticket). Carries personal data: callers must not log
+// or store it beyond what they write to the CRM.
+export async function fetchContact<T>(contactId: string): Promise<T> {
+  const { headers } = config();
+  const body = await getPage<{ contact?: T }>(
+    `${BASE}/contacts/${encodeURIComponent(contactId)}`,
+    headers,
+  );
+  return (body.contact ?? body) as T;
+}
+
+// The location's custom field definitions (id -> name), to read a contact's
+// customFields by the name the form used.
+export async function fetchCustomFieldDefs<T>(): Promise<T[]> {
+  const { loc, headers } = config();
+  const body = await getPage<{ customFields?: T[] }>(
+    `${BASE}/locations/${loc}/customFields`,
+    headers,
+  );
+  return body.customFields ?? [];
+}
