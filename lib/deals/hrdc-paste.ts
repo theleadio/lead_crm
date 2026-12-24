@@ -64,9 +64,10 @@ const INNER_LABEL = new RegExp(
   "gi",
 );
 const PIC = /^(?:pic|hr|contact person|person in charge)\b|^(?:负责人|联系人)/i;
-const COMPANY = /\b(?:sdn\.?\s*bhd|berhad|plt|pte\.?\s*ltd)\b/i;
-// Ends as a company does, so "Tan Mei Ling (Contoh Sdn Bhd)" is a person.
-const COMPANY_NAME = new RegExp(`${COMPANY.source}\\.?$`, "i");
+const COMPANY = /\b(?:(?:sdn\.?\s*)?bhd|berhad|s\/b|plt|pte\.?\s*ltd)\b/i;
+// "Tan Mei Ling (Contoh Sdn Bhd)" or "Tan Mei Ling - Contoh Sdn Bhd". Not
+// "Contoh Tech (M) Sdn Bhd".
+const PERSON_OF = /^([^()]+?)\s*(?:\(([^()]+)\)|\s[-–]\s(.+))$/;
 
 const EMAIL = /[^\s<>(),;:]+@[^\s<>(),;:]+\.[a-z]{2,}/i;
 // Written 6-2-4 it is an IC even with a mistyped date: staff see it and fix it.
@@ -295,6 +296,7 @@ export function sortPasted(text: string): {
     inAddress = false;
 
     const parts = line
+      .replace(/,\s*(?=(?:sdn|bhd)\b)/gi, " ")
       .replace(INNER_LABEL, "\t")
       .split(/[\t|;,]+|\s[/·•]\s/)
       .map((p) => p.trim())
@@ -313,7 +315,15 @@ export function sortPasted(text: string): {
     parts.forEach((part, i) => {
       const label = labels[i];
       const field = label ? label.field : waiting;
-      const value = label ? label.value : part;
+      let value = label ? label.value : part;
+      if (field === "fullName") {
+        const [, who, a, b] = PERSON_OF.exec(value) ?? [];
+        const of = a ?? b;
+        if (of && COMPANY.test(of) && !COMPANY.test(who)) {
+          company ||= of;
+          value = who;
+        }
+      }
       waiting = null;
       if (label && !value) {
         waiting = field;
@@ -322,10 +332,10 @@ export function sortPasted(text: string): {
       else if (field === "grantId") grantId ||= value;
       else if (
         field === "company" ||
-        (!field && COMPANY.test(value)) ||
-        (field === "fullName" && COMPANY_NAME.test(value))
+        ((!field || field === "fullName") && COMPANY.test(value))
       )
-        company ||= value;
+        // "Customer: Contoh Sdn Bhd": a label we don't know is not its name.
+        company ||= value.replace(/^[^:：]{1,30}[:：]\s*/, "");
       else if (field === "icNumber")
         found.icNumber ??= value.match(IC)?.[0] ?? value;
       else {

@@ -222,12 +222,38 @@ test("a company is never a person: extra or hidden spaces, or only 'Name:' befor
     assert.equal(r.company, "Contoh Bina Sdn Bhd", label);
     assert.deepEqual(r.people, [person("Tan Mei Ling", "012-345 6789")], label);
   }
-  // A person written with their company is still a person.
-  assert.equal(
-    sortPasted("Name: Tan Mei Ling (Contoh Sdn Bhd)\nPhone: 012-345 6789")
-      .people.length,
-    1,
-  );
+});
+
+test("Sdn Bhd, Bhd or S/B always makes it the company, however it is written", () => {
+  for (const [line, company] of [
+    ["CONTOH BINA SDN.BHD.", "CONTOH BINA SDN.BHD."],
+    ["Name: Contoh Bina Sdn Bhd (123456-X)", "Contoh Bina Sdn Bhd (123456-X)"],
+    [
+      "Name: Contoh Bina Sdn Bhd 202001012345",
+      "Contoh Bina Sdn Bhd 202001012345",
+    ],
+    ["Name: Contoh Tech (M) Sdn Bhd", "Contoh Tech (M) Sdn Bhd"],
+    ["Name: Contoh Bina Bhd", "Contoh Bina Bhd"],
+    ["Contoh Bina S/B", "Contoh Bina S/B"],
+    ["Customer: Contoh Bina Sdn Bhd", "Contoh Bina Sdn Bhd"],
+    ["Contoh Bina, Sdn Bhd", "Contoh Bina Sdn Bhd"],
+  ]) {
+    const r = sortPasted(`${line}\nName: Tan Mei Ling\nPhone: 012-345 6789`);
+    assert.equal(r.company, company);
+    assert.deepEqual(r.people, [person("Tan Mei Ling", "012-345 6789")], line);
+  }
+});
+
+test("a person written with their company: both are kept", () => {
+  for (const line of [
+    "Name: Tan Mei Ling (Contoh Sdn Bhd)",
+    "Name: Tan Mei Ling - Contoh Sdn Bhd",
+    "Name: Tan Mei Ling, Contoh Sdn Bhd",
+  ]) {
+    const r = sortPasted(`${line}\nPhone: 012-345 6789`);
+    assert.equal(r.company, "Contoh Sdn Bhd", line);
+    assert.deepEqual(r.people, [person("Tan Mei Ling", "012-345 6789")], line);
+  }
 });
 
 test("an address stops at the next label, even without a blank line", () => {
