@@ -5,8 +5,21 @@
 // "second person missing" alert stays and a person decides.
 import { normalizePhoneE164 } from "../format/phone.ts";
 
-export type FieldDef = { id?: string; name?: string };
-export type ContactField = { id?: string; value?: unknown };
+export type FieldDef = {
+  id?: string;
+  name?: string;
+  fieldKey?: string;
+  label?: string;
+};
+// A contact's answer, found by field id (the usual shape) or, when the API
+// names the field instead, by its key or name. Order in the list does not matter.
+export type ContactField = {
+  id?: string;
+  key?: string;
+  fieldKey?: string;
+  name?: string;
+  value?: unknown;
+};
 export type Companion = {
   name: string;
   email: string | null;
@@ -15,22 +28,61 @@ export type Companion = {
 };
 
 const text = (v: unknown): string =>
-  typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "";
+  typeof v === "string"
+    ? v.trim()
+    : typeof v === "number"
+      ? String(v)
+      : Array.isArray(v)
+        ? text(v.find((x) => text(x)))
+        : "";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// A field by words in its name, case and language insensitive.
+// A field by words in its name (or key), case and language insensitive.
 function valueOf(
   defs: FieldDef[],
   fields: ContactField[],
   pattern: RegExp,
 ): string {
   const ids = new Set(
-    defs.filter((d) => d.id && pattern.test(d.name ?? "")).map((d) => d.id),
+    defs
+      .filter(
+        (d) =>
+          d.id &&
+          pattern.test(`${d.name ?? ""} ${d.fieldKey ?? ""} ${d.label ?? ""}`),
+      )
+      .map((d) => d.id),
   );
-  for (const f of fields)
-    if (f.id && ids.has(f.id) && text(f.value)) return text(f.value);
+  for (const f of fields) {
+    const byId = f.id && ids.has(f.id);
+    const byName = pattern.test(
+      `${f.name ?? ""} ${f.key ?? ""} ${f.fieldKey ?? ""}`,
+    );
+    if ((byId || byName) && text(f.value)) return text(f.value);
+  }
   return "";
+}
+
+// File 103's strict name rule: same letters ignoring spaces and case, or one
+// inside the other (4+ letters), or two shared words of 3+ letters.
+const nm = (a: string): string =>
+  a
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, " ")
+    .trim();
+export function namesAgree(a: string, b: string): boolean {
+  const x = nm(a);
+  const y = nm(b);
+  if (!x || !y) return false;
+  const xs = x.replace(/ /g, "");
+  const ys = y.replace(/ /g, "");
+  if (xs === ys) return true;
+  if (xs.length >= 4 && ys.includes(xs)) return true;
+  if (ys.length >= 4 && xs.includes(ys)) return true;
+  const yw = new Set(y.split(" "));
+  return (
+    new Set(x.split(" ").filter((w) => w.length >= 3 && yw.has(w))).size >= 2
+  );
 }
 
 /**

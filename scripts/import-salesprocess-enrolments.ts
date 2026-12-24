@@ -15,6 +15,7 @@ import {
 } from "../lib/import/salesprocess-api.ts";
 import {
   companionOf,
+  namesAgree,
   type Companion,
   type ContactField,
   type FieldDef,
@@ -627,9 +628,22 @@ try {
     for (const c of pairOpen) {
       if (!defs) break;
       try {
-        const contact = await fetchContact<{ customFields?: ContactField[] }>(
-          c.contact,
-        );
+        const contact = await fetchContact<{
+          customFields?: ContactField[];
+          dateUpdated?: string;
+        }>(c.contact);
+        // The form answers must be close in time to the order (the contact
+        // keeps the latest answers only): otherwise they may be an older or
+        // a newer booking, and a person decides.
+        const at = Date.parse(contact.dateUpdated ?? "");
+        if (
+          !Number.isFinite(at) ||
+          at < c.paidAt.getTime() - 24 * 3600_000 ||
+          at > c.paidAt.getTime() + 3 * 3600_000
+        ) {
+          bump("companion: form answers not close in time to the order");
+          continue;
+        }
         const r = companionOf(defs, contact.customFields ?? []);
         if (r.ok) found.set(c.orderId, r.companion);
         else bump(`companion: ${r.reason}`);
@@ -669,15 +683,53 @@ try {
             skip("same contact as the buyer");
             continue;
           }
-          const [clash] = await tx`
-            SELECT 1 AS x FROM person
+          // Who already holds this email or phone? SalesProcess makes its own
+          // contact for the second person, and the contact import brings it in,
+          // so usually exactly one person, who then only needs the seat.
+          const holders = await tx`
+            SELECT id, full_name FROM person
             WHERE deleted_at IS NULL AND merged_into_id IS NULL
               AND ((${comp.email}::text IS NOT NULL AND email_norm = ${comp.email})
-                OR (${comp.phone9}::text IS NOT NULL AND phone_e164 LIKE ${"%" + (comp.phone9 ?? "none")}))
-            LIMIT 1`;
-          if (clash) {
-            skip("email or phone already belongs to someone in the CRM");
+                OR (${comp.phone9}::text IS NOT NULL AND phone_e164 LIKE ${"%" + (comp.phone9 ?? "none")}))`;
+          let compId: string | null = null;
+          if (holders.length > 1) {
+            skip("email and phone point to different people");
             continue;
+          }
+          if (holders.length === 1) {
+            const h = holders[0];
+            if (h.id === seat.person_id) {
+              skip("same contact as the buyer");
+              continue;
+            }
+            if (!namesAgree(comp.name, h.full_name as string)) {
+              skip("contact exists under a different name");
+              continue;
+            }
+            const rows = await tx`
+              SELECT status FROM enrolment WHERE person_id = ${h.id} AND class_id = ${seat.class_id}`;
+            if (
+              rows.some(
+                (r) =>
+                  !["cancelled", "refunded", "transferred"].includes(r.status),
+              )
+            ) {
+              // Already has a live seat in the class: the pair is complete.
+              marked.add(c.orderId);
+              await tx`
+                INSERT INTO app_setting (key, value) VALUES (${HANDLED_KEY}, ${tx.json([...marked])})
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+              bump("companion: already has a seat, pair complete");
+              const line = pairLine.get(c.orderId);
+              const at = line ? attention.indexOf(line) : -1;
+              if (at >= 0) attention.splice(at, 1);
+              continue;
+            }
+            if (rows.length) {
+              skip("contact has a cancelled seat in the class");
+              continue;
+            }
+            compId = h.id as string;
           }
           if (Number(seat.taken) + 1 > Number(seat.capacity)) {
             skip("class full");
@@ -685,16 +737,20 @@ try {
           }
           try {
             await tx.savepoint(async (sp) => {
-              const [np] = await sp`
+              const id =
+                compId ??
+                (
+                  await sp`
                 INSERT INTO person (full_name, email, phone, phone_e164, whatsapp_e164, preferred_language, notes)
                 VALUES (${comp.name}, ${comp.email}, ${comp.phone}, ${comp.phone}, ${comp.phone},
                         ${/-zh/.test(c.classCode!) ? "zh" : "en"},
                         'Added by the SalesProcess import: second person of a 2-person ticket, details from the sign-up form.')
-                RETURNING id`;
+                RETURNING id`
+                )[0].id;
               await sp`
                 INSERT INTO enrolment (person_id, class_id, status, payer_type, price_paid_myr,
                                        booker_person_id, signed_up_at, signup_source)
-                VALUES (${np.id}, ${seat.class_id}, ${seat.status}, 'self', 0,
+                VALUES (${id}, ${seat.class_id}, ${seat.status}, 'self', 0,
                         ${seat.person_id}, ${c.paidAt}, 'import')`;
             });
           } catch (e) {

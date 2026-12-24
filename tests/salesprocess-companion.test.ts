@@ -38,3 +38,30 @@ test("missing name, bad pax, or no usable contact is refused, never repaired", (
   assert.equal(f({ n: "A B", e: "a@b.co" }).ok, true);
   assert.equal(companionOf([], [{ id: "n", value: "A" }]).ok, false);
 });
+
+import { namesAgree } from "../lib/import/salesprocess-companion.ts";
+
+test("name rule is file 103's: same letters, one inside the other, or two shared words", () => {
+  assert.equal(namesAgree("Anna Lee", "anna  lee"), true);
+  assert.equal(namesAgree("ANNA LEE", "Anna Lee Marie"), true);
+  assert.equal(namesAgree("Lee Marie Anna", "Anna Marie Lee"), true);
+  assert.equal(namesAgree("Anna Lee", "Completely Other"), false);
+  assert.equal(namesAgree("", "Anna Lee"), false);
+});
+
+test("fields are found by name when the API gives no ids, in any order, array values too", () => {
+  const r = companionOf(
+    [],
+    [
+      { id: "zz", value: "noise" },
+      {
+        key: "contact.companion_email",
+        name: "Companion Email",
+        value: "a@b.co",
+      },
+      { name: "Companion Name", value: "A B" },
+      { name: "Number of Pax", value: ["2"] },
+    ],
+  );
+  assert.ok(r.ok);
+});

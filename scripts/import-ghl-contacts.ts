@@ -5,6 +5,9 @@
 //   npm run ghl:import -- <export.md> --apply    write
 //   npm run ghl:import -- --from-api [--apply]   read the SalesProcess API
 //                                                instead of an export file
+//   ... --contact-ids-file <file> [--apply]      only the contacts whose ids are in
+//                                                the file (one per line), read one by
+//                                                one: the hourly buyer intake
 //
 // The export is a markdown table: Contact Id, First Name, Last Name, Phone,
 // Email, Business Name, Created, Last Activity, Tags. Rules:
@@ -19,10 +22,15 @@
 import { readFileSync } from "node:fs";
 import postgres from "postgres";
 import { normalizePhoneE164 } from "../lib/format/phone.ts";
-import { fetchContacts } from "../lib/import/salesprocess-api.ts";
+import { readFileSync as readIds } from "node:fs";
+import { fetchContact, fetchContacts } from "../lib/import/salesprocess-api.ts";
 
-const file = process.argv.find((a, i) => i > 1 && !a.startsWith("--"));
-const fromApi = process.argv.includes("--from-api");
+const idsAt = process.argv.indexOf("--contact-ids-file");
+const idsFile = idsAt > 0 ? process.argv[idsAt + 1] : undefined;
+const file = process.argv.find(
+  (a, i) => i > 1 && !a.startsWith("--") && a !== idsFile,
+);
+const fromApi = process.argv.includes("--from-api") || Boolean(idsFile);
 const apply = process.argv.includes("--apply");
 if ((!file && !fromApi) || !process.env.DATABASE_URL) {
   console.error(
@@ -42,10 +50,26 @@ type ApiContact = {
   tags?: string[];
 };
 
+// The contacts named in a file, one API read each. A contact that can't be read
+// is left for the nightly full import.
+async function contactsByIds(path: string): Promise<ApiContact[]> {
+  const out: ApiContact[] = [];
+  for (const id of readIds(path, "utf8").split(/\s+/).filter(Boolean)) {
+    try {
+      out.push(await fetchContact<ApiContact>(id));
+    } catch {
+      console.log("contact not readable: left for the nightly import");
+    }
+  }
+  return out;
+}
+
 // --- read the export, or the API mapped onto the export's columns
 async function loadRows(): Promise<Record<string, string>[]> {
   if (fromApi)
-    return (await fetchContacts<ApiContact>()).map((c) => ({
+    return (
+      idsFile ? await contactsByIds(idsFile) : await fetchContacts<ApiContact>()
+    ).map((c) => ({
       "Contact Id": c.id,
       "First Name": c.firstName ?? "",
       "Last Name": c.lastName ?? "",
