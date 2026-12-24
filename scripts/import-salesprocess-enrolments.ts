@@ -68,8 +68,11 @@ type Cls = { id: string; code: string; language: "en" | "zh" };
 // (the log is public); a non-empty list ends the run red so job-watch alerts.
 const attention: string[] = [];
 const RECENT_MS = 14 * 86400_000;
-const flag = (orderId: string, why: string) =>
-  attention.push(`order ${orderId}: ${why}`);
+const flag = (orderId: string, why: string, paidAt: Date) => {
+  // Only orders paid in the last 14 days: older ones were looked at already.
+  if (Date.now() - paidAt.getTime() < RECENT_MS)
+    attention.push(`order ${orderId}: ${why}`);
+};
 
 type Plan = {
   fixedClass?: string; // January rule: exact class code, never created
@@ -134,9 +137,13 @@ try {
     if (!courseCode && !janProduct) {
       bump("skip: unknown product");
       note("unknown product", o.product ?? "(none)");
-      const at = Math.min(...o.txns.map((t) => t.paid_at.getTime()));
-      if (state === "paid" && Date.now() - at < RECENT_MS)
-        flag(orderId, `paid, product not in any list (${o.product ?? "none"})`);
+      const at = new Date(Math.min(...o.txns.map((t) => t.paid_at.getTime())));
+      if (state === "paid")
+        flag(
+          orderId,
+          `paid, product not in any list (${o.product ?? "none"})`,
+          at,
+        );
       continue;
     }
     const label = o.product!;
@@ -175,8 +182,8 @@ try {
     if (!slot) {
       bump("skip: no date");
       note("no date", label);
-      if (state === "paid" && Date.now() - paidAt.getTime() < RECENT_MS)
-        flag(orderId, "paid, no class date in the order");
+      if (state === "paid")
+        flag(orderId, "paid, no class date in the order", paidAt);
       continue;
     }
     // shortcut: orders for ended classes are re-fetched every run (~300 calls, ~140s/day); cache settled order ids if the window or volume grows.
@@ -194,6 +201,7 @@ try {
           flag(
             orderId,
             `paid, class date ${slot.start} not in the January list`,
+            paidAt,
           );
         continue;
       }
@@ -314,7 +322,11 @@ try {
       if (fixedClass && !found) {
         bump("skip: January class missing");
         if (state === "paid")
-          flag(orderId, `paid, class ${fixedClass} not found or cancelled`);
+          flag(
+            orderId,
+            `paid, class ${fixedClass} not found or cancelled`,
+            paidAt,
+          );
         continue;
       }
       if (found === "ambiguous") {
@@ -371,7 +383,11 @@ try {
       if (!p) {
         bump("skip: buyer not in CRM");
         if (fixedClass && state === "paid")
-          flag(orderId, `paid, buyer not in the CRM yet (${fixedClass})`);
+          flag(
+            orderId,
+            `paid, buyer not in the CRM yet (${fixedClass})`,
+            paidAt,
+          );
         continue;
       }
       const holder = active.get(`${p}|${classId}`);
@@ -413,6 +429,7 @@ try {
           flag(
             orderId,
             `pair ticket, only the buyer was seated: second person missing (${fixedClass})`,
+            paidAt,
           );
       } else if (holder) {
         // No import enrolment exists (else it was refunded above): another row holds the seat.
