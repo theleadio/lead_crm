@@ -6,7 +6,11 @@ import type { Viewer } from "../lib/auth/permissions.ts";
 import { getDealDetail, updateDeal } from "../lib/deals/detail-service.ts";
 import { setHrdcTick } from "../lib/deals/hrdc-ticks.ts";
 import { moveDealStage } from "../lib/deals/stage-service.ts";
-import { createEnrolment } from "../lib/enrolments/service.ts";
+import { listRoster } from "../lib/classes/roster.ts";
+import {
+  createEnrolment,
+  transferEnrolment,
+} from "../lib/enrolments/service.ts";
 import { stageSql } from "../lib/people/lifecycle.ts";
 import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
 import { SEED_USERS } from "../scripts/seed-ids.ts";
@@ -319,4 +323,175 @@ it("the class is picked by hand until someone has a seat, and only of the deal's
   assert.equal((await save({ classId: b, headcount: 3 })).kind, "ok");
   await db()`UPDATE enrolment SET status = 'cancelled' WHERE deal_id = ${d.id}`;
   assert.equal((await save({ classId: a })).kind, "ok");
+});
+
+async function seat(
+  dealId: string | null,
+  classId: string,
+  status = "payment_pending",
+  payer = "company",
+): Promise<string> {
+  const [e] = await db()`
+    INSERT INTO enrolment (person_id, class_id, deal_id, status, payer_type, cancelled_reason)
+    VALUES (${await person()}, ${classId}, ${dealId}, ${status}, ${payer},
+            ${status === "cancelled" ? "test" : null}) RETURNING id`;
+  return e.id;
+}
+
+const newClass = async (courseId: string): Promise<string> => {
+  const [k] = await db()`
+    INSERT INTO class (code, course_id, start_date, end_date, status, capacity, language, mode,
+                       venue_name, venue_address, city)
+    VALUES (${`K-${crypto.randomUUID()}`}, ${courseId}, '2099-01-05', '2099-01-05',
+            'open', 30, 'en', 'in_person', 'V', 'A', 'KL') RETURNING id`;
+  return k.id;
+};
+
+const statusOf = async (id: string) =>
+  (await db()`SELECT status FROM enrolment WHERE id = ${id}`)[0].status;
+
+it("grant approved: this deal's waiting seats are confirmed, once, and nobody else's", async () => {
+  const courseId = await course();
+  const classId = await newClass(courseId);
+  const d = await deal("quotation_sent", "corporate", courseId);
+  const other = await deal("quotation_sent", "corporate", courseId);
+  const mine = [await seat(d.id, classId), await seat(d.id, classId)];
+  const cancelled = await seat(d.id, classId, "cancelled");
+  const selfPaid = await seat(d.id, classId, "payment_pending", "self");
+  const theirs = await seat(other.id, classId);
+  const unlinked = await seat(null, classId);
+
+  await moveDealStage(d.id, { toStage: "approved" }, finance);
+  for (const id of mine) assert.equal(await statusOf(id), "confirmed");
+  assert.equal(await statusOf(cancelled), "cancelled");
+  for (const id of [selfPaid, theirs, unlinked])
+    assert.equal(await statusOf(id), "payment_pending");
+
+  // Back and forth again: still one event and one audit row a seat.
+  await moveDealStage(d.id, { toStage: "quotation_sent" }, finance);
+  assert.equal(await statusOf(mine[0]), "confirmed");
+  await moveDealStage(d.id, { toStage: "approved" }, finance);
+  const events = await db()`
+    SELECT payload, created_by FROM event_outbox
+    WHERE type = 'EnrolmentConfirmed' AND aggregate_id = ${mine[0]}`;
+  assert.equal(events.length, 1);
+  assert.equal(events[0].payload.enrolmentId, mine[0]);
+  assert.equal(events[0].payload.classId, classId);
+  assert.equal(events[0].created_by, finance.id);
+  const audit = await db()`
+    SELECT user_id FROM audit_log
+    WHERE entity = 'enrolment' AND entity_id = ${mine[0]} AND after->>'status' = 'confirmed'`;
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].user_id, finance.id);
+});
+
+it("a move before the grant confirms nothing; an approval date does", async () => {
+  const courseId = await course();
+  const classId = await newClass(courseId);
+  const d = await deal("new", "corporate", courseId);
+  const id = await seat(d.id, classId);
+  await db()`UPDATE deal SET hrdc_approval_date = NULL WHERE id = ${d.id}`;
+  await moveDealStage(d.id, { toStage: "quotation_sent" }, sales);
+  assert.equal(await statusOf(id), "payment_pending");
+  const { version } = await read(d.id);
+  const r = await updateDeal(
+    d.id,
+    { hrdcApprovalDate: "2026-12-29" },
+    version,
+    finance,
+  );
+  assert.ok(r.kind === "ok", r.kind);
+  assert.equal(await statusOf(id), "confirmed");
+});
+
+it("a participant added after the grant is approved is confirmed too", async () => {
+  const courseId = await course();
+  const classId = await newClass(courseId);
+  const d = await deal("approved", "corporate", courseId);
+  const add = async (personId: string, dealId?: string) =>
+    createEnrolment(
+      {
+        personId,
+        classId,
+        dealId,
+        status: "payment_pending",
+        payerType: "company",
+      },
+      admin,
+    );
+  const r = await add(await person(), d.id);
+  assert.ok(r.kind === "created");
+  const [row] = await db()`
+    SELECT status, version::int AS version FROM enrolment WHERE id = ${r.id}`;
+  assert.deepEqual({ ...row }, { status: "confirmed", version: r.version });
+
+  // An older seat the deal takes over.
+  const old = await person();
+  const first = await add(old);
+  assert.ok(first.kind === "created");
+  assert.equal(await statusOf(first.id), "payment_pending");
+  const linked = await add(old, d.id);
+  assert.ok(linked.kind === "created" && linked.id === first.id);
+  assert.equal(await statusOf(first.id), "confirmed");
+});
+
+it("a seat added through an HRDC deal is HRDC-funded, with its company on the roster", async () => {
+  const courseId = await course();
+  const classId = await newClass(courseId);
+  const d = await deal("quotation_sent", "corporate", courseId);
+  const [co] = await db()`
+    SELECT c.legal_name FROM deal d JOIN company c ON c.id = d.company_id WHERE d.id = ${d.id}`;
+  const add = (
+    personId: string,
+    dealId?: string,
+    payerType: "company" | "self" = "company",
+  ) =>
+    createEnrolment(
+      { personId, classId, dealId, status: "payment_pending", payerType },
+      admin,
+    );
+  const rowOf = async (id: string) =>
+    (await listRoster(classId, finance)).find((r) => r.id === id)!;
+
+  const viaDeal = await add(await person(), d.id);
+  const noDeal = await add(await person());
+  const selfPaid = await add(await person(), d.id, "self");
+  assert.ok(viaDeal.kind === "created" && noDeal.kind === "created");
+  assert.ok(selfPaid.kind === "created");
+  const row = await rowOf(viaDeal.id);
+  assert.equal(row.fundingType, "hrdc");
+  assert.equal(row.paymentStatus, "hrdc");
+  assert.equal(row.companyName, co.legal_name);
+  assert.equal((await rowOf(noDeal.id)).fundingType, null);
+  assert.equal((await rowOf(noDeal.id)).companyName, null);
+  assert.equal((await rowOf(selfPaid.id)).fundingType, null);
+
+  // An older seat the deal takes over; a funding already set stays.
+  const old = await person();
+  const first = await add(old);
+  assert.ok(first.kind === "created");
+  await add(old, d.id);
+  assert.equal((await rowOf(first.id)).fundingType, "hrdc");
+  const guest = await person();
+  const free = await add(guest);
+  assert.ok(free.kind === "created");
+  await db()`UPDATE enrolment SET funding_type = 'guest' WHERE id = ${free.id}`;
+  await add(guest, d.id);
+  assert.equal((await rowOf(free.id)).fundingType, "guest");
+
+  // Approved: the payment says so, and another date keeps the funding.
+  await moveDealStage(d.id, { toStage: "approved" }, finance);
+  const approved = await rowOf(viaDeal.id);
+  assert.equal(approved.paymentStatus, "hrdc_approved");
+  const moved = await transferEnrolment(
+    viaDeal.id,
+    { toClassId: await newClass(courseId) },
+    approved.version,
+    admin,
+  );
+  assert.ok(moved.kind !== "stale" && moved.kind !== "forbidden", moved.kind);
+  const [after] = await db()`
+    SELECT n.funding_type FROM enrolment o
+    JOIN enrolment n ON n.id = o.transferred_to_enrolment_id WHERE o.id = ${viaDeal.id}`;
+  assert.equal(after.funding_type, "hrdc");
 });

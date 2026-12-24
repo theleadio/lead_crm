@@ -41,6 +41,7 @@ export async function listRoster(
     SELECT e.id, e.person_id, e.status, e.payer_type, e.price_paid_myr,
            e.seat_reserved_until, e.created_at,
            e.remark, e.version, e.funding_type,
+           coalesce(dc.legal_name, cur.legal_name) AS company_name,
            p.ic_number, p.email, p.phone AS contact_phone,
            -- The phone is read to stand in for a missing name (§11.2) and is
            -- never reported: displayName() below decides what leaves here.
@@ -54,6 +55,14 @@ export async function listRoster(
     JOIN class k ON k.id = e.class_id
     JOIN person p ON p.id = e.person_id
     LEFT JOIN person b ON b.id = e.booker_person_id
+    -- The company of the deal that sent them, else the one they work for now.
+    LEFT JOIN deal d ON d.id = e.deal_id AND d.deleted_at IS NULL
+    LEFT JOIN company dc ON dc.id = d.company_id AND dc.deleted_at IS NULL
+    LEFT JOIN LATERAL (
+      SELECT co.legal_name
+      FROM company_membership m JOIN company co ON co.id = m.company_id
+      WHERE m.person_id = p.id AND m.end_date IS NULL AND co.deleted_at IS NULL
+      ORDER BY m.created_at LIMIT 1) cur ON true
     -- What the person finished in classes that started before this one.
     CROSS JOIN LATERAL (
       SELECT count(*) > 0 AS any_track,
@@ -77,6 +86,7 @@ export async function listRoster(
     id: r.id as string,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
+    companyName: (r.company_name as string | null) ?? null,
     icNumber: r.ic_number as string | null,
     status: r.status as string,
     payerType: r.payer_type as string,

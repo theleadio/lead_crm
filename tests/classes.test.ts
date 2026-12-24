@@ -124,6 +124,7 @@ test("level mix counts seat-holders only, a person in every group they fit", asy
     priorMastery: false,
     priorCertification: false,
     leadersClub: false,
+    companyName: null,
     icNumber: null,
     remark: null,
     version: 1,

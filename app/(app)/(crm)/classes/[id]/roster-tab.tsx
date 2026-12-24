@@ -54,8 +54,12 @@ export function RosterTab({
 }) {
   // Unset until a header is clicked: seat-holders first, then by name.
   const [sort, setSort] = useState<string>();
+  // For the attendance sheet of an HRDC class: company, name and IC.
+  const [hrdcOnly, setHrdcOnly] = useState(false);
   const all = rows;
   if (pendingOnly) rows = rows.filter(isPending);
+  const hrdc = rows.filter(isHrdc);
+  if (hrdcOnly) rows = hrdc;
   rows = sortRoster(rows, sort);
   const head = (label: string, column: RosterSortColumn) => (
     <SortableHead label={label} column={column} sort={sort} onSort={setSort} />
@@ -85,14 +89,26 @@ export function RosterTab({
               </>
             ) : (
               <>
-                {rows.length} {rows.length === 1 ? "enrolment" : "enrolments"},
-                every status included.
+                {rows.length} {rows.length === 1 ? "enrolment" : "enrolments"}
+                {hrdcOnly
+                  ? " by HRDC, without the cancelled ones."
+                  : ", every status included."}
               </>
             )}
           </p>
           {!pendingOnly && <LevelMixLine rows={rows} />}
         </div>
         <span className="flex flex-wrap gap-2">
+          {(hrdc.length > 0 || hrdcOnly) && (
+            <Button
+              type="button"
+              variant={hrdcOnly ? "default" : "outline"}
+              aria-pressed={hrdcOnly}
+              onClick={() => setHrdcOnly(!hrdcOnly)}
+            >
+              HRDC only ({hrdc.length})
+            </Button>
+          )}
           {canWriteEnrolment && <AddEnrolment classId={classId} />}
           {canExport && (
             <Button asChild variant="outline">
@@ -113,6 +129,7 @@ export function RosterTab({
           <TableHeader>
             <TableRow>
               {head("Name", "name")}
+              {!pendingOnly && head("Company", "company")}
               {!pendingOnly && head("IC number", "icNumber")}
               {head("Status", "status")}
               {!pendingOnly && head("Seat", "seat")}
@@ -127,7 +144,7 @@ export function RosterTab({
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <EmptyRow columns={pendingOnly ? 6 : 10}>
+              <EmptyRow columns={pendingOnly ? 6 : 11}>
                 {pendingOnly
                   ? "Nobody is waiting to pay."
                   : "Nobody is enrolled in this class yet."}
@@ -150,6 +167,11 @@ export function RosterTab({
                     </Badge>
                   )}
                 </TableCell>
+                {!pendingOnly && (
+                  <TableCell className="text-ink-muted">
+                    {row.companyName ?? "—"}
+                  </TableCell>
+                )}
                 {!pendingOnly && (
                   <TableCell className="text-ink-muted">
                     {row.icNumber ?? "—"}
@@ -231,6 +253,13 @@ export function RosterTab({
 // part, HRDC-reserved included).
 function isPending(r: RosterRow) {
   return r.holdsSeat && !SOLD_STATUSES.includes(r.status);
+}
+
+function isHrdc(r: RosterRow) {
+  return (
+    r.fundingType === "hrdc" &&
+    !["cancelled", "refunded", "transferred"].includes(r.status)
+  );
 }
 
 // Email and WhatsApp for a person staff want to chase. Plain links: staff send

@@ -19,6 +19,7 @@ export type PaymentStatus =
   | "refresher"
   | "free"
   | "hrdc"
+  | "hrdc_approved"
   | "free_class"
   | "other_copy"
   | "not_found"
@@ -41,6 +42,7 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   refresher: "Refresher",
   free: "Free",
   hrdc: "HRDC",
+  hrdc_approved: "HRDC approved",
   free_class: "Free class",
   other_copy: "Counted in the other copy of this class",
   not_found: "Payment not found, finance to check",
