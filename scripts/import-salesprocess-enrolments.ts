@@ -22,6 +22,7 @@ import {
 } from "../lib/import/salesprocess-companion.ts";
 import { ROOM_SEATS } from "../lib/classes/types.ts";
 import { parseClassSlot, type ClassSlot } from "../lib/import/class-slot.ts";
+import { splitKnownOrders } from "../lib/jobs/known-orders.ts";
 import {
   IMPORT_CLASS_NOTE,
   ONLINE_COURSES,
@@ -781,11 +782,23 @@ for (const [name, m] of Object.entries(lists)) {
   console.log(name);
   console.table(Object.fromEntries(m));
 }
-if (attention.length) {
+// Orders a person has already looked at stay in the log but do not make the
+// run red (a run that is red every time hides a real failure).
+const { known: knownLines, unknown: newLines } = splitKnownOrders(
+  attention,
+  process.env.SALESPROCESS_KNOWN_ORDERS,
+);
+if (knownLines.length) {
   console.log(
-    `ATTENTION: ${attention.length} paid order(s) need a person (order ids only)`,
+    `KNOWN: ${knownLines.length} paid order(s) already looked at, not counted (order ids only)`,
   );
-  for (const a of attention) console.log(a);
+  for (const a of knownLines) console.log(a);
+}
+if (newLines.length) {
+  console.log(
+    `ATTENTION: ${newLines.length} paid order(s) need a person (order ids only)`,
+  );
+  for (const a of newLines) console.log(a);
   if (apply) process.exitCode = 1; // the red run is what job-watch alerts on
 }
 console.log(
