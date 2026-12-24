@@ -478,27 +478,27 @@ function SeveralDialog({
                       </label>
                     </>
                   )}
-                  {/* A new company's details are in the boxes above. */}
-                  {companyNote(
-                    companyId
-                      ? {
-                          address,
-                          registrationNo,
-                          companyEmail: billingEmail,
-                          companyPhone,
-                        }
-                      : { address: "", companyPhone },
-                    !companyId,
-                  ).map((line) => (
-                    <p
-                      key={line}
-                      className="text-ink-muted text-xs break-words sm:col-span-2"
-                    >
-                      {line}
-                    </p>
-                  ))}
                 </>
               )}
+              {/* A new company's details are in the boxes above. */}
+              {companyNote(
+                payer === "company" && !companyId
+                  ? { address: "", companyPhone }
+                  : {
+                      address,
+                      registrationNo,
+                      companyEmail: billingEmail,
+                      companyPhone,
+                    },
+                false,
+              ).map((line) => (
+                <p
+                  key={line}
+                  className="text-ink-muted text-xs break-words sm:col-span-2"
+                >
+                  {line}
+                </p>
+              ))}
             </fieldset>
 
             <fieldset disabled={busy || started} className="space-y-3">

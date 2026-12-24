@@ -107,11 +107,15 @@ const PERSON_OF = /^([^()]+?)\s*(?:\(([^()]+)\)|\s[-–]\s(.+))$/;
 // "Contoh Sdn Bhd (1234567-X)": the number after a company's name.
 const REG_NO = /\s*\(((?:\d{6,8}-[A-Z]|\d{12})[^)]*)\)\s*$/i;
 // A registration number: 12 digits, or 6 to 8 with a letter. Not a date.
-const REGISTRATION = /\b(?:\d{12}|\d{6,8}(?:-?[A-Z])?)\b/i;
+const REGISTRATION =
+  /\b(?:\d{12}|\d{6,8}(?:-?[A-Z])?|LLP\d{7}(?:-[A-Z]{3})?)\b/i;
 // An address with no label, under the company's name: only a line with a street
 // is one, so a list of people under it is never read as more address.
 const STREET =
   /\d.*\b(?:jalan|jln|lorong|persiaran|lebuh)\b|\b(?:jalan|jln|lorong|persiaran|lebuh)\b.*\d/i;
+const MOBILE = /^\D*(?:60[\s-]*)?0?1/;
+// "Venue: 12 Jalan Contoh" is not where the company is.
+const OTHER_LABEL = /^\p{L}[\p{L} ]{3,29}[:：]/u;
 // "PARTICIPANTS:" is a heading over a list, not one person's name label.
 const LIST_HEADING = /\b(?:participants?|attendees?|trainees?)\W*$/i;
 const GREETING = /^(?:hi|hello|dear|good (?:morning|afternoon|evening|day))\b/i;
@@ -304,6 +308,15 @@ export function editRow(
 export function sortPasted(text: string): Sorted {
   const [first, twoReadings] = read(text, true);
   if (!twoReadings) return first;
+  if (twoReadings === "plain") {
+    // A name with no label is the start of somebody new, unless that leaves
+    // people without any contact and joining it to the lines above does not:
+    // then the text puts everyone's details above their name.
+    const [apart] = read(text, false);
+    const unreachable = (s: Sorted) =>
+      s.people.some((p) => !p.email && !p.phone);
+    return unreachable(apart) && !unreachable(first) ? first : apart;
+  }
   // "Name: Tan" right under the company's email: that email was Tan's only if
   // Tan has none of their own further down.
   const [second] = read(text, false);
@@ -351,9 +364,9 @@ type Sorted = {
 
 function read(
   text: string,
-  // Whether a labelled name owns the email and phone right above it.
+  // Whether a name owns the email and phone right above it.
   nameOwnsAbove: boolean,
-): [Sorted, twoReadings: boolean] {
+): [Sorted, twoReadings: "labelled" | "plain" | null] {
   let grantId = "";
   let headcount = "";
   let registrationNo = "";
@@ -381,16 +394,26 @@ function read(
   // Rows that may be the company's own email and phone. They stay in `people`
   // until the end, so nothing is lost when they turn out to be somebody.
   let own: PastedPerson | null = null;
-  const owns: { row: PastedPerson; block: number }[] = [];
+  const owns: {
+    row: PastedPerson;
+    block: number;
+    // The person just before the company.
+    before: PastedPerson | null;
+    // "Company Email:", not only "Email:".
+    labelled: boolean;
+  }[] = [];
+  let before: PastedPerson | null = null;
   let block = 0;
-  let twoReadings = false;
+  let twoReadings: "labelled" | "plain" | null = null;
   let billingEmail = "";
   const openCompany = () => {
     if (inCompany) return;
     inCompany = true;
     block++;
     own = null;
-    owner = owns.some((o) => o.row === current) ? null : current;
+    before = owns.some((o) => o.row === current) ? null : current;
+    // After a blank line it may be the signature: decided at the end.
+    owner = gap ? null : before;
   };
   const closeCompany = () => {
     inCompany = false;
@@ -431,7 +454,9 @@ function read(
       !PHONE.test(line) &&
       !IC.test(line) &&
       // The first line has a street; the next only follows a comma.
-      (address.length ? streetRunsOn : STREET.test(line))
+      (address.length
+        ? streetRunsOn && (/\d/.test(line) || !/\b\d{5}\b/.test(address.join()))
+        : STREET.test(line) && !OTHER_LABEL.test(line))
     ) {
       address.push(clean.trim());
       streetRunsOn = /,$/.test(line);
@@ -453,6 +478,10 @@ function read(
     const parts = line
       .replace(/,\s*(?=(?:sdn|bhd)\b)/gi, " ")
       .replace(INNER_LABEL, "\t")
+      // "Tan Mei Ling (Contoh Sdn Bhd) 012-3456789"
+      .replace(/\(([^()]+)\)\s+(?=[\d+]|\S+@)/g, (all, of) =>
+        isCompany(of) ? `(${of})\t` : all,
+      )
       .split(/[\t|;,]+|\s[/·•]\s/)
       .map((p) => p.trim())
       .filter(Boolean);
@@ -480,10 +509,16 @@ function read(
           ? null
           : waiting;
       let value = label ? label.value : part;
-      if (field === "fullName") {
+      if (!field || field === "fullName") {
         const [, who, a, b] = PERSON_OF.exec(value) ?? [];
-        const of = a ?? b;
-        if (of && isCompany(of) && !isCompany(who)) {
+        // Without a label, "Quotation - Contoh Sdn Bhd" is not a person.
+        const of = a ?? (field ? b : undefined);
+        if (
+          of &&
+          isCompany(of) &&
+          !isCompany(who) &&
+          (field || NAME.test(who))
+        ) {
           if (COMPANY.test(of)) company ||= of;
           else likely ||= of;
           value = who;
@@ -550,7 +585,8 @@ function read(
       // A line with numbers is more likely an address than a name.
       if (loose && !/\d/.test(line) && !GREETING.test(line)) {
         maybeName = loose;
-        closeCompany();
+        if (own && own === current) twoReadings ??= "plain";
+        if (!own || !nameOwnsAbove) closeCompany();
       }
       continue;
     }
@@ -566,10 +602,18 @@ function read(
       const rest: Partial<PastedPerson> = { ...found };
       const whose = owner as PastedPerson | null;
       // Their company came in the middle of their own details: they take what
-      // they lack. Not a "Company Email" after a blank line.
-      if (whose && !(companyLabel && gap))
+      // they lack, until a second IC starts somebody else.
+      if (
+        whose &&
+        !(own as PastedPerson | null)?.icNumber &&
+        !(found.icNumber && whose.icNumber)
+      )
         for (const f of details)
-          if (!whose[f]) {
+          if (
+            !whose[f] &&
+            // The block has the company's own details: an office number is too.
+            !(f === "phone" && own && !MOBILE.test(found.phone!))
+          ) {
             whose[f] = found[f]!;
             delete rest[f];
           }
@@ -578,14 +622,15 @@ function read(
         const row = own as PastedPerson | null;
         if (!row || left.some((f) => row[f])) {
           people.push((own = current = blank()));
-          owns.push({ row: own, block });
+          owns.push({ row: own, block, before, labelled: companyLabel });
         }
         Object.assign(own!, rest);
       }
       continue;
     }
-    if (inCompany && own && own === current && found.fullName) {
-      twoReadings = true;
+    if (inCompany && own && own === current && name) {
+      if (found.fullName) twoReadings = "labelled";
+      else twoReadings ??= "plain";
       if (!nameOwnsAbove) closeCompany();
     }
     if (name) {
@@ -613,14 +658,34 @@ function read(
   // reach the company. Two or more are a list of people without names.
   let companyPhone = "";
   let companyEmail = billingEmail;
-  for (const { row, block: b } of owns) {
+  const maybeCompany = owns.filter(
+    ({ row, block: b }) =>
+      !row.fullName &&
+      !row.icNumber &&
+      owns.filter((o) => o.block === b).length === 1,
+  );
+  const lacks = (p: PastedPerson, row: PastedPerson) =>
+    !(p.email && row.email) && !(p.phone && row.phone);
+  // Everyone has a company of their own under their name: those are their
+  // details, not one company's.
+  const eachTheirOwn =
+    maybeCompany.length > 1 &&
+    maybeCompany.every((o) => o.before && lacks(o.before, o.row)) &&
+    new Set(maybeCompany.map((o) => o.before)).size === maybeCompany.length;
+  for (const { row, before: whose, labelled } of maybeCompany) {
     const others = people.filter((p) => p !== row);
-    if (row.fullName || row.icNumber || !others.length) continue;
-    if (owns.filter((o) => o.block === b).length > 1) continue;
+    if (!others.length) continue;
     const [only] = others;
-    if (others.length === 1 && !only.email && !only.phone) {
-      only.email = row.email;
-      only.phone = row.phone;
+    const person = eachTheirOwn
+      ? whose
+      : others.length === 1 &&
+          ((!only.email && !only.phone) ||
+            (only === whose && !labelled && lacks(only, row)))
+        ? only
+        : null;
+    if (person) {
+      person.email ||= row.email;
+      person.phone ||= row.phone;
     } else if (
       (!companyEmail || !row.email || companyEmail === row.email) &&
       (!companyPhone || !row.phone || companyPhone === row.phone)

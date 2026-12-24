@@ -822,6 +822,86 @@ const kept: [string, string, string[], string?, string?][] = [
     "Contoh Sdn Bhd\nDear Lim\nEmail: x@example.com",
     ["|x@example.com|"],
   ],
+  [
+    "a company signature under the list is nobody's",
+    "1. Tan Mei Ling\np1@example.com\n\n2. Lim Ah Kow\np2@example.com\n\nCompany: Contoh Sdn Bhd\nEmail: acc@example.com\nPhone: 03-55551234",
+    ["Tan Mei Ling|p1@example.com|", "Lim Ah Kow|p2@example.com|"],
+    "acc@example.com",
+  ],
+  [
+    "a signature under names and ICs",
+    "1. Tan Mei Ling\n900101-10-1234\n\n2. Lim Ah Kow\n900202-10-1234\n\nCompany: Contoh Sdn Bhd\nEmail: acc@example.com\nPhone: 03-55551234",
+    ["Tan Mei Ling||", "Lim Ah Kow||"],
+    "acc@example.com",
+  ],
+  [
+    "a signature under one person who has an email",
+    "Name: Tan Mei Ling\nEmail: mei@example.com\n\nCompany: Contoh Sdn Bhd\nEmail: acc@example.com\nPhone: 03-55551234",
+    ["Tan Mei Ling|mei@example.com|"],
+    "acc@example.com",
+  ],
+  [
+    "one person's email after a gap and the company",
+    "Name: Tan Mei Ling\nPhone: 012-3456789\n\nCompany: Contoh Sdn Bhd\nEmail: mei@example.com",
+    ["Tan Mei Ling|mei@example.com|012-3456789"],
+  ],
+  [
+    "two people, each with a gap before the company",
+    "Name: Tan Mei Ling\nPhone: 012-3456789\n\nCompany: Contoh Sdn Bhd\nEmail: mei@example.com\n\nName: Lim Ah Kow\nPhone: 012-3456780\n\nCompany: Contoh Sdn Bhd\nEmail: lim@example.com",
+    [
+      "Tan Mei Ling|mei@example.com|012-3456789",
+      "Lim Ah Kow|lim@example.com|012-3456780",
+    ],
+  ],
+  [
+    "the company in brackets after each name",
+    "Tan Mei Ling (Contoh Sdn Bhd)\nPhone: 012-3456789\n\nLim Ah Kow (Contoh Sdn Bhd)\nPhone: 012-3456780",
+    ["Tan Mei Ling||012-3456789", "Lim Ah Kow||012-3456780"],
+  ],
+  [
+    "details above each name",
+    "Contoh Sdn Bhd\nmei@example.com\n012-3456789\nTan Mei Ling\n900101-10-1234\nlim@example.com\n013-3456780\nLim Ah Kow\n900202-10-1234",
+    [
+      "Tan Mei Ling|mei@example.com|012-3456789",
+      "Lim Ah Kow|lim@example.com|013-3456780",
+    ],
+  ],
+  [
+    "the company's details, then names with their own",
+    "Contoh Sdn Bhd\nacc@example.com\nTan Mei Ling 900101-10-1234\nLim Ah Kow 900202-10-1234",
+    ["Tan Mei Ling||", "Lim Ah Kow||"],
+    "acc@example.com",
+  ],
+  [
+    "a second person known only by IC",
+    "Tan Mei Ling\n900101-10-1234\nContoh Sdn Bhd\n900202-10-1234\n012-3456780",
+    ["Tan Mei Ling||", "||012-3456780"],
+  ],
+  [
+    "a name after an address that ends in a comma",
+    "Contoh Sdn Bhd\n12 Jalan Contoh, 50000 Kuala Lumpur,\nTan Mei Ling\nmei@example.com\nLim Ah Kow\nlim@example.com",
+    ["Tan Mei Ling|mei@example.com|", "Lim Ah Kow|lim@example.com|"],
+    undefined,
+    "12 Jalan Contoh, 50000 Kuala Lumpur",
+  ],
+  [
+    "the office's email and phone right under one person",
+    "Name: Tan Mei Ling\nEmail: mei@example.com\nCompany: Contoh Sdn Bhd\nEmail: acc@example.com\nPhone: 03-55551234",
+    ["Tan Mei Ling|mei@example.com|"],
+    "acc@example.com",
+  ],
+  [
+    "name, company and phone on one line",
+    "1. Tan Mei Ling (Contoh Sdn Bhd) 012-3456789\n2. Lim Ah Kow (Contoh Sdn Bhd) lim@example.com",
+    ["Tan Mei Ling||012-3456789", "Lim Ah Kow|lim@example.com|"],
+  ],
+  [
+    "a venue is not the company's address",
+    "Contoh Sdn Bhd\nVenue: 12 Jalan Contoh\n1. Tan Mei Ling 012-3456789",
+    ["Tan Mei Ling||012-3456789"],
+    undefined,
+    "",
+  ],
 ];
 for (const [name, text, people, companyEmail, address] of kept)
   test(`nobody and nothing is lost: ${name}`, () => {
@@ -844,4 +924,5 @@ test("only a registration number is one", () => {
   assert.equal(reg("20 Jan 2027"), undefined);
   assert.equal(reg("202601012345 (1234567-X)"), "202601012345 (1234567-X)");
   assert.equal(reg("1234567-X"), "1234567-X");
+  assert.equal(reg("LLP0012345-LGN"), "LLP0012345-LGN");
 });

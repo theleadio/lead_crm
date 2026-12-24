@@ -635,16 +635,16 @@ function PasteStart({
                   </option>
                 ))}
               </select>
-              {companyNote(pasted, !pasted.companyId).map((line) => (
-                <span
-                  key={line}
-                  className="text-ink-muted mt-1 block text-xs break-words"
-                >
-                  {line}
-                </span>
-              ))}
             </label>
           )}
+          {companyNote(
+            pasted,
+            Boolean(pasted.company) && !pasted.companyId,
+          ).map((line) => (
+            <p key={line} className="text-ink-muted text-xs break-words">
+              {line}
+            </p>
+          ))}
         </>
       )}
     </div>
