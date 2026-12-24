@@ -58,7 +58,7 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
            d.hrdc_deadline_date::text AS deadline,
            p.full_name AS name,
            p.email, co.name_en AS programme, co.hrdc_programme_code,
-           co.hrdc_user_guide_key,
+           co.hrdc_user_guide_key, co.hrdc_user_guide_name,
            bc.id AS class_id, bc.hrdc_brochure_key,
            bc.start_date::text AS class_start,
            (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS today,
@@ -243,7 +243,14 @@ export async function sendHrdcEmail(
           attachments: [
             ...(quotation ? [pdf("Quotation.pdf", quotation.bytes)] : []),
             pdf("Brochure.pdf", brochure.bytes),
-            ...(guide ? [pdf("HRDC User Guide.pdf", guide.bytes)] : []),
+            ...(guide
+              ? [
+                  pdf(
+                    deal.hrdc_user_guide_name ?? "HRDC User Guide.pdf",
+                    guide.bytes,
+                  ),
+                ]
+              : []),
           ],
         }),
         signal: AbortSignal.timeout(20_000),

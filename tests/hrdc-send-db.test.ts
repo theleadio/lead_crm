@@ -180,7 +180,9 @@ it("email: the course's user guide goes with it, and the wording says so; an unr
   const none = await hrdcEmailDraft(id, v);
   assert.ok(none.kind === "ok" && !none.userGuide);
   await db()`
-    UPDATE course SET hrdc_user_guide_key = ${`course/${courseId}/g`} WHERE id = ${courseId}`;
+    UPDATE course SET hrdc_user_guide_key = ${`course/${courseId}/g`},
+                      hrdc_user_guide_name = 'HRDC User Guide - Claude AI Mastery.pdf'
+    WHERE id = ${courseId}`;
   const draft = await hrdcEmailDraft(id, v);
   assert.ok(draft.kind === "ok" && draft.userGuide);
   assert.deepEqual(draft.missing, []);
@@ -195,7 +197,11 @@ it("email: the course's user guide goes with it, and the wording says so; an unr
   assert.deepEqual(await send(id, v, r), { kind: "sent" });
   assert.deepEqual(
     r.calls[0].body.attachments.map((a: { filename: string }) => a.filename),
-    ["Quotation.pdf", "Brochure.pdf", "HRDC User Guide.pdf"],
+    [
+      "Quotation.pdf",
+      "Brochure.pdf",
+      "HRDC User Guide - Claude AI Mastery.pdf",
+    ],
   );
   assert.match(
     r.calls[0].body.text,

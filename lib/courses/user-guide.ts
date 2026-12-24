@@ -15,6 +15,8 @@ export const userGuidePrefix = (courseId: string) => `course/${courseId}`;
 export async function saveUserGuide(
   id: string,
   key: string,
+  // As uploaded: the customer gets the file under this name.
+  name: string | null,
   viewer: Viewer,
   read?: typeof readObject,
 ): Promise<FileSaveResult> {
@@ -24,16 +26,19 @@ export async function saveUserGuide(
   if (!file.ok) return { kind: "invalid", message: file.message };
   return withTransaction(async (): Promise<FileSaveResult> => {
     const [course] = await db()`
-      SELECT hrdc_user_guide_key FROM course WHERE id = ${id} FOR UPDATE`;
+      SELECT hrdc_user_guide_key, hrdc_user_guide_name
+      FROM course WHERE id = ${id} FOR UPDATE`;
     if (!course) return { kind: "not_found" };
-    await db()`UPDATE course SET hrdc_user_guide_key = ${key} WHERE id = ${id}`;
+    await db()`
+      UPDATE course SET hrdc_user_guide_key = ${key}, hrdc_user_guide_name = ${name}
+      WHERE id = ${id}`;
     await writeAudit({
       userId: viewer.id,
       action: "update",
       entity: "course",
       entityId: id,
-      before: { hrdc_user_guide_key: course.hrdc_user_guide_key },
-      after: { hrdc_user_guide_key: key },
+      before: { ...course },
+      after: { hrdc_user_guide_key: key, hrdc_user_guide_name: name },
     });
     return { kind: "ok" };
   });

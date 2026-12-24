@@ -25,8 +25,8 @@ export async function POST(request: NextRequest, ctx: Ctx) {
   const viewer = await getCurrentUser();
   if (!viewer) return signIn();
   const { id } = await ctx.params;
-  return finishUpload(request, viewer, WHAT, (key) =>
-    saveUserGuide(id, key, viewer),
+  return finishUpload(request, viewer, WHAT, (key, name) =>
+    saveUserGuide(id, key, name, viewer),
   );
 }
 
