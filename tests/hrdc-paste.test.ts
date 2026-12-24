@@ -1,7 +1,13 @@
 // The paste box on an HRDC deal: a customer's reply sorted into people.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contactMatch, sameName, sortPasted } from "../lib/deals/hrdc-paste.ts";
+import {
+  contactMatch,
+  newerDetails,
+  sameName,
+  sortPasted,
+} from "../lib/deals/hrdc-paste.ts";
+import { nextHrdcStep } from "../lib/deals/hrdc-steps.ts";
 
 const mei = {
   fullName: "Tan Mei Ling",
@@ -319,4 +325,65 @@ test("a row is the deal's contact only when the name matches too", () => {
     ),
     null,
   );
+});
+
+test("the website form's details replace the old ones on the same person", () => {
+  const old = {
+    fullName: "Siti A",
+    preferredName: null,
+    email: "siti@old.com",
+    phone: "+60123456789",
+    icNumber: null,
+    jobTitle: null,
+  };
+  const form = {
+    fullName: "Siti Aminah binti Ali",
+    icNumber: "900101145678",
+    phone: "0123456789",
+    email: "siti@abc.com",
+    jobTitle: "COO",
+  };
+  // The same phone, written another way, is left alone.
+  assert.deepEqual(newerDetails(form, old), {
+    fullName: "Siti Aminah binti Ali",
+    preferredName: "Siti A",
+    email: "siti@abc.com",
+    icNumber: "900101145678",
+    jobTitle: "COO",
+  });
+  // Blanks never wipe what we have, and a name they go by is kept.
+  assert.deepEqual(
+    newerDetails(
+      { ...form, email: "", phone: "", icNumber: "", jobTitle: "" },
+      { ...old, preferredName: "Siti" },
+    ),
+    { fullName: "Siti Aminah binti Ali" },
+  );
+  // Saved once, there is nothing more to change.
+  assert.deepEqual(
+    newerDetails(form, { ...form, preferredName: "Siti A" }),
+    {},
+  );
+});
+
+test("next step: the website form is checked first; otherwise the email asks", () => {
+  const none = Array(8).fill(false) as boolean[];
+  const at = (done: number[], o = {}) =>
+    nextHrdcStep(
+      none.map((_, i) => done.includes(i)),
+      {
+        closed: false,
+        formWaiting: false,
+        emailed: false,
+        applied: false,
+        ...o,
+      },
+    );
+  assert.equal(at([]), 0);
+  assert.equal(at([], { formWaiting: true }), 1);
+  assert.equal(at([0]), 2); // nobody given yet: quotation, then the email asks
+  assert.equal(at([0, 2]), 3);
+  assert.equal(at([0, 2, 3], { emailed: true, applied: true }), 1);
+  assert.equal(at([0, 1], { applied: true }), 4); // quoted outside the CRM
+  assert.equal(at([0], { closed: true, formWaiting: true }), -1);
 });

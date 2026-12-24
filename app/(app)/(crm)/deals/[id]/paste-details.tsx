@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { versionHeaders } from "@/lib/api/version-headers";
 import {
   contactMatch,
+  newerDetails,
   sameName,
   sortPasted,
   type PastedPerson,
@@ -262,26 +263,35 @@ export function PasteDetails({
           : { error: await messageOf(res, "Couldn't add this person.") };
       }
       personId = (await res.json()).id as string;
-    } else if (row.icNumber) {
-      // Someone already in the CRM: only a missing IC number is filled in.
+    } else if (row.icNumber || row.requestKey) {
+      // Someone already in the CRM: the website form's details replace theirs;
+      // from a pasted reply only a missing IC number is filled in.
       const res = await fetch(`/api/people/${personId}`);
       if (!res.ok)
         return { error: await messageOf(res, "Couldn't open their record.") };
       const { person } = (await res.json()) as PersonDetail;
-      if (!person.icNumber) {
-        const r = await patchRecord(
-          `/api/people/${personId}`,
-          versionHeaders(person.version),
-          { icNumber: row.icNumber },
-        );
-        if ("error" in r) return { error: r.error };
-      } else if (
+      if (
+        row.icNumber &&
+        person.icNumber &&
         person.icNumber.replace(/\W/g, "") !== row.icNumber.replace(/\W/g, "")
       )
         return {
           error:
             "Their record has a different IC number. Check which is right, then correct it here or on their page.",
         };
+      const patch = row.requestKey
+        ? newerDetails(row, person)
+        : person.icNumber
+          ? {}
+          : { icNumber: row.icNumber };
+      if (Object.keys(patch).length) {
+        const r = await patchRecord(
+          `/api/people/${personId}`,
+          versionHeaders(person.version),
+          patch,
+        );
+        if ("error" in r) return { error: r.error };
+      }
     }
     const res = await fetch("/api/enrolments", {
       method: "POST",
@@ -489,10 +499,13 @@ export function PasteDetails({
           </p>
         </details>
       )}
-      <label className="block">
-        Grant ID (optional)
-        <Input value={grantId} onChange={(e) => setGrantId(e.target.value)} />
-      </label>
+      {/* The form comes before the grant application, so it has no Grant ID. */}
+      {!form && (
+        <label className="block">
+          Grant ID (optional)
+          <Input value={grantId} onChange={(e) => setGrantId(e.target.value)} />
+        </label>
+      )}
       {rows.map((row, i) => (
         <fieldset
           key={row.key}
@@ -562,7 +575,9 @@ export function PasteDetails({
                   })
                 }
               />
-              Use {row.existing.fullName || "the existing person"}
+              {row.requestKey
+                ? `Same person: update ${row.existing.fullName || "their record"} with these details`
+                : `Use ${row.existing.fullName || "the existing person"}`}
             </label>
           )}
         </fieldset>

@@ -128,6 +128,32 @@ export function contactMatch(
   return sameName(contact.name, p.fullName) ? "same" : "maybe";
 }
 
+type Details = {
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+  icNumber: string | null;
+  jobTitle?: string | null;
+};
+
+// What the website form changes on the record of the same person: its details
+// are newer and fuller. A blank never wipes what we have, and the old name
+// stays as the one they go by. The caller checks two different ICs first.
+export function newerDetails(
+  form: Details,
+  old: Details & { preferredName: string | null },
+): Partial<Details & { preferredName: string }> {
+  const patch: Partial<Details & { preferredName: string }> = {};
+  for (const k of ["fullName", "email", "jobTitle"] as const)
+    if (form[k]?.trim() && form[k].trim() !== old[k]) patch[k] = form[k].trim();
+  if (digits(form.phone) && digits(form.phone) !== digits(old.phone))
+    patch.phone = form.phone;
+  if (form.icNumber?.trim() && !old.icNumber) patch.icNumber = form.icNumber;
+  if (patch.fullName && !old.preferredName && old.fullName)
+    patch.preferredName = old.fullName;
+  return patch;
+}
+
 export function sortPasted(text: string): {
   grantId: string;
   company: string;
