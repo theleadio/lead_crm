@@ -10,6 +10,7 @@ import {
 } from "../lib/companies/service.ts";
 import {
   createEnrolment,
+  getEnrolment,
   updateEnrolmentDetails,
 } from "../lib/enrolments/service.ts";
 import { recordManualPayment } from "../lib/payments/service.ts";
@@ -74,6 +75,11 @@ for (const role of ["super_admin", "operations", "finance"] as const)
     assert.equal(row.pricePaidMyr, "190.00");
     assert.equal(row.companyName, "Several Check Sdn Bhd");
     assert.equal(row.fundingType, null);
+
+    // The enrolment page links to the company that is paying.
+    const detail = await getEnrolment(seat.id, viewer);
+    assert.equal(detail?.companyName, "Several Check Sdn Bhd");
+    assert.equal(detail?.companyId, co.id);
 
     // The company's own page counts it, without a deal.
     const page = await getCompanyDetail(co.id, viewer);

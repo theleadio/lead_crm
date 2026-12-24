@@ -187,7 +187,24 @@ export default async function EnrolmentDetailPage(
           </Row>
           <Row>
             <span className="text-ink-muted">Who is paying</span>
-            <span>{enumLabel(enrolment.payerType)}</span>
+            <span className="min-w-0 break-words">
+              {enumLabel(enrolment.payerType)}
+              {enrolment.payerType === "company" && enrolment.companyName && (
+                <>
+                  {" - "}
+                  {permissionFor(user, "person", "read").allowed ? (
+                    <Link
+                      href={`/companies/${enrolment.companyId}`}
+                      className="text-blue-ink hover:underline"
+                    >
+                      {enrolment.companyName}
+                    </Link>
+                  ) : (
+                    enrolment.companyName
+                  )}
+                </>
+              )}
+            </span>
           </Row>
           <Row>
             <span className="text-ink-muted">Price (MYR)</span>
