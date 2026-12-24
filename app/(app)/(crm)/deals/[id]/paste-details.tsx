@@ -14,10 +14,10 @@ import {
 } from "@/lib/deals/hrdc-paste";
 import type { DealDetail } from "@/lib/deals/types";
 import type { TransferTarget } from "@/lib/enrolments/types";
-import { formatDateRange } from "@/lib/format/date";
+import { classFullName } from "@/lib/classes/types";
 import type { PersonDetail } from "@/lib/people/types";
 import { SamePerson } from "./same-person";
-import { messageOf, patchRecord } from "./save-field";
+import { messageOf, patchRecord, takenBy, type Taken } from "./save-field";
 
 const FIELDS = [
   ["fullName", "Full name"],
@@ -63,6 +63,12 @@ export function carryPaste(dealId: string, paste: Carried) {
 const clearCarried = () => {
   carried = null;
 };
+
+// Somebody else has this detail: said once, then saved without it.
+const leftOut = (row: Row, { field, name }: Taken): Partial<Row> => ({
+  without: [...(row.without ?? []), field],
+  error: `This ${field === "phone" ? "phone number" : "email"} already belongs to ${name}, so it will be left out. Press Save all to go on.`,
+});
 
 const choiceOf = (row: Row): "same" | "new" | null =>
   row.existing && row.personId === row.existing.id
@@ -182,7 +188,9 @@ export function PasteDetails({
         : null;
     if (!sorted.grantId && !sorted.people.length && !found) {
       setError(
-        "Nothing found. Check that the text has a company, a Grant ID, or a name with an IC, phone or email.",
+        sorted.company
+          ? "Only a company was found, and this deal already has one."
+          : "Nothing found. Check that the text has a company, a Grant ID, or a name with an IC, phone or email.",
       );
       return;
     }
@@ -228,12 +236,16 @@ export function PasteDetails({
         }),
       });
       if (!res.ok) {
-        const existing = (
+        const e = (
           await res
             .clone()
             .json()
             .catch(() => null)
-        )?.error?.existing;
+        )?.error;
+        const existing = e?.existing;
+        // Already said to be another person: they share this detail too.
+        if (existing && existing.id === row.notThem)
+          return leftOut(row, takenBy(e));
         return existing
           ? { existing, error: null }
           : { error: await messageOf(res, "Couldn't add this person.") };
@@ -255,12 +267,7 @@ export function PasteDetails({
           change.patch,
         );
         if ("error" in r)
-          return r.taken
-            ? {
-                without: [...(row.without ?? []), r.taken],
-                error: `${r.error.split(". ")[0]}, so it will be left out. Press Save all to go on.`,
-              }
-            : { error: r.error };
+          return r.taken ? leftOut(row, r.taken) : { error: r.error };
       }
     }
     const res = await fetch("/api/enrolments", {
@@ -533,8 +540,7 @@ export function PasteDetails({
               <option value="">Pick a class</option>
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.code}, {formatDateRange(c.startDate, c.endDate)} (
-                  {c.seatsAvailable} seats left)
+                  {classFullName(c)} ({c.seatsAvailable} seats left)
                 </option>
               ))}
             </select>

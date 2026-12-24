@@ -1,5 +1,6 @@
 import { writeAudit } from "../audit.ts";
 import type { Viewer } from "../auth/permissions.ts";
+import { classFullName } from "../classes/types.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { db } from "../sql.ts";
@@ -92,6 +93,7 @@ export async function enquiryDetail(
   const [rec] = e.class_id
     ? await sql`
         SELECT cl.code, cl.start_date::text AS start_date, co.name_en,
+               cl.end_date::text AS end_date, cl.language::text AS language,
                en.id AS enrolment_id, en.status, en.completed_at,
                en.certificate_no, en.progress_pct
         FROM class cl
@@ -147,7 +149,13 @@ export async function enquiryDetail(
     studentRecord: rec
       ? {
           classId: e.class_id as string,
-          classLabel: `${rec.name_en} · ${rec.code} · ${rec.start_date}`,
+          classLabel: classFullName({
+            code: rec.code,
+            courseName: rec.name_en,
+            language: rec.language,
+            startDate: rec.start_date,
+            endDate: rec.end_date,
+          }),
           enrolment: rec.enrolment_id
             ? {
                 id: rec.enrolment_id as string,

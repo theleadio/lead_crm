@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {
   CLASS_STATUSES,
   classStatusBadge,
+  classFullName,
   classLabel,
   classTitle,
   enrolmentLine,
@@ -221,5 +222,21 @@ test("classLabel marks a Chinese run; enrolmentLine reads as words", () => {
       "payment_pending",
     ),
     "Enrolment in AI Agentic Automation Certification, 11 – 12 Nov 2026: payment pending",
+  );
+});
+
+test("classFullName: the class, its dates and its language, never the code", () => {
+  const cls = {
+    code: "claude-ai-mastery-2027-01-09-zh",
+    courseName: "Claude AI Mastery",
+    language: "zh",
+    startDate: "2027-01-09",
+    endDate: "2027-01-09",
+  };
+  assert.equal(classFullName(cls), "Claude AI Mastery, 09 Jan 2027, Chinese");
+  // The Johor Bahru run of the same day is told apart.
+  assert.match(
+    classFullName({ ...cls, code: cls.code + "-jb", language: "en" }),
+    /^Claude AI Mastery · JB, .*, English$/,
   );
 });

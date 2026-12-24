@@ -204,7 +204,7 @@ export function ContextPanel({
                 href={`/enrolments/${e.id}`}
                 className="text-blue-ink hover:underline"
               >
-                {e.classCode}
+                {e.className}
               </Link>
               <span>{enumLabel(e.status)}</span>
             </Row>

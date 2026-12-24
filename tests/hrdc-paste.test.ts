@@ -499,14 +499,17 @@ test("editing a row's email or phone asks again, but keeps a person it already a
     error: null,
     existing: null,
     notThem: undefined,
-    without: ["email"],
+    // Asked again with everything the row shows, or they could be added twice.
+    without: undefined,
     personId: null,
   });
-  assert.equal(
-    editRow({ ...row, personId: "p2", created: true }, "email", "a@b.my")
-      .personId,
-    "p2",
+  const added = editRow(
+    { ...row, personId: "p2", created: true },
+    "email",
+    "a@b.my",
   );
+  assert.equal(added.personId, "p2");
+  assert.deepEqual(added.without, ["phone"]);
   assert.deepEqual(editRow(row, "fullName", "Lee"), {
     fullName: "Lee",
     error: null,

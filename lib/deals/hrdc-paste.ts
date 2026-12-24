@@ -239,7 +239,9 @@ export function editRow(
     ...((field === "phone" || field === "email") && {
       existing: null,
       notThem: undefined,
-      without: row.without?.filter((w) => w !== field),
+      without: row.created
+        ? row.without?.filter((w) => w !== field)
+        : undefined,
       personId: row.existing && !row.created ? null : row.personId,
     }),
   };

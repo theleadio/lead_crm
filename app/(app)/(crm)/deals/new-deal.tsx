@@ -17,7 +17,7 @@ import type { CourseListItem } from "@/lib/courses/service";
 import { suggestDealValue } from "@/lib/deals/format";
 import { sameName, sortPasted } from "@/lib/deals/hrdc-paste";
 import type { TransferTarget } from "@/lib/enrolments/types";
-import { formatDateRange } from "@/lib/format/date";
+import { classFullName } from "@/lib/classes/types";
 import { formatMoneyMyr } from "@/lib/format/money";
 import type { ListResponse } from "@/lib/people/types";
 import { carryPaste } from "./[id]/paste-details";
@@ -305,8 +305,7 @@ export function NewDeal({
                   </option>
                   {upcoming?.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.code}, {formatDateRange(c.startDate, c.endDate)} (
-                      {c.seatsAvailable} seats left)
+                      {classFullName(c)} ({c.seatsAvailable} seats left)
                     </option>
                   ))}
                 </select>

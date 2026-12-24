@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import type { TransferTarget } from "@/lib/enrolments/types";
-import { formatDateRange } from "@/lib/format/date";
+import { classFullName } from "@/lib/classes/types";
 import { versionHeaders } from "@/lib/api/version-headers";
 
 // §9.11 transfer: offered on a confirmed enrolment only (§12.4). The targets
@@ -77,8 +77,10 @@ export function TransferDialog({
         (await res.json().catch(() => null))?.error?.message ??
         "Couldn't transfer this enrolment."
       );
-    const body = await res.json().catch(() => null);
-    setDone(`Transferred to ${body?.toClassCode ?? "the new class"}.`);
+    const target = targets?.find((t) => t.id === chosen);
+    setDone(
+      `Transferred to ${target ? classFullName(target) : "the new class"}.`,
+    );
     setOpen(false);
     router.refresh();
   }
@@ -128,11 +130,8 @@ export function TransferDialog({
               checked={chosen === target.id}
               onChange={() => setChosen(target.id)}
             />
-            <span className="font-semibold">{target.code}</span>
-            <span className="text-ink-muted">
-              {formatDateRange(target.startDate, target.endDate)}
-            </span>
-            <span className="text-ink-muted ml-auto">
+            <span className="font-semibold">{classFullName(target)}</span>
+            <span className="text-ink-muted ml-auto shrink-0">
               {target.seatsAvailable} of {target.capacity} seats
             </span>
           </label>
