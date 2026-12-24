@@ -515,6 +515,11 @@ test("same person or not: what matches, and what it means", () => {
     comparePerson(form, { ...old, email: null }).advice,
     /^Only the phone matches/,
   );
+  // Found by name alone, after a save whose answer was lost.
+  assert.match(
+    comparePerson(form, { ...old, email: null, phone: null }).advice,
+    /^Only the name matches/,
+  );
 });
 
 const inCrm = {
@@ -651,6 +656,12 @@ test("only a plain number of participants is the headcount", () => {
     ),
     ["Tan Mei Ling", "Lim Ah Kow"],
   );
+  for (const label of ["No. of staff:", "Number of employees:"])
+    assert.deepEqual(
+      people(`${label}\nTan Mei Ling 012-3456789\nLim Ah Kow 012-3456780`),
+      ["Tan Mei Ling", "Lim Ah Kow"],
+      label,
+    );
   assert.deepEqual(people("No of pax:\nTan Mei Ling\n012-3456789"), [
     "Tan Mei Ling",
   ]);

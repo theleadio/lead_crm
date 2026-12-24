@@ -12,18 +12,26 @@ export type PastedPerson = {
 };
 type Detail = Exclude<keyof PastedPerson, "pic">;
 type Field =
-  Detail | "grantId" | "company" | "address" | "headcount" | "ignore";
+  | Detail
+  | "grantId"
+  | "company"
+  | "address"
+  | "headcount"
+  | "staffCount"
+  | "ignore";
 
 // The first that matches wins, so "company name" is never a person's name.
 const LABELS: [Field, string][] = [
   [
     "ignore",
-    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|(?:company )?(?:registration|reg|ssm|roc)(?: (?:no|number))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|(?:total )?(?:number|no)\\.? of (?:employees?|staff)|no",
+    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|(?:company )?(?:registration|reg|ssm|roc)(?: (?:no|number))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|no",
   ],
   [
     "company",
     "(?:company|organi[sz]ation|employer)(?:['’]?s)?(?: name)?|name of (?:the )?company|公司(?:名称|名字|名)?",
   ],
+  // How big the company is, not who is coming.
+  ["staffCount", "(?:total )?(?:number|no)\\.? of (?:employees?|staff)"],
   [
     "headcount",
     "(?:total )?(?:number|no)\\.? of (?:participants?|attendees?|trainees?|people|persons?|pax)|(?:total )?(?:pax|headcount|participants)(?= *[:：=] *\\d{1,3} *(?:pax|people|persons?)?$)|(?:参加)?人数",
@@ -167,7 +175,9 @@ export function comparePerson(form: PastedPerson, old: Details) {
         ? "Different IC numbers: this looks like another person."
         : email === "same" && phone === "same"
           ? "Same email and phone: probably the same person."
-          : `Only the ${shared} matches. It may be the office's shared ${shared}, so check the name or ask the company.`;
+          : email !== "same" && phone !== "same"
+            ? "Only the name matches. If the last Save got no answer, this is probably the record it just added."
+            : `Only the ${shared} matches. It may be the office's shared ${shared}, so check the name or ask the company.`;
   return { email, phone, icNumber, advice };
 }
 
@@ -337,7 +347,8 @@ export function sortPasted(text: string): {
       const field = label
         ? label.field
         : // "No. of participants:" over a list of names is only a heading.
-          waiting === "headcount" && !COUNT.test(part)
+          (waiting === "headcount" || waiting === "staffCount") &&
+            !COUNT.test(part)
           ? null
           : waiting;
       let value = label ? label.value : part;
@@ -354,7 +365,12 @@ export function sortPasted(text: string): {
       if (label && !value) {
         waiting = field;
         if (field === "fullName") picNext = pic;
-      } else if (field === "ignore" || field === "address") return;
+      } else if (
+        field === "ignore" ||
+        field === "address" ||
+        field === "staffCount"
+      )
+        return;
       else if (field === "grantId") grantId ||= value;
       else if (field === "headcount")
         // "1,200" was split at its comma.

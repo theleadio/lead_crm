@@ -35,12 +35,14 @@ const FIELD =
 type Row = PasteRow &
   SeatState & {
     // They are at another company in the CRM; staff say if they moved.
-    otherCompany?: { personId: string; name: string };
+    otherCompany?: { personId: string; name: string; payingId: string };
     moved?: boolean;
   };
-// Asked only while the row is still that person.
-const askMoved = (r: Row) =>
-  r.otherCompany !== undefined && r.otherCompany.personId === r.personId;
+// Asked only while it is still that person and that paying company.
+const askMoved = (r: Row, payingId: string) =>
+  r.otherCompany !== undefined &&
+  r.otherCompany.personId === r.personId &&
+  r.otherCompany.payingId === payingId;
 const seated = (r: Row) => Boolean(r.seatId || r.seatUnsure);
 type CompanyOption = Pick<CompanyListItem, "id" | "legalName">;
 
@@ -189,11 +191,12 @@ function SeveralDialog({
     // Save may have added it without us hearing back.
     search.current++;
     const found = await similar(company);
-    if (found.some((c) => !matches.some((m) => m.id === c.id))) {
+    const unseen = found.find((c) => !matches.some((m) => m.id === c.id));
+    if (unseen) {
       setMatches(found);
-      setCompanyId(found[0].id);
+      setCompanyId(unseen.id);
       throw new Error(
-        `${found[0].legalName} is already in the CRM. Check the company above, then press Save again.`,
+        `${unseen.legalName} is already in the CRM. Check the company above, then press Save again.`,
       );
     }
     const res = await fetch(
@@ -222,7 +225,7 @@ function SeveralDialog({
     keep(person);
     const { personId } = person;
 
-    const other = row.otherCompany?.personId === personId;
+    const other = company !== null && askMoved({ ...row, personId }, company);
     if (company && !person.created && !other) {
       const res = await fetch(`/api/people/${personId}`);
       if (!res.ok)
@@ -230,7 +233,11 @@ function SeveralDialog({
       const { person: now } = (await res.json()) as PersonDetail;
       if (now.companyId && now.companyId !== company)
         return {
-          otherCompany: { personId, name: now.companyName ?? "" },
+          otherCompany: {
+            personId,
+            name: now.companyName ?? "",
+            payingId: company,
+          },
           moved: undefined,
           error: null,
         };
@@ -317,7 +324,9 @@ function SeveralDialog({
               : waiting.some((r) => r.existing && !choiceOf(r))
                 ? "Choose who the person already in the CRM is."
                 : payer === "company" &&
-                    waiting.some((r) => askMoved(r) && r.moved === undefined)
+                    waiting.some(
+                      (r) => askMoved(r, companyId) && r.moved === undefined,
+                    )
                   ? "Say whether they moved to this company."
                   : null;
 
@@ -381,7 +390,9 @@ function SeveralDialog({
                       value={company}
                       onChange={(e) => {
                         setCompany(e.target.value);
-                        // Another name: the match found before no longer fits.
+                        // Another name: the match found before, or still being
+                        // looked for, no longer fits.
+                        search.current++;
                         setMatches([]);
                         setCompanyId("");
                       }}
@@ -506,30 +517,32 @@ function SeveralDialog({
                     setRows(rows.filter((r) => r.key !== row.key))
                   }
                 />
-                {payer === "company" && !row.added && askMoved(row) && (
-                  <fieldset disabled={busy} className="space-y-1">
-                    <legend className="text-warning">
-                      In the CRM they work at {row.otherCompany!.name}. Did they
-                      move to {company.trim()}?
-                    </legend>
-                    {(
-                      [
-                        [true, "Yes, they moved"],
-                        [false, "No, keep both companies"],
-                      ] as const
-                    ).map(([moved, label]) => (
-                      <label key={label} className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name={`moved-${row.key}`}
-                          checked={row.moved === moved}
-                          onChange={() => patchRow(row.key, { moved })}
-                        />
-                        {label}
-                      </label>
-                    ))}
-                  </fieldset>
-                )}
+                {payer === "company" &&
+                  !row.added &&
+                  askMoved(row, companyId) && (
+                    <fieldset disabled={busy} className="space-y-1">
+                      <legend className="text-warning">
+                        In the CRM they work at {row.otherCompany!.name}. Did
+                        they move to {company.trim()}?
+                      </legend>
+                      {(
+                        [
+                          [true, "Yes, they moved"],
+                          [false, "No, keep both companies"],
+                        ] as const
+                      ).map(([moved, label]) => (
+                        <label key={label} className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`moved-${row.key}`}
+                            checked={row.moved === moved}
+                            onChange={() => patchRow(row.key, { moved })}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
               </div>
             ))}
           </div>
