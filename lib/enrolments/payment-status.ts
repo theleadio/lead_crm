@@ -25,5 +25,8 @@ export function paymentStatusSql(sql: postgres.Sql) {
            WHERE be.person_id = e.booker_person_id AND be.class_id = e.class_id
              AND be.id <> e.id) THEN 'covered'
     WHEN e.sheet_payment IS NOT NULL THEN 'sheet_' || e.sheet_payment
+    WHEN e.funding_type = 'refresher' THEN 'refresher'
+    WHEN e.funding_type IN ('internal', 'guest', 'leaders_club') THEN 'free'
+    WHEN e.funding_type = 'hrdc' THEN 'hrdc'
     ELSE 'unpaid' END`;
 }

@@ -158,7 +158,7 @@ export async function getCompanyDetail(
 
   const enrolments = can("enrolment")
     ? await sql`
-        SELECT e.id, p.full_name AS person_name, cl.code AS class_code, e.status, e.price_paid_myr,
+        SELECT e.id, p.full_name AS person_name, cl.code AS class_code, e.status, e.price_paid_myr, e.funding_type,
                co.name_en AS course_name, cl.language::text AS language,
                cl.start_date::text AS start_date, cl.end_date::text AS end_date
         FROM enrolment e
@@ -238,6 +238,7 @@ export async function getCompanyDetail(
           }),
           status: e.status,
           pricePaidMyr: e.price_paid_myr,
+          fundingType: e.funding_type,
         })) ?? null,
       totalRevenueMyr: totalRevenue,
     },

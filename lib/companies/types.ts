@@ -74,6 +74,7 @@ export type CompanyDetail = {
         className: string;
         status: string;
         pricePaidMyr: string | null;
+        fundingType: string | null;
       }[]
     | null;
   // Net of refunds; null for roles that can't read payments (§6).

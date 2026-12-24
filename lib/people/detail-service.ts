@@ -221,7 +221,7 @@ export async function getPersonDetail(
   const enrolments = can(viewer, "enrolment").allowed
     ? (
         await sql`
-          SELECT e.id, cl.code AS class_code, e.status, e.price_paid_myr,
+          SELECT e.id, cl.code AS class_code, e.status, e.price_paid_myr, e.funding_type,
                  co.name_en AS course_name, cl.language,
                  to_char(cl.start_date, 'YYYY-MM-DD') AS start_date,
                  to_char(cl.end_date, 'YYYY-MM-DD') AS end_date
@@ -235,6 +235,7 @@ export async function getPersonDetail(
         classDates: formatDateRange(e.start_date, e.end_date),
         status: e.status,
         pricePaidMyr: e.price_paid_myr,
+        fundingType: e.funding_type,
       }))
     : null;
 

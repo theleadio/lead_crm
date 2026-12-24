@@ -4,6 +4,7 @@ import { after } from "node:test";
 import assert from "node:assert/strict";
 import { listEnrolments } from "../lib/enrolments/list.ts";
 import { listRoster } from "../lib/classes/roster.ts";
+import { noPriceLabel } from "../lib/enrolments/payment-status-label.ts";
 import { closeDb, db } from "../lib/sql.ts";
 import { enrolmentListQuerySchema } from "../lib/validation/enrolment-query.ts";
 import { enrol, it, newClass, newPerson, newUser } from "./seed.ts";
@@ -65,4 +66,43 @@ it("sales viewers get no payment status", async () => {
   });
   const rows = await listRoster(classId, sales);
   assert.equal(rows[0].paymentStatus, null);
+});
+
+it("refresher, free and HRDC seats say so instead of Not paid yet, and a real payment still wins", async () => {
+  const viewer = await newUser();
+  const classId = await newClass({ capacity: 10 });
+  const seat = async (name: string, phone: string, funding: string) => {
+    const id = await enrol(classId, "confirmed", {
+      personId: await newPerson(name, phone),
+    });
+    await db()`UPDATE enrolment SET funding_type = ${funding} WHERE id = ${id}`;
+    return id;
+  };
+  const refresher = await seat("Refresher Person", "+60120000021", "refresher");
+  const free = await seat("Free Person", "+60120000022", "internal");
+  const hrdc = await seat("Hrdc Person", "+60120000023", "hrdc");
+  const self = await seat("Self Person", "+60120000024", "self_funded");
+  const paidRefresher = await seat(
+    "Paid Refresher",
+    "+60120000025",
+    "refresher",
+  );
+  await db()`
+    INSERT INTO payment (enrolment_id, method, status, amount_myr, paid_at, notes)
+    VALUES (${paidRefresher}, 'stripe_card', 'succeeded', 300, now(), 'test')`;
+  const rows = await listRoster(classId, viewer);
+  const by = (id: string) => rows.find((r) => r.id === id)?.paymentStatus;
+  assert.equal(by(refresher), "refresher");
+  assert.equal(by(free), "free");
+  assert.equal(by(hrdc), "hrdc");
+  assert.equal(by(self), "unpaid");
+  assert.equal(by(paidRefresher), "paid");
+});
+
+it("a seat with no price reads by its funding on the person page", () => {
+  assert.equal(noPriceLabel("refresher"), "Refresher");
+  assert.equal(noPriceLabel("guest"), "Free");
+  assert.equal(noPriceLabel("hrdc"), "HRDC");
+  assert.equal(noPriceLabel("self_funded"), "Not paid yet");
+  assert.equal(noPriceLabel(null), "Not paid yet");
 });

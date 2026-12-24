@@ -1,5 +1,6 @@
 "use client";
 
+import { noPriceLabel } from "@/lib/enrolments/payment-status-label";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -351,7 +352,7 @@ export function PersonDetailView({
                   <span>
                     {e.pricePaidMyr
                       ? formatMoneyMyr(e.pricePaidMyr)
-                      : "No payment record"}
+                      : noPriceLabel(e.fundingType)}
                   </span>
                 </Row>
               ))}

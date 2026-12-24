@@ -77,7 +77,7 @@ export async function getDealDetail(
         FROM task t LEFT JOIN app_user u ON u.id = t.assigned_user_id
         WHERE t.deal_id = ${id}
         ORDER BY (t.done_at IS NOT NULL), t.due_at NULLS LAST, t.id`,
-    sql`SELECT e.id, e.status, e.price_paid_myr, c.code AS class_code,
+    sql`SELECT e.id, e.status, e.price_paid_myr, e.funding_type, c.code AS class_code,
                cc.name_en AS course_name, c.language::text AS language,
                c.start_date::text AS start_date, c.end_date::text AS end_date,
                e.person_id, p.full_name AS person_name, p.ic_number,
@@ -256,6 +256,7 @@ function toDetail(
         : null,
       status: e.status,
       pricePaidMyr: e.price_paid_myr,
+      fundingType: e.funding_type,
       personId: e.person_id,
       personName: e.person_name,
       personVersion: e.person_version,

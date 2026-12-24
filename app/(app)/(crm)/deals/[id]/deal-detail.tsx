@@ -1,5 +1,6 @@
 "use client";
 
+import { noPriceLabel } from "@/lib/enrolments/payment-status-label";
 import { DateField } from "@/components/date-field";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -356,7 +357,7 @@ export function DealDetailView({
                   <span>
                     {e.pricePaidMyr
                       ? formatMoneyMyr(e.pricePaidMyr)
-                      : "No payment record"}
+                      : noPriceLabel(e.fundingType)}
                   </span>
                 </Row>
               ),
