@@ -55,6 +55,20 @@ function longDates(start: string, end: string): string {
   return `${first} ${nextDay ? "&" : "–"} ${full(end)}`;
 }
 
+// The last day after the first one moves: the class keeps its length. Blank
+// for a one-day class.
+export function movedEnd(
+  oldStart: string,
+  oldEnd: string,
+  start: string,
+): string {
+  if (!start || !oldEnd) return "";
+  if (!oldStart) return oldEnd > start ? oldEnd : "";
+  if (oldEnd <= oldStart) return "";
+  const length = Date.parse(oldEnd) - Date.parse(oldStart);
+  return new Date(Date.parse(start) + length).toISOString().slice(0, 10);
+}
+
 // The usual wording: the course code in yellow, the date in bold.
 // `quotationLink` is where the customer opens the quotation when its PDF
 // couldn't be fetched to attach. `userGuide`: the course's guide is attached.
@@ -124,10 +138,7 @@ export function hrdcEmail(
       f.subject ??
       `HRDC | ${f.programme}${f.trainingDate && ` (${longDates(f.trainingDate, f.trainingEnd)})`}`,
     text: plainText(marked),
-    html: marked
-      .trim()
-      .split(/\n{2,}/)
-      .map((b) => `<p>${marksToHtml(b)}</p>`)
-      .join(""),
+    // One block in the box's own font, so the customer gets what the box shows.
+    html: `<div style="font:14px/1.5 Arial,sans-serif;color:#222">${marksToHtml(marked.trim())}</div>`,
   };
 }

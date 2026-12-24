@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   hrdcEmail,
+  movedEnd,
   standardMessage,
   type HrdcEmailFields,
 } from "../lib/deals/hrdc-email.ts";
@@ -135,9 +136,38 @@ test("an edited message goes as typed: escaped, with the yellow and the bold sta
   const typed = `${standardMessage(fields)}\r\n\r\nP.S. <b>Free</b> parking`;
   const m = hrdcEmail({ ...fields, message: typed });
   assert.equal(m.text, plainText(typed).replace(/\r\n/g, "\n"));
-  assert.match(m.html, /<p>P\.S\. &#60;b&#62;Free&#60;\/b&#62; parking<\/p>$/);
+  assert.match(
+    m.html,
+    /<br><br>P\.S\. &#60;b&#62;Free&#60;\/b&#62; parking<\/div>$/,
+  );
   assert.match(m.html, /background:#ff0/);
   assert.match(m.html, /by <strong>22 Dec 2026<\/strong> to/);
+});
+
+// The message inside the one <div> that sets the font.
+const inner = (html: string) =>
+  html.match(/^<div style="[^"]*Arial[^"]*">(.*)<\/div>$/)?.[1];
+
+test("the email keeps the box's spaces and blank lines", () => {
+  const m = hrdcEmail({ ...fields, message: "a   b\n\n\n  c" });
+  assert.equal(inner(m.html), "a&#160;&#160; b<br><br><br>&#160; c");
+  assert.equal(m.text, "a   b\n\n\n  c");
+});
+
+test("moving the first day moves the last one with it", () => {
+  assert.equal(
+    movedEnd("2027-01-25", "2027-01-26", "2027-01-20"),
+    "2027-01-21",
+  );
+  assert.equal(
+    movedEnd("2027-01-30", "2027-01-31", "2027-01-31"),
+    "2027-02-01",
+  );
+  assert.equal(movedEnd("2027-01-13", "", "2027-01-12"), "");
+  assert.equal(movedEnd("2027-01-13", "2027-01-13", "2027-01-12"), "");
+  assert.equal(movedEnd("2027-01-25", "2027-01-26", ""), "");
+  assert.equal(movedEnd("", "2027-01-26", "2027-01-25"), "2027-01-26");
+  assert.equal(movedEnd("", "2027-01-26", "2027-01-27"), "");
 });
 
 test("marks: a changed course code stays yellow; staff can mark any words", () => {
@@ -161,9 +191,9 @@ test("marks: a changed course code stays yellow; staff can mark any words", () =
   const m = hrdcEmail({ ...fields, message });
   assert.equal(m.text, "Bring a laptop\n\nand ID");
   assert.equal(
-    m.html,
-    '<p>Bring <span style="background:#ff0;color:#000">a laptop</span></p>' +
-      '<p><span style="background:#ff0;color:#000">and</span><strong> ID</strong></p>',
+    inner(m.html),
+    'Bring <span style="background:#ff0;color:#000">a laptop</span><br><br>' +
+      '<span style="background:#ff0;color:#000">and</span><strong> ID</strong>',
   );
 });
 
@@ -172,8 +202,8 @@ test("marks: a broken one still gives whole tags and no marks in the text", () =
   const m = hrdcEmail({ ...fields, message: `a ${open}b\nc` });
   assert.equal(m.text, "a b\nc");
   assert.equal(
-    m.html,
-    '<p>a <span style="background:#ff0;color:#000">b</span><br>c</p>',
+    inner(m.html),
+    'a <span style="background:#ff0;color:#000">b</span><br>c',
   );
 });
 

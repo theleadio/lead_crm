@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { versionHeaders } from "@/lib/api/version-headers";
 import {
   hrdcEmail,
+  movedEnd,
   standardMessage,
   type HrdcEmailFields,
 } from "@/lib/deals/hrdc-email";
@@ -155,10 +156,11 @@ export function HrdcEmailDialog({
                     onChange={(trainingDate) =>
                       set({
                         trainingDate,
-                        // A last day now before the first one is dropped.
-                        ...(fields.trainingEnd < trainingDate || !trainingDate
-                          ? { trainingEnd: "" }
-                          : {}),
+                        trainingEnd: movedEnd(
+                          fields.trainingDate,
+                          fields.trainingEnd,
+                          trainingDate,
+                        ),
                       })
                     }
                   />
@@ -212,7 +214,11 @@ export function HrdcEmailDialog({
                     variant="outline"
                     className="ml-auto"
                     disabled={sending}
-                    onClick={() => set({ subject: null })}
+                    onClick={() => {
+                      set({ subject: null });
+                      // This button goes away, so the cursor needs a new place.
+                      document.getElementById("hrdc-subject")?.focus();
+                    }}
                   >
                     Undo my subject
                   </Button>
@@ -258,13 +264,17 @@ export function HrdcEmailDialog({
                     type="button"
                     variant="outline"
                     disabled={sending}
-                    onClick={() => set({ message: null })}
+                    onClick={() => {
+                      set({ message: null });
+                      document.getElementById("hrdc-message")?.focus();
+                    }}
                   >
                     Undo my edits
                   </Button>
                 )}
               </div>
               <MessageBox
+                id="hrdc-message"
                 labelledBy="hrdc-message-label"
                 describedBy="hrdc-message-hint"
                 disabled={sending}

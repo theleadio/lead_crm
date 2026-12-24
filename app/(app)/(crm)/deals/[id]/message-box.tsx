@@ -1,10 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { fromRuns, marksToHtml, type Run } from "@/lib/deals/message-marks";
 
 const YELLOW = "rgb(255, 255, 0)";
+// The box's own colour takes yellow off, also for words typed next.
+const WHITE = "rgb(255, 255, 255)";
 
 // What the box shows, as marked text.
 function read(root: HTMLElement): string {
@@ -25,7 +27,9 @@ function read(root: HTMLElement): string {
       const last = runs.at(-1);
       if (/^(DIV|P)$/.test(node.tagName) && last && !last.text.endsWith("\n"))
         add("\n");
-      const on = yellow || node.style.backgroundColor === YELLOW;
+      // The nearest colour is the one on screen.
+      const own = node.style.backgroundColor;
+      const on = own === YELLOW || (yellow && own !== WHITE);
       node.childNodes.forEach((n) => walk(n, on));
     }
   };
@@ -36,12 +40,14 @@ function read(root: HTMLElement): string {
 // The email's message, typed on white as the customer sees it, with yellow and
 // bold only.
 export function MessageBox({
+  id,
   value,
   onChange,
   disabled,
   labelledBy,
   describedBy,
 }: {
+  id: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
@@ -57,6 +63,17 @@ export function MessageBox({
     shown.current = value;
   }, [value]);
 
+  // A phone's or Mac's own menu can't add what the email would not have.
+  useEffect(() => {
+    const el = ref.current;
+    const stop = (e: InputEvent) => {
+      if (/^format(?!Bold|BackColor|Remove)/.test(e.inputType))
+        e.preventDefault();
+    };
+    el?.addEventListener("beforeinput", stop);
+    return () => el?.removeEventListener("beforeinput", stop);
+  }, []);
+
   function format(command: "bold" | "hiliteColor") {
     ref.current?.focus();
     document.execCommand("styleWithCSS", false, "true");
@@ -64,13 +81,13 @@ export function MessageBox({
     document.execCommand(
       command,
       false,
-      command === "bold" ? undefined : yellow ? "transparent" : YELLOW,
+      command === "bold" ? undefined : yellow ? WHITE : YELLOW,
     );
   }
 
   return (
     <div className="space-y-2">
-      <div className="flex gap-2">
+      <div role="group" aria-label="Mark words" className="flex gap-2">
         {(
           [
             ["Highlight", "hiliteColor"],
@@ -92,6 +109,7 @@ export function MessageBox({
       </div>
       <div
         ref={ref}
+        id={id}
         role="textbox"
         aria-multiline="true"
         aria-labelledby={labelledBy}
@@ -107,8 +125,12 @@ export function MessageBox({
           onChange(typed);
         }}
         onKeyDown={(e) => {
-          // Enter also picks a word while typing Chinese.
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          // Enter also picks a word while typing Chinese (229 in Safari).
+          if (
+            e.key === "Enter" &&
+            !e.nativeEvent.isComposing &&
+            e.keyCode !== 229
+          ) {
             e.preventDefault();
             document.execCommand("insertLineBreak");
           }

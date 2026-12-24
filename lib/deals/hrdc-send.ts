@@ -118,7 +118,8 @@ export async function hrdcEmailDraft(
       programmeCode: deal.hrdc_programme_code ?? "",
       submitBy: submitBy(deal.today, await loadHolidays()),
       trainingDate: deal.class_start ?? "",
-      trainingEnd: deal.class_end ?? "",
+      trainingEnd:
+        deal.class_end === deal.class_start ? "" : (deal.class_end ?? ""),
       subject: null,
       participants: deal.participants ?? "",
       claudeNote: true,
@@ -139,7 +140,14 @@ const isDate = (s: string) =>
 // 900101-14-5678, with any dashes, dots, slashes or spaces, or none. Not a
 // phone number written with its +.
 const IC_NUMBER =
-  /(?<![\d+])\d{6}[\s\p{Pd}\u2212./_]*\d{2}[\s\p{Pd}\u2212./_]*\d{4}(?!\d)/u;
+  /(?<![\d+])\d{6}[\s\p{Pd}\u2212./_,·・]*\d{2}[\s\p{Pd}\u2212./_,·・]*\d{4}(?!\d)/u;
+// Full-width digits count too, and nothing invisible can split the number.
+const hasIc = (s: string) =>
+  IC_NUMBER.test(
+    plainText(s)
+      .normalize("NFKC")
+      .replace(/\p{Cf}/gu, ""),
+  );
 
 function fieldProblem(
   f: HrdcEmailFields,
@@ -165,7 +173,7 @@ function fieldProblem(
     return "Write names only under Participants, with no numbers.";
   if (
     [f.name, f.programme, f.programmeCode, f.subject ?? ""].some((s) =>
-      IC_NUMBER.test(s),
+      hasIc(s),
     )
   )
     return "Leave IC numbers out of the email.";
@@ -180,7 +188,7 @@ function fieldProblem(
     if (quotationLink && !message.includes(quotationLink))
       return "Keep the quotation link in the message: there is no PDF to attach.";
     // Its own long number is not an IC.
-    if (IC_NUMBER.test(message.replaceAll(quotationLink ?? "\0", "")))
+    if (hasIc(message.replaceAll(quotationLink ?? "\0", "")))
       return "Leave IC numbers out of the email.";
   }
   return null;

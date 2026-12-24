@@ -189,6 +189,13 @@ it("email: an edited message is sent as typed, but keeps the date and the quotat
     ]);
   await refused(`By 05 Jan 2099. ${half("900101-1", "4-5678")}`, /IC numbers/);
   await refused(half(" ", "\n "), /message/);
+  for (const ic of [
+    "900101·14·5678",
+    "900101,14,5678",
+    "９００１０１-１４-５６７８",
+    "900101-1\u200b4-56\u00ad78",
+  ])
+    await refused(`By 05 Jan 2099. ${ic}`, /IC numbers/);
   const split = resend();
   assert.deepEqual(
     await send(id, v, split, {
@@ -316,6 +323,7 @@ it("email: nothing leaves when something is missing or wrong", async () => {
   });
   await refused(ok, { fields: { subject: "  " } });
   await refused(ok, { fields: { subject: "HRDC 900101-14-5678" } });
+  await refused(ok, { fields: { name: "900101\uE000-14-5678" } });
   await refused(ok, { fields: { submitBy: "2020-01-01" } });
   await refused(ok, { fields: { submitBy: "2099-02-31" } });
   await refused(ok, { fields: { participants: "Tan 900101-14-5678" } });

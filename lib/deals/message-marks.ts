@@ -9,8 +9,11 @@ const YELLOW_END = "\uE003";
 
 export type Run = { text: string; yellow: boolean; bold: boolean };
 
+// Spaces in a row are kept: HTML would show one.
 const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  s
+    .replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+    .replace(/ (?= )/g, "&#160;");
 
 // Same runs, same string: neighbours alike are joined, and a mark never
 // crosses a line break.
