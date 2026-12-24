@@ -2,7 +2,8 @@
 // ghl:import --from-api, ghl:attribution, ghl:payments, ghl:enrolments and
 // ghl:opportunities.
 // Needs SALESPROCESS_API_TOKEN and SALESPROCESS_LOCATION_ID.
-const BASE = "https://services.leadconnectorhq.com";
+const BASE =
+  process.env.SALESPROCESS_API_BASE ?? "https://services.leadconnectorhq.com"; // override only for local tests
 
 function config() {
   const token = process.env.SALESPROCESS_API_TOKEN;

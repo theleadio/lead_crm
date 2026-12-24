@@ -24,6 +24,12 @@ import {
   pickClass,
   type Txn,
 } from "../lib/import/salesprocess-enrolments.ts";
+import {
+  JANUARY_FROM,
+  JANUARY_PRODUCTS,
+  isPairOrder,
+  pickJanuary,
+} from "../lib/import/salesprocess-january.ts";
 
 type Order = {
   items?: {
@@ -58,7 +64,16 @@ const sql = postgres(process.env.DATABASE_URL, {
 
 type Cls = { id: string; code: string; language: "en" | "zh" };
 
+// Paid orders the job could not turn into a seat. Printed with the order id only
+// (the log is public); a non-empty list ends the run red so job-watch alerts.
+const attention: string[] = [];
+const RECENT_MS = 14 * 86400_000;
+const flag = (orderId: string, why: string) =>
+  attention.push(`order ${orderId}: ${why}`);
+
 type Plan = {
+  fixedClass?: string; // January rule: exact class code, never created
+  pair?: boolean;
   orderId: string;
   state: "paid" | "refunded";
   priceMyr: number;
@@ -115,9 +130,13 @@ try {
       continue;
     }
     const courseCode = o.product ? PRODUCT_COURSE[o.product] : undefined;
-    if (!courseCode) {
+    const janProduct = o.product ? JANUARY_PRODUCTS.has(o.product) : false;
+    if (!courseCode && !janProduct) {
       bump("skip: unknown product");
       note("unknown product", o.product ?? "(none)");
+      const at = Math.min(...o.txns.map((t) => t.paid_at.getTime()));
+      if (state === "paid" && Date.now() - at < RECENT_MS)
+        flag(orderId, `paid, product not in any list (${o.product ?? "none"})`);
       continue;
     }
     const label = o.product!;
@@ -156,6 +175,8 @@ try {
     if (!slot) {
       bump("skip: no date");
       note("no date", label);
+      if (state === "paid" && Date.now() - paidAt.getTime() < RECENT_MS)
+        flag(orderId, "paid, no class date in the order");
       continue;
     }
     // shortcut: orders for ended classes are re-fetched every run (~300 calls, ~140s/day); cache settled order ids if the window or volume grows.
@@ -163,7 +184,43 @@ try {
       bump("skip: class ended");
       continue;
     }
-    plans.push({ orderId, state, priceMyr, courseCode, label, contact: o.contact, paidAt, slot });
+    let fixedClass: string | undefined;
+    let pair = false;
+    if (janProduct && slot.start >= JANUARY_FROM) {
+      const rule = pickJanuary(o.product, slot.start);
+      if (!rule) {
+        bump("skip: date not in the January list");
+        if (state === "paid")
+          flag(
+            orderId,
+            `paid, class date ${slot.start} not in the January list`,
+          );
+        continue;
+      }
+      fixedClass = rule.classCode;
+      pair = isPairOrder(
+        (order.items ?? []).flatMap((i) => [
+          i.price?.name,
+          i.name,
+          i.product?.description,
+        ]),
+      );
+    } else if (!courseCode) {
+      bump("skip: unknown product");
+      continue;
+    }
+    plans.push({
+      fixedClass,
+      pair,
+      orderId,
+      state,
+      priceMyr,
+      courseCode: courseCode ?? "",
+      label,
+      contact: o.contact,
+      paidAt,
+      slot,
+    });
   }
   stats["orders fetched from API"] = fetched;
 
@@ -191,6 +248,15 @@ try {
       ]);
       classIds.push(r.id);
     }
+    const fixedCodes = [
+      ...new Set(plans.flatMap((p) => (p.fixedClass ? [p.fixedClass] : []))),
+    ];
+    const fixedId = new Map<string, string>(); // class code -> id (never created here)
+    if (fixedCodes.length)
+      for (const r of await tx`SELECT id, code FROM class WHERE code = ANY(${fixedCodes}) AND status <> 'cancelled'`) {
+        fixedId.set(r.code as string, r.id as string);
+        classIds.push(r.id as string);
+      }
     const enrolById = new Set<string>();
     const active = new Map<string, string>(); // person|class → enrolment id
     // person|class with a row the import did not make, in any status: staff
@@ -224,26 +290,45 @@ try {
       bump(res.count ? "refunded" : "refund: nothing to change");
     }
 
-    for (const { orderId, state, priceMyr, courseCode, label, contact, paidAt, slot } of plans) {
+    for (const {
+      orderId,
+      state,
+      priceMyr,
+      courseCode,
+      label,
+      contact,
+      paidAt,
+      slot,
+      fixedClass,
+      pair,
+    } of plans) {
       const enrolId = enrolmentIdFor(orderId);
       if (enrolById.has(enrolId)) {
         bump("skip: already settled");
         continue;
       }
       const key = `${courseCode}|${slot.start}`;
-      const found = pickClass(classesByKey.get(key) ?? [], slot.language);
+      const found = fixedClass
+        ? (fixedId.get(fixedClass) ?? null)
+        : pickClass(classesByKey.get(key) ?? [], slot.language);
+      if (fixedClass && !found) {
+        bump("skip: January class missing");
+        if (state === "paid")
+          flag(orderId, `paid, class ${fixedClass} not found or cancelled`);
+        continue;
+      }
       if (found === "ambiguous") {
         bump("skip: ambiguous class");
         note("ambiguous class", `${label} ${slot.start}`);
         continue;
       }
-      const online = ONLINE_COURSES.has(courseCode);
+      const online = !fixedClass && ONLINE_COURSES.has(courseCode);
       const lang = slot.language ?? "en";
       let classId = found;
       let classCode =
         classesByKey.get(key)?.find((c) => c.id === found)?.code ?? "";
       // A refund never creates a class.
-      if (!classId && state === "paid") {
+      if (!classId && state === "paid" && !fixedClass) {
         classId = classIdFor(courseCode, slot.start, lang);
         classCode = classCodeFor(courseCode, slot.start, lang);
         const made = await tx`
@@ -271,7 +356,9 @@ try {
           bump("skip: class unavailable");
           continue;
         }
-        classesByKey.set(key, [{ id: classId, code: classCode, language: lang }]);
+        classesByKey.set(key, [
+          { id: classId, code: classCode, language: lang },
+        ]);
         bump("insert class");
         note("new class", classCode);
       }
@@ -283,6 +370,8 @@ try {
       const p = person.get(`ghl:${contact}`);
       if (!p) {
         bump("skip: buyer not in CRM");
+        if (fixedClass && state === "paid")
+          flag(orderId, `paid, buyer not in the CRM yet (${fixedClass})`);
         continue;
       }
       const holder = active.get(`${p}|${classId}`);
@@ -320,6 +409,11 @@ try {
         }
         active.set(`${p}|${classId}`, enrolId);
         bump(`insert enrolment: ${classCode}`);
+        if (pair)
+          flag(
+            orderId,
+            `pair ticket, only the buyer was seated: second person missing (${fixedClass})`,
+          );
       } else if (holder) {
         // No import enrolment exists (else it was refunded above): another row holds the seat.
         bump("refund held by another row");
@@ -343,6 +437,13 @@ console.table(stats);
 for (const [name, m] of Object.entries(lists)) {
   console.log(name);
   console.table(Object.fromEntries(m));
+}
+if (attention.length) {
+  console.log(
+    `ATTENTION: ${attention.length} paid order(s) need a person (order ids only)`,
+  );
+  for (const a of attention) console.log(a);
+  if (apply) process.exitCode = 1; // the red run is what job-watch alerts on
 }
 console.log(
   `orders fetched: ${fetched}, wall time: ${((Date.now() - started) / 1000).toFixed(1)}s, write phase: ${(writeMs / 1000).toFixed(2)}s`,
