@@ -7,7 +7,6 @@ const fields = {
   registrationNo: text.optional(),
   industry: text.optional(),
   sizeBand: text.optional(),
-  hrdcRegistered: z.boolean().optional(),
   billingAddress: z.string().trim().max(2000).optional(),
   billingEmail: z
     .string()
@@ -47,7 +46,7 @@ const bool = z
 
 export const companyListQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
-  hrdcRegistered: bool,
+  hrdcDeal: bool,
   hasOpenDeal: bool,
   similarTo: z.string().trim().max(500).optional(),
   registrationNo: z.string().trim().max(500).optional(),

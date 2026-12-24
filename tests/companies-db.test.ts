@@ -84,17 +84,12 @@ it("detail: missing id is 404; part-timer sees only their companies", async () =
     assert.equal((await getCompanyDetail(c.id, partTimer)).kind, "forbidden");
 });
 
-it("list filters: HRDC registered and open deal partition the list (§9)", async () => {
+it("list filters: HRDC deal and open deal partition the list (§9)", async () => {
   const all = (await listCompanies(page, admin)).data;
-  const yes = (await listCompanies({ ...page, hrdcRegistered: true }, admin))
-    .data;
-  const no = (await listCompanies({ ...page, hrdcRegistered: false }, admin))
-    .data;
+  const yes = (await listCompanies({ ...page, hrdcDeal: true }, admin)).data;
+  const no = (await listCompanies({ ...page, hrdcDeal: false }, admin)).data;
   assert.equal(yes.length + no.length, all.length);
-  assert.ok(
-    yes.every((c) => c.hrdcRegistered) && no.every((c) => !c.hrdcRegistered),
-  );
-
+  assert.ok(yes.every((c) => c.hrdcDeal) && no.every((c) => !c.hrdcDeal));
   const open = (await listCompanies({ ...page, hasOpenDeal: true }, admin))
     .data;
   const none = (await listCompanies({ ...page, hasOpenDeal: false }, admin))
@@ -103,6 +98,19 @@ it("list filters: HRDC registered and open deal partition the list (§9)", async
   assert.ok(
     open.every((c) => c.openDeals > 0) && none.every((c) => c.openDeals === 0),
   );
+
+  // Worked out from the deals: a new company has none until an HRDC deal is made.
+  const [co] = await db()`
+    INSERT INTO company (legal_name) VALUES ('Hrdc Flag Check Sdn Bhd') RETURNING id`;
+  const flag = async () => {
+    const r = await getCompanyDetail(co.id as string, admin);
+    return r.kind === "ok" && r.detail.company.hrdcDeal;
+  };
+  assert.equal(await flag(), false);
+  await db()`
+    INSERT INTO deal (person_id, pipeline, stage, company_id, headcount, funding_type)
+    SELECT id, 'corporate', 'new', ${co.id}, 1, 'hrdc' FROM person LIMIT 1`;
+  assert.equal(await flag(), true);
 });
 
 it("attach member: adds a current link, audits, refuses duplicates and read-only roles (§7)", async () => {
@@ -156,7 +164,6 @@ it("company write: super_admin, sales and support only; audited (§7)", async ()
   const input = {
     legalName: "  Nova Logistics Sdn Bhd ",
     industry: "",
-    hrdcRegistered: true,
   };
   assert.equal((await createCompany(input, marketing)).kind, "forbidden");
   assert.equal((await createCompany(input, partTimer)).kind, "forbidden");
@@ -168,13 +175,12 @@ it("company write: super_admin, sales and support only; audited (§7)", async ()
   const r = await createCompany(input, sales);
   assert.ok(r.kind === "ok");
   const [c] =
-    await db()`SELECT legal_name, industry, hrdc_registered, name_norm FROM company WHERE id = ${r.id}`;
+    await db()`SELECT legal_name, industry, name_norm FROM company WHERE id = ${r.id}`;
   assert.deepEqual(
     { ...c },
     {
       legal_name: "Nova Logistics Sdn Bhd",
       industry: null,
-      hrdc_registered: true,
       name_norm: "novalogistics",
     },
   );

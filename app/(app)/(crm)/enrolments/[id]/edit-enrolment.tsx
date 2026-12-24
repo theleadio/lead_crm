@@ -177,7 +177,7 @@ export function EditEnrolment({
         )}
         {canEditPrice && (
           <label className="block space-y-1 text-sm">
-            <span>Price paid (MYR)</span>
+            <span>Price (MYR)</span>
             <Input
               inputMode="decimal"
               placeholder="e.g. 2800"

@@ -14,16 +14,15 @@ import { classLabel, enumLabel } from "@/lib/classes/types";
 import { getEnrolment } from "@/lib/enrolments/service";
 import {
   ENROLMENT_STATUS_BADGE,
-  SHEET_PAYMENT_LABEL,
   type EnrolmentDetail,
 } from "@/lib/enrolments/types";
+import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
 import { statusMoves } from "@/lib/enrolments/status-rules";
 import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
 import { canRecordPayment } from "@/lib/payments/service";
 import { AddTask } from "../../tasks/task-dialog";
 import { CancelEnrolment } from "./cancel-enrolment";
 import { EditEnrolment } from "./edit-enrolment";
-import { HrdcTick } from "./hrdc-tick";
 import { AddProof } from "./add-proof";
 import { RecordPayment } from "./record-payment";
 import { StatusControl } from "./status-control";
@@ -103,21 +102,34 @@ export default async function EnrolmentDetailPage(
             <span className="text-ink-muted">IC number</span>
             <span>{value(enrolment.icNumber)}</span>
           </Row>
-          <Row>
-            <span className="text-ink-muted">Booked by</span>
-            <span>
-              {enrolment.bookerPersonId ? (
-                <Link
-                  href={`/people/${enrolment.bookerPersonId}`}
-                  className="text-blue-ink hover:underline"
-                >
-                  {enrolment.bookerName}
-                </Link>
-              ) : (
-                NOT_SET
-              )}
-            </span>
-          </Row>
+          {enrolment.companyName && (
+            <Row>
+              <span className="text-ink-muted">Company</span>
+              <span>{enrolment.companyName}</span>
+            </Row>
+          )}
+          {enrolment.dealId && permissionFor(user, "deal", "read").allowed && (
+            <Row>
+              <span className="text-ink-muted">Deal</span>
+              <Link
+                href={`/deals/${enrolment.dealId}`}
+                className="text-blue-ink hover:underline"
+              >
+                Open the deal
+              </Link>
+            </Row>
+          )}
+          {enrolment.bookerPersonId && (
+            <Row>
+              <span className="text-ink-muted">Booked by</span>
+              <Link
+                href={`/people/${enrolment.bookerPersonId}`}
+                className="text-blue-ink hover:underline"
+              >
+                {enrolment.bookerName}
+              </Link>
+            </Row>
+          )}
           <Row>
             <span className="text-ink-muted">Class</span>
             <span>
@@ -153,10 +165,12 @@ export default async function EnrolmentDetailPage(
             <span className="text-ink-muted">Signed up on</span>
             <span>{formatDate(enrolment.signedUpAt)}</span>
           </Row>
-          <Row>
-            <span className="text-ink-muted">Source</span>
-            <span>{value(enrolment.signupSource)}</span>
-          </Row>
+          {enrolment.signupSource && (
+            <Row>
+              <span className="text-ink-muted">Source</span>
+              <span>{enrolment.signupSource}</span>
+            </Row>
+          )}
           <Row>
             <span className="text-ink-muted">Remark</span>
             <span className="min-w-0 break-words">
@@ -175,7 +189,7 @@ export default async function EnrolmentDetailPage(
             <span>{enumLabel(enrolment.payerType)}</span>
           </Row>
           <Row>
-            <span className="text-ink-muted">Price paid (MYR)</span>
+            <span className="text-ink-muted">Price (MYR)</span>
             {/* §12.7: the snapshot taken at purchase, not the class's price. */}
             <span>
               {enrolment.pricePaidMyr
@@ -197,28 +211,30 @@ export default async function EnrolmentDetailPage(
                       ? "Refunded"
                       : enrolment.coveredByName
                         ? `Paid, covered by ${enrolment.coveredByName}'s payment`
-                        : enrolment.sheetPayment
-                          ? SHEET_PAYMENT_LABEL[enrolment.sheetPayment]
-                          : "Not paid yet"}
+                        : PAYMENT_STATUS_LABEL[
+                            enrolment.paymentStatus ?? "unpaid"
+                          ]}
               </span>
             </Row>
           )}
-          <Row>
-            <span className="text-ink-muted">Onboarding step</span>
-            <span>{enrolment.onboardingStep}</span>
-          </Row>
-          <Row>
-            <span className="text-ink-muted">Certificate number</span>
-            <span>{value(enrolment.certificateNo)}</span>
-          </Row>
-          <Row>
-            <span className="text-ink-muted">Course progress (from LMS)</span>
-            <span>
-              {enrolment.progressPct === null
-                ? NOT_SET
-                : `${enrolment.progressPct}%`}
-            </span>
-          </Row>
+          {enrolment.onboardingStep > 0 && (
+            <Row>
+              <span className="text-ink-muted">Onboarding step</span>
+              <span>{enrolment.onboardingStep}</span>
+            </Row>
+          )}
+          {enrolment.certificateNo && (
+            <Row>
+              <span className="text-ink-muted">Certificate number</span>
+              <span>{enrolment.certificateNo}</span>
+            </Row>
+          )}
+          {enrolment.progressPct !== null && (
+            <Row>
+              <span className="text-ink-muted">Course progress (from LMS)</span>
+              <span>{enrolment.progressPct}%</span>
+            </Row>
+          )}
           {enrolment.status === "reserved" && (
             <Row>
               <span className="text-ink-muted">Seat held until</span>
@@ -351,13 +367,6 @@ export default async function EnrolmentDetailPage(
               offered. Refunds are handled in Stripe, not here.
             </p>
             <div className="flex flex-wrap items-start gap-2">
-              {["payment_pending", "reserved"].includes(enrolment.status) && (
-                <HrdcTick
-                  id={enrolment.id}
-                  version={enrolment.version}
-                  checked={enrolment.hrdcSubmitted}
-                />
-              )}
               <StatusControl
                 id={enrolment.id}
                 version={enrolment.version}

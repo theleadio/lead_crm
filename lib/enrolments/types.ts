@@ -55,8 +55,8 @@ export type EnrolmentDetail = {
   version: number;
   status: EnrolmentStatus;
   payerType: string;
-  // Unpaid but HRDC submitted: shown as "HRDC reserved" on the seat bar.
-  hrdcSubmitted: boolean;
+  // The deal's company, else the one the person works for now.
+  companyName: string | null;
   // What the sign-up sheet says about the money; not a payment record.
   sheetPayment: SheetPayment | null;
   personId: string;
@@ -105,6 +105,8 @@ export type EnrolmentDetail = {
   // §6 payment row: null when the viewer may not read payments at all, so an
   // empty list and no access read differently on screen.
   payments: EnrolmentPaymentRow[] | null;
+  // The same word the lists show; null when payments is null.
+  paymentStatus: PaymentStatus | null;
   // Two-person ticket: the buyer's seat in this class holds a succeeded
   // payment that covers this person too. Display only; revenue counts once.
   coveredByName: string | null;

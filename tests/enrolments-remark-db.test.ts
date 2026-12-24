@@ -46,7 +46,7 @@ it("sets, edits and clears the remark with an audit row; refuses stale and non-w
   );
 });
 
-it("counts pending HRDC separately and shows contact only on the roster rows", async () => {
+it("counts unpaid HRDC seats as HRDC reserved, not pending, and shows contact only on the roster rows", async () => {
   const ops = await newUser("operations");
   const cls = await newClass();
   const hrdc = await enrol(cls, "payment_pending", {
@@ -58,8 +58,9 @@ it("counts pending HRDC separately and shows contact only on the roster rows", a
   await enrol(cls, "confirmed");
 
   const c = await getClass(cls, ops);
-  assert.equal(c?.pendingCount, 2);
-  assert.equal(c?.pendingHrdcCount, 1);
+  assert.equal(c?.hrdcCount, 1);
+  assert.equal(c?.pendingCount, 1);
+  assert.equal(c?.soldCount, 1);
 
   const rows = await listRoster(cls, ops);
   const h = rows.find((r) => r.id === hrdc)!;

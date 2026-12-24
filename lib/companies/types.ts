@@ -7,14 +7,14 @@ export type CompanyListItem = {
   legalName: string;
   industry: string | null;
   sizeBand: string | null;
-  hrdcRegistered: boolean;
+  hrdcDeal: boolean;
   peopleCount: number;
   openDeals: number;
 };
 
 export type CompanyListQuery = {
   q?: string;
-  hrdcRegistered?: boolean;
+  hrdcDeal?: boolean;
   hasOpenDeal?: boolean;
   similarTo?: string;
   registrationNo?: string;
@@ -33,7 +33,7 @@ export type CompanyDetail = {
     registrationNo: string | null;
     industry: string | null;
     sizeBand: string | null;
-    hrdcRegistered: boolean;
+    hrdcDeal: boolean;
     billingAddress: string | null;
     billingEmail: string | null;
     owner: { id: string; fullName: string } | null;
@@ -63,7 +63,7 @@ export type CompanyDetail = {
         pipeline: Pipeline;
         stage: string;
         courseName: string | null;
-        amountMyr: string;
+        amountMyr: string | null;
         owner: string | null;
       }[]
     | null;

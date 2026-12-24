@@ -67,13 +67,11 @@ export type ClassListItem = {
   // §12.1, split: confirmed-and-beyond, then live reservations.
   confirmedCount: number;
   reservedCount: number;
-  // The seat bar (11 Dec 2026): sold, then HRDC-submitted unpaid, then other
+  // The seat bar (11 Dec 2026): sold, then HRDC-funded unpaid, then other
   // unpaid. All three hold a seat; only `soldCount` is sold.
   soldCount: number;
   hrdcCount: number;
   pendingCount: number;
-  // Of the pending, how many are HRDC-funded (22 Dec 2026).
-  pendingHrdcCount: number;
   seatsAvailable: number;
   status: string;
   isPublic: boolean;
@@ -190,7 +188,6 @@ const ROSTER_SORT = {
   price: (r) => (r.pricePaidMyr ? Number(r.pricePaidMyr) : null),
   payment: (r) =>
     r.paymentStatus ? PAYMENT_STATUS_LABEL[r.paymentStatus] : null,
-  reservedUntil: (r) => r.seatReservedUntil,
   enrolled: (r) => r.createdAt,
   remark: (r) => r.remark,
 } satisfies Record<string, (r: RosterRow) => string | number | null>;
