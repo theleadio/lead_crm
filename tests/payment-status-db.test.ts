@@ -99,7 +99,7 @@ it("refresher, free and HRDC seats say so instead of Not paid yet, and a real pa
   assert.equal(by(paidRefresher), "paid");
 });
 
-it("a seat with no price reads by its funding on the person page", () => {
+it("a seat with no price reads by its funding on the person page", async () => {
   assert.equal(noPriceLabel("refresher"), "Refresher");
   assert.equal(noPriceLabel("guest"), "Free");
   assert.equal(noPriceLabel("hrdc"), "HRDC");

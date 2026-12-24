@@ -48,6 +48,7 @@ import {
 import { createPerson } from "../lib/people/service.ts";
 import { updatePerson } from "../lib/people/detail-service.ts";
 import { writeAudit } from "../lib/audit.ts";
+import { newestCommentPages } from "../lib/github/comment-pages.ts";
 import { closeDb, db } from "../lib/sql.ts";
 
 type Person = {
@@ -161,12 +162,11 @@ async function readPlan(): Promise<Op[]> {
     // last two pages, or a busy drop-box issue hides the newest comment.
     const total = ((await gh(`/issues/${issue}`)) as { comments: number })
       .comments;
-    const lastPage = Math.max(1, Math.ceil(total / 100));
     const comments = (
       await Promise.all(
-        [lastPage - 1, lastPage]
-          .filter((n) => n >= 1)
-          .map((n) => gh(`/issues/${issue}/comments?per_page=100&page=${n}`)),
+        newestCommentPages(total).map((n) =>
+          gh(`/issues/${issue}/comments?per_page=100&page=${n}`),
+        ),
       )
     ).flat() as { user: { login: string }; body: string }[];
     const hit = comments.find(

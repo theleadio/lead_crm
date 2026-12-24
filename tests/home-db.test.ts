@@ -632,3 +632,19 @@ it("sales may not set a goal", async () => {
     PermissionError,
   );
 });
+
+it("classes entered twice (same course, day and language, both with sign-ups) are counted for class editors only", async () => {
+  const ops = await newUser("operations");
+  const sales = await newUser("sales");
+  const base = (await needsAttention(ops)).duplicateClasses ?? 0;
+  const course = await newCourse();
+  const a = await newClass(course, 41);
+  const b = await newClass(course, 41);
+  // Two classes alone are not a problem: only when both have sign-ups.
+  assert.equal((await needsAttention(ops)).duplicateClasses, base);
+  await enrol(a, "confirmed");
+  assert.equal((await needsAttention(ops)).duplicateClasses, base);
+  await enrol(b, "confirmed");
+  assert.equal((await needsAttention(ops)).duplicateClasses, base + 1);
+  assert.equal((await needsAttention(sales)).duplicateClasses, null);
+});

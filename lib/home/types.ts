@@ -103,4 +103,8 @@ export type HomeNeedsAttention = {
   // payment-write roles; `paymentId` when there is exactly one, so the row
   // opens its match screen.
   unmatchedPayments: { count: number; paymentId: string | null } | null;
+  // Same course, start date and language on two live classes that both have
+  // sign-ups (the 14 Dec Penang workshop was entered twice), for roles that
+  // edit classes. Counts groups, not classes.
+  duplicateClasses: number | null;
 };
