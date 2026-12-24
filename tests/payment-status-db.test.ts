@@ -131,24 +131,76 @@ it("a past class with nothing found reads Payment not found, finance to check", 
 it("noPriceLabel follows the same order: sheet, funding, past class, not paid yet", async () => {
   const today = "2026-12-24";
   assert.equal(
-    noPriceLabel("self_funded", "paid", "2026-01-01", today),
+    noPriceLabel("self_funded", "paid", "2026-01-01", undefined, today),
     "Paid",
   );
   assert.equal(
-    noPriceLabel("self_funded", "hrdc_approved", "2026-01-01", today),
+    noPriceLabel(
+      "self_funded",
+      "hrdc_approved",
+      "2026-01-01",
+      undefined,
+      today,
+    ),
     "HRDC approved",
   );
-  assert.equal(noPriceLabel("guest", null, "2026-01-01", today), "Free");
   assert.equal(
-    noPriceLabel("self_funded", null, "2026-12-23", today),
+    noPriceLabel("guest", null, "2026-01-01", undefined, today),
+    "Free",
+  );
+  assert.equal(
+    noPriceLabel("self_funded", null, "2026-12-23", undefined, today),
     "Payment not found, finance to check",
   );
   assert.equal(
-    noPriceLabel("self_funded", null, "2026-12-24", today),
+    noPriceLabel("self_funded", null, "2026-12-24", undefined, today),
     "Not paid yet",
   );
   assert.equal(
-    noPriceLabel("self_funded", null, "2027-01-09", today),
+    noPriceLabel("self_funded", null, "2027-01-09", undefined, today),
     "Not paid yet",
   );
+  assert.equal(
+    noPriceLabel("self_funded", null, "2026-11-18", { freeClass: true }, today),
+    "Free class",
+  );
+  assert.equal(
+    noPriceLabel("self_funded", null, "2026-12-14", { otherCopy: true }, today),
+    "Counted in the other copy of this class",
+  );
+});
+
+it("a free class (price 0) reads Free class; a blank price never does; a duplicate copy reads Counted in the other copy", async () => {
+  const viewer = await newUser();
+  const freeCls = await newClass({ capacity: 5, startOffsetDays: -9 });
+  await db()`UPDATE class SET price_myr = 0 WHERE id = ${freeCls}`;
+  const blankCls = await newClass({ capacity: 5, startOffsetDays: -9 });
+  const free = await enrol(freeCls, "completed", {
+    personId: await newPerson("Free Class Seat", "+60120000061"),
+  });
+  const blank = await enrol(blankCls, "completed", {
+    personId: await newPerson("Blank Price Seat", "+60120000062"),
+  });
+  // A duplicate copy: same person, same day, other class; the real seat is paid.
+  const dupA = await newClass({ capacity: 5, startOffsetDays: -4 });
+  const dupB = await newClass({ capacity: 5, startOffsetDays: -4 });
+  const same = await newPerson("Same Person", "+60120000063");
+  const seatA = await enrol(dupA, "completed", { personId: same });
+  const seatB = await enrol(dupB, "completed", { personId: same });
+  await db()`
+    INSERT INTO payment (enrolment_id, method, status, amount_myr, paid_at, notes)
+    VALUES (${seatA}, 'stripe_card', 'succeeded', 100, now(), 'test')`;
+  // Same person and day, but nothing on the other seat: still not found.
+  const lonelyA = await newClass({ capacity: 5, startOffsetDays: -3 });
+  const lonelyB = await newClass({ capacity: 5, startOffsetDays: -3 });
+  const lone = await newPerson("Lonely Person", "+60120000064");
+  const l1 = await enrol(lonelyA, "completed", { personId: lone });
+  await enrol(lonelyB, "completed", { personId: lone });
+  const by = async (cls: string, id: string) =>
+    (await listRoster(cls, viewer)).find((r) => r.id === id)?.paymentStatus;
+  assert.equal(await by(freeCls, free), "free_class");
+  assert.equal(await by(blankCls, blank), "not_found");
+  assert.equal(await by(dupA, seatA), "paid");
+  assert.equal(await by(dupB, seatB), "other_copy");
+  assert.equal(await by(lonelyA, l1), "not_found");
 });

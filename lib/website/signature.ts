@@ -20,7 +20,10 @@ export const WEBSITE_SIGNATURE_TOLERANCE_SECONDS = 300;
 // string on the way in. Sender side, in JS:
 //   const sp = new URLSearchParams(url.search); sp.sort();
 //   const signedPath = url.pathname + (sp.size ? `?${sp}` : "");
-export function canonicalPathWithQuery(pathname: string, search: string): string {
+export function canonicalPathWithQuery(
+  pathname: string,
+  search: string,
+): string {
   const sp = new URLSearchParams(search);
   sp.sort();
   const q = sp.toString();

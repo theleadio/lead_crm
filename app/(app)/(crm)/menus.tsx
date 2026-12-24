@@ -28,7 +28,11 @@ export function Menu({
     const h = panel.current.offsetHeight;
     const vh = window.innerHeight;
     const top =
-      r.bottom + 6 + h <= vh - 8 ? r.bottom + 6 : r.top - 6 - h >= 8 ? r.top - 6 - h : Math.max(8, vh - h - 8);
+      r.bottom + 6 + h <= vh - 8
+        ? r.bottom + 6
+        : r.top - 6 - h >= 8
+          ? r.top - 6 - h
+          : Math.max(8, vh - h - 8);
     setAt({ top, right: window.innerWidth - r.right });
   }, [open]);
   useEffect(() => {
@@ -64,7 +68,7 @@ export function Menu({
           setAt(null);
           setOpen((o) => !o);
         }}
-        className="bg-surface text-ink ring-line hover:bg-surface-muted inline-flex size-[38px] cursor-pointer items-center justify-center rounded-lg ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        className="bg-surface text-ink ring-line hover:bg-surface-muted focus-visible:outline-focus-ring inline-flex size-[38px] cursor-pointer items-center justify-center rounded-lg ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <Ellipsis className="size-[18px]" aria-hidden="true" />
       </button>
@@ -77,7 +81,7 @@ export function Menu({
           if (t.closest("button:not(:disabled), a")) setOpen(false);
         }}
         style={at ?? { top: 0, right: 0, visibility: "hidden" }}
-        className="border-line bg-surface fixed z-30 max-h-[calc(100vh-16px)] w-60 overflow-y-auto rounded-md border-line-strong border p-1.5 text-left font-normal"
+        className="border-line bg-surface border-line-strong fixed z-30 max-h-[calc(100vh-16px)] w-60 overflow-y-auto rounded-md border p-1.5 text-left font-normal"
       >
         {children}
       </div>
@@ -109,7 +113,7 @@ export function Dialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) e.currentTarget.close();
       }}
-      className="bg-surface text-ink m-auto w-[min(480px,calc(100vw-32px))] rounded-md border border-line-strong p-0 backdrop:bg-black/35"
+      className="bg-surface text-ink border-line-strong m-auto w-[min(480px,calc(100vw-32px))] rounded-md border p-0 backdrop:bg-black/35"
     >
       <div className="p-[22px]">
         <h2 id={`${id}-title`} className="text-lg font-semibold">
@@ -139,7 +143,9 @@ export function OpenDialog({
       role={role}
       className={className}
       onClick={() =>
-        (document.getElementById(target) as HTMLDialogElement | null)?.showModal()
+        (
+          document.getElementById(target) as HTMLDialogElement | null
+        )?.showModal()
       }
     >
       {children}

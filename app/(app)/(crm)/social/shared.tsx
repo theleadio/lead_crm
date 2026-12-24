@@ -16,9 +16,12 @@ import type { Post } from "@/lib/sales/social/social";
 // Pieces shared by the social planner pages.
 
 export const RESULTS: Record<string, { text: string; ok: boolean }> = {
-  saved: { text: "Saved as a draft. Nothing goes out until it is scheduled.", ok: true },
+  saved: {
+    text: "Saved as a draft. Nothing goes out until it is scheduled.",
+    ok: true,
+  },
   scheduled: {
-    text: "Scheduled. Facebook posts go out automatically within a few minutes of the time; other channels show up under \"Needs you\" when it's time to post them.",
+    text: 'Scheduled. Facebook posts go out automatically within a few minutes of the time; other channels show up under "Needs you" when it\'s time to post them.',
     ok: true,
   },
   deleted: { text: "Post deleted.", ok: true },
@@ -83,7 +86,10 @@ export function StateBadge({ state }: { state: PostState }) {
 
 export const preview = (p: Post, n = 60) => {
   const t = p.body.replace(/\s+/g, " ").trim();
-  if (!t) return p.media.length ? `(${p.media.length} image${p.media.length > 1 ? "s" : ""})` : "(empty)";
+  if (!t)
+    return p.media.length
+      ? `(${p.media.length} image${p.media.length > 1 ? "s" : ""})`
+      : "(empty)";
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
@@ -130,9 +136,16 @@ export function PostChip({ p }: { p: Post }) {
     >
       {p.media[0] ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={p.media[0].url} alt="" className="size-[26px] shrink-0 rounded-md object-cover" />
+        <img
+          src={p.media[0].url}
+          alt=""
+          className="size-[26px] shrink-0 rounded-md object-cover"
+        />
       ) : (
-        <span aria-hidden="true" className="from-lead-blue to-info size-[26px] shrink-0 rounded-md bg-gradient-to-br" />
+        <span
+          aria-hidden="true"
+          className="from-lead-blue to-info size-[26px] shrink-0 rounded-md bg-gradient-to-br"
+        />
       )}
       <span className="min-w-0 flex-1 truncate">
         {p.scheduledAt && (

@@ -273,6 +273,7 @@ export function CompanyDetailView({
                           e.fundingType,
                           e.sheetPayment,
                           e.startDate,
+                          { freeClass: e.freeClass, otherCopy: e.otherCopy },
                         )}
                   </span>
                 </Row>

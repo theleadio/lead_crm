@@ -24,10 +24,16 @@ const EDGE = 60;
 const SPEED = 12;
 
 /** Returns a cancel function (for unmount); undefined if the canvas is not there. */
-export function beginDrag(src: DragSource, e: PointerEvent, env: DragEnv, capture: Element | null): (() => void) | undefined {
+export function beginDrag(
+  src: DragSource,
+  e: PointerEvent,
+  env: DragEnv,
+  capture: Element | null,
+): (() => void) | undefined {
   const root = document.querySelector<HTMLElement>(".ev2");
   const stage = document.getElementById("stage");
-  const iframe = document.querySelector<HTMLIFrameElement>(".ev2 .frame iframe");
+  const iframe =
+    document.querySelector<HTMLIFrameElement>(".ev2 .frame iframe");
   if (!root || !stage || !iframe) return;
   const pid = e.pointerId;
   let captured = false;
@@ -51,16 +57,32 @@ export function beginDrag(src: DragSource, e: PointerEvent, env: DragEnv, captur
   const hit = () => {
     const doc = iframe.contentDocument;
     const r = iframe.getBoundingClientRect();
-    if (!doc || px < r.left || px > r.right || py < r.top || py > r.bottom) return null;
+    if (!doc || px < r.left || px > r.right || py < r.top || py > r.bottom)
+      return null;
     const x = px - r.left;
     const y = py - r.top;
-    const id = doc.elementFromPoint(x, y)?.closest("[data-node-id]")?.getAttribute("data-node-id") ?? null;
+    const id =
+      doc
+        .elementFromPoint(x, y)
+        ?.closest("[data-node-id]")
+        ?.getAttribute("data-node-id") ?? null;
     const { page, popupId } = env.ctx();
     const rectOf = (nid: string) => {
-      const n = doc.querySelector(`[data-node-id="${doc.defaultView?.CSS.escape(nid) ?? nid}"]`);
+      const n = doc.querySelector(
+        `[data-node-id="${doc.defaultView?.CSS.escape(nid) ?? nid}"]`,
+      );
       return n ? n.getBoundingClientRect() : null;
     };
-    return dropTarget(page, popupId, src.kind, src.mode === "move" ? src.id : null, id, y, rectOf, r.width);
+    return dropTarget(
+      page,
+      popupId,
+      src.kind,
+      src.mode === "move" ? src.id : null,
+      id,
+      y,
+      rectOf,
+      r.width,
+    );
   };
   const show = () => {
     if (!line) return;
@@ -100,7 +122,10 @@ export function beginDrag(src: DragSource, e: PointerEvent, env: DragEnv, captur
     root.append(ghost, line);
     if (src.mode === "move") {
       const doc = iframe.contentDocument;
-      dimmed = doc?.querySelector<HTMLElement>(`[data-node-id="${doc.defaultView?.CSS.escape(src.id) ?? src.id}"]`) ?? null;
+      dimmed =
+        doc?.querySelector<HTMLElement>(
+          `[data-node-id="${doc.defaultView?.CSS.escape(src.id) ?? src.id}"]`,
+        ) ?? null;
       if (dimmed) dimmed.style.opacity = ".35";
     }
   };
@@ -145,7 +170,10 @@ export function beginDrag(src: DragSource, e: PointerEvent, env: DragEnv, captur
       c.preventDefault();
     };
     window.addEventListener("click", swallow, true);
-    window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+    window.setTimeout(
+      () => window.removeEventListener("click", swallow, true),
+      0,
+    );
     if (commit && drop) env.drop(src, drop.target);
   };
   const up = (ev: PointerEvent) => {

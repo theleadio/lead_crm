@@ -55,8 +55,7 @@ export function LostReasonsTab({ reasons }: { reasons: LostReasonRow[] }) {
 
   const setActive = (r: LostReasonRow, isActive: boolean) =>
     run(
-      () =>
-        save(`/api/lost-reasons/${r.id}`, "PATCH", { isActive }, r.version),
+      () => save(`/api/lost-reasons/${r.id}`, "PATCH", { isActive }, r.version),
       isActive
         ? `${r.labelEn} can be picked again.`
         : `${r.labelEn} is deactivated. Deals that have it keep it.`,
@@ -89,7 +88,10 @@ export function LostReasonsTab({ reasons }: { reasons: LostReasonRow[] }) {
           </TableHeader>
           <TableBody>
             {reasons.map((r, i) => (
-              <TableRow key={r.id} className={r.isActive ? "" : "text-ink-muted"}>
+              <TableRow
+                key={r.id}
+                className={r.isActive ? "" : "text-ink-muted"}
+              >
                 <TableCell className="whitespace-nowrap">
                   <Button
                     variant="ghost"
@@ -205,7 +207,9 @@ function ReasonForm({
       : await save("/api/lost-reasons", "POST", { code, labelEn, labelZh });
     setSaving(false);
     if (r.ok)
-      return onDone(reason ? `${labelEn.trim()} saved.` : `${labelEn.trim()} added.`);
+      return onDone(
+        reason ? `${labelEn.trim()} saved.` : `${labelEn.trim()} added.`,
+      );
     setError({
       text: r.message,
       stale: r.code === "stale_edit",

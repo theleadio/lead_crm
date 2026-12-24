@@ -39,7 +39,12 @@ export function SeoForm({
   version: number;
   url: string;
   fallbackTitle: string;
-  initial: { title: string; description: string; image: string; noindex: boolean };
+  initial: {
+    title: string;
+    description: string;
+    image: string;
+    noindex: boolean;
+  };
   edit: boolean;
 }) {
   const [title, setTitle] = useState(initial.title);
@@ -57,10 +62,18 @@ export function SeoForm({
         <input type="hidden" name="version" value={version} />
         <input type="hidden" name="section" value="seo" />
         <div className="border-line border-b px-[18px] py-4">
-          <h2 className="font-semibold">How this funnel shows up on Google and social media</h2>
+          <h2 className="font-semibold">
+            How this funnel shows up on Google and social media
+          </h2>
         </div>
-        <fieldset disabled={!edit} className="flex flex-col gap-1 px-[18px] py-4 text-sm">
-          <label htmlFor="seo-title" className="flex items-center justify-between font-medium">
+        <fieldset
+          disabled={!edit}
+          className="flex flex-col gap-1 px-[18px] py-4 text-sm"
+        >
+          <label
+            htmlFor="seo-title"
+            className="flex items-center justify-between font-medium"
+          >
             Page title <Count n={title.trim().length} max={TITLE_MAX} />
           </label>
           <input
@@ -73,7 +86,10 @@ export function SeoForm({
           />
           <FieldError name="seo.title" />
 
-          <label htmlFor="seo-desc" className="mt-3 flex items-center justify-between font-medium">
+          <label
+            htmlFor="seo-desc"
+            className="mt-3 flex items-center justify-between font-medium"
+          >
             Description <Count n={desc.trim().length} max={DESC_MAX} />
           </label>
           <textarea
@@ -99,14 +115,16 @@ export function SeoForm({
             className={field}
           />
           <span id="seo-image-hint" className="text-ink-muted text-xs">
-            A link starting https://. Shown when the link is shared on WhatsApp, Facebook or
-            LinkedIn. 1200 × 630 works best.
+            A link starting https://. Shown when the link is shared on WhatsApp,
+            Facebook or LinkedIn. 1200 × 630 works best.
           </span>
           <FieldError name="seo.image" />
 
           <label className="border-line mt-4 flex items-center justify-between gap-4 border-t pt-4">
             <span>
-              <span className="block font-medium">Hide from search engines</span>
+              <span className="block font-medium">
+                Hide from search engines
+              </span>
               <span className="text-ink-muted block text-xs">
                 Turn on for private or test funnels.
               </span>
@@ -130,28 +148,44 @@ export function SeoForm({
       </ActionForm>
 
       <div className="flex flex-col gap-2">
-        <p className="text-ink-muted text-xs font-medium tracking-[.04em]">GOOGLE PREVIEW</p>
+        <p className="text-ink-muted text-xs font-medium tracking-[.04em]">
+          GOOGLE PREVIEW
+        </p>
         <div className="border-line rounded-[14px] border p-4 font-[Arial,sans-serif]">
           <p className="text-xs text-[#202124]">{crumbs}</p>
-          <p className="mt-1 text-[19px] leading-snug text-[#1a0dab]">{cut(shownTitle, TITLE_MAX)}</p>
+          <p className="mt-1 text-[19px] leading-snug text-[#1a0dab]">
+            {cut(shownTitle, TITLE_MAX)}
+          </p>
           <p className="mt-0.5 text-[13px] leading-normal text-[#4d5156]">
-            {desc.trim() ? cut(desc.trim(), DESC_MAX) : "Google picks text from the page when there is no description."}
+            {desc.trim()
+              ? cut(desc.trim(), DESC_MAX)
+              : "Google picks text from the page when there is no description."}
           </p>
         </div>
-        <p className="text-ink-muted mt-3 text-xs font-medium tracking-[.04em]">SHARE PREVIEW</p>
+        <p className="text-ink-muted mt-3 text-xs font-medium tracking-[.04em]">
+          SHARE PREVIEW
+        </p>
         <div className="border-line overflow-hidden rounded-[14px] border">
           {goodImage ? (
             // eslint-disable-next-line @next/next/no-img-element -- any https image the user typed
-            <img src={image.trim()} alt="" className="bg-surface-muted aspect-[1200/630] w-full object-cover" />
+            <img
+              src={image.trim()}
+              alt=""
+              className="bg-surface-muted aspect-[1200/630] w-full object-cover"
+            />
           ) : (
             <div className="bg-surface-muted text-ink-muted grid aspect-[1200/630] place-items-center text-sm">
               No share image
             </div>
           )}
           <div className="bg-surface-muted border-line border-t px-3 py-2.5">
-            <p className="text-ink-muted text-xs uppercase">{host.split("/")[0]}</p>
+            <p className="text-ink-muted text-xs uppercase">
+              {host.split("/")[0]}
+            </p>
             <p className="truncate font-semibold">{shownTitle}</p>
-            {desc.trim() && <p className="text-ink-muted truncate text-xs">{desc.trim()}</p>}
+            {desc.trim() && (
+              <p className="text-ink-muted truncate text-xs">{desc.trim()}</p>
+            )}
           </div>
         </div>
       </div>

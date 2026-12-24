@@ -14,6 +14,8 @@ export type PaymentStatus =
   | "refresher"
   | "free"
   | "hrdc"
+  | "free_class"
+  | "other_copy"
   | "not_found"
   | "unpaid";
 
@@ -29,6 +31,8 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   refresher: "Refresher",
   free: "Free",
   hrdc: "HRDC",
+  free_class: "Free class",
+  other_copy: "Counted in the other copy of this class",
   not_found: "Payment not found, finance to check",
   unpaid: "Not paid yet",
 };
@@ -49,6 +53,7 @@ export function noPriceLabel(
   fundingType: string | null | undefined,
   sheetPayment?: string | null,
   startDate?: string | null,
+  classFlags?: { freeClass?: boolean; otherCopy?: boolean },
   today: string = new Date().toLocaleDateString("en-CA", {
     timeZone: "Asia/Kuala_Lumpur",
   }),
@@ -63,6 +68,10 @@ export function noPriceLabel(
   )
     return PAYMENT_STATUS_LABEL.free;
   if (fundingType === "hrdc") return PAYMENT_STATUS_LABEL.hrdc;
+  if (classFlags?.freeClass) return PAYMENT_STATUS_LABEL.free_class;
+  if (classFlags?.otherCopy) return PAYMENT_STATUS_LABEL.other_copy;
+  if (classFlags?.freeClass) return PAYMENT_STATUS_LABEL.free_class;
+  if (classFlags?.otherCopy) return PAYMENT_STATUS_LABEL.other_copy;
   if (startDate && startDate < today) return PAYMENT_STATUS_LABEL.not_found;
   return PAYMENT_STATUS_LABEL.unpaid;
 }

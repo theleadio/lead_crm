@@ -20,7 +20,8 @@ export function RowLink({
       className={`cursor-pointer ${className ?? ""}`}
       onClick={(e) => {
         const t = e.target as HTMLElement;
-        if (t.closest("a, button, input, select, textarea, label, form")) return;
+        if (t.closest("a, button, input, select, textarea, label, form"))
+          return;
         if (window.getSelection()?.toString()) return; // selecting text
         if (e.metaKey || e.ctrlKey) window.open(href, "_blank");
         else router.push(href);

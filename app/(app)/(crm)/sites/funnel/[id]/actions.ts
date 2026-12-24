@@ -100,7 +100,10 @@ export async function moveStepAction(_: ActionState, f: FormData) {
   const r = await run(f, z.object({ ...step, to: int }), "Moved.", (v, p) =>
     moveStep(v, p.siteId, p.version, p.pageId, p.to),
   );
-  if (r.ok) redirect(`/sites/funnel/${str(f, "siteId")}?tab=steps&step=${str(f, "pageId")}`);
+  if (r.ok)
+    redirect(
+      `/sites/funnel/${str(f, "siteId")}?tab=steps&step=${str(f, "pageId")}`,
+    );
   return r;
 }
 export async function cloneStepAction(_: ActionState, f: FormData) {
@@ -249,21 +252,33 @@ const relist = (r: ActionState) => {
 
 export async function renameSiteAction(_: ActionState, f: FormData) {
   const v = await viewer();
-  const p = z.object({ siteId: uuid, name: z.string() }).safeParse(Object.fromEntries(f));
+  const p = z
+    .object({ siteId: uuid, name: z.string() })
+    .safeParse(Object.fromEntries(f));
   if (!p.success) return bad;
-  return relist(await act(() => renameSite(v, p.data.siteId, p.data.name), "Renamed."));
+  return relist(
+    await act(() => renameSite(v, p.data.siteId, p.data.name), "Renamed."),
+  );
 }
 
 export async function moveSiteAction(_: ActionState, f: FormData) {
   const v = await viewer();
-  const p = z.object({ siteId: uuid, folderId: z.union([uuid, z.literal("")]) }).safeParse(Object.fromEntries(f));
+  const p = z
+    .object({ siteId: uuid, folderId: z.union([uuid, z.literal("")]) })
+    .safeParse(Object.fromEntries(f));
   if (!p.success) return bad;
   return relist(
-    await act(() => moveSiteToFolder(v, p.data.siteId, p.data.folderId || null), "Moved."),
+    await act(
+      () => moveSiteToFolder(v, p.data.siteId, p.data.folderId || null),
+      "Moved.",
+    ),
   );
 }
 
-export async function duplicateSiteAction(_: ActionState, f: FormData): Promise<ActionState> {
+export async function duplicateSiteAction(
+  _: ActionState,
+  f: FormData,
+): Promise<ActionState> {
   const v = await viewer();
   const p = z.object({ siteId: uuid }).safeParse(Object.fromEntries(f));
   if (!p.success) return bad;

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
-import { automationDetail, canEditAutomations } from "@/lib/sales/automations/admin";
+import {
+  automationDetail,
+  canEditAutomations,
+} from "@/lib/sales/automations/admin";
 import { button, myt } from "../../ui";
 import { SubmitButton } from "../../social/submit-button";
 import { retryRunAction, toggleAutomationAction } from "../actions";

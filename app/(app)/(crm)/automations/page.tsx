@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
-import { canEditAutomations, listAutomations } from "@/lib/sales/automations/admin";
+import {
+  canEditAutomations,
+  listAutomations,
+} from "@/lib/sales/automations/admin";
 import { TRIGGER_LABEL } from "@/lib/sales/automations/model";
 import { RowLink } from "../row-link";
 import { Plus } from "lucide-react";

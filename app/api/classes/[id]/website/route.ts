@@ -47,10 +47,5 @@ export async function POST(
     ifMatch,
     viewer,
   );
-  return classWriteResponse(
-    result,
-    viewer,
-    request,
-    "change public sign-up",
-  );
+  return classWriteResponse(result, viewer, request, "change public sign-up");
 }

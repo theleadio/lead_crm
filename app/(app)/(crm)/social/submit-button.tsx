@@ -17,8 +17,7 @@ export function SubmitButton({
   // In a form with two submit buttons (Schedule / Save draft), only the one
   // pressed changes its words; both are disabled.
   const mine =
-    pending &&
-    (rest.name === undefined || data?.get(rest.name) === rest.value);
+    pending && (rest.name === undefined || data?.get(rest.name) === rest.value);
   return (
     <button
       type="submit"

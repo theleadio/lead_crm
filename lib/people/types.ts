@@ -132,6 +132,8 @@ export type EnrolmentSummary = {
   fundingType: string | null;
   sheetPayment: string | null;
   startDate: string;
+  freeClass: boolean;
+  otherCopy: boolean;
 };
 
 export type PaymentSummary = {

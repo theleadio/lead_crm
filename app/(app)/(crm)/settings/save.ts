@@ -30,7 +30,8 @@ export async function save(
     return {
       ok: false,
       code: "network",
-      message: "Couldn't reach the server. Check your connection and try again.",
+      message:
+        "Couldn't reach the server. Check your connection and try again.",
     };
   const json = await res.json().catch(() => null);
   if (res.ok) return { ok: true, body: json };

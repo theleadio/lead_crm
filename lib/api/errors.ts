@@ -50,9 +50,14 @@ export function validationError(err: ZodError, status: 400 | 422 = 400) {
     const key = issue.path.join(".");
     if (key && !fields[key]) fields[key] = issue.message;
   }
-  return apiError(status, "validation_failed", "Check the highlighted fields.", {
-    fields,
-  });
+  return apiError(
+    status,
+    "validation_failed",
+    "Check the highlighted fields.",
+    {
+      fields,
+    },
+  );
 }
 
 // Spec §6 + §13: every 403 is audited and says what was denied and who can

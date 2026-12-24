@@ -15,18 +15,35 @@ export type MiniNode = {
 const KEY = /^[a-z][a-z0-9_]{1,40}$/;
 const SAFE_HREF = /^(https:|mailto:|tel:|#)/i;
 const SKIP = new Set(["SCRIPT", "STYLE", "HEAD", "TITLE", "META", "LINK"]);
-const BLOCK = new Set(["DIV", "P", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "TR", "UL", "OL"]);
+const BLOCK = new Set([
+  "DIV",
+  "P",
+  "LI",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "TR",
+  "UL",
+  "OL",
+]);
 
 export const safeHref = (h: string | null | undefined): string | null => {
   const t = (h ?? "").trim();
   return SAFE_HREF.test(t) ? t : null;
 };
 
-export const escText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export const escText = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const escAttr = (s: string) => escText(s).replace(/"/g, "&quot;");
 
 /** Which allowed tag does this one become? null = not formatting (unwrap, keep the text). */
-export function mapTag(name: string, style = ""): "b" | "i" | "u" | "s" | "a" | "br" | null {
+export function mapTag(
+  name: string,
+  style = "",
+): "b" | "i" | "u" | "s" | "a" | "br" | null {
   switch (name.toUpperCase()) {
     case "B":
     case "STRONG":
@@ -56,7 +73,8 @@ export function serialize(root: MiniNode): string {
   const walk = (n: MiniNode, out: string[]) => {
     const kids = Array.from(n.childNodes);
     kids.forEach((c, i) => {
-      if (c.nodeType === 3) return void out.push(escText((c.textContent ?? "").replace(/ /g, " ")));
+      if (c.nodeType === 3)
+        return void out.push(escText((c.textContent ?? "").replace(/ /g, " ")));
       if (c.nodeType !== 1) return; // comments (Word's StartFragment) and the rest
       const name = c.nodeName.toUpperCase();
       if (SKIP.has(name)) return;
@@ -86,11 +104,14 @@ export function serialize(root: MiniNode): string {
 }
 
 /** Plain pasted text: escaped, newlines become <br>. */
-export const plainToRich = (t: string) => escText(t.replace(/\r\n?/g, "\n")).replace(/\n/g, "<br>");
+export const plainToRich = (t: string) =>
+  escText(t.replace(/\r\n?/g, "\n")).replace(/\n/g, "<br>");
 
 /** Stored text -> what the editable shows: each {{key}} becomes a non-editable chip. */
 export function toEditable(html: string, vals: Record<string, string>): string {
-  return html.replace(/\{\{([a-z][a-z0-9_]{1,40})\}\}/g, (m, k: string) => chip(k, vals[k] ?? m));
+  return html.replace(/\{\{([a-z][a-z0-9_]{1,40})\}\}/g, (m, k: string) =>
+    chip(k, vals[k] ?? m),
+  );
 }
 export const chip = (key: string, shown: string) =>
   `<span class="mv" contenteditable="false" data-key="${key}">${escText(shown)}</span>`;

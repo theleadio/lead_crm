@@ -81,7 +81,12 @@ export function ctwaRef(r: CtwaReferral, at: Date): string {
 }
 
 export type CtwaSave =
-  | { kind: "saved"; touchpointId: string; firstTouch: boolean; newPerson: boolean }
+  | {
+      kind: "saved";
+      touchpointId: string;
+      firstTouch: boolean;
+      newPerson: boolean;
+    }
   | { kind: "exists" }
   | { kind: "skipped"; reason: string };
 
@@ -112,13 +117,17 @@ export async function saveCtwaTouch(
       phoneE164: e164,
       companyNorm: null,
     };
-    const dup = findDuplicate(candidate, await dedupeCandidates(candidate, null));
+    const dup = findDuplicate(
+      candidate,
+      await dedupeCandidates(candidate, null),
+    );
     let personId: string;
     let newPerson = false;
     if (dup.kind === "hard") {
       personId = dup.match.id;
     } else {
-      const reason = dup.kind === "soft" ? `possible_duplicate_${dup.on}` : null;
+      const reason =
+        dup.kind === "soft" ? `possible_duplicate_${dup.on}` : null;
       const [p] = await sql`
         INSERT INTO person (full_name, phone, phone_e164, whatsapp_e164,
                             needs_review, needs_review_reason)
@@ -189,7 +198,8 @@ export const watiRetry = { attempts: 5, baseMs: 2_000 };
 async function watiGet(path: string): Promise<Record<string, unknown>> {
   const host = process.env.WATI_API_HOST?.replace(/\/$/, "");
   const tok = process.env.WATI_API_TOKEN;
-  if (!host || !tok) throw new Error("WATI_API_HOST / WATI_API_TOKEN are not set");
+  if (!host || !tok)
+    throw new Error("WATI_API_HOST / WATI_API_TOKEN are not set");
   const auth = tok.startsWith("Bearer") ? tok : `Bearer ${tok}`;
   const where = path.split("?")[0];
   let last = "";
@@ -199,7 +209,9 @@ async function watiGet(path: string): Promise<Record<string, unknown>> {
         setTimeout(r, watiRetry.baseMs * 2 ** (attempt - 2)),
       );
     try {
-      const res = await fetch(`${host}${path}`, { headers: { Authorization: auth } });
+      const res = await fetch(`${host}${path}`, {
+        headers: { Authorization: auth },
+      });
       if (res.ok) return (await res.json()) as Record<string, unknown>;
       if (!RETRY_STATUSES.has(res.status))
         throw new Error(`WATI ${where}: HTTP ${res.status}`);
@@ -211,7 +223,9 @@ async function watiGet(path: string): Promise<Record<string, unknown>> {
   }
   throw new Error(
     `WATI ${where}: ${last} after ${watiRetry.attempts} attempts` +
-      (last === "HTTP 401" ? " (WATI_API_TOKEN is being rejected: check it in WATI)" : ""),
+      (last === "HTTP 401"
+        ? " (WATI_API_TOKEN is being rejected: check it in WATI)"
+        : ""),
   );
 }
 
@@ -220,7 +234,9 @@ export async function* watiContactsSince(
   since: Date,
 ): AsyncGenerator<WatiContact> {
   for (let page = 1; ; page++) {
-    const r = await watiGet(`/api/v1/getContacts?pageSize=100&pageNumber=${page}`);
+    const r = await watiGet(
+      `/api/v1/getContacts?pageSize=100&pageNumber=${page}`,
+    );
     const list = (r.contact_list ?? []) as WatiContact[];
     for (const c of list) {
       const u = c.lastUpdated ? new Date(c.lastUpdated) : null;
@@ -241,7 +257,10 @@ export async function watiMessagesSince(
     const r = await watiGet(
       `/api/v1/getMessages/${encodeURIComponent(waId)}?pageSize=100&pageNumber=${page}`,
     );
-    const m = (r.messages ?? {}) as { items?: WatiMessage[]; hasNextPage?: boolean };
+    const m = (r.messages ?? {}) as {
+      items?: WatiMessage[];
+      hasNextPage?: boolean;
+    };
     const items = m.items ?? [];
     let older = false;
     for (const it of items) {

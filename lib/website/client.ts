@@ -35,8 +35,17 @@ export function returnOriginFor(
   origin: string | undefined,
   env: Record<string, string | undefined> = process.env,
 ): string {
-  const site = (env.PUBLIC_WEBSITE_URL ?? "https://thelead.io").replace(/\/$/, "");
-  const allowed = new Set([site, ...(env.PUBLIC_ALLOWED_ORIGINS ?? "").split(",").map((x) => x.trim().replace(/\/$/, "")).filter(Boolean)]);
+  const site = (env.PUBLIC_WEBSITE_URL ?? "https://thelead.io").replace(
+    /\/$/,
+    "",
+  );
+  const allowed = new Set([
+    site,
+    ...(env.PUBLIC_ALLOWED_ORIGINS ?? "")
+      .split(",")
+      .map((x) => x.trim().replace(/\/$/, ""))
+      .filter(Boolean),
+  ]);
   const o = origin?.replace(/\/$/, "");
   return o && allowed.has(o) ? o : site;
 }
@@ -44,7 +53,9 @@ export function returnOriginFor(
 export function parseJson(text: string): Record<string, unknown> {
   try {
     const j = JSON.parse(text);
-    return j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, unknown>) : {};
+    return j && typeof j === "object" && !Array.isArray(j)
+      ? (j as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
