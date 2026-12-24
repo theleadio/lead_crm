@@ -28,6 +28,19 @@ test("parsePersonQuery: partial numbers become a digit search, names don't", () 
   assert.equal(parsePersonQuery("   "), null);
 });
 
+// An email (or any text with letters) is never searched as a phone number:
+// "jane920316@example.com" has the digits 920316, which sit inside 012-9203160.
+test("parsePersonQuery: text with letters or @ has no phone search", () => {
+  for (const q of ["jane920316@example.com", "Tan 920316", "jeff2"]) {
+    const r = parsePersonQuery(q);
+    assert.equal(r?.phoneE164, null, q);
+    assert.equal(r?.digits, null, q);
+  }
+  // Phone shapes still work: spaces, dashes, brackets, +60.
+  assert.equal(parsePersonQuery("+60 12-345 6789")?.phoneE164, "+60123456789");
+  assert.equal(parsePersonQuery("(012) 345-6789")?.digits, "0123456789");
+});
+
 test("likeEscape stops user input acting as LIKE wildcards", () => {
   assert.equal(likeEscape("50%_off\\"), "50\\%\\_off\\\\");
 });
