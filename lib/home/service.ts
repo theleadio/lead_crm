@@ -17,6 +17,7 @@ import { listDeals } from "../deals/service.ts";
 import { PIPELINES, type Pipeline, type Stage } from "../deals/types.ts";
 import { sumMyr } from "../format/money.ts";
 import { db, withTransaction } from "../sql.ts";
+import { mineSql } from "../tasks/mine.ts";
 import { HOME_CLASSES_MAX } from "./types.ts";
 import { dealListQuerySchema } from "../validation/deal.ts";
 import type {
@@ -52,7 +53,7 @@ export async function myTasks(viewer: Viewer): Promise<HomeTasks> {
     LEFT JOIN deal d ON d.id = t.deal_id
     LEFT JOIN person dp ON dp.id = d.person_id
     WHERE t.done_at IS NULL
-      AND t.assigned_user_id = ${viewer.id}
+      AND ${mineSql(sql, viewer)}
       AND t.due_at IS NOT NULL
       AND t.due_at < ((date_trunc('day', now() AT TIME ZONE 'Asia/Kuala_Lumpur')
                        + interval '1 day') AT TIME ZONE 'Asia/Kuala_Lumpur')
@@ -91,7 +92,7 @@ export async function myTasks(viewer: Viewer): Promise<HomeTasks> {
            count(*) FILTER (WHERE t.due_at >= now())::int AS today
     FROM task t
     WHERE t.done_at IS NULL
-      AND t.assigned_user_id = ${viewer.id}
+      AND ${mineSql(sql, viewer)}
       AND t.due_at IS NOT NULL
       AND t.due_at < ((date_trunc('day', now() AT TIME ZONE 'Asia/Kuala_Lumpur')
                        + interval '1 day') AT TIME ZONE 'Asia/Kuala_Lumpur')`;

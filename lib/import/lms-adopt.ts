@@ -338,6 +338,7 @@ export function syncClassStatus(
 // id), not the name, so renaming the course in the LMS can't bring it back.
 export const SKIPPED_LMS_COURSES: readonly string[] = [
   "69817a25-88f7-40c7-814a-810dda4bdbc2", // Vibe Coding Masterclass
+  "2070f6ca-73f1-445d-8586-a7134cbab631", // QR check-in test (24 Dec 2026)
 ];
 
 // LMS rows as postgres reads them (courses.id, cohorts.course_id, enrollments.cohort_id).

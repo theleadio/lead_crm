@@ -182,7 +182,7 @@ async function applyClassCreated(
       reason: "data.classId and data.courseId must be uuids",
     };
   if (SKIPPED_LMS_COURSES.includes(courseId))
-    return { kind: "ignored", reason: "free course, not synced" };
+    return { kind: "ignored", reason: "free or test course, not synced" };
   const rows = await readCohorts(courseId);
   const k = rows.find((r) => r.id === classId);
   if (!k) return { kind: "ignored", reason: "class not found in the LMS" };
