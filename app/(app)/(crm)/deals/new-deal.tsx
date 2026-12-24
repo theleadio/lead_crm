@@ -553,7 +553,11 @@ function PasteStart({
                   <span className="min-w-0 break-words">
                     {p.fullName || <span className="text-danger">No name</span>}
                     <span className="text-ink-muted block text-xs">
-                      {[p.icNumber || "No IC", p.phone, p.email]
+                      {[
+                        `IC: ${p.icNumber || "not given"}`,
+                        p.phone && `Phone: ${p.phone}`,
+                        p.email,
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>

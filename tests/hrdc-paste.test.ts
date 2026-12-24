@@ -207,6 +207,29 @@ test("a company without a label is known by Sdn Bhd", () => {
   assert.deepEqual(r.people, [person("Tan Mei Ling")]);
 });
 
+test("a company is never a person: extra or hidden spaces, or only 'Name:' before it", () => {
+  for (const label of [
+    "Company name:",
+    "Company  name:",
+    "Company\u00a0name:",
+    "Company \u00a0name:",
+    "\u200eCompany \u200bname:",
+    "Name:",
+  ]) {
+    const r = sortPasted(
+      `${label} Contoh Bina Sdn Bhd\nName: Tan Mei Ling\ncontact: 012-345 6789`,
+    );
+    assert.equal(r.company, "Contoh Bina Sdn Bhd", label);
+    assert.deepEqual(r.people, [person("Tan Mei Ling", "012-345 6789")], label);
+  }
+  // A person written with their company is still a person.
+  assert.equal(
+    sortPasted("Name: Tan Mei Ling (Contoh Sdn Bhd)\nPhone: 012-345 6789")
+      .people.length,
+    1,
+  );
+});
+
 test("an address stops at the next label, even without a blank line", () => {
   const r = sortPasted(
     "Address: 5, Jalan Satu\n50000 KL\nName: Tan Mei Ling\nPhone: 012-345 6789",

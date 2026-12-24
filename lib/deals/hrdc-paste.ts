@@ -65,6 +65,8 @@ const INNER_LABEL = new RegExp(
 );
 const PIC = /^(?:pic|hr|contact person|person in charge)\b|^(?:负责人|联系人)/i;
 const COMPANY = /\b(?:sdn\.?\s*bhd|berhad|plt|pte\.?\s*ltd)\b/i;
+// Ends as a company does, so "Tan Mei Ling (Contoh Sdn Bhd)" is a person.
+const COMPANY_NAME = new RegExp(`${COMPANY.source}\\.?$`, "i");
 
 const EMAIL = /[^\s<>(),;:]+@[^\s<>(),;:]+\.[a-z]{2,}/i;
 // Written 6-2-4 it is an IC even with a mistyped date: staff see it and fix it.
@@ -268,8 +270,11 @@ export function sortPasted(text: string): {
   let picNext = false;
 
   for (const raw of text.split(/\r?\n/)) {
+    // Pasted text brings hidden characters and double spaces, which would split
+    // "Company  name:" in two. Tabs stay: they are a table's columns.
+    const clean = raw.replace(/\p{Cf}/gu, "").replace(/[^\S\t]+/g, " ");
     // WhatsApp's *bold* marks say nothing.
-    const line = raw
+    const line = clean
       .replace(/\*/g, "")
       .replace(/^\s*(?:[-•·]+|\d{1,2}[.)])\s*/, "")
       .trim();
@@ -284,7 +289,7 @@ export function sortPasted(text: string): {
       continue;
     }
     if (inAddress && !start && !EMAIL.test(line) && !IC.test(line)) {
-      address.push(raw.trim());
+      address.push(clean.trim());
       continue;
     }
     inAddress = false;
@@ -315,7 +320,11 @@ export function sortPasted(text: string): {
         if (field === "fullName") picNext = pic;
       } else if (field === "ignore" || field === "address") return;
       else if (field === "grantId") grantId ||= value;
-      else if (field === "company" || (!field && COMPANY.test(value)))
+      else if (
+        field === "company" ||
+        (!field && COMPANY.test(value)) ||
+        (field === "fullName" && COMPANY_NAME.test(value))
+      )
         company ||= value;
       else if (field === "icNumber")
         found.icNumber ??= value.match(IC)?.[0] ?? value;
