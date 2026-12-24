@@ -28,6 +28,8 @@ env:
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
   SALESPROCESS_API_TOKEN: ${{ secrets.SALESPROCESS_API_TOKEN }}
   SALESPROCESS_LOCATION_ID: ${{ secrets.SALESPROCESS_LOCATION_ID }}
+  # Paid orders a person has settled by hand (order id starts); the variable replaces this list when set.
+  SALESPROCESS_KNOWN_ORDERS: ${{ vars.SALESPROCESS_KNOWN_ORDERS || '6b1ad321,6b21e4a9,6b21f3a9,6b247783' }}
 
 jobs:
   orders:
