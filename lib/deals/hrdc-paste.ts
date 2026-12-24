@@ -18,7 +18,7 @@ type Field =
 const LABELS: [Field, string][] = [
   [
     "ignore",
-    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|(?:company )?(?:registration|reg|ssm|roc)(?: (?:no|number))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|no",
+    "(?:course|programme|program|training|class)(?: (?:name|title|code|date|provider))?|(?:company )?(?:registration|reg|ssm|roc)(?: (?:no|number))?|position|designation|job title|department|dept|gender|sex|race|nationality|age|dob|date of birth|remarks?|dietary|(?:total )?(?:number|no)\\.? of (?:employees?|staff)|no",
   ],
   [
     "company",
@@ -26,7 +26,7 @@ const LABELS: [Field, string][] = [
   ],
   [
     "headcount",
-    "(?:total )?(?:number|no)\\.? of (?:participants?|attendees?|trainees?|employees?|staff|people|persons?|pax)|(?:total )?(?:pax|headcount|participants)(?= *[:：=] *\\d{1,3} *(?:pax|people|persons?)?$)|(?:参加)?人数",
+    "(?:total )?(?:number|no)\\.? of (?:participants?|attendees?|trainees?|people|persons?|pax)|(?:total )?(?:pax|headcount|participants)(?= *[:：=] *\\d{1,3} *(?:pax|people|persons?)?$)|(?:参加)?人数",
   ],
   ["address", "(?:(?:company|billing|office) )?address|alamat|(?:公司)?地址"],
   [
@@ -81,6 +81,9 @@ const unlabelled = (s: string) => s.replace(/^[^:：]{1,30}[:：]\s*/, "");
 // "Contoh Tech (M) Sdn Bhd".
 const PERSON_OF = /^([^()]+?)\s*(?:\(([^()]+)\)|\s[-–]\s(.+))$/;
 
+// "2", "12 pax", "2 (two)". Not "10-15".
+const COUNT =
+  /^(\d{1,3})\s*(?:pax|people|persons?|participants?|[人位名])?\s*(?:\([^)]*\))?\.?$/i;
 const EMAIL = /[^\s<>(),;:]+@[^\s<>(),;:]+\.[a-z]{2,}/i;
 // Written 6-2-4 it is an IC even with a mistyped date: staff see it and fix it.
 // Without the gaps, only a real date tells it from another long number.
@@ -331,7 +334,12 @@ export function sortPasted(text: string): {
     let pic = parts.some((part, i) => labels[i] && PIC.test(part));
     parts.forEach((part, i) => {
       const label = labels[i];
-      const field = label ? label.field : waiting;
+      const field = label
+        ? label.field
+        : // "No. of participants:" over a list of names is only a heading.
+          waiting === "headcount" && !COUNT.test(part)
+          ? null
+          : waiting;
       let value = label ? label.value : part;
       if (field === "fullName") {
         const [, who, a, b] = PERSON_OF.exec(value) ?? [];
@@ -349,7 +357,8 @@ export function sortPasted(text: string): {
       } else if (field === "ignore" || field === "address") return;
       else if (field === "grantId") grantId ||= value;
       else if (field === "headcount")
-        headcount ||= /\d+/.exec(value)?.[0] ?? "";
+        // "1,200" was split at its comma.
+        headcount ||= /\d,\d/.test(line) ? "" : (COUNT.exec(value)?.[1] ?? "");
       else if (
         field === "company" ||
         ((!field || field === "fullName") && COMPANY.test(value))

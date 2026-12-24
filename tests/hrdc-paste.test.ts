@@ -641,3 +641,26 @@ Kindly confirm receipt of our payment.`);
     ],
   );
 });
+
+test("only a plain number of participants is the headcount", () => {
+  const people = (t: string) => sortPasted(t).people.map((p) => p.fullName);
+  // The label on its own line, then the list: nobody is lost.
+  assert.deepEqual(
+    people(
+      "No. of participants:\nTan Mei Ling 012-3456789\nLim Ah Kow 012-3456780",
+    ),
+    ["Tan Mei Ling", "Lim Ah Kow"],
+  );
+  assert.deepEqual(people("No of pax:\nTan Mei Ling\n012-3456789"), [
+    "Tan Mei Ling",
+  ]);
+  for (const [text, headcount] of [
+    ["No of pax:\n12", "12"],
+    ["Number of participants: 2 (two)", "2"],
+    ["人数：3人", "3"],
+    ["Number of employees: 250\nNumber of participants: 2", "2"],
+    ["Number of participants: 1,200", undefined],
+    ["Number of participants: 10-15", undefined],
+  ] as const)
+    assert.equal(sortPasted(text).headcount, headcount, text);
+});

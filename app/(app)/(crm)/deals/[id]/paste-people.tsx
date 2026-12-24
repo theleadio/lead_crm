@@ -7,8 +7,13 @@ import {
   type PastedPerson,
   editRow,
   personChange,
+  sameName,
 } from "@/lib/deals/hrdc-paste";
-import type { PersonDetail } from "@/lib/people/types";
+import type {
+  ListResponse,
+  PersonDetail,
+  PersonListItem,
+} from "@/lib/people/types";
 import { SamePerson } from "./same-person";
 import { messageOf, patchRecord, takenBy, type Taken } from "./save-field";
 
@@ -35,9 +40,14 @@ export type PasteRow = PastedPerson & {
   notThem?: string;
   // Details that are somebody else's, left out.
   without?: ("email" | "phone")[];
+  // They were sent and no answer came: they may be saved already.
+  unsure?: boolean;
   error: string | null;
   added: boolean;
 };
+
+const NO_ANSWER =
+  "No answer from the CRM. Check your connection, then press Save again.";
 
 // Somebody else has this detail: said once, then saved without it.
 const leftOut = (row: PasteRow, { field, name }: Taken): Partial<PasteRow> => ({
@@ -61,6 +71,25 @@ export async function savePerson(
   { personId: string; created?: boolean } | { stop: Partial<PasteRow> }
 > {
   if (!row.personId) {
+    // An email or phone finds them again by itself; a name alone doesn't.
+    if (row.unsure) {
+      const res = await fetch(
+        `/api/people?q=${encodeURIComponent(row.fullName.trim())}&sort=-created&limit=20`,
+      );
+      if (!res.ok) return { stop: { error: NO_ANSWER } };
+      const { data } = (await res.json()) as ListResponse<PersonListItem>;
+      const saved = data.find(
+        (p) => p.id !== row.notThem && sameName(p.fullName, row.fullName),
+      );
+      if (saved)
+        return {
+          stop: {
+            existing: { id: saved.id, fullName: saved.fullName },
+            unsure: false,
+            error: null,
+          },
+        };
+    }
     const res = await fetch("/api/people", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -73,7 +102,9 @@ export async function savePerson(
           !row.without?.includes("email") && { email: row.email }),
         ...(row.jobTitle && { jobTitle: row.jobTitle }),
       }),
-    });
+    }).catch(() => null);
+    if (!res || res.status >= 500)
+      return { stop: { unsure: true, error: NO_ANSWER } };
     if (!res.ok) {
       const e = (
         await res
@@ -118,18 +149,21 @@ export function PersonFields({
   row,
   number,
   saving,
+  locked = false,
   onChange,
   onRemove,
 }: {
   row: PasteRow;
   number: number;
   saving: boolean;
+  // Something is saved for this person: who they are can't change any more.
+  locked?: boolean;
   onChange: (patch: Partial<PasteRow>) => void;
   onRemove: () => void;
 }) {
   return (
     <fieldset
-      disabled={row.added || saving}
+      disabled={row.added || saving || locked}
       className="border-line space-y-2 border-t pt-3"
     >
       <div className="flex items-center justify-between">
@@ -143,7 +177,7 @@ export function PersonFields({
           )}
           {row.added && <span className="text-success"> added</span>}
         </span>
-        {!row.added && (
+        {!row.added && !locked && (
           <button
             type="button"
             aria-label={`Remove person ${number}`}

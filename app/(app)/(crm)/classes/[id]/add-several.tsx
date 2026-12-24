@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateField } from "@/components/date-field";
 import { Toast } from "@/components/toast";
@@ -14,29 +14,34 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { versionHeaders } from "@/lib/api/version-headers";
+import { type SeatState, seatAndPay } from "@/lib/classes/seat-and-pay";
 import type { CompanyListItem } from "@/lib/companies/types";
 import { type PastedPerson, sortPasted } from "@/lib/deals/hrdc-paste";
 import { formatMoneyMyr } from "@/lib/format/money";
-import type { ListResponse } from "@/lib/people/types";
+import type { ListResponse, PersonDetail } from "@/lib/people/types";
 import {
   type PasteRow,
   PersonFields,
   choiceOf,
   savePerson,
 } from "../../deals/[id]/paste-people";
-import { messageOf, patchRecord } from "../../deals/[id]/save-field";
+import { messageOf } from "../../deals/[id]/save-field";
 
 const FIELD =
   "border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring mt-1 w-full rounded-md border p-2 focus-visible:outline-2 focus-visible:outline-offset-2";
 
 // What is already saved for a row, so pressing Save all again goes on from
 // there and never adds a seat or a payment twice.
-type Row = PasteRow & {
-  inCompany?: boolean;
-  seat?: { id: string; version: number };
-  priced?: boolean;
-};
+type Row = PasteRow &
+  SeatState & {
+    // They are at another company in the CRM; staff say if they moved.
+    otherCompany?: { personId: string; name: string };
+    moved?: boolean;
+  };
+// Asked only while the row is still that person.
+const askMoved = (r: Row) =>
+  r.otherCompany !== undefined && r.otherCompany.personId === r.personId;
+const seated = (r: Row) => Boolean(r.seatId || r.seatUnsure);
 type CompanyOption = Pick<CompanyListItem, "id" | "legalName">;
 
 const today = () =>
@@ -125,22 +130,29 @@ function SeveralDialog({
   const waiting = rows?.filter((r) => !r.added) ?? [];
   const added = (rows?.length ?? 0) - waiting.length;
   // Shared by everybody, so fixed once somebody was saved with them.
-  const started = Boolean(rows?.some((r) => r.seat));
+  const started = Boolean(rows?.some(seated));
   const amount = price.trim();
   const patchRow = (key: number, patch: Partial<Row>) =>
     setRows(
       (all) => all && all.map((r) => (r.key === key ? { ...r, ...patch } : r)),
     );
 
-  async function findCompany(name: string) {
-    setMatches([]);
-    setCompanyId("");
-    if (!name.trim()) return;
+  // Only the newest search counts: an older one can answer late.
+  const search = useRef(0);
+  async function similar(name: string): Promise<CompanyOption[]> {
     const res = await fetch(
       `/api/companies?filter[similarTo]=${encodeURIComponent(name.trim())}&limit=10`,
     );
     if (!res.ok) throw new Error("Couldn't check the company list.");
-    const found = ((await res.json()) as ListResponse<CompanyListItem>).data;
+    return ((await res.json()) as ListResponse<CompanyListItem>).data;
+  }
+  async function findCompany(name: string) {
+    const mine = ++search.current;
+    setMatches([]);
+    setCompanyId("");
+    if (!name.trim()) return;
+    const found = await similar(name);
+    if (mine !== search.current) return;
     setMatches(found);
     setCompanyId(found[0]?.id ?? "");
   }
@@ -171,12 +183,24 @@ function SeveralDialog({
 
   // The company they are linked to: chosen, or added once.
   async function saveCompany(): Promise<string | null> {
-    if (payer === "self" || companyId) return companyId || null;
+    if (payer === "self") return null;
+    if (companyId) return companyId;
+    // Looked up again here: the search may still be running, or an earlier
+    // Save may have added it without us hearing back.
+    search.current++;
+    const found = await similar(company);
+    if (found.some((c) => !matches.some((m) => m.id === c.id))) {
+      setMatches(found);
+      setCompanyId(found[0].id);
+      throw new Error(
+        `${found[0].legalName} is already in the CRM. Check the company above, then press Save again.`,
+      );
+    }
     const res = await fetch(
       "/api/companies",
       JSON_POST({
         legalName: company.trim(),
-        ...(address && { billingAddress: address }),
+        ...(address.trim() && { billingAddress: address.trim() }),
       }),
     );
     if (!res.ok)
@@ -196,69 +220,57 @@ function SeveralDialog({
     const person = await savePerson(row);
     if ("stop" in person) return person.stop;
     keep(person);
+    const { personId } = person;
 
-    if (company && !row.inCompany) {
+    const other = row.otherCompany?.personId === personId;
+    if (company && !person.created && !other) {
+      const res = await fetch(`/api/people/${personId}`);
+      if (!res.ok)
+        return { error: await messageOf(res, "Couldn't open their record.") };
+      const { person: now } = (await res.json()) as PersonDetail;
+      if (now.companyId && now.companyId !== company)
+        return {
+          otherCompany: { personId, name: now.companyName ?? "" },
+          moved: undefined,
+          error: null,
+        };
+    }
+
+    let hasSeat = Boolean(row.seatId);
+    const seat = await seatAndPay(
+      {
+        personId,
+        classId,
+        payer,
+        amount,
+        ...(paid && {
+          payment: {
+            paidOn,
+            ...(reference.trim() && { referenceNo: reference.trim() }),
+          },
+        }),
+      },
+      row,
+      (patch) => {
+        hasSeat ||= Boolean(patch.seatId);
+        keep(patch);
+      },
+    );
+
+    // After the seat, so a full class links nobody to the company.
+    if (company && hasSeat) {
       const res = await fetch(
         `/api/companies/${company}/members`,
-        JSON_POST({ personId: person.personId }),
+        JSON_POST({ personId, replaceCurrent: other && row.moved === true }),
       );
       const code = res.ok ? null : (await res.clone().json()).error?.code;
       // "duplicate": they already work there.
       if (code && code !== "duplicate")
-        return { error: await messageOf(res, "Couldn't link the company.") };
-      keep({ inCompany: true });
-    }
-
-    let seat = row.seat;
-    if (!seat) {
-      const res = await fetch(
-        "/api/enrolments",
-        JSON_POST({
-          personId: person.personId,
-          classId,
-          status: "payment_pending",
-          payerType: payer,
-        }),
-      );
-      if (!res.ok)
-        return { error: await messageOf(res, "Couldn't add their seat.") };
-      seat = (await res.json()) as { id: string; version: number };
-      keep({ seat });
-    }
-
-    if (!row.priced && amount && Number(amount) !== Number(classPriceMyr)) {
-      const r = await patchRecord<{ version: number }>(
-        `/api/enrolments/${seat.id}`,
-        versionHeaders(seat.version),
-        {
-          price: { pricePaidMyr: amount, reason: "Added with several people" },
-        },
-      );
-      if ("error" in r) return { error: r.error };
-      seat = { id: seat.id, version: r.saved.version };
-      keep({ seat, priced: true });
-    }
-
-    if (paid) {
-      const res = await fetch(
-        "/api/payments/manual",
-        JSON_POST(
-          {
-            enrolmentId: seat.id,
-            method: "bank_transfer",
-            amountMyr: amount,
-            paidOn,
-            ...(reference.trim() && { referenceNo: reference.trim() }),
-          },
-          versionHeaders(seat.version),
-        ),
-      );
-      if (!res.ok)
         return {
-          error: `Added, but the payment was not saved: ${await messageOf(res, "try again.")}`,
+          error: `Added, but not linked to the company: ${await messageOf(res, "try again.")}`,
         };
     }
-    return { added: true, error: null };
+    return "added" in seat ? { added: true, error: null } : seat;
   }
 
   async function save() {
@@ -304,7 +316,10 @@ function SeveralDialog({
               ? "Pick the date the money came in."
               : waiting.some((r) => r.existing && !choiceOf(r))
                 ? "Choose who the person already in the CRM is."
-                : null;
+                : payer === "company" &&
+                    waiting.some((r) => askMoved(r) && r.moved === undefined)
+                  ? "Say whether they moved to this company."
+                  : null;
 
   return (
     <Dialog open onOpenChange={(next) => !next && !busy && onClose(added)}>
@@ -397,6 +412,16 @@ function SeveralDialog({
                       ))}
                     </select>
                   </label>
+                  {!companyId && (
+                    <label className="sm:col-span-2">
+                      Address of the new company (optional)
+                      <Input
+                        className="mt-1"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                      />
+                    </label>
+                  )}
                 </>
               )}
             </fieldset>
@@ -470,14 +495,42 @@ function SeveralDialog({
               )}
             </p>
             {rows.map((row, i) => (
-              <PersonFields
-                key={row.key}
-                row={row}
-                number={i + 1}
-                saving={busy}
-                onChange={(patch) => patchRow(row.key, patch)}
-                onRemove={() => setRows(rows.filter((r) => r.key !== row.key))}
-              />
+              <div key={row.key} className="space-y-2">
+                <PersonFields
+                  row={row}
+                  number={i + 1}
+                  saving={busy}
+                  locked={seated(row)}
+                  onChange={(patch) => patchRow(row.key, patch)}
+                  onRemove={() =>
+                    setRows(rows.filter((r) => r.key !== row.key))
+                  }
+                />
+                {payer === "company" && !row.added && askMoved(row) && (
+                  <fieldset disabled={busy} className="space-y-1">
+                    <legend className="text-warning">
+                      In the CRM they work at {row.otherCompany!.name}. Did they
+                      move to {company.trim()}?
+                    </legend>
+                    {(
+                      [
+                        [true, "Yes, they moved"],
+                        [false, "No, keep both companies"],
+                      ] as const
+                    ).map(([moved, label]) => (
+                      <label key={label} className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name={`moved-${row.key}`}
+                          checked={row.moved === moved}
+                          onChange={() => patchRow(row.key, { moved })}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+              </div>
             ))}
           </div>
         )}
