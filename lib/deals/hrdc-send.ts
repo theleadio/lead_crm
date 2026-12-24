@@ -16,6 +16,7 @@ import {
   type WatiOpts,
 } from "../wati/send.ts";
 import { HRDC_TITLES, hrdcEmail, type HrdcEmailFields } from "./hrdc-email.ts";
+import { plainText } from "./message-marks.ts";
 import { quotationPrefix } from "./hrdc-files.ts";
 import { submitBy } from "./hrdc-submit-by.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
@@ -169,15 +170,17 @@ function fieldProblem(
   )
     return "Leave IC numbers out of the email.";
   if (f.message !== null) {
-    if (!f.message.trim()) return "Write the message.";
+    // Checked as the customer reads it: a mark could sit inside a number.
+    const message = plainText(f.message);
+    if (!message.trim()) return "Write the message.";
     // The deal, the task and the WhatsApp reminder all use this date.
     const by = formatDate(f.submitBy);
-    if (!f.message.includes(by))
+    if (!message.includes(by))
       return `The message must say the submit-by date, ${by}. To use another date, press Undo my edits and change it above.`;
-    if (quotationLink && !f.message.includes(quotationLink))
+    if (quotationLink && !message.includes(quotationLink))
       return "Keep the quotation link in the message: there is no PDF to attach.";
     // Its own long number is not an IC.
-    if (IC_NUMBER.test(f.message.replaceAll(quotationLink ?? "\0", "")))
+    if (IC_NUMBER.test(message.replaceAll(quotationLink ?? "\0", "")))
       return "Leave IC numbers out of the email.";
   }
   return null;

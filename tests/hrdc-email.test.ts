@@ -1,7 +1,12 @@
 // The HRDC grant email: its submit-by date and its wording (22 Dec 2026).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hrdcEmail, type HrdcEmailFields } from "../lib/deals/hrdc-email.ts";
+import {
+  hrdcEmail,
+  standardMessage,
+  type HrdcEmailFields,
+} from "../lib/deals/hrdc-email.ts";
+import { fromRuns, plainText } from "../lib/deals/message-marks.ts";
 import { submitBy, tooCloseToClass } from "../lib/deals/hrdc-submit-by.ts";
 
 const holidays = new Set(["2026-12-25", "2027-01-01"]);
@@ -126,13 +131,50 @@ test("wording: Grant ID only asks for nothing else", () => {
   assert.doesNotMatch(text, /IC Number|Contact Number|attendees/);
 });
 
-test("an edited message goes as typed: escaped, code and date still marked", () => {
-  const typed = `${hrdcEmail(fields).text}\r\n\r\nP.S. <b>Free</b> parking`;
+test("an edited message goes as typed: escaped, with the yellow and the bold staff left in it", () => {
+  const typed = `${standardMessage(fields)}\r\n\r\nP.S. <b>Free</b> parking`;
   const m = hrdcEmail({ ...fields, message: typed });
-  assert.equal(m.text, typed.replace(/\r\n/g, "\n"));
+  assert.equal(m.text, plainText(typed).replace(/\r\n/g, "\n"));
   assert.match(m.html, /<p>P\.S\. &#60;b&#62;Free&#60;\/b&#62; parking<\/p>$/);
   assert.match(m.html, /background:#ff0/);
   assert.match(m.html, /by <strong>22 Dec 2026<\/strong> to/);
+});
+
+test("marks: a changed course code stays yellow; staff can mark any words", () => {
+  const changed = hrdcEmail({
+    ...fields,
+    message: standardMessage(fields).replace(
+      "10001793595 AI Business",
+      "123 My",
+    ),
+  });
+  assert.match(
+    changed.html,
+    /<strong style="background:#ff0;color:#000">course code - 123 My Professional\.<\/strong>/,
+  );
+  const message = fromRuns([
+    { text: "Bring ", yellow: false, bold: false },
+    { text: "a lap", yellow: true, bold: false },
+    { text: "top\n\nand", yellow: true, bold: false },
+    { text: " ID", yellow: false, bold: true },
+  ]);
+  const m = hrdcEmail({ ...fields, message });
+  assert.equal(m.text, "Bring a laptop\n\nand ID");
+  assert.equal(
+    m.html,
+    '<p>Bring <span style="background:#ff0;color:#000">a laptop</span></p>' +
+      '<p><span style="background:#ff0;color:#000">and</span><strong> ID</strong></p>',
+  );
+});
+
+test("marks: a broken one still gives whole tags and no marks in the text", () => {
+  const [open] = fromRuns([{ text: "x", yellow: true, bold: false }]);
+  const m = hrdcEmail({ ...fields, message: `a ${open}b\nc` });
+  assert.equal(m.text, "a b\nc");
+  assert.equal(
+    m.html,
+    '<p>a <span style="background:#ff0;color:#000">b</span><br>c</p>',
+  );
 });
 
 test("the course code is highlighted and the date is bold; no training date, no brackets", () => {

@@ -1,4 +1,5 @@
 import { formatDate } from "../format/date.ts";
+import { fromRuns, marksToHtml, plainText } from "./message-marks.ts";
 
 // The HRDC grant email. Staff pick what it asks for and change the fields, or
 // edit the message itself before it goes (Mischa, 23 Dec 2026).
@@ -31,7 +32,8 @@ export type HrdcEmailFields = {
   // What the company is asked to send back: the Grant ID alone when we have
   // the participants already.
   ask: "grant_id" | "details";
-  // The whole message as staff edited it, in place of the wording below.
+  // The whole message as staff edited it, in place of the wording below, with
+  // its yellow and bold as in message-marks.ts.
   message: string | null;
 };
 
@@ -53,23 +55,29 @@ function longDates(start: string, end: string): string {
   return `${first} ${nextDay ? "&" : "–"} ${full(end)}`;
 }
 
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
+// The usual wording: the course code in yellow, the date in bold.
 // `quotationLink` is where the customer opens the quotation when its PDF
 // couldn't be fetched to attach. `userGuide`: the course's guide is attached.
-export function hrdcEmail(
+export function standardMessage(
   f: HrdcEmailFields,
   quotationLink: string | null = null,
   userGuide = false,
-): {
-  subject: string;
-  text: string;
-  html: string;
-} {
+): string {
   const participants = f.participants.trim();
-  const code = `course code - ${f.programmeCode} ${f.programme}.`;
-  const submitBy = f.submitBy ? formatDate(f.submitBy) : "…";
+  const code = fromRuns([
+    {
+      text: `course code - ${f.programmeCode} ${f.programme}.`,
+      yellow: true,
+      bold: true,
+    },
+  ]);
+  const submitBy = fromRuns([
+    {
+      text: f.submitBy ? formatDate(f.submitBy) : "…",
+      yellow: false,
+      bold: true,
+    },
+  ]);
   const blocks = [
     `Hi ${f.name},`,
     `${
@@ -96,25 +104,30 @@ Please note the free plan won't be sufficient for the exercises, so do get this 
     "Thank you.",
     "Best regards,\nLEAD",
   ].filter((b): b is string => Boolean(b));
-  const text = (f.message ?? blocks.join("\n\n")).replace(/\r\n/g, "\n");
+  return blocks.join("\n\n");
+}
+
+export function hrdcEmail(
+  f: HrdcEmailFields,
+  quotationLink: string | null = null,
+  userGuide = false,
+): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const marked = (
+    f.message ?? standardMessage(f, quotationLink, userGuide)
+  ).replace(/\r\n/g, "\n");
   return {
     subject:
       f.subject ??
       `HRDC | ${f.programme}${f.trainingDate && ` (${longDates(f.trainingDate, f.trainingEnd)})`}`,
-    text,
-    html: text
+    text: plainText(marked),
+    html: marked
       .trim()
       .split(/\n{2,}/)
-      .map((b) => `<p>${esc(b).replace(/\n/g, "<br>")}</p>`)
-      .join("")
-      // Functions, so a "$" in a typed name is not read as a pattern.
-      .replace(
-        esc(code),
-        (s) => `<strong style="background:#ff0;color:#000">${s}</strong>`,
-      )
-      .replace(
-        `applications by ${submitBy}`,
-        () => `applications by <strong>${submitBy}</strong>`,
-      ),
+      .map((b) => `<p>${marksToHtml(b)}</p>`)
+      .join(""),
   };
 }

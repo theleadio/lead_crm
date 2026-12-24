@@ -3,6 +3,7 @@
 // rolls back.
 import { after } from "node:test";
 import assert from "node:assert/strict";
+import { fromRuns } from "../lib/deals/message-marks.ts";
 import type { Viewer } from "../lib/auth/permissions.ts";
 import {
   hrdcEmailDraft,
@@ -180,6 +181,22 @@ it("email: an edited message is sent as typed, but keeps the date and the quotat
   await refused("By 05 Jan 2099. Tan 900101 14 5678", /IC numbers/);
   await refused("By 05 Jan 2099. Tan 900101.14.5678", /IC numbers/);
   await refused("By 05 Jan 2099. Tan 900101/14/5678", /IC numbers/);
+  // Half in bold: still an IC number, and still the date.
+  const half = (a: string, b: string) =>
+    fromRuns([
+      { text: a, yellow: false, bold: true },
+      { text: b, yellow: true, bold: false },
+    ]);
+  await refused(`By 05 Jan 2099. ${half("900101-1", "4-5678")}`, /IC numbers/);
+  await refused(half(" ", "\n "), /message/);
+  const split = resend();
+  assert.deepEqual(
+    await send(id, v, split, {
+      fields: { message: half("By 05 J", "an 2099") },
+    }),
+    { kind: "sent" },
+  );
+  assert.equal(split.calls[0].body.text, "By 05 Jan 2099");
 
   const link = "https://bukku.test/q/900101145678";
   await db()`
