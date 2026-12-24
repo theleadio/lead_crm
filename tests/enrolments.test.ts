@@ -99,7 +99,7 @@ test("a full class is 409 no_seats and says the way out", async () => {
   });
   assert.equal(status, 409);
   assert.equal(body.error.code, "no_seats");
-  assert.match(body.error.message, /AIA-2601 has no seats left/);
+  assert.match(body.error.message, /^This class has no seats left/);
   assert.match(body.error.message, /another class/);
 });
 

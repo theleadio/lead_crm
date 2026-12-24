@@ -84,12 +84,22 @@ export function SaveField({
   );
 }
 
+// A detail that is already on somebody else's record.
+export type Taken = { field: "email" | "phone"; name: string };
+export const takenBy = (e: {
+  fields?: object;
+  existing?: { fullName: string };
+}): Taken => ({
+  field: "phone" in (e.fields ?? {}) ? "phone" : "email",
+  name: e.existing?.fullName || "another person",
+});
+
 // PATCH one record. Returns the error to show, or the saved record.
 export async function patchRecord<T>(
   url: string,
   headers: Record<string, string>,
   body: object,
-): Promise<{ error: string } | { saved: T }> {
+): Promise<{ error: string; taken?: Taken } | { saved: T }> {
   const res = await fetch(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...headers },
@@ -100,6 +110,10 @@ export async function patchRecord<T>(
   // A duplicate's own message names the record it belongs to.
   const e = data?.error;
   return {
+    // Which detail is already someone else's.
+    ...(e?.code === "duplicate" && {
+      taken: takenBy(e),
+    }),
     error:
       (e?.code === "duplicate"
         ? e.message
@@ -108,3 +122,14 @@ export async function patchRecord<T>(
       "Couldn't save.",
   };
 }
+
+// The server's own words for what went wrong.
+export const messageOf = async (
+  res: Response,
+  fallback: string,
+): Promise<string> => {
+  const e = (await res.json().catch(() => null))?.error;
+  return (
+    Object.values(e?.fields ?? {})[0]?.toString() ?? e?.message ?? fallback
+  );
+};

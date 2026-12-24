@@ -6,7 +6,7 @@ import { PersonSearch } from "@/components/person-search";
 import { Toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import type { TransferTarget } from "@/lib/enrolments/types";
-import { formatDateRange } from "@/lib/format/date";
+import { classFullName } from "@/lib/classes/types";
 import { NewParticipant } from "./new-participant";
 
 // §9.6 "Create enrolment": the one path that puts a deal on an enrolment.
@@ -108,8 +108,10 @@ export function CreateEnrolment({
         (await res.json().catch(() => null))?.error?.message ??
         "Couldn't create this enrolment."
       );
-    const code = classes?.find((c) => c.id === chosen)?.code ?? "the class";
-    setDone(`${person.fullName} enrolled in ${code}.`);
+    const cls = classes?.find((c) => c.id === chosen);
+    setDone(
+      `${person.fullName} enrolled in ${cls ? classFullName(cls) : "the class"}.`,
+    );
     setOpen(false);
     onCreated();
   }
@@ -202,11 +204,8 @@ export function CreateEnrolment({
               checked={chosen === cls.id}
               onChange={() => setChosen(cls.id)}
             />
-            <span className="font-semibold">{cls.code}</span>
-            <span className="text-ink-muted">
-              {formatDateRange(cls.startDate, cls.endDate)}
-            </span>
-            <span className="text-ink-muted ml-auto">
+            <span className="font-semibold">{classFullName(cls)}</span>
+            <span className="text-ink-muted ml-auto shrink-0">
               {cls.seatsAvailable} of {cls.capacity} seats
             </span>
           </label>

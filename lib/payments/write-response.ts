@@ -45,7 +45,7 @@ export async function paymentWriteResponse(
       return apiError(
         409,
         "no_seats",
-        `${result.classCode} has no seats left, so this payment can't confirm the place. Free a seat in it, or move the student to another class first.`,
+        "This class has no seats left, so this payment can't confirm the place. Free a seat in it, or move the student to another class first.",
       );
     // Migration 008. This is a double-click or a retry, so it reads as work
     // already done rather than as a failure (§9.12 One proof, one payment).
@@ -132,13 +132,13 @@ export async function paymentMatchResponse(
       return apiError(
         422,
         "class_cancelled",
-        `${result.classCode} is cancelled. Pick the class the student is coming to, or refund the payment in Stripe.`,
+        "This class is cancelled. Pick the class the student is coming to, or refund the payment in Stripe.",
       );
     case "no_seats":
       return apiError(
         409,
         "no_seats",
-        `${result.classCode} is full. Pick another class, or free a seat in it first.`,
+        "This class is full. Pick another class, or free a seat in it first.",
       );
     case "blocked_status":
       return apiError(

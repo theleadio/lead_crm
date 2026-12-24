@@ -1,7 +1,7 @@
 import { formatDate } from "../format/date.ts";
 
-// The HRDC grant email. The wording is fixed (Zixuan, 22 Dec 2026); staff
-// change the fields only, and see this same text as the preview.
+// The HRDC grant email. Staff pick what it asks for and change the fields, or
+// edit the message itself before it goes (Mischa, 23 Dec 2026).
 
 // HRD Corp's own titles, by course code (Zixuan, 22 Dec 2026). The applicant
 // has to pick this exact title, and our course names differ from it.
@@ -24,6 +24,11 @@ export type HrdcEmailFields = {
   // Names, as typed. Blank leaves the line out.
   participants: string;
   claudeNote: boolean;
+  // What the company is asked to send back: the Grant ID alone when we have
+  // the participants already.
+  ask: "grant_id" | "details";
+  // The whole message as staff edited it, in place of the wording below.
+  message: string | null;
 };
 
 // "13 January 2027", as staff write it in the subject.
@@ -62,7 +67,9 @@ Kindly ensure that you select the correct ${code}`,
     `Please submit your applications by ${submitBy} to allow sufficient time for HRDC approval at least three (3) days before the training date.
 The approval timeline is subject to HRDC's review process.`,
     participants && `Participants: ${participants}`,
-    `Once submitted, kindly provide the following details of attendees for our records and coordination:
+    f.ask === "grant_id"
+      ? "Once submitted, kindly provide the Grant ID for our records."
+      : `Once submitted, kindly provide the following details of attendees for our records and coordination:
 - Grant ID
 - Full Name
 - IC Number
@@ -75,10 +82,13 @@ Please note the free plan won't be sufficient for the exercises, so do get this 
     "Thank you.",
     "Best regards,\nLEAD",
   ].filter((b): b is string => Boolean(b));
+  const text = (f.message ?? blocks.join("\n\n")).replace(/\r\n/g, "\n");
   return {
     subject: `HRDC | ${f.programme}${f.trainingDate && ` (${longDate(f.trainingDate)})`}`,
-    text: blocks.join("\n\n"),
-    html: blocks
+    text,
+    html: text
+      .trim()
+      .split(/\n{2,}/)
       .map((b) => `<p>${esc(b).replace(/\n/g, "<br>")}</p>`)
       .join("")
       // Functions, so a "$" in a typed name is not read as a pattern.

@@ -128,6 +128,125 @@ export function contactMatch(
   return sameName(contact.name, p.fullName) ? "same" : "maybe";
 }
 
+type Same = "same" | "different" | "unknown";
+const compare = (a: string, b: string): Same =>
+  !a || !b ? "unknown" : a === b ? "same" : "different";
+const plainId = (s: string | null) =>
+  (s ?? "").replace(/\W/g, "").toLowerCase();
+const plainEmail = (s: string | null) => (s ?? "").trim().toLowerCase();
+
+// Is this row the person already in the CRM? What matches, and what that
+// means, for staff to decide.
+export function comparePerson(form: PastedPerson, old: Details) {
+  const email = compare(plainEmail(form.email), plainEmail(old.email));
+  const phone = compare(digits(form.phone), digits(old.phone));
+  const icNumber = compare(plainId(form.icNumber), plainId(old.icNumber));
+  const shared = email === "same" ? "email" : "phone";
+  const advice =
+    icNumber === "same"
+      ? "Same IC number: this is the same person."
+      : icNumber === "different"
+        ? "Different IC numbers: this looks like another person."
+        : email === "same" && phone === "same"
+          ? "Same email and phone: probably the same person."
+          : `Only the ${shared} matches. It may be the office's shared ${shared}, so check the name or ask the company.`;
+  return { email, phone, icNumber, advice };
+}
+
+type Details = {
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+  icNumber: string | null;
+  jobTitle?: string | null;
+};
+
+// What the website form or a pasted reply changes on the record of the same
+// person: its details are newer and fuller. A blank never wipes what we have, and the old name
+// stays as the one they go by. The caller checks two different ICs first.
+export function newerDetails(
+  form: Details,
+  old: Details & { preferredName: string | null },
+): Partial<Details & { preferredName: string }> {
+  const patch: Partial<Details & { preferredName: string }> = {};
+  if (form.fullName.trim() && !sameName(old.fullName, form.fullName))
+    patch.fullName = form.fullName.trim();
+  if (
+    plainEmail(form.email) &&
+    plainEmail(form.email) !== plainEmail(old.email)
+  )
+    patch.email = form.email!.trim();
+  if (form.jobTitle?.trim() && form.jobTitle.trim() !== old.jobTitle)
+    patch.jobTitle = form.jobTitle.trim();
+  if (digits(form.phone) && digits(form.phone) !== digits(old.phone))
+    patch.phone = form.phone;
+  if (form.icNumber?.trim() && !old.icNumber) patch.icNumber = form.icNumber;
+  if (patch.fullName && !old.preferredName && old.fullName)
+    patch.preferredName = old.fullName;
+  return patch;
+}
+
+type Contact = "email" | "phone";
+
+// What saving a row does to the person it is for. `without` are the details
+// that belong to somebody else, `created` a person this row added itself.
+export function personChange(
+  row: Details & { without?: Contact[]; created?: boolean },
+  person: Details & { preferredName: string | null },
+  // Nobody has compared the two yet, so nothing is replaced.
+  blanksOnly = false,
+): { error: string } | { patch: ReturnType<typeof newerDetails> } {
+  if (compare(plainId(row.icNumber), plainId(person.icNumber)) === "different")
+    return {
+      error:
+        "Their record has a different IC number. Check which is right, then correct it here or on their page.",
+    };
+  const patch = newerDetails(
+    {
+      ...row,
+      email: row.without?.includes("email") ? null : row.email,
+      phone: row.without?.includes("phone") ? null : row.phone,
+    },
+    person,
+  );
+  if (row.created) delete patch.preferredName;
+  if (!blanksOnly) return { patch };
+  return {
+    patch: Object.fromEntries(
+      Object.entries(patch).filter(
+        ([k]) => k !== "preferredName" && !person[k as keyof Details],
+      ),
+    ),
+  };
+}
+
+// What typing in one of a row's boxes changes. Another email or phone may be
+// someone else's, so who it is gets asked again, unless this row has already
+// added them: asking then would add them twice.
+export function editRow(
+  row: {
+    personId: string | null;
+    existing: { id: string; fullName: string } | null;
+    without?: Contact[];
+    created?: boolean;
+  },
+  field: keyof PastedPerson,
+  value: string,
+) {
+  return {
+    [field]: value,
+    error: null,
+    ...((field === "phone" || field === "email") && {
+      existing: null,
+      notThem: undefined,
+      without: row.created
+        ? row.without?.filter((w) => w !== field)
+        : undefined,
+      personId: row.existing && !row.created ? null : row.personId,
+    }),
+  };
+}
+
 export function sortPasted(text: string): {
   grantId: string;
   company: string;

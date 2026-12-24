@@ -23,11 +23,14 @@ type Fake = {
   answer?: number;
 };
 
+// In Malaysia, as the CRM dates a quotation.
+const TODAY = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+
 function fakeBukku(f: Fake) {
   const posts: { path: string; body: any }[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
   const quote = (q: Fake["quotes"][number]) => ({
     number: `QT-${q.id}`,
-    date: "2026-12-23",
+    date: TODAY,
     status: "ready",
     short_link: LINK,
     ...q,

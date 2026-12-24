@@ -27,6 +27,8 @@ const bodySchema = z.strictObject({
   trainingDate: z.string().max(10),
   participants: z.string().trim().max(5000),
   claudeNote: z.boolean(),
+  ask: z.enum(["grant_id", "details"]),
+  message: z.string().max(10000).nullable(),
 });
 
 export async function GET(request: NextRequest, ctx: Ctx) {

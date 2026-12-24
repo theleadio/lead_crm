@@ -137,10 +137,10 @@ test("a blocked status names the status that refused it", async () => {
   assert.match(json.error.message, /cancelled/i);
 });
 
-test("no seats names the class", async () => {
+test("no seats says so without the class code", async () => {
   const { json } = await body({
     kind: "no_seats",
     classCode: "AIM-2026-01",
   });
-  assert.match(json.error.message, /AIM-2026-01/);
+  assert.match(json.error.message, /^This class has no seats left/);
 });
