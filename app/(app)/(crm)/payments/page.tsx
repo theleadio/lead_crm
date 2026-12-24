@@ -288,8 +288,8 @@ function StripeGapTable({ rows }: { rows: GapRow[] }) {
                   <>
                     <Badge tone="amber">SalesProcess</Badge>
                     <span className="text-ink-muted mt-1 block">
-                      Checked again at 2:30 AM. Linked only if it matches one
-                      sign-up exactly.
+                      Checked again at 2:30 AM. Linked if it matches one sign-up
+                      exactly. If not, it moves to Unmatched after a day.
                     </span>
                   </>
                 ) : (

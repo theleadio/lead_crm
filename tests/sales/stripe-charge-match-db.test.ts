@@ -4,6 +4,7 @@ import { after } from "node:test";
 import assert from "node:assert/strict";
 import {
   planCharge,
+  queueCharge,
   recordCharge,
   type SpCharge,
 } from "../../lib/sales/payments/charge-match.ts";
@@ -140,4 +141,78 @@ it("the webhook records a SalesProcess charge on an exact match", async () => {
   const [{ n: count }] =
     await db()`SELECT count(*)::int AS n FROM payment WHERE enrolment_id = ${id}`;
   assert.equal(count, 1);
+});
+
+const DAY = 86400_000;
+const paidAt = (c: SpCharge) => c.created * 1000;
+const recent = { created: Math.floor(Date.parse("2026-12-15") / 1000) };
+
+it("a payment the job can't link goes to Match payment once, after a day", async () => {
+  const email = `q-${uid()}@example.test`;
+  const seatId = await signup(email);
+  const first = charge(email, recent);
+  await recordCharge(first, seatId, "test");
+  // The same buyer pays again, for a second person.
+  const c = charge(email, {
+    created: recent.created + 300,
+    billing_details: { email, name: "Buyer Name" },
+  });
+  const v = await planCharge(c, new Map());
+  assert.equal(v?.verdict, "already-has-payment");
+  assert.equal(await queueCharge(c, v!, paidAt(c) + DAY / 2), null);
+  const id = await queueCharge(c, v!, paidAt(c) + DAY);
+  assert.ok(id);
+  const [p] = await db()`
+    SELECT match_status, enrolment_id, amount_myr::text AS a, notes,
+           stripe_payment_intent_id AS pi FROM payment WHERE id = ${id}`;
+  assert.deepEqual(
+    [p.match_status, p.enrolment_id, p.a, p.notes, p.pi],
+    [
+      "unmatched",
+      null,
+      "734.40",
+      `SalesProcess charge ${c.id}`,
+      c.payment_intent,
+    ],
+  );
+  const tasks = await db()`
+    SELECT type, notes FROM task WHERE payment_id = ${id} AND done_at IS NULL`;
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].type, "match_payment");
+  assert.match(tasks[0].notes, /already has a payment/);
+  assert.match(tasks[0].notes, /Buyer Name/);
+  assert.equal(await queueCharge(c, v!, paidAt(c) + DAY), null);
+  assert.equal((await planCharge(c, new Map()))?.verdict, "already-recorded");
+});
+
+it("refunded, linkable, old and already imported payments are not queued", async () => {
+  const email = `r-${uid()}@example.test`;
+  const later = (c: SpCharge) => paidAt(c) + DAY;
+  for (const verdict of [
+    "exact-match",
+    "already-recorded",
+    "skip-refunded-or-disputed",
+    "skip-not-myr",
+  ]) {
+    const c = charge(email, recent);
+    assert.equal(
+      await queueCharge(c, { verdict, extra: "" }, later(c)),
+      null,
+      verdict,
+    );
+  }
+  const v = { verdict: "doubtful-payer-not-in-crm", extra: "" };
+  const old = charge(email);
+  assert.equal(await queueCharge(old, v, later(old)), null);
+  const noIntent = charge(email, { ...recent, payment_intent: null });
+  assert.equal(await queueCharge(noIntent, v, later(noIntent)), null);
+  // The SalesProcess import holds this money already, without a Stripe id.
+  const c = charge(email, { created: recent.created + 7200 });
+  await db()`
+    INSERT INTO payment (enrolment_id, match_status, method, status, amount_myr,
+                         paid_at, notes)
+    VALUES (${await signup(`s-${uid()}@example.test`)}, 'matched', 'stripe_card',
+            'succeeded', '734.40', ${new Date(paidAt(c) - 60_000)},
+            ${`SalesProcess charge sp:${uid()}`})`;
+  assert.equal(await queueCharge(c, v, later(c)), null);
 });
