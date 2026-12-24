@@ -74,11 +74,15 @@ type Cand = {
   paidAt: Date;
   contact: string;
   classCode?: string;
+  pair?: boolean; // second person of a pair ticket missing
 };
+const PAIR_KEY = "salesprocess_pair_orders"; // {order id: class code if pair, "" if not}
+const HANDLED_KEY = "salesprocess_orders_handled"; // [order id], set by a person
 const cands: Cand[] = [];
 // Only orders paid in the last 14 days. Each one is dropped again before it is
-// printed if a person has handled it: the buyer has a seat, or a seat that a
-// person cancelled, in the class (see resolveAttention).
+// printed only if a seat belongs to that order (linked to its payment, or the
+// buyer's seat in the class it points at; for a pair ticket a second seat in
+// that class) or a person put its order id in app_setting HANDLED_KEY.
 const flag = (c: Cand) => {
   if (Date.now() - c.paidAt.getTime() < RECENT_MS) cands.push(c);
 };
@@ -104,10 +108,10 @@ try {
     SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS today`;
   const orders = new Map<
     string,
-    { txns: Txn[]; product: string | null; contact: string }
+    { txns: Txn[]; product: string | null; contact: string; ids: string[] }
   >();
   for (const r of await sql`
-    SELECT order_id, ghl_contact_id, status, amount_myr, refunded_myr, product, paid_at
+    SELECT id, order_id, ghl_contact_id, status, amount_myr, refunded_myr, product, paid_at
     FROM salesprocess_payment
     WHERE live_mode AND order_id IS NOT NULL
       AND paid_at > now() - interval '120 days'`) {
@@ -115,7 +119,9 @@ try {
       txns: [] as Txn[],
       product: null as string | null,
       contact: r.ghl_contact_id as string,
+      ids: [] as string[],
     };
+    o.ids.push(r.id as string);
     o.product ??= r.product;
     o.txns.push({
       status: r.status,
@@ -134,6 +140,13 @@ try {
   );
   const refunds: string[] = []; // enrolment ids to refund, no fetch needed
   const plans: Plan[] = [];
+  const settingOf = async (key: string) =>
+    (await sql`SELECT value FROM app_setting WHERE key = ${key}`)[0]?.value;
+  const pairReg: Record<string, string> = { ...(await settingOf(PAIR_KEY)) };
+  const marked = new Set<string>(
+    ((await settingOf(HANDLED_KEY)) as string[] | undefined) ?? [],
+  );
+  const pairRegBefore = JSON.stringify(pairReg);
 
   for (const [orderId, o] of orders) {
     const { state, priceMyr } = orderState(o.txns);
@@ -158,7 +171,13 @@ try {
     }
     const label = o.product!;
     const mine = seen.get(enrolmentIdFor(orderId));
-    if (state === "paid" ? mine : mine && mine !== "confirmed") {
+    const recentJan =
+      state === "paid" &&
+      janProduct &&
+      !(orderId in pairReg) &&
+      Date.now() - Math.min(...o.txns.map((t) => t.paid_at.getTime())) <
+        RECENT_MS;
+    if (state === "paid" ? mine && !recentJan : mine && mine !== "confirmed") {
       bump("skip: already settled");
       continue;
     }
@@ -327,6 +346,7 @@ try {
       pair,
     } of plans) {
       const enrolId = enrolmentIdFor(orderId);
+      if (fixedClass) pairReg[orderId] = pair ? fixedClass : "";
       if (enrolById.has(enrolId)) {
         bump("skip: already settled");
         continue;
@@ -445,10 +465,6 @@ try {
         }
         active.set(`${p}|${classId}`, enrolId);
         bump(`insert enrolment: ${classCode}`);
-        if (pair)
-          attention.push(
-            `order ${orderId}: pair ticket, only the buyer was seated: second person missing (${fixedClass})`,
-          );
       } else if (holder) {
         // No import enrolment exists (else it was refunded above): another row holds the seat.
         bump("refund held by another row");
@@ -456,9 +472,35 @@ try {
       } else bump("refund: nothing to change");
     }
 
-    // A flagged order is reported only while nobody has handled it: the buyer
-    // has a live seat in a class that starts on or after the payment, or any
-    // seat (also one a person cancelled) in the class the order points at.
+    // Remember which January orders are pair tickets (checked once, kept).
+    if (JSON.stringify(pairReg) !== pairRegBefore)
+      await tx`
+        INSERT INTO app_setting (key, value) VALUES (${PAIR_KEY}, ${tx.json(pairReg)})
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+
+    // A pair ticket stays reported until its class has the second person's
+    // seat (see below) or a person marks the order handled.
+    for (const [orderId, classCode] of Object.entries(pairReg)) {
+      const o = orders.get(orderId);
+      if (!classCode || !o) continue;
+      const [{ n }] = await tx`
+        SELECT count(*)::int AS n FROM enrolment WHERE id = ${enrolmentIdFor(orderId)}`;
+      if (!n) continue; // the buyer has no seat yet: reported on its own line
+      flag({
+        orderId,
+        why: `pair ticket, only the buyer was seated: second person missing (${classCode})`,
+        paidAt: new Date(Math.min(...o.txns.map((t) => t.paid_at.getTime()))),
+        contact: o.contact,
+        classCode,
+        pair: true,
+      });
+    }
+
+    // A flagged order is dropped from the report only when a seat belongs to
+    // it: a seat paid by that order's payment, the buyer's seat in the class it
+    // points at (any status: a person cancelled it), for a pair ticket a second
+    // live seat in that class (paid by the order, or booked by the buyer), or
+    // the order id is in app_setting HANDLED_KEY. No other seat hides it.
     if (cands.length) {
       const pmap = new Map<string, string>(
         (
@@ -467,25 +509,36 @@ try {
         ).map((r) => [r.external_ref as string, r.person_id as string]),
       );
       for (const c of cands) {
+        if (marked.has(c.orderId)) continue;
+        const o = orders.get(c.orderId);
+        const patterns = [c.orderId, ...(o?.ids ?? [])].map(
+          (id) => `SalesProcess charge sp:${id}%`,
+        );
+        const linked = await tx`
+          SELECT enrolment_id FROM payment
+          WHERE enrolment_id IS NOT NULL AND notes LIKE ANY(${patterns})`;
+        const buyerSeat = enrolmentIdFor(c.orderId);
         const who = pmap.get(`ghl:${c.contact}`);
-        let handledByPerson = false;
-        if (who) {
-          const day = c.paidAt.toISOString().slice(0, 10);
-          for (const r of await tx`
-            SELECT e.status, cl.code, cl.start_date::text AS start
-            FROM enrolment e JOIN class cl ON cl.id = e.class_id
-            WHERE e.person_id = ${who}`) {
-            const live = !["cancelled", "refunded", "transferred"].includes(
-              r.status,
-            );
-            if (
-              (live && r.start >= day) ||
-              (c.classCode && r.code === c.classCode)
-            )
-              handledByPerson = true;
+        let handledBySeat: boolean;
+        if (c.pair) {
+          const [{ n }] = await tx`
+            SELECT count(*)::int AS n FROM enrolment e JOIN class cl ON cl.id = e.class_id
+            WHERE cl.code = ${c.classCode ?? null} AND e.id <> ${buyerSeat}
+              AND e.status NOT IN ('cancelled', 'refunded', 'transferred')
+              AND (e.id = ANY(${linked.map((r) => r.enrolment_id as string)}::uuid[])
+                   OR (${who ?? null}::uuid IS NOT NULL AND e.booker_person_id = ${who ?? null}::uuid))`;
+          handledBySeat = n > 0;
+        } else {
+          let inClass = false;
+          if (who && c.classCode) {
+            const [{ n }] = await tx`
+              SELECT count(*)::int AS n FROM enrolment e JOIN class cl ON cl.id = e.class_id
+              WHERE e.person_id = ${who} AND cl.code = ${c.classCode}`;
+            inClass = n > 0;
           }
+          handledBySeat = linked.length > 0 || inClass;
         }
-        if (!handledByPerson) attention.push(`order ${c.orderId}: ${c.why}`);
+        if (!handledBySeat) attention.push(`order ${c.orderId}: ${c.why}`);
       }
     }
     writeMs = Date.now() - wStart;
