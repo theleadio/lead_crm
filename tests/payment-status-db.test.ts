@@ -128,7 +128,7 @@ it("a past class with nothing found reads Payment not found, finance to check", 
   assert.equal(by(c), "free");
 });
 
-it("noPriceLabel follows the same order: sheet, funding, past class, not paid yet", () => {
+it("noPriceLabel follows the same order: sheet, funding, past class, not paid yet", async () => {
   const today = "2026-12-24";
   assert.equal(
     noPriceLabel("self_funded", "paid", "2026-01-01", today),
