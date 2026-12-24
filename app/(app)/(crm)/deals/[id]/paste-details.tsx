@@ -369,7 +369,7 @@ export function PasteDetails({
       </p>
       {aside.map((line) => (
         <p key={line} className="text-ink-muted text-xs break-words">
-          {line} You can add it on the company&apos;s page.
+          {line}
         </p>
       ))}
       {!form && (

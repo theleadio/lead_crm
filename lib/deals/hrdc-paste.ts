@@ -302,11 +302,11 @@ export function editRow(
 }
 
 export function sortPasted(text: string): Sorted {
-  const { twoReadings, ...first } = read(text, true);
+  const [first, twoReadings] = read(text, true);
   if (!twoReadings) return first;
   // "Name: Tan" right under the company's email: that email was Tan's only if
   // Tan has none of their own further down.
-  const { twoReadings: _, ...second } = read(text, false);
+  const [second] = read(text, false);
   const nameless = (s: Sorted) => s.people.filter((p) => !p.fullName).length;
   return nameless(second) < nameless(first) ? second : first;
 }
@@ -353,7 +353,7 @@ function read(
   text: string,
   // Whether a labelled name owns the email and phone right above it.
   nameOwnsAbove: boolean,
-): Sorted & { twoReadings: boolean } {
+): [Sorted, twoReadings: boolean] {
   let grantId = "";
   let headcount = "";
   let registrationNo = "";
@@ -637,7 +637,7 @@ function read(
   }
   // Only a PIC and nobody else: they are the one attending.
   if (people.every((p) => p.pic)) people.forEach((p) => delete p.pic);
-  return {
+  const sorted: Sorted = {
     grantId,
     company: company || likely,
     address: address
@@ -649,6 +649,6 @@ function read(
     ...(companyEmail && { companyEmail }),
     ...(companyPhone && { companyPhone }),
     people,
-    twoReadings,
   };
+  return [sorted, twoReadings];
 }

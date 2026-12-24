@@ -277,9 +277,9 @@ it("members: replaceCurrent switches company; PATCH edits and ends, never delete
   assert.equal((await attachMember(c.id, move, admin)).kind, "attached");
   assert.deepEqual(await current(), [c.id]);
   assert.equal((await attachMember(c.id, move, admin)).kind, "duplicate");
-  const [kept] =
+  const [moved] =
     await sql`SELECT job_title FROM company_membership WHERE person_id = ${personId} AND end_date IS NULL`;
-  assert.equal(kept.job_title, "Manager");
+  assert.equal(moved.job_title, "Manager");
 
   // Edit flags, then end. Ended rows are kept and can't be edited again.
   const [m] =
