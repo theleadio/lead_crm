@@ -41,6 +41,16 @@ it("shows paid, sheet label and not paid yet, on the list and the roster", async
     [unpaid]: "unpaid",
   });
   assert.deepEqual(byId(await listRoster(classId, viewer)), byId(list.data));
+  // "Paid by HRDC" is paid: the needs-action list (reserved / payment pending) leaves it out.
+  await db()`UPDATE enrolment SET status = 'payment_pending' WHERE id = ${sheet}`;
+  const action = await listEnrolments(
+    enrolmentListQuerySchema.parse({ classId, needsAction: "true" }),
+    viewer,
+  );
+  assert.deepEqual(
+    action.data.map((r) => r.id),
+    [unpaid],
+  );
 });
 
 it("a companion seat reads covered when the buyer's seat is paid", async () => {
@@ -103,7 +113,11 @@ it("refresher, free and HRDC seats say so instead of Not paid yet, and a real pa
 it("a seat with no price reads by its funding on the person page", async () => {
   assert.equal(noPriceLabel("refresher"), "Refresher");
   assert.equal(noPriceLabel("guest"), "Free");
-  assert.equal(noPriceLabel("hrdc"), "HRDC");
+  assert.equal(noPriceLabel("hrdc"), "HRDC, status not on file");
+  assert.equal(
+    noPriceLabel("hrdc", "hrdc_quoted", "2026-01-01"),
+    "HRDC pending, not paid yet",
+  );
   assert.equal(noPriceLabel("self_funded"), "Not paid yet");
   assert.equal(noPriceLabel(null), "Not paid yet");
 });
@@ -143,7 +157,7 @@ it("noPriceLabel follows the same order: sheet, funding, past class, not paid ye
       undefined,
       today,
     ),
-    "HRDC approved",
+    "Paid by HRDC",
   );
   assert.equal(
     noPriceLabel("guest", null, "2026-01-01", undefined, today),

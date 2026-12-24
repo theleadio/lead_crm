@@ -169,11 +169,11 @@ async function runStep(
                 SELECT status, sheet_payment FROM enrolment
                 WHERE id = ${ctx.enrolmentId}`
             : [];
-        // Paid per the sign-up sheet (card / paid) counts as covered too.
+        // Paid per the sign-up sheet (card / paid / HRDC grant approved) counts as covered too.
         if (
           !e ||
           !["payment_pending", "reserved"].includes(e.status as string) ||
-          ["card", "paid"].includes(e.sheet_payment as string)
+          ["card", "paid", "hrdc_approved"].includes(e.sheet_payment as string)
         )
           return {
             kind: "next",
