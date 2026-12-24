@@ -68,10 +68,19 @@ type Cls = { id: string; code: string; language: "en" | "zh" };
 // (the log is public); a non-empty list ends the run red so job-watch alerts.
 const attention: string[] = [];
 const RECENT_MS = 14 * 86400_000;
-const flag = (orderId: string, why: string, paidAt: Date) => {
-  // Only orders paid in the last 14 days: older ones were looked at already.
-  if (Date.now() - paidAt.getTime() < RECENT_MS)
-    attention.push(`order ${orderId}: ${why}`);
+type Cand = {
+  orderId: string;
+  why: string;
+  paidAt: Date;
+  contact: string;
+  classCode?: string;
+};
+const cands: Cand[] = [];
+// Only orders paid in the last 14 days. Each one is dropped again before it is
+// printed if a person has handled it: the buyer has a seat, or a seat that a
+// person cancelled, in the class (see resolveAttention).
+const flag = (c: Cand) => {
+  if (Date.now() - c.paidAt.getTime() < RECENT_MS) cands.push(c);
 };
 
 type Plan = {
@@ -139,11 +148,12 @@ try {
       note("unknown product", o.product ?? "(none)");
       const at = new Date(Math.min(...o.txns.map((t) => t.paid_at.getTime())));
       if (state === "paid")
-        flag(
+        flag({
           orderId,
-          `paid, product not in any list (${o.product ?? "none"})`,
-          at,
-        );
+          why: `paid, product not in any list (${o.product ?? "none"})`,
+          paidAt: at,
+          contact: o.contact,
+        });
       continue;
     }
     const label = o.product!;
@@ -183,7 +193,12 @@ try {
       bump("skip: no date");
       note("no date", label);
       if (state === "paid")
-        flag(orderId, "paid, no class date in the order", paidAt);
+        flag({
+          orderId,
+          why: "paid, no class date in the order",
+          paidAt,
+          contact: o.contact,
+        });
       continue;
     }
     // shortcut: orders for ended classes are re-fetched every run (~300 calls, ~140s/day); cache settled order ids if the window or volume grows.
@@ -198,11 +213,12 @@ try {
       if (!rule) {
         bump("skip: date not in the January list");
         if (state === "paid")
-          flag(
+          flag({
             orderId,
-            `paid, class date ${slot.start} not in the January list`,
+            why: `paid, class date ${slot.start} not in the January list`,
             paidAt,
-          );
+            contact: o.contact,
+          });
         continue;
       }
       fixedClass = rule.classCode;
@@ -322,11 +338,13 @@ try {
       if (fixedClass && !found) {
         bump("skip: January class missing");
         if (state === "paid")
-          flag(
+          flag({
             orderId,
-            `paid, class ${fixedClass} not found or cancelled`,
+            why: `paid, class ${fixedClass} not found or cancelled`,
             paidAt,
-          );
+            contact,
+            classCode: fixedClass,
+          });
         continue;
       }
       if (found === "ambiguous") {
@@ -383,11 +401,13 @@ try {
       if (!p) {
         bump("skip: buyer not in CRM");
         if (fixedClass && state === "paid")
-          flag(
+          flag({
             orderId,
-            `paid, buyer not in the CRM yet (${fixedClass})`,
+            why: `paid, buyer not in the CRM yet (${fixedClass})`,
             paidAt,
-          );
+            contact,
+            classCode: fixedClass,
+          });
         continue;
       }
       const holder = active.get(`${p}|${classId}`);
@@ -426,10 +446,8 @@ try {
         active.set(`${p}|${classId}`, enrolId);
         bump(`insert enrolment: ${classCode}`);
         if (pair)
-          flag(
-            orderId,
-            `pair ticket, only the buyer was seated: second person missing (${fixedClass})`,
-            paidAt,
+          attention.push(
+            `order ${orderId}: pair ticket, only the buyer was seated: second person missing (${fixedClass})`,
           );
       } else if (holder) {
         // No import enrolment exists (else it was refunded above): another row holds the seat.
@@ -438,6 +456,38 @@ try {
       } else bump("refund: nothing to change");
     }
 
+    // A flagged order is reported only while nobody has handled it: the buyer
+    // has a live seat in a class that starts on or after the payment, or any
+    // seat (also one a person cancelled) in the class the order points at.
+    if (cands.length) {
+      const pmap = new Map<string, string>(
+        (
+          await tx`SELECT external_ref, person_id FROM touchpoint
+                   WHERE external_ref = ANY(${cands.map((c) => `ghl:${c.contact}`)})`
+        ).map((r) => [r.external_ref as string, r.person_id as string]),
+      );
+      for (const c of cands) {
+        const who = pmap.get(`ghl:${c.contact}`);
+        let handledByPerson = false;
+        if (who) {
+          const day = c.paidAt.toISOString().slice(0, 10);
+          for (const r of await tx`
+            SELECT e.status, cl.code, cl.start_date::text AS start
+            FROM enrolment e JOIN class cl ON cl.id = e.class_id
+            WHERE e.person_id = ${who}`) {
+            const live = !["cancelled", "refunded", "transferred"].includes(
+              r.status,
+            );
+            if (
+              (live && r.start >= day) ||
+              (c.classCode && r.code === c.classCode)
+            )
+              handledByPerson = true;
+          }
+        }
+        if (!handledByPerson) attention.push(`order ${c.orderId}: ${c.why}`);
+      }
+    }
     writeMs = Date.now() - wStart;
     if (!apply) throw new Error("dry-run");
   });
