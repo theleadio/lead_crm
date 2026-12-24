@@ -174,6 +174,41 @@ it("email: an edited message is sent as typed, but keeps the date and the quotat
   assert.equal(r.calls[0].body.text, message);
 });
 
+it("email: the course's user guide goes with it, and the wording says so; an unreadable one stops it", async () => {
+  const v = await newUser("finance");
+  const { id, courseId } = await setup();
+  const none = await hrdcEmailDraft(id, v);
+  assert.ok(none.kind === "ok" && !none.userGuide);
+  await db()`
+    UPDATE course SET hrdc_user_guide_key = ${`course/${courseId}/g`},
+                      hrdc_user_guide_name = 'HRDC User Guide - Claude AI Mastery.pdf'
+    WHERE id = ${courseId}`;
+  const draft = await hrdcEmailDraft(id, v);
+  assert.ok(draft.kind === "ok" && draft.userGuide);
+  assert.deepEqual(draft.missing, []);
+
+  const pdf = new TextEncoder().encode("%PDF-1.7 test");
+  const lost = await send(id, v, resend(), {
+    read: async (key) => (key.startsWith("course/") ? null : pdf),
+  });
+  assert.ok(lost.kind === "invalid" && /^User guide: /.test(lost.message));
+
+  const r = resend();
+  assert.deepEqual(await send(id, v, r), { kind: "sent" });
+  assert.deepEqual(
+    r.calls[0].body.attachments.map((a: { filename: string }) => a.filename),
+    [
+      "Quotation.pdf",
+      "Brochure.pdf",
+      "HRDC User Guide - Claude AI Mastery.pdf",
+    ],
+  );
+  assert.match(
+    r.calls[0].body.text,
+    /attached the programme brochure, quotation and HRDC user guide for/,
+  );
+});
+
 it("email: Finance sends it with both PDFs; the date, the task and the audit are saved", async () => {
   const v = await newUser("finance");
   const { id, email } = await setup();

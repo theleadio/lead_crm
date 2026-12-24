@@ -65,6 +65,19 @@ LEAD`,
   );
 });
 
+test("wording: the user guide is named with the quotation attached or linked", () => {
+  assert.match(
+    hrdcEmail(fields, null, true).text,
+    /attached the programme brochure, quotation and HRDC user guide for your/,
+  );
+  const linked = hrdcEmail(fields, "https://bukku.test/q/1", true).text;
+  assert.match(
+    linked,
+    /attached the programme brochure and HRDC user guide for your/,
+  );
+  assert.match(linked, /The quotation is here: https:\/\/bukku\.test\/q\/1/);
+});
+
 test("wording: the optional blocks leave no gap; names are escaped in HTML", () => {
   const m = hrdcEmail({
     ...fields,

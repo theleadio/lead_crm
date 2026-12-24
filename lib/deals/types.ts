@@ -183,6 +183,8 @@ export type DealDetail = {
     // The quotation in Bukku, once made or picked there.
     quote: { id: number; number: string; link: string | null } | null;
     hasBrochure: boolean;
+    // On the deal's course.
+    hasUserGuide: boolean;
     // The class it belongs to: the deal's, or its participants'.
     brochureClass: { id: string; startDate: string; endDate: string } | null;
     emailSentAt: string | null;

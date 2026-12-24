@@ -44,10 +44,11 @@ const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // `quotationLink` is where the customer opens the quotation when its PDF
-// couldn't be fetched to attach.
+// couldn't be fetched to attach. `userGuide`: the course's guide is attached.
 export function hrdcEmail(
   f: HrdcEmailFields,
   quotationLink: string | null = null,
+  userGuide = false,
 ): {
   subject: string;
   text: string;
@@ -60,8 +61,8 @@ export function hrdcEmail(
     `Hi ${f.name},`,
     `${
       quotationLink
-        ? `Please find attached the programme brochure for your HRD Corp grant application. The quotation is here: ${quotationLink}`
-        : "Please find attached the programme brochure and quotation for your HRD Corp grant application."
+        ? `Please find attached the programme brochure${userGuide ? " and HRDC user guide" : ""} for your HRD Corp grant application. The quotation is here: ${quotationLink}`
+        : `Please find attached the programme brochure${userGuide ? ", quotation and HRDC user guide" : " and quotation"} for your HRD Corp grant application.`
     }
 Kindly ensure that you select the correct ${code}`,
     `Please submit your applications by ${submitBy} to allow sufficient time for HRDC approval at least three (3) days before the training date.

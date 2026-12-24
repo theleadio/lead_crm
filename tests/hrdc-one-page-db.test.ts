@@ -104,6 +104,7 @@ it("the page has the contact's details, hidden from marketing", async () => {
   assert.equal(d.contact.phone, "012-345 6789");
   assert.equal(typeof d.contact.version, "number");
   assert.equal(d.hrdc.hasBrochure, false);
+  assert.equal(d.hrdc.hasUserGuide, false);
   const m = await read(id, await newUser("marketing"));
   assert.ok(!m.contact.email?.includes(id));
   assert.ok(!m.contact.phone?.includes("345"));
