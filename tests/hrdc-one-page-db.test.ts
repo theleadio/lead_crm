@@ -9,7 +9,8 @@ import { createPerson } from "../lib/people/service.ts";
 import type { DealUpdate } from "../lib/deals/types.ts";
 import type { Viewer } from "../lib/auth/permissions.ts";
 import { closeDb, db } from "../lib/sql.ts";
-import { it, newPerson, newUser } from "./seed.ts";
+import { createEnrolment } from "../lib/enrolments/service.ts";
+import { it, newClass, newPerson, newUser } from "./seed.ts";
 
 after(closeDb);
 
@@ -138,4 +139,68 @@ it("Grant approved needs no Grant ID or date, and company details alone don't mo
     (await moveDealStage(id, { toStage: "approved" }, finance)).kind,
     "ok",
   );
+});
+
+const seat = async (dealId: string, personId: string, viewer: Viewer) => {
+  const r = await createEnrolment(
+    {
+      personId,
+      classId: await newClass(),
+      dealId,
+      status: "payment_pending",
+      payerType: "company",
+    },
+    viewer,
+  );
+  assert.equal(r.kind, "created", JSON.stringify(r));
+};
+
+const worksAt = async (personId: string) =>
+  (
+    await db()`
+      SELECT company_id FROM company_membership
+      WHERE person_id = ${personId} AND end_date IS NULL`
+  ).map((r) => r.company_id as string);
+
+it("a participant is linked to the deal's company, whichever is saved first", async () => {
+  const finance = await newUser("finance");
+  const [a, b] = [await company(), await company()];
+  const first = await newPerson("First Participant");
+  const id = await newDeal(null);
+  await seat(id, first, finance);
+  assert.deepEqual(await worksAt(first), []);
+  await save(id, { companyId: a }, finance);
+  assert.deepEqual(await worksAt(first), [a]);
+  const second = await newPerson("Second Participant");
+  await seat(id, second, finance);
+  assert.deepEqual(await worksAt(second), [a]);
+  const [audit] = await db()`
+    SELECT count(*)::int AS n FROM audit_log l
+    JOIN company_membership m ON m.id = l.entity_id
+    WHERE l.entity = 'company_membership' AND m.company_id = ${a}`;
+  assert.equal(audit.n, 2);
+  // The wrong company was picked: its links made for this deal move too.
+  await save(id, { companyId: b }, finance);
+  assert.deepEqual(await worksAt(first), [b]);
+  assert.deepEqual(await worksAt(second), [b]);
+});
+
+it("someone who already has a company keeps it", async () => {
+  const finance = await newUser("finance");
+  const [own, other, third] = [
+    await company(),
+    await company(),
+    await company(),
+  ];
+  const personId = await newPerson("Has Company");
+  await db()`
+    INSERT INTO company_membership (person_id, company_id, start_date, created_at)
+    VALUES (${personId}, ${own}, '2026-01-01', '2026-01-01')`;
+  const id = await newDeal(other);
+  await seat(id, personId, finance);
+  assert.deepEqual(await worksAt(personId), [own]);
+  // Not even when the deal was for their own company and is changed.
+  await save(id, { companyId: own }, finance);
+  await save(id, { companyId: third }, finance);
+  assert.deepEqual(await worksAt(personId), [own]);
 });
