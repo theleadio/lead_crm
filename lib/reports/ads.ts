@@ -546,7 +546,12 @@ export function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
           -- person record, which the buyer check below would not find.
           EXISTS (
             SELECT 1 FROM salesprocess_payment sx
-            WHERE pm.notes = 'SalesProcess charge sp:' || sx.id
+            WHERE (pm.notes = 'SalesProcess charge sp:' || sx.id
+                   -- or by its ORDER id (24 Dec 2026): the order export and
+                   -- reviewed SQL files name the order, the table row is the
+                   -- transaction a second later.
+                   OR (sx.order_id IS NOT NULL
+                       AND pm.notes = 'SalesProcess charge sp:' || sx.order_id))
               AND sx.live_mode
               AND sx.status IN ('succeeded', 'partially_refunded')
               AND sx.currency = 'MYR'

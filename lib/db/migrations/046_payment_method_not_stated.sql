@@ -1,5 +1,5 @@
 -- =============================================================================
--- LEAD CRM — migration 045
+-- LEAD CRM — migration 046
 -- Payment method "not_stated" (24 Dec 2026): for a payment the sign-up sheet
 -- shows as paid but never says how (bank, Stripe, invoice). Used only by a
 -- reviewed SQL file, never picked by staff (not in MANUAL_PAYMENT_METHODS).

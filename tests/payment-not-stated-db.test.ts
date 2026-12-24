@@ -1,4 +1,4 @@
-// Payment method "not_stated" (migration 045): allowed in the database, needs no reference
+// Payment method "not_stated" (migration 046): allowed in the database, needs no reference
 // or proof, and is not a method staff can pick by hand.
 import { after } from "node:test";
 import assert from "node:assert/strict";

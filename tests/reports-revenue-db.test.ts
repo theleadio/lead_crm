@@ -197,6 +197,37 @@ it("revenue: an imported payment (sp:<id>) on a duplicate person record counts o
   });
 });
 
+it("revenue: an imported payment that names the SalesProcess ORDER id counts once", async () => {
+  const v = await viewer();
+  const campaign = `c-${uid()}`;
+  const classId = await newClass();
+
+  const buyer = await lead(campaign);
+  const contact = uid();
+  const orderId = uid();
+  await db()`
+    INSERT INTO touchpoint (person_id, channel, occurred_at, external_ref)
+    VALUES (${buyer}, 'import', '2031-03-09T04:00:00Z', ${`ghl:${contact}`})`;
+  await db()`
+    INSERT INTO salesprocess_payment (id, order_id, ghl_contact_id, status, amount_myr,
+                                      currency, live_mode, paid_at)
+    VALUES (${uid()}, ${orderId}, ${contact}, 'succeeded', 734.4, 'MYR', true,
+            '2031-03-15T04:00:00Z')`;
+  // The seat's person has no import touchpoint; the note names the order.
+  const duplicate = await lead(campaign);
+  await crmPayment({
+    enrolment: await seat(duplicate, classId),
+    amount: 734.4,
+    notes: `SalesProcess charge sp:${orderId}`,
+  });
+
+  assert.deepEqual(await revenueOf(v, campaign), {
+    campaignId: campaign,
+    revenue: "734.40",
+    orders: 1,
+  });
+});
+
 it("revenue: a SalesProcess charge recorded in the CRM still counts when SalesProcess does not have it", async () => {
   const v = await viewer();
   const campaign = `c-${uid()}`;
