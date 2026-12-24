@@ -18,8 +18,8 @@ import type { HrdcEmailDraft } from "@/lib/deals/hrdc-send";
 import { tooCloseToClass } from "@/lib/deals/hrdc-submit-by";
 import { formatDate } from "@/lib/format/date";
 
-// The HRDC grant email: fixed wording, changeable fields, and the exact text
-// shown before it goes. Mounted only while open, so each opening starts from
+// The HRDC grant email: two wordings, changeable fields, a message staff can
+// edit, and the exact text shown before it goes. Mounted only while open, so each opening starts from
 // the deal as it is now.
 export function HrdcEmailDialog({
   dealId,
@@ -87,6 +87,8 @@ export function HrdcEmailDialog({
   const set = (patch: Partial<HrdcEmailFields>) =>
     setFields((f) => f && { ...f, ...patch });
   const mail = fields && hrdcEmail(fields, draft?.quotationLink);
+  // The fields fill in the message, so they rest while it is edited by hand.
+  const editing = fields !== null && fields.message !== null;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -118,52 +120,76 @@ export function HrdcEmailDialog({
 
         {fields && mail && draft && (
           <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField
-                label="Name"
-                value={fields.name}
-                onChange={(name) => set({ name })}
-              />
-              <label className="text-sm" htmlFor="hrdc-submit-by">
-                Submit by
-                <DateField
-                  id="hrdc-submit-by"
-                  value={fields.submitBy}
-                  onChange={(submitBy) => set({ submitBy })}
+            <fieldset
+              disabled={editing}
+              className="flex flex-wrap gap-4 text-sm"
+            >
+              <legend className="mb-1">Ask the company for</legend>
+              {(
+                [
+                  ["grant_id", "Grant ID only"],
+                  ["details", "Grant ID and participant details"],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="hrdc-ask"
+                    checked={fields.ask === value}
+                    onChange={() => set({ ask: value })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset disabled={editing} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField
+                  label="Name"
+                  value={fields.name}
+                  onChange={(name) => set({ name })}
                 />
-              </label>
-              <label className="text-sm" htmlFor="hrdc-training-date">
-                Training date (in the subject)
-                <DateField
-                  id="hrdc-training-date"
-                  value={fields.trainingDate}
-                  onChange={(trainingDate) => set({ trainingDate })}
+                <label className="text-sm" htmlFor="hrdc-submit-by">
+                  Submit by
+                  <DateField
+                    id="hrdc-submit-by"
+                    value={fields.submitBy}
+                    onChange={(submitBy) => set({ submitBy })}
+                  />
+                </label>
+                <label className="text-sm" htmlFor="hrdc-training-date">
+                  Training date (in the subject)
+                  <DateField
+                    id="hrdc-training-date"
+                    value={fields.trainingDate}
+                    onChange={(trainingDate) => set({ trainingDate })}
+                  />
+                </label>
+                <TextField
+                  label="Programme"
+                  value={fields.programme}
+                  onChange={(programme) => set({ programme })}
                 />
+                <TextField
+                  label="HRD Corp course code"
+                  value={fields.programmeCode}
+                  onChange={(programmeCode) => set({ programmeCode })}
+                />
+              </div>
+              <TextField
+                label="Participants (names only, may be left blank)"
+                value={fields.participants}
+                onChange={(participants) => set({ participants })}
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={fields.claudeNote}
+                  onChange={(e) => set({ claudeNote: e.target.checked })}
+                />
+                Include the Claude Pro paragraph
               </label>
-              <TextField
-                label="Programme"
-                value={fields.programme}
-                onChange={(programme) => set({ programme })}
-              />
-              <TextField
-                label="HRD Corp course code"
-                value={fields.programmeCode}
-                onChange={(programmeCode) => set({ programmeCode })}
-              />
-            </div>
-            <TextField
-              label="Participants (names only, may be left blank)"
-              value={fields.participants}
-              onChange={(participants) => set({ participants })}
-            />
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={fields.claudeNote}
-                onChange={(e) => set({ claudeNote: e.target.checked })}
-              />
-              Include the Claude Pro paragraph
-            </label>
+            </fieldset>
             {fields.submitBy &&
               tooCloseToClass(fields.submitBy, fields.trainingDate || null) && (
                 <p role="status" className="text-warning text-sm">
@@ -178,12 +204,41 @@ export function HrdcEmailDialog({
               </p>
             </div>
             <div className="space-y-1 text-sm">
-              <p className="text-ink-muted text-xs">Message</p>
-              {/* The email's own HTML; hrdcEmail escapes everything typed. */}
-              <div
-                className="border-line bg-surface-sunken space-y-3 rounded-md border p-3"
-                dangerouslySetInnerHTML={{ __html: mail.html }}
-              />
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-ink-muted text-xs">Message</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sending}
+                  onClick={() => set({ message: editing ? null : mail.text })}
+                >
+                  {editing ? "Undo my edits" : "Edit message"}
+                </Button>
+              </div>
+              {editing ? (
+                <>
+                  <textarea
+                    aria-label="Message"
+                    aria-describedby="hrdc-message-hint"
+                    rows={18}
+                    maxLength={10000}
+                    disabled={sending}
+                    value={fields.message ?? ""}
+                    onChange={(e) => set({ message: e.target.value })}
+                    className="border-line-strong bg-surface-sunken text-ink focus-visible:outline-focus-ring w-full rounded-md border p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                  />
+                  <p id="hrdc-message-hint" className="text-ink-muted text-xs">
+                    Changes this email only. Leave IC and passport numbers out.
+                    To change the fields above, press Undo my edits first.
+                  </p>
+                </>
+              ) : (
+                // The email's own HTML; hrdcEmail escapes everything typed.
+                <div
+                  className="border-line bg-surface-sunken space-y-3 rounded-md border p-3"
+                  dangerouslySetInnerHTML={{ __html: mail.html }}
+                />
+              )}
             </div>
           </>
         )}

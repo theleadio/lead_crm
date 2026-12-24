@@ -126,6 +126,50 @@ it("draft: filled from the deal, the course and the participants", async () => {
   );
 });
 
+it("draft: asks for the Grant ID only once every participant is in", async () => {
+  const v = await newUser("finance");
+  const { id, personId, classId } = await setup();
+  const ask = async () => {
+    const d = await hrdcEmailDraft(id, v);
+    assert.ok(d.kind === "ok");
+    assert.equal(d.fields.message, null);
+    return d.fields.ask;
+  };
+  assert.equal(await ask(), "details");
+  await db()`
+    INSERT INTO enrolment (person_id, class_id, deal_id, status, payer_type)
+    VALUES (${personId}, ${classId}, ${id}, 'payment_pending', 'company')`;
+  assert.equal(await ask(), "grant_id");
+  await db()`UPDATE deal SET headcount = 2 WHERE id = ${id}`;
+  assert.equal(await ask(), "details");
+});
+
+it("email: an edited message is sent as typed, but keeps the date and the quotation link", async () => {
+  const v = await newUser("finance");
+  const { id } = await setup();
+  const refused = async (message: string, says: RegExp) => {
+    const r = resend();
+    const out = await send(id, v, r, { fields: { message } });
+    assert.ok(out.kind === "invalid", JSON.stringify(out));
+    assert.match(out.message, says);
+    assert.equal(r.calls.length, 0);
+  };
+  await refused("  ", /message/);
+  await refused("Hi, submit by 06 Jan 2099.", /05 Jan 2099/);
+  await refused("By 05 Jan 2099. Tan 900101 14 5678", /IC numbers/);
+
+  const link = "https://bukku.test/q/900101145678";
+  await db()`
+    UPDATE deal SET hrdc_document_key = NULL, hrdc_quote_link = ${link} WHERE id = ${id}`;
+  await refused("Hi, submit by 05 Jan 2099.", /quotation link/);
+  const r = resend();
+  const message = `Hi, submit by 05 Jan 2099. Quotation: ${link}`;
+  assert.deepEqual(await send(id, v, r, { fields: { message } }), {
+    kind: "sent",
+  });
+  assert.equal(r.calls[0].body.text, message);
+});
+
 it("email: Finance sends it with both PDFs; the date, the task and the audit are saved", async () => {
   const v = await newUser("finance");
   const { id, email } = await setup();

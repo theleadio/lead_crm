@@ -50,7 +50,7 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
   if (!isUuid(id)) return undefined;
   const [deal] = await db()`
     SELECT d.id, d.stage, d.version::int AS version, d.person_id, d.course_id,
-           d.funding_type, d.hrdc_document_key, d.hrdc_quote_link,
+           d.funding_type, d.headcount, d.hrdc_document_key, d.hrdc_quote_link,
            d.hrdc_email_sent_at,
            d.hrdc_deadline_date::text AS deadline,
            coalesce(nullif(btrim(p.preferred_name), ''), p.full_name) AS name,
@@ -62,7 +62,11 @@ async function loadDeal(id: string): Promise<postgres.Row | undefined> {
             FROM enrolment e JOIN person pp ON pp.id = e.person_id
             WHERE e.deal_id = d.id
               AND e.status NOT IN ('cancelled', 'refunded', 'transferred')
-           ) AS participants
+           ) AS participants,
+           (SELECT count(*)::int FROM enrolment e
+            WHERE e.deal_id = d.id
+              AND e.status NOT IN ('cancelled', 'refunded', 'transferred')
+           ) AS seats
     FROM deal d
     JOIN person p ON p.id = d.person_id
     LEFT JOIN course co ON co.id = d.course_id
@@ -110,6 +114,11 @@ export async function hrdcEmailDraft(
       trainingDate: deal.class_start ?? "",
       participants: deal.participants ?? "",
       claudeNote: true,
+      ask:
+        deal.seats > 0 && deal.seats >= (deal.headcount ?? 0)
+          ? "grant_id"
+          : "details",
+      message: null,
     },
     missing: missingFor(deal),
   };
@@ -123,7 +132,11 @@ const isDate = (s: string) =>
 const IC_NUMBER =
   /(?<!\d)\d{6}[\s\p{Pd}\u2212]*\d{2}[\s\p{Pd}\u2212]*\d{4}(?!\d)/u;
 
-function fieldProblem(f: HrdcEmailFields, today: string): string | null {
+function fieldProblem(
+  f: HrdcEmailFields,
+  today: string,
+  quotationLink: string | null,
+): string | null {
   if (!f.name.trim()) return "Fill in the name.";
   if (!f.programme.trim()) return "Fill in the programme.";
   if (!f.programmeCode.trim()) return "Fill in the HRD Corp course code.";
@@ -136,6 +149,18 @@ function fieldProblem(f: HrdcEmailFields, today: string): string | null {
     return "Write names only under Participants, with no numbers.";
   if ([f.name, f.programme, f.programmeCode].some((s) => IC_NUMBER.test(s)))
     return "Leave IC numbers out of the email.";
+  if (f.message !== null) {
+    if (!f.message.trim()) return "Write the message.";
+    // The deal, the task and the WhatsApp reminder all use this date.
+    const by = formatDate(f.submitBy);
+    if (!f.message.includes(by))
+      return `The message must say the submit-by date, ${by}. To use another date, press Undo my edits and change it above.`;
+    if (quotationLink && !f.message.includes(quotationLink))
+      return "Keep the quotation link in the message: there is no PDF to attach.";
+    // Its own long number is not an IC.
+    if (IC_NUMBER.test(f.message.replaceAll(quotationLink ?? "\0", "")))
+      return "Leave IC numbers out of the email.";
+  }
   return null;
 }
 
@@ -162,7 +187,7 @@ export async function sendHrdcEmail(
     return invalid("This deal is closed.");
   const missing = missingFor(deal);
   if (missing.length) return invalid(`Still needed: ${missing.join(", ")}.`);
-  const problem = fieldProblem(fields, deal.today);
+  const problem = fieldProblem(fields, deal.today, linkFor(deal));
   if (problem) return invalid(problem);
 
   const env = deps.env ?? process.env;
