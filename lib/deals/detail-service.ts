@@ -12,6 +12,7 @@ import { classFullName } from "../classes/types.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealCreateBody } from "../validation/deal.ts";
+import { linkParticipants } from "./company-link.ts";
 import { NO_QUOTATION } from "./hrdc-files.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
 import { fillHrdcValue, hrdcValue } from "./hrdc-value.ts";
@@ -466,6 +467,14 @@ export async function updateDeal(
       // The switch may have set the headcount.
       if (body.amountMyr === undefined) await fillHrdcValue(id, viewer.id);
     }
+
+    const newCompany = after.company_id !== deal.company_id;
+    if (newCompany || board !== deal.pipeline)
+      await linkParticipants(
+        id,
+        viewer.id,
+        newCompany ? deal.company_id : null,
+      );
 
     await syncHrdcDeadlineTask(
       {

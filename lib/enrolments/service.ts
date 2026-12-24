@@ -11,6 +11,7 @@ import { classLabel } from "../classes/types.ts";
 import { updatePerson } from "../people/detail-service.ts";
 import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
+import { linkParticipants } from "../deals/company-link.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
   EnrolmentCreate,
@@ -783,6 +784,7 @@ export async function createEnrolment(
           RETURNING e.id, e.version`;
         if (linked) {
           await pointDealAtClass(body.dealId, body.classId, viewer);
+          await linkParticipants(body.dealId, viewer.id);
           await writeAudit({
             userId: viewer.id,
             action: "update",
@@ -823,8 +825,10 @@ export async function createEnrolment(
                 ${body.payerType}, ${priceMyr}, ${viewer.id})
         RETURNING id, version`;
 
-      if (body.dealId)
+      if (body.dealId) {
         await pointDealAtClass(body.dealId, body.classId, viewer);
+        await linkParticipants(body.dealId, viewer.id);
+      }
 
       await sql`
         INSERT INTO event_outbox (type, aggregate_type, aggregate_id, payload,
