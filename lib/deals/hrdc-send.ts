@@ -128,9 +128,10 @@ const isDate = (s: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) &&
   !Number.isNaN(Date.parse(s)) &&
   new Date(s).toISOString().startsWith(s);
-// 900101-14-5678, with any dashes or spaces, or none.
+// 900101-14-5678, with any dashes, dots, slashes or spaces, or none. Not a
+// phone number written with its +.
 const IC_NUMBER =
-  /(?<!\d)\d{6}[\s\p{Pd}\u2212]*\d{2}[\s\p{Pd}\u2212]*\d{4}(?!\d)/u;
+  /(?<![\d+])\d{6}[\s\p{Pd}\u2212./_]*\d{2}[\s\p{Pd}\u2212./_]*\d{4}(?!\d)/u;
 
 function fieldProblem(
   f: HrdcEmailFields,
@@ -144,8 +145,9 @@ function fieldProblem(
     return "Pick a submit-by date from today on.";
   if (f.trainingDate && !isDate(f.trainingDate))
     return "Pick a valid training date, or leave it blank.";
-  // Any digit here: a passport number has no fixed form.
-  if (/\d/.test(f.participants))
+  // Any digit here: a passport number has no fixed form. An edited message is
+  // sent instead of this list, and is checked below.
+  if (f.message === null && /\d/.test(f.participants))
     return "Write names only under Participants, with no numbers.";
   if ([f.name, f.programme, f.programmeCode].some((s) => IC_NUMBER.test(s)))
     return "Leave IC numbers out of the email.";

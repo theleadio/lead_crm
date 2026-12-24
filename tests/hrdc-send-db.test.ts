@@ -159,6 +159,8 @@ it("email: an edited message is sent as typed, but keeps the date and the quotat
   await refused("  ", /message/);
   await refused("Hi, submit by 06 Jan 2099.", /05 Jan 2099/);
   await refused("By 05 Jan 2099. Tan 900101 14 5678", /IC numbers/);
+  await refused("By 05 Jan 2099. Tan 900101.14.5678", /IC numbers/);
+  await refused("By 05 Jan 2099. Tan 900101/14/5678", /IC numbers/);
 
   const link = "https://bukku.test/q/900101145678";
   await db()`

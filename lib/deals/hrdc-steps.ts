@@ -24,8 +24,8 @@ export function nextHrdcStep(
   return done.findIndex(
     (d, i) =>
       !d &&
-      // Not given yet: the email asks the company for them.
-      !(i === PARTICIPANTS && !s.emailed) &&
+      // Not given yet, and the email is still to go: it asks for them.
+      !(i === PARTICIPANTS && !s.emailed && !s.applied) &&
       !((i === FILES || i === EMAIL) && s.applied),
   );
 }

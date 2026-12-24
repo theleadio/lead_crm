@@ -185,19 +185,30 @@ export function HrdcPanel({
               onOther={() => setChangingCompany(true)}
             />
           ) : canWrite && (!deal.company || changingCompany) ? (
-            <CompanySelect
-              value={deal.company?.id ?? ""}
-              currentName={deal.company?.name ?? null}
-              removable={false}
-              onChange={async (companyId) => {
-                setError(null);
-                const message = companyId
-                  ? await saveDeal({ companyId })
-                  : undefined;
-                if (message) setError(message);
-                else setChangingCompany(false);
-              }}
-            />
+            <>
+              {givenCompany && (
+                <button
+                  type="button"
+                  className="text-blue-ink text-xs underline"
+                  onClick={() => setChangingCompany(false)}
+                >
+                  Back to {givenCompany.name}
+                </button>
+              )}
+              <CompanySelect
+                value={deal.company?.id ?? ""}
+                currentName={deal.company?.name ?? null}
+                removable={false}
+                onChange={async (companyId) => {
+                  setError(null);
+                  const message = companyId
+                    ? await saveDeal({ companyId })
+                    : undefined;
+                  if (message) setError(message);
+                  else setChangingCompany(false);
+                }}
+              />
+            </>
           ) : (
             <p className="text-sm">
               {deal.company?.name ?? "No company"}

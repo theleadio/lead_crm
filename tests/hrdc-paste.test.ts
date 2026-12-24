@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   comparePerson,
+  editRow,
+  personChange,
   contactMatch,
   newerDetails,
   sameName,
@@ -397,6 +399,7 @@ test("next step: the website form is checked first; otherwise the email asks", (
   assert.equal(at([0, 2]), 3);
   assert.equal(at([0, 2, 3], { emailed: true, applied: true }), 1);
   assert.equal(at([0, 1], { applied: true }), 4); // quoted outside the CRM
+  assert.equal(at([0], { applied: true }), 1); // and nobody given yet
   assert.equal(at([0], { closed: true, formWaiting: true }), -1);
 });
 
@@ -434,4 +437,78 @@ test("same person or not: what matches, and what it means", () => {
     comparePerson(form, { ...old, email: null }).advice,
     /^Only the phone matches/,
   );
+});
+
+const inCrm = {
+  fullName: "Lee Wei",
+  preferredName: null,
+  email: null,
+  phone: "0123456789",
+  icNumber: null,
+  jobTitle: "Clerk",
+};
+const given = {
+  fullName: "Lee Wei",
+  icNumber: "",
+  phone: "0123456789",
+  email: "office@abc.com",
+};
+
+test("saving a person again never brings back the detail they were added without", () => {
+  assert.deepEqual(personChange({ ...given, without: ["email"] }, inCrm), {
+    patch: {},
+  });
+  // Added by this row: a corrected name is not one they went by.
+  assert.deepEqual(
+    personChange(
+      { ...given, fullName: "Lee Wei Ming", without: ["email"], created: true },
+      inCrm,
+    ),
+    { patch: { fullName: "Lee Wei Ming" } },
+  );
+});
+
+test("details nobody has checked only fill blanks", () => {
+  const row = { ...given, phone: "0199999999", jobTitle: "Director" };
+  assert.deepEqual(personChange(row, inCrm, true), {
+    patch: { email: "office@abc.com" },
+  });
+  assert.deepEqual(personChange(row, inCrm), {
+    patch: {
+      email: "office@abc.com",
+      phone: "0199999999",
+      jobTitle: "Director",
+    },
+  });
+});
+
+test("two different IC numbers stop the save; the same one typed another way doesn't", () => {
+  const old = { ...inCrm, icNumber: "A1234567" };
+  assert.ok("error" in personChange({ ...given, icNumber: "B7654321" }, old));
+  assert.ok("patch" in personChange({ ...given, icNumber: "a 1234567" }, old));
+});
+
+test("editing a row's email or phone asks again, but keeps a person it already added", () => {
+  const row = {
+    personId: "p1",
+    existing: { id: "p1", fullName: "Lee" },
+    without: ["email", "phone"] as ("email" | "phone")[],
+  };
+  assert.deepEqual(editRow(row, "phone", "0111"), {
+    phone: "0111",
+    error: null,
+    existing: null,
+    notThem: undefined,
+    without: ["email"],
+    personId: null,
+  });
+  assert.equal(
+    editRow({ ...row, personId: "p2", created: true }, "email", "a@b.my")
+      .personId,
+    "p2",
+  );
+  assert.deepEqual(editRow(row, "fullName", "Lee"), {
+    fullName: "Lee",
+    error: null,
+  });
 });

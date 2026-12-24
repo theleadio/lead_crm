@@ -186,6 +186,65 @@ export function newerDetails(
   return patch;
 }
 
+type Contact = "email" | "phone";
+
+// What saving a row does to the person it is for. `without` are the details
+// that belong to somebody else, `created` a person this row added itself.
+export function personChange(
+  row: Details & { without?: Contact[]; created?: boolean },
+  person: Details & { preferredName: string | null },
+  // Nobody has compared the two yet, so nothing is replaced.
+  blanksOnly = false,
+): { error: string } | { patch: ReturnType<typeof newerDetails> } {
+  if (compare(plainId(row.icNumber), plainId(person.icNumber)) === "different")
+    return {
+      error:
+        "Their record has a different IC number. Check which is right, then correct it here or on their page.",
+    };
+  const patch = newerDetails(
+    {
+      ...row,
+      email: row.without?.includes("email") ? null : row.email,
+      phone: row.without?.includes("phone") ? null : row.phone,
+    },
+    person,
+  );
+  if (row.created) delete patch.preferredName;
+  if (!blanksOnly) return { patch };
+  return {
+    patch: Object.fromEntries(
+      Object.entries(patch).filter(
+        ([k]) => k !== "preferredName" && !person[k as keyof Details],
+      ),
+    ),
+  };
+}
+
+// What typing in one of a row's boxes changes. Another email or phone may be
+// someone else's, so who it is gets asked again, unless this row has already
+// added them: asking then would add them twice.
+export function editRow(
+  row: {
+    personId: string | null;
+    existing: { id: string; fullName: string } | null;
+    without?: Contact[];
+    created?: boolean;
+  },
+  field: keyof PastedPerson,
+  value: string,
+) {
+  return {
+    [field]: value,
+    error: null,
+    ...((field === "phone" || field === "email") && {
+      existing: null,
+      notThem: undefined,
+      without: row.without?.filter((w) => w !== field),
+      personId: row.existing && !row.created ? null : row.personId,
+    }),
+  };
+}
+
 export function sortPasted(text: string): {
   grantId: string;
   company: string;

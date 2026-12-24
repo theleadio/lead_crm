@@ -89,7 +89,7 @@ export async function patchRecord<T>(
   url: string,
   headers: Record<string, string>,
   body: object,
-): Promise<{ error: string } | { saved: T }> {
+): Promise<{ error: string; taken?: "email" | "phone" } | { saved: T }> {
   const res = await fetch(url, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...headers },
@@ -100,6 +100,10 @@ export async function patchRecord<T>(
   // A duplicate's own message names the record it belongs to.
   const e = data?.error;
   return {
+    // Which detail is already someone else's.
+    ...(e?.code === "duplicate" && {
+      taken: Object.keys(e.fields ?? {})[0] as "email" | "phone" | undefined,
+    }),
     error:
       (e?.code === "duplicate"
         ? e.message

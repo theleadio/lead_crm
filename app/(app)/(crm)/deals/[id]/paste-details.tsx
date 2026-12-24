@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { versionHeaders } from "@/lib/api/version-headers";
 import {
-  contactMatch,
-  newerDetails,
-  sameName,
-  sortPasted,
   type PastedPerson,
+  contactMatch,
+  editRow,
+  personChange,
+  sortPasted,
 } from "@/lib/deals/hrdc-paste";
 import type { DealDetail } from "@/lib/deals/types";
 import type { TransferTarget } from "@/lib/enrolments/types";
@@ -35,10 +35,13 @@ type Row = PastedPerson & {
   key: number;
   // Their record, once it is made or chosen: a retry doesn't make it again.
   personId: string | null;
+  // This row added them, so a retry must not add them again.
+  created?: boolean;
   // Whoever already has this email or phone.
   existing: { id: string; fullName: string } | null;
   // Staff said it isn't that person: added as new, without what they share.
   notThem?: string;
+  // Details that are somebody else's, left out.
   without?: ("email" | "phone")[];
   error: string | null;
   added: boolean;
@@ -184,6 +187,8 @@ export function PasteDetails({
       return;
     }
     onCompany(found);
+    // Only the company: step 1 has it, and there is nobody to check here.
+    if (!sorted.grantId && !sorted.people.length) return;
     setForm(null);
     setGrantId(sorted.grantId);
     // The PIC is not a participant, unless they are in the list as well.
@@ -206,8 +211,8 @@ export function PasteDetails({
   }
 
   // One person: their record, then their seat. Returns what stopped it.
-  async function addRow(row: Row): Promise<Partial<Row>> {
-    let personId = row.personId;
+  async function addRow(row: Row, unseen: boolean): Promise<Partial<Row>> {
+    let { personId, created } = row;
     if (!personId) {
       const res = await fetch("/api/people", {
         method: "POST",
@@ -229,37 +234,33 @@ export function PasteDetails({
             .json()
             .catch(() => null)
         )?.error?.existing;
-        // The same name too: it is them, so nobody has to be asked.
-        if (existing && sameName(existing.fullName, row.fullName))
-          return addRow({ ...row, personId: existing.id, existing });
         return existing
           ? { existing, error: null }
           : { error: await messageOf(res, "Couldn't add this person.") };
       }
       personId = (await res.json()).id as string;
+      created = true;
     } else {
       // Someone already in the CRM: these details are newer than theirs.
       const res = await fetch(`/api/people/${personId}`);
       if (!res.ok)
         return { error: await messageOf(res, "Couldn't open their record.") };
       const { person } = (await res.json()) as PersonDetail;
-      if (
-        row.icNumber &&
-        person.icNumber &&
-        person.icNumber.replace(/\W/g, "") !== row.icNumber.replace(/\W/g, "")
-      )
-        return {
-          error:
-            "Their record has a different IC number. Check which is right, then correct it here or on their page.",
-        };
-      const patch = newerDetails(row, person);
-      if (Object.keys(patch).length) {
+      const change = personChange(row, person, unseen);
+      if ("error" in change) return change;
+      if (Object.keys(change.patch).length) {
         const r = await patchRecord(
           `/api/people/${personId}`,
           versionHeaders(person.version),
-          patch,
+          change.patch,
         );
-        if ("error" in r) return { error: r.error };
+        if ("error" in r)
+          return r.taken
+            ? {
+                without: [...(row.without ?? []), r.taken],
+                error: `${r.error.split(". ")[0]}, so it will be left out. Press Save all to go on.`,
+              }
+            : { error: r.error };
       }
     }
     const res = await fetch("/api/enrolments", {
@@ -275,19 +276,30 @@ export function PasteDetails({
     }).catch(() => null);
     // No answer: their record is kept, so a retry doesn't add them twice.
     if (!res)
-      return { personId, error: "Couldn't save — check your connection." };
+      return {
+        personId,
+        created,
+        error: "Couldn't save — check your connection.",
+      };
     return res.ok
-      ? { personId, added: true, error: null }
-      : { personId, error: await messageOf(res, "Couldn't add their seat.") };
+      ? { personId, created, added: true, error: null }
+      : {
+          personId,
+          created,
+          error: await messageOf(res, "Couldn't add their seat."),
+        };
   }
 
-  async function save() {
+  // `unseen`: saved as the page opens, before anybody has looked at it.
+  async function save(unseen = false) {
     setSaving(true);
     setError(null);
     let saved = 0;
     let failed = 0;
     let grantSaved = false;
     let settled = false;
+    // Someone's record changed, even if their seat was not added.
+    let touched = false;
     const done: string[] = [];
     try {
       const ref = grantId.trim();
@@ -306,10 +318,11 @@ export function PasteDetails({
       }
       // One at a time: two people can be fighting over the last seat.
       for (const row of waiting) {
-        const patch = await addRow(row).catch(() => ({
+        const patch = await addRow(row, unseen).catch(() => ({
           error: "Couldn't save — check your connection.",
         }));
         patchRow(row.key, patch);
+        if ("personId" in patch) touched = true;
         if ("added" in patch && patch.added) {
           saved++;
           if (row.requestKey) done.push(row.requestKey);
@@ -336,7 +349,7 @@ export function PasteDetails({
       failed++;
     } finally {
       setSaving(false);
-      if (saved || grantSaved || settled)
+      if (saved || grantSaved || settled || touched)
         onSaved(
           [
             grantSaved && "Grant ID saved.",
@@ -357,7 +370,7 @@ export function PasteDetails({
     if (!start.classId) return;
     clearCarried();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- saves what New deal carried here
-    void save();
+    void save(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
   }, [start]);
 
@@ -471,17 +484,7 @@ export function PasteDetails({
                   value={row[field]}
                   placeholder="Not found"
                   onChange={(e) =>
-                    patchRow(row.key, {
-                      [field]: e.target.value,
-                      error: null,
-                      // Other contact details may be someone else's.
-                      ...((field === "phone" || field === "email") && {
-                        existing: null,
-                        notThem: undefined,
-                        without: undefined,
-                        personId: row.existing ? null : row.personId,
-                      }),
-                    })
+                    patchRow(row.key, editRow(row, field, e.target.value))
                   }
                 />
               </label>
@@ -492,7 +495,7 @@ export function PasteDetails({
               {row.error}
             </p>
           )}
-          {row.existing && !row.added && (
+          {row.existing && !row.added && !row.created && (
             <SamePerson
               key={row.existing.id}
               row={row}
@@ -561,7 +564,7 @@ export function PasteDetails({
             Boolean(company) ||
             (!form && !waiting.length && !grantId.trim())
           }
-          onClick={save}
+          onClick={() => save()}
         >
           {saving ? "Saving…" : "Save all"}
         </Button>
