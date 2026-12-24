@@ -59,8 +59,6 @@ export type EnrolmentDetail = {
   companyName: string | null;
   // What the sign-up sheet says about the money; not a payment record.
   sheetPayment: SheetPayment | null;
-  // The word the lists show (null where the viewer may not read money).
-  paymentStatus: PaymentStatus | null;
   personId: string;
   // §11.2: a WhatsApp-only person has no name, so the phone stands in.
   personName: string;

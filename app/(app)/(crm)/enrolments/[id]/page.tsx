@@ -12,7 +12,6 @@ import {
 } from "@/lib/auth/permissions";
 import { classLabel, enumLabel } from "@/lib/classes/types";
 import { getEnrolment } from "@/lib/enrolments/service";
-import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
 import {
   ENROLMENT_STATUS_BADGE,
   type EnrolmentDetail,

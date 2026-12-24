@@ -1,5 +1,5 @@
 import { writeAudit } from "../audit.ts";
-import { mayReadPaymentStatus, paymentStatusSql } from "./payment-status.ts";
+import { paymentStatusSql } from "./payment-status.ts";
 import type { PaymentStatus } from "./payment-status-label.ts";
 import {
   canEditEnrolmentPrice,
@@ -108,10 +108,6 @@ export async function getEnrolment(
     payerType: r.payer_type as string,
     companyName: (r.company_name as string | null) ?? null,
     sheetPayment: (r.sheet_payment as SheetPayment | null) ?? null,
-    // The same word as the lists (funding type, free class, past class with nothing found).
-    paymentStatus: mayReadPaymentStatus(viewer)
-      ? (r.payment_status as PaymentStatus)
-      : null,
     personId: r.person_id as string,
     personName: displayName(r.full_name as string, r.phone as string | null),
     icNumber: r.ic_number as string | null,
