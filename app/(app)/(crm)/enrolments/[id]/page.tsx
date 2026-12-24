@@ -19,6 +19,7 @@ import {
   type EnrolmentDetail,
 } from "@/lib/enrolments/types";
 import { statusMoves } from "@/lib/enrolments/status-rules";
+import { signedUpText } from "@/lib/enrolments/signed-up-text";
 import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
 import { canRecordPayment } from "@/lib/payments/service";
 import { AddTask } from "../../tasks/task-dialog";
@@ -152,7 +153,7 @@ export default async function EnrolmentDetailPage(
           </Row>
           <Row>
             <span className="text-ink-muted">Signed up on</span>
-            <span>{formatDate(enrolment.signedUpAt)}</span>
+            <span>{signedUpText(enrolment)}</span>
           </Row>
           <Row>
             <span className="text-ink-muted">Source</span>
