@@ -98,9 +98,6 @@ export function CompanyDetailView({
     () => ({
       legalName: c?.legalName ?? "",
       registrationNo: c?.registrationNo ?? "",
-      industry: c?.industry ?? "",
-      sizeBand: c?.sizeBand ?? "",
-      hrdcRegistered: c?.hrdcRegistered ?? false,
       billingAddress: c?.billingAddress ?? "",
       billingEmail: c?.billingEmail ?? "",
       ownerId: c?.owner?.id ?? "",
@@ -137,11 +134,7 @@ export function CompanyDetailView({
         title={company.legalName}
         meta={
           <>
-            <Badge variant={company.hrdcRegistered ? "default" : "outline"}>
-              {company.hrdcRegistered
-                ? "HRDC registered"
-                : "Not HRDC registered"}
-            </Badge>
+            {company.hrdcDeal && <Badge>HRDC deal</Badge>}
             <span>Owner: {company.owner?.fullName ?? "Unassigned"}</span>
           </>
         }
@@ -169,11 +162,8 @@ export function CompanyDetailView({
           <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
             {[
               ["Registration no.", company.registrationNo],
-              ["Industry", company.industry],
-              ["Size", company.sizeBand],
               ["Billing email", company.billingEmail],
               ["Billing address", company.billingAddress],
-              ["Owner", company.owner?.fullName],
             ].map(([k, v]) => (
               <div key={k} className="contents">
                 <dt className="text-ink-muted">{k}</dt>
@@ -252,7 +242,7 @@ export function CompanyDetailView({
                   <span className="capitalize">
                     {stageLabel(d.pipeline, d.stage)}
                   </span>
-                  <span>{formatMoneyMyr(d.amountMyr)}</span>
+                  <span>{d.amountMyr ? formatMoneyMyr(d.amountMyr) : "—"}</span>
                   <span>{d.owner ?? "Unassigned"}</span>
                 </Row>
               ))}

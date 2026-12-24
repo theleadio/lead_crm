@@ -2,7 +2,7 @@ import { seatBarColor } from "@/lib/classes/types";
 
 // The seat bar (Dr Lau and Daphne, 11 Dec 2026): three parts on one bar.
 //   solid    sold (confirmed and beyond) — the colour of the class status
-//   blue     HRDC reserved (unpaid, HRDC submitted) — holds a seat, not sold
+//   blue     HRDC reserved (unpaid, HRDC-funded) — holds a seat, not sold
 //   striped  pending payment — holds a seat, not sold
 // The numbers are written out beside the bar, so colour is never the only
 // signal (§13). Seats left = capacity - sold - HRDC reserved - pending.

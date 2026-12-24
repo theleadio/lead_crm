@@ -41,6 +41,12 @@ export function visibleCompanySql(sql: postgres.Sql, viewer: Viewer) {
   )`;
 }
 
+// "HRDC deal" on a company `c`: read from its deals, so nobody has to tick it.
+// Replaces company.hrdc_registered, which nobody filled in (24 Dec 2026).
+const hrdcDealSql = (sql: postgres.Sql) => sql`EXISTS (
+  SELECT 1 FROM deal hd WHERE hd.company_id = c.id AND hd.deleted_at IS NULL
+    AND hd.pipeline = 'corporate' AND hd.funding_type = 'hrdc')`;
+
 export async function listCompanies(
   query: CompanyListQuery,
   viewer: Viewer,
@@ -74,12 +80,13 @@ export async function listCompanies(
     ${similar}
     ${query.excludeId && isUuid(query.excludeId) ? sql`AND c.id <> ${query.excludeId}` : sql``}
     ${text ? sql`AND c.legal_name ILIKE ${`%${likeEscape(text)}%`}` : sql``}
-    ${query.hrdcRegistered === undefined ? sql`` : sql`AND c.hrdc_registered = ${query.hrdcRegistered}`}
+    ${query.hrdcDeal === undefined ? sql`` : sql`AND ${hrdcDealSql(sql)} = ${query.hrdcDeal}`}
     ${query.hasOpenDeal === undefined ? sql`` : query.hasOpenDeal ? sql`AND ${openDeal}` : sql`AND NOT ${openDeal}`}`;
   const [{ total }] = await sql`
     SELECT count(*)::int AS total FROM company c WHERE ${where}`;
   const rows = await sql`
-    SELECT c.id, c.legal_name, c.industry, c.size_band, c.hrdc_registered,
+    SELECT c.id, c.legal_name, c.industry, c.size_band,
+           ${hrdcDealSql(sql)} AS hrdc_deal,
            (SELECT count(*)::int FROM company_membership m
               JOIN person p ON p.id = m.person_id
              WHERE m.company_id = c.id AND m.end_date IS NULL
@@ -97,7 +104,7 @@ export async function listCompanies(
       legalName: r.legal_name,
       industry: r.industry,
       sizeBand: r.size_band,
-      hrdcRegistered: r.hrdc_registered,
+      hrdcDeal: r.hrdc_deal,
       peopleCount: r.people_count,
       openDeals: r.open_deals,
     })),
@@ -117,7 +124,7 @@ export async function getCompanyDetail(
   if (!isUuid(id)) return { kind: "not_found" };
   const sql = db();
   const [c] = await sql`
-    SELECT c.*,
+    SELECT c.*, ${hrdcDealSql(sql)} AS hrdc_deal,
            c.version::int AS version,
            u.id AS owner_id, u.full_name AS owner_name
     FROM company c LEFT JOIN app_user u ON u.id = c.owner_user_id
@@ -194,7 +201,7 @@ export async function getCompanyDetail(
         registrationNo: c.registration_no,
         industry: c.industry,
         sizeBand: c.size_band,
-        hrdcRegistered: c.hrdc_registered,
+        hrdcDeal: c.hrdc_deal,
         billingAddress: c.billing_address,
         billingEmail: c.billing_email,
         owner: c.owner_id ? { id: c.owner_id, fullName: c.owner_name } : null,
@@ -289,7 +296,6 @@ export async function createCompany(
       registration_no: blankToNull(input.registrationNo),
       industry: blankToNull(input.industry),
       size_band: blankToNull(input.sizeBand),
-      hrdc_registered: input.hrdcRegistered ?? false,
       billing_address: blankToNull(input.billingAddress),
       billing_email: blankToNull(input.billingEmail),
       owner_user_id: owner.id,
@@ -332,8 +338,6 @@ export async function updateCompany(
       set.industry = blankToNull(patch.industry);
     if (patch.sizeBand !== undefined)
       set.size_band = blankToNull(patch.sizeBand);
-    if (patch.hrdcRegistered !== undefined)
-      set.hrdc_registered = patch.hrdcRegistered;
     if (patch.billingAddress !== undefined)
       set.billing_address = blankToNull(patch.billingAddress);
     if (patch.billingEmail !== undefined)

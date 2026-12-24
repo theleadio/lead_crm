@@ -31,14 +31,14 @@ import type { CompanyListItem } from "@/lib/companies/types";
 import type { ListResponse } from "@/lib/people/types";
 
 const LIMIT = 25;
-const COLUMNS = 6;
+const COLUMNS = 4;
 
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; result: ListResponse<CompanyListItem> };
 
-// Spec §9.4 list: name, industry, size, HRDC registered, people count, open deals.
+// Spec §9.4 list: name, HRDC deal, people count, open deals.
 export function CompaniesList({
   initial,
   canWrite,
@@ -97,7 +97,7 @@ export function CompaniesList({
     });
     params.set("sort", sort);
     if (search) params.set("q", search);
-    if (hrdc) params.set("filter[hrdcRegistered]", hrdc);
+    if (hrdc) params.set("filter[hrdcDeal]", hrdc);
     if (openDeal) params.set("filter[hasOpenDeal]", openDeal);
     fetch(`/api/companies?${params}`)
       .then(async (res) => {
@@ -163,12 +163,12 @@ export function CompaniesList({
           className="w-full sm:w-72"
         />
         <FilterSelect
-          label="HRDC registered"
+          label="HRDC deal"
           value={hrdc}
           onChange={setFilter(setHrdc)}
           options={[
-            ["true", "Registered"],
-            ["false", "Not registered"],
+            ["true", "Has HRDC deal"],
+            ["false", "No HRDC deal"],
           ]}
         />
         <FilterSelect
@@ -209,9 +209,7 @@ export function CompaniesList({
                     setPage(1);
                   }}
                 />
-                <TableHead>Industry</TableHead>
-                <TableHead>Size</TableHead>
-                <TableHead>HRDC registered</TableHead>
+                <TableHead>HRDC deal</TableHead>
                 <TableHead>People</TableHead>
                 <TableHead>Open deals</TableHead>
               </TableRow>
@@ -292,13 +290,7 @@ function CompanyRow({ company: c }: { company: CompanyListItem }) {
           {c.legalName}
         </Link>
       </TableCell>
-      <TableCell>{c.industry ?? "—"}</TableCell>
-      <TableCell>{c.sizeBand ?? "—"}</TableCell>
-      <TableCell>
-        <Badge variant={c.hrdcRegistered ? "default" : "outline"}>
-          {c.hrdcRegistered ? "Yes" : "No"}
-        </Badge>
-      </TableCell>
+      <TableCell>{c.hrdcDeal ? <Badge>Yes</Badge> : "—"}</TableCell>
       <TableCell>{c.peopleCount}</TableCell>
       <TableCell>{c.openDeals}</TableCell>
     </TableRow>

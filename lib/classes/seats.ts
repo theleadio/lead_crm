@@ -58,8 +58,9 @@ export function seatCountSql(sql: postgres.Sql, reserved: boolean) {
 // `enrolment` counted for a `class` aliased as `c`. Together they are every
 // seat taken, so they add up to seatCountSql(false) + seatCountSql(true):
 //   sold    — confirmed, onboarded, attended, completed
-//   hrdc    — still unpaid (pending or reserved) with "HRDC submitted" ticked;
-//             holds a seat and is shown apart from sold
+//   hrdc    — still unpaid (pending or reserved) and funded by HRDC; holds a
+//             seat and is shown apart from sold (automatic since 24 Dec 2026,
+//             before that a tick nobody used: enrolment.hrdc_submitted)
 //   pending — the rest of the unpaid seat-holders; also hold a seat, never sold
 export const SOLD_STATUSES = [
   "confirmed",
@@ -70,19 +71,15 @@ export const SOLD_STATUSES = [
 
 export function seatPartSql(
   sql: postgres.Sql,
-  part: "sold" | "hrdc" | "pending" | "pendingHrdc",
+  part: "sold" | "hrdc" | "pending",
 ) {
-  // pendingHrdc (22 Dec 2026): the part of "pending" whose enrolment is funded
-  // by HRDC. It is a subset of pending, never a fourth bar part.
   const cond =
     part === "sold"
       ? sql`e.status IN ${sql(SOLD_STATUSES)}`
       : part === "hrdc"
-        ? sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND e.hrdc_submitted`
-        : part === "pendingHrdc"
-          ? sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND NOT e.hrdc_submitted
-              AND e.funding_type = 'hrdc'`
-          : sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND NOT e.hrdc_submitted`;
+        ? sql`e.status NOT IN ${sql(SOLD_STATUSES)} AND e.funding_type = 'hrdc'`
+        : sql`e.status NOT IN ${sql(SOLD_STATUSES)}
+            AND e.funding_type IS DISTINCT FROM 'hrdc'`;
   return sql`(SELECT count(*)::int FROM enrolment e
     WHERE e.class_id = c.id AND ${seatTakenSql(sql)} AND ${cond})`;
 }

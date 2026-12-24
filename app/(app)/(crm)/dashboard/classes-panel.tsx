@@ -155,17 +155,14 @@ function SeatCard({ cls: c, days }: { cls: HomeClass; days: number }) {
         />
         {(c.hrdc > 0 || c.pending > 0) && (
           <span className="text-ink text-sm font-semibold">
-            {c.hrdc > 0 && <>{c.hrdc} HRDC reserved</>}
-            {c.hrdc > 0 && c.pending > 0 && " · "}
-            {c.pending > 0 && (
-              <Link
-                href={`/classes/${c.id}?tab=roster&pending=1`}
-                className="text-blue-ink relative z-10 underline underline-offset-2"
-              >
-                {c.pending} pending payment
-                {c.pendingHrdc > 0 && ` (${c.pendingHrdc} HRDC)`}
-              </Link>
-            )}
+            <Link
+              href={`/classes/${c.id}?tab=roster&pending=1`}
+              className="text-blue-ink relative z-10 underline underline-offset-2"
+            >
+              {c.hrdc > 0 && `${c.hrdc} HRDC reserved`}
+              {c.hrdc > 0 && c.pending > 0 && " · "}
+              {c.pending > 0 && `${c.pending} pending payment`}
+            </Link>
           </span>
         )}
       </span>
