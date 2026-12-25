@@ -239,7 +239,7 @@ it("a 2-pax registration charges the published 2-pax price once and holds two se
   assert.equal(buyer.price, "380.00");
   assert.equal(second.price, "0.00");
   assert.equal(second.booker_person_id, personId);
-  assert.equal(stripe.calls[0].companionEnrolmentId, second.id);
+  assert.equal(stripe.calls[0].companionEnrolmentIds?.[0], second.id);
 });
 
 it("the 2-pax price comes only from the published page", async () => {
@@ -322,7 +322,7 @@ it("a 1-pax registration is unchanged: class price, one seat", async () => {
   const res = await register({ classCode: await codeOf(classId) }, stripe.port);
   assert.equal(res.status, 201, await res.clone().text());
   assert.equal(stripe.calls[0].amountMyr, "240.00");
-  assert.equal(stripe.calls[0].companionEnrolmentId, undefined);
+  assert.equal(stripe.calls[0].companionEnrolmentIds, undefined);
   const rows = await seatsOf(classId);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].price, "240.00");
@@ -362,7 +362,7 @@ it("the 2-pax payment is recorded once at RM380, and the second person is covere
           enrolment_id: c.enrolmentId,
           class_id: c.classId,
           deal_id: c.dealId,
-          companion_enrolment_id: c.companionEnrolmentId,
+          companion_enrolment_id: c.companionEnrolmentIds?.[0],
         },
         customer_details: {
           name: "Tan Mei Ling",
@@ -397,8 +397,8 @@ it("the 2-pax payment is recorded once at RM380, and the second person is covere
   const byId = Object.fromEntries(status.map((r) => [r.id as string, r]));
   assert.equal(byId[c.enrolmentId].status, "confirmed");
   assert.equal(byId[c.enrolmentId].pay, "paid");
-  assert.equal(byId[c.companionEnrolmentId!].status, "confirmed");
-  assert.equal(byId[c.companionEnrolmentId!].pay, "covered");
+  assert.equal(byId[c.companionEnrolmentIds![0]].status, "confirmed");
+  assert.equal(byId[c.companionEnrolmentIds![0]].pay, "covered");
   // Revenue: RM380 once, whether read from payments or from the seats' prices.
   const [{ seats }] =
     await db()`SELECT sum(price_paid_myr)::text AS seats FROM enrolment WHERE class_id = ${classId}`;

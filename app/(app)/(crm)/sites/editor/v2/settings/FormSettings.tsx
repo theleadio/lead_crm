@@ -550,6 +550,20 @@ export function OrderFormBlock({
         }
       />
       <Toggle
+        label="Several people per order (full price each)"
+        on={draft.manyPax === true}
+        onChange={(on) =>
+          set({ ...draft, manyPax: on ? true : undefined }, true)
+        }
+      />
+      {draft.manyPax && (
+        <p className="note">
+          Buyers pick how many people, up to the seats left in the class they
+          pick. Each person pays the class price and gives their own name, email
+          and phone. A 2-pax price above still applies to 2 people.
+        </p>
+      )}
+      <Toggle
         label="Ask for company"
         on={draft.askCompany}
         onChange={(askCompany) => set({ ...draft, askCompany }, true)}

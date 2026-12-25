@@ -188,7 +188,7 @@ it("a two-person ticket holds two seats and passes the second seat to the paymen
   assert.equal(second.booker_person_id, out.personId);
   assert.equal(String(second.price_paid_myr), "0.00");
   // Stripe is told about the second seat so the webhook can confirm it
-  assert.equal(stripe.calls[0].companionEnrolmentId, second.id);
+  assert.equal(stripe.calls[0].companionEnrolmentIds?.[0], second.id);
   assert.equal(stripe.calls[0].enrolmentId, buyer.id);
 });
 

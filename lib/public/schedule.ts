@@ -99,6 +99,19 @@ export async function listPublicSchedule(
   };
 }
 
+// Seats still free in one public class, for an order page's people picker
+// only (Shawn, 25 Dec: as many people as there are seats left). Kept out of
+// the schedule feed above, which never carries seat counts (§8.1). null when
+// the class is not public or has no capacity.
+export async function seatsLeftFor(code: string): Promise<number | null> {
+  const [r] = await db()`
+    SELECT greatest(capacity - class_seats_taken(id), 0) AS left
+    FROM class
+    WHERE lower(code) = lower(${code}) AND is_public
+      AND status IN ('open', 'few_seats', 'full') AND capacity IS NOT NULL`;
+  return r ? Number(r.left) : null;
+}
+
 // Runs fn in a transaction whose statements are cut off after ms milliseconds
 // (transaction-local, so it never touches the shared pool or the job scripts
 // that use lib/sql.ts). A hung database then fails the call with SQLSTATE

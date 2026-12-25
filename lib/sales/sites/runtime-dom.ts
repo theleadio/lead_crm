@@ -16,6 +16,7 @@ import {
   parseSettings,
   popupShouldOpen,
   pairFor,
+  paxChoices,
   seatsFor,
   ticketLine,
   t,
@@ -180,6 +181,10 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       .then((r) => (r.ok ? r.json() : null))
       .then((c) => {
         if (!c || typeof c !== "object") return;
+        if (typeof c.seatsLeft === "number") {
+          seatsLeft[code] = c.seatsLeft;
+          form.dispatchEvent(new Event("lead:seats"));
+        }
         const full = c.status === "full";
         const status = full
           ? t(lang, "classFull")
@@ -210,16 +215,24 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       .catch(() => {});
   };
   let pickedClass = s.classCodes.find((c) => c) ?? ""; // first intake that has a class
-  // People on the order: 2 only where the picked intake offers a 2-pax price.
+  // People on the order: 2 where the picked intake offers a 2-pax price; any
+  // number up to the seats left on a many-people block (Shawn, 25 Dec).
   let pax = 1;
-  // Plain 1 / 2: the 2-pax price shows only once 2 is picked (Shawn, 23 Dec).
-  const paxSelect = () => {
+  // Seats left per class, from the class feed once it answers.
+  const seatsLeft: Record<string, number> = {};
+  // Plain 1 / 2 / ...: the 2-pax price shows only once 2 is picked (Shawn, 23 Dec).
+  const fillPax = (sel: HTMLSelectElement, code: string) => {
+    const max = paxChoices(s, code, seatsLeft[code] ?? null);
+    const was = Number(sel.value) || 1;
+    sel.replaceChildren();
+    for (let n = 1; n <= max; n++)
+      sel.append(el("option", { value: String(n) }, String(n)));
+    sel.value = String(Math.min(was, max));
+  };
+  const paxSelect = (code: string) => {
     const sel = el("select", { className: "lead-pax" });
     sel.setAttribute("aria-label", t(lang, "pax"));
-    sel.append(
-      el("option", { value: "1" }, "1"),
-      el("option", { value: "2" }, "2"),
-    );
+    fillPax(sel, code);
     return sel;
   };
   let couponGet = () => "";
@@ -257,18 +270,25 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     if (s.classCode) classInfo(s.classCode, info);
     else info.textContent = t(lang, "notOpen");
   }
-  // A 2-pax choice outside the ticket table: one picker, read for the picked intake.
-  if (kind === "order" && !table && s.pair) {
-    const sel = paxSelect();
+  // A people choice outside the ticket table: one picker, read for the picked intake.
+  if (kind === "order" && !table && (s.pair || s.many)) {
+    const sel = paxSelect(pickedClass);
     const wrap = el("label", {}, t(lang, "pax"), sel);
     const refresh = () => {
-      wrap.hidden = pairFor(s, pickedClass) === null;
+      fillPax(sel, pickedClass);
+      wrap.hidden =
+        paxChoices(s, pickedClass, seatsLeft[pickedClass] ?? null) < 2;
       pax = wrap.hidden ? 1 : Number(sel.value);
+      form.dispatchEvent(new Event("lead:pax"));
     };
     sel.addEventListener("change", refresh);
-    form.addEventListener("change", refresh);
+    form.addEventListener("change", (e) => {
+      if (e.target !== sel) refresh();
+    });
     form.append(wrap);
     refresh();
+    // The seats left arrive after the first draw.
+    form.addEventListener("lead:seats", refresh);
   }
 
   // Extra questions (settings.custom). Each reads its own answer on submit.
@@ -398,14 +418,16 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           x.price,
           x.pair,
           x.qty ? Number(x.qty.value) : 1,
+          s.many,
         ).total;
         if (lt != null)
           x.fee.textContent = money(Math.round((lt / 1.08) * 100) / 100);
       }
       const r = rows.find((x) => x.code === pickedClass) ?? rows[0];
       // 2 pax: the intake's 2-pax price covers both; it is SST-inclusive too.
-      const l = r ? ticketLine(r.price, r.pair, pax) : { qty: 1, total: null };
-      const two = l.qty === 2;
+      const l = r
+        ? ticketLine(r.price, r.pair, pax, s.many)
+        : { qty: 1, total: null };
       const p = l.total;
       const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
       const line = (a: string, b: string, bold = false) =>
@@ -426,7 +448,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           "div",
           { className: "lead-tr" },
           el("span", { className: "lead-tn" }, r?.name ?? ""),
-          el("span", { className: "lead-tq" }, two ? "2" : "1"),
+          el("span", { className: "lead-tq" }, String(l.qty)),
           el("span", { className: "lead-fee" }, ex == null ? "" : money(ex)),
         ),
         line(t(lang, "subtotal"), ex == null ? "" : money(ex)),
@@ -457,8 +479,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       ),
     );
     rows.forEach((r) => {
-      if (r.pair !== null) {
-        const sel = paxSelect();
+      if (r.code && paxChoices(s, r.code, null) > 1) {
+        const sel = paxSelect(r.code);
         r.qty = sel;
         sel.addEventListener("change", () => {
           // Choosing the number of people picks that intake too.
@@ -496,6 +518,15 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           if (!c || typeof c !== "object") return;
           const p = Number(c.priceMyr);
           if (Number.isFinite(p)) r.price = p; // renderSum writes the fee
+          // Never more people than the seats left in this class.
+          if (typeof c.seatsLeft === "number") {
+            seatsLeft[r.code] = c.seatsLeft;
+            if (r.qty) {
+              fillPax(r.qty, r.code);
+              if (pickedClass === r.code) pax = Number(r.qty.value);
+              form.dispatchEvent(new Event("lead:pax"));
+            }
+          }
           if (c.status === "full") {
             r.radio.disabled = true;
             if (r.radio.checked) {
@@ -577,35 +608,63 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     renderSum();
   }
 
-  // Two-person tickets: the second participant's details, asked before payment.
-  if (kind === "order" && (s.seats?.includes(2) || s.pair)) {
-    const box = el(
-      "fieldset",
-      { className: "lead-companion" },
-      el("legend", {}, t(lang, "companionTitle")),
-    );
-    const keys: [string, string, string][] = [
-      ["companionFullName", "text", "companionName"],
-      ["companionEmail", "email", "companionEmail"],
-      ["companionPhone", "tel", "companionPhone"],
-    ];
-    for (const [name, type, copy] of keys) {
-      const input = el("input", { type });
-      input.name = name;
-      inputs[name] = input;
-      const err = el("div", { role: "alert" });
-      err.style.color = "#b42318";
-      errs[name] = err;
-      box.append(el("label", {}, t(lang, copy), input), err);
-    }
-    const refreshCompanion = () => {
-      const two = seatsFor(s, pickedClass, pax) === 2;
-      box.hidden = !two;
-      for (const [name] of keys) inputs[name].required = two;
+  // Everyone after the buyer: their own details, asked before payment. Person
+  // 2 keeps the two-person ticket's field names; person 3 on adds _3, _4 ...
+  // (companionField in checkout.ts, which checks them again).
+  const others: { name: string; email: string; phone: string }[] = [];
+  if (kind === "order" && (s.seats?.includes(2) || s.pair || s.many)) {
+    const list = el("div", { className: "lead-companions" });
+    const boxes: HTMLFieldSetElement[] = [];
+    const nameOf = (base: string, n: number) =>
+      n === 2 ? base : `${base}_${n}`;
+    const copyOf = (k: string, n: number) =>
+      n === 2
+        ? t(lang, k)
+        : t(lang, k.replace("companion", "participantN").replace("Title", ""))
+            .split("{n}")
+            .join(String(n));
+    const addBox = (n: number) => {
+      const box = el(
+        "fieldset",
+        { className: "lead-companion" },
+        el("legend", {}, copyOf("companionTitle", n)),
+      );
+      const keys: [string, string, string][] = [
+        ["companionFullName", "text", "companionName"],
+        ["companionEmail", "email", "companionEmail"],
+        ["companionPhone", "tel", "companionPhone"],
+      ];
+      for (const [base, type, copy] of keys) {
+        const name = nameOf(base, n);
+        const input = el("input", { type });
+        input.name = name;
+        inputs[name] = input;
+        const err = el("div", { role: "alert" });
+        err.style.color = "#b42318";
+        errs[name] = err;
+        box.append(el("label", {}, copyOf(copy, n), input), err);
+      }
+      others.push({
+        name: nameOf("companionFullName", n),
+        email: nameOf("companionEmail", n),
+        phone: nameOf("companionPhone", n),
+      });
+      boxes.push(box);
+      list.append(box);
     };
-    form.append(box);
+    const refreshCompanion = () => {
+      const people = seatsFor(s, pickedClass, pax);
+      while (boxes.length < people - 1) addBox(boxes.length + 2);
+      boxes.forEach((box, i) => {
+        const on = i < people - 1;
+        box.hidden = !on;
+        box.querySelectorAll("input").forEach((inp) => (inp.required = on));
+      });
+    };
+    form.append(list);
     refreshCompanion();
     form.addEventListener("change", refreshCompanion);
+    form.addEventListener("lead:pax", refreshCompanion);
   }
 
   const consent = el("input", { type: "checkbox", checked: false });
@@ -694,11 +753,11 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         classCode: pickedClass,
         couponCode: couponGet(),
         pax,
-        companion: {
-          fullName: v.companionFullName ?? "",
-          email: v.companionEmail ?? "",
-          phone: v.companionPhone ?? "",
-        },
+        companions: others.map((o) => ({
+          fullName: v[o.name] ?? "",
+          email: v[o.email] ?? "",
+          phone: v[o.phone] ?? "",
+        })),
       },
     );
     let out: Outcome;
