@@ -52,7 +52,7 @@ qty: "Quantity",
 fee: "Fee",
 orderSummary: "Order summary",
 subtotal: "Order Subtotal",
-sst: "SST (8%)",
+sst: "SST (8% - Included in prices)",
 total: "Order Total",
 coupon: "Enter coupon code",
 apply: "Apply",
@@ -112,7 +112,7 @@ qty: "Quantity",
 fee: "Fee",
 orderSummary: "Order summary",
 subtotal: "Order Subtotal",
-sst: "SST (8%)",
+sst: "SST (8% - Included in prices)",
 total: "Order Total",
 coupon: "Enter coupon code",
 apply: "Apply",
@@ -832,7 +832,7 @@ var _a, _b, _c, _d;
 for (const x of rows) {
 const lt = ticketLine(x.price, x.pair, x.qty ? Number(x.qty.value) : 1, s.many).total;
 if (lt != null)
-x.fee.textContent = money(Math.round((lt / 1.08) * 100) / 100);
+x.fee.textContent = money(lt);
 }
 const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== void 0 ? _a : rows[0];
 const l = r
@@ -841,7 +841,7 @@ const l = r
 const p = l.total;
 const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
 const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
-sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, String(l.qty)), el("span", { className: "lead-fee" }, ex == null ? "" : money(ex))), line(t(lang, "subtotal"), ex == null ? "" : money(ex)), line(t(lang, "sst"), ex == null || p == null
+sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, String(l.qty)), el("span", { className: "lead-fee" }, p == null ? "" : money(p))), line(t(lang, "subtotal"), p == null ? "" : money(p)), line(t(lang, "sst"), ex == null || p == null
 ? ""
 : money(Math.round((p - ex) * 100) / 100)), ...(applied && p != null
 ? [

@@ -286,6 +286,18 @@ html.lead-anim [data-anim].in {
   align-items: center;
   column-gap: 0;
 }
+:where(.lead-order) .lead-th span:nth-child(2) {
+  text-align: center;
+}
+:where(.lead-order) .lead-th span:last-child {
+  text-align: right;
+}
+/* Phone width: the ticket name keeps most of the row. */
+@media (max-width: 600px) {
+  :where(.lead-order) :is(.lead-th, .lead-tr, .lead-sl, .lead-tot) {
+    grid-template-columns: minmax(0, 1fr) 64px 104px;
+  }
+}
 :where(.lead-order) .lead-th {
   padding-bottom: 6px;
   border-bottom: 2px solid #888;

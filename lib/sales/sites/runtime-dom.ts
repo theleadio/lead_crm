@@ -412,7 +412,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       amountOffSen: number | null;
     } | null = null;
     const renderSum = () => {
-      // Each ticket row's fee follows its own quantity (ex SST, as the summary).
+      // Each ticket row's fee follows its own quantity. Fees include SST, as
+      // SalesProcess shows them (Shawn, 25 Dec: same as SalesProcess).
       for (const x of rows) {
         const lt = ticketLine(
           x.price,
@@ -420,8 +421,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           x.qty ? Number(x.qty.value) : 1,
           s.many,
         ).total;
-        if (lt != null)
-          x.fee.textContent = money(Math.round((lt / 1.08) * 100) / 100);
+        if (lt != null) x.fee.textContent = money(lt);
       }
       const r = rows.find((x) => x.code === pickedClass) ?? rows[0];
       // 2 pax: the intake's 2-pax price covers both; it is SST-inclusive too.
@@ -429,6 +429,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         ? ticketLine(r.price, r.pair, pax, s.many)
         : { qty: 1, total: null };
       const p = l.total;
+      // The SST inside the price, shown on its own line as SalesProcess does.
       const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
       const line = (a: string, b: string, bold = false) =>
         el(
@@ -449,9 +450,9 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
           { className: "lead-tr" },
           el("span", { className: "lead-tn" }, r?.name ?? ""),
           el("span", { className: "lead-tq" }, String(l.qty)),
-          el("span", { className: "lead-fee" }, ex == null ? "" : money(ex)),
+          el("span", { className: "lead-fee" }, p == null ? "" : money(p)),
         ),
-        line(t(lang, "subtotal"), ex == null ? "" : money(ex)),
+        line(t(lang, "subtotal"), p == null ? "" : money(p)),
         line(
           t(lang, "sst"),
           ex == null || p == null
