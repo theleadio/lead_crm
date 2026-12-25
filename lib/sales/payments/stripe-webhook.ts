@@ -9,6 +9,7 @@ import {
   seatsTaken,
 } from "../crm/seats.ts";
 import { canChangeTo } from "../crm/status-rules.ts";
+import { paxIdsFrom } from "../../payments/checkout.ts";
 import { db, withTransaction } from "../sql.ts";
 import { planCharge, recordCharge, type SpCharge } from "./charge-match.ts";
 
@@ -476,18 +477,20 @@ async function recordMatched(
         after: { status: "confirmed", payment_id: payment.id },
       });
 
-    // A two-person ticket: the one payment confirms the second person's held
-    // seat too. If that hold is gone (it ran out, or was cancelled), the buyer
-    // is still confirmed and Ops get a task to seat the second person by hand.
-    const companionId = str(paid.metadata.companion_enrolment_id);
-    if (companionId && isUuid(companionId))
-      await confirmCompanion(
-        companionId,
-        enrolment,
-        enrolmentId,
-        paid,
-        payment.id as string,
-      );
+    // A two-person or many-people order: the one payment confirms every
+    // other held seat too. If a hold is gone (it ran out, or was cancelled),
+    // the buyer is still confirmed and Ops get a task to seat that person by hand.
+    for (const [n, companionId] of paxIdsFrom(paid.metadata).entries())
+      if (isUuid(companionId))
+        await confirmCompanion(
+          companionId,
+          enrolment,
+          enrolmentId,
+          paid,
+          payment.id as string,
+          // The first keeps the two-person ticket's task key.
+          `stripe:${paid.sessionId}:companion${n ? `:${n + 1}` : ""}`,
+        );
 
     return {
       kind: "recorded" as const,
@@ -504,6 +507,7 @@ async function confirmCompanion(
   buyerEnrolmentId: string,
   paid: PaidSession,
   paymentId: string,
+  taskKey: string,
 ): Promise<void> {
   const sql = db();
   const [c] = await sql`
@@ -540,11 +544,11 @@ async function confirmCompanion(
   await sql`
     INSERT INTO task (type, title, person_id, enrolment_id, assigned_user_id,
                       due_at, notes, source_key)
-    VALUES ('other', 'Two-person ticket paid: the second seat needs attention',
+    VALUES ('other', 'Group ticket paid: another person''s seat needs attention',
             ${buyer.person_id as string}, ${buyerEnrolmentId},
             ${await dutySuperAdmin()}, now(),
-            ${`The buyer paid RM ${paid.amountMyr} for two people, but the second person's held seat is ${c ? String(c.status) : "missing"}. Add them to the class by hand (their details are in the registration message).`},
-            ${`stripe:${paid.sessionId}:companion`})
+            ${`The buyer paid RM ${paid.amountMyr} for several people, but one person's held seat (${companionId}) is ${c ? String(c.status) : "missing"}. Add them to the class by hand (their details are in the registration message).`},
+            ${taskKey})
     ON CONFLICT (source_key) WHERE source_key IS NOT NULL DO NOTHING`;
 }
 

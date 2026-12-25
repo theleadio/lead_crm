@@ -40,6 +40,8 @@ export async function POST(req: NextRequest) {
       classCode: str(b.classCode, 60),
       answers: b.answers,
       companion: b.companion,
+      companions: b.companions,
+      pax: b.pax,
       consentMarketing: b.consentMarketing === true,
       idempotencyKey: b.idempotencyKey.slice(0, 100),
       captchaToken: str(b.captchaToken, 4000),

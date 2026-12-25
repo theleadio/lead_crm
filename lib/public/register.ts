@@ -11,7 +11,7 @@ import {
 } from "../payments/checkout.ts";
 import { findPromotion, type Promo } from "../payments/promo.ts";
 import { db, withTransaction } from "../sql.ts";
-import { pairPriceFor } from "../sales/sites/model.ts";
+import { orderAmountFor, pairPriceFor } from "../sales/sites/model.ts";
 import { publishedOrderBlock } from "../sales/sites/order-block.ts";
 import { leadSchema, type RegisterInput } from "../validation/public.ts";
 import { captureLead, type LeadContext } from "./leads.ts";
@@ -167,18 +167,37 @@ export async function register(
   // Our data is wrong, not the visitor's input, so it is logged and answered
   // as unconfigured rather than as something they did (§13).
   let amountMyr = String(cls.price_myr ?? "");
-  // A 2-pax ticket: one price for both people, read from the published order
-  // block that offers it for this class. The caller only says where to look.
-  // No such price there (the page changed, or it never offered one), or no
-  // second participant: nothing is held and nothing is charged.
+  // Everyone after the buyer. `companion` is the older one-person form.
+  const companions =
+    input.companions ?? (input.companion ? [input.companion] : []);
+  const people = companions.length + 1;
+  // A stated head count must match the people sent.
+  if (input.pax > 1 && input.pax !== people)
+    return { kind: "class_unavailable" };
+  // Charged once per person on a many-people order (a quantity on Stripe's
+  // page); 1 for a single price, the 2-pax price included.
+  let quantity = 1;
+  // A 2-pax or many-people ticket: what it costs is read from the published
+  // order block that offers it for this class. The caller only says where to
+  // look. Not offered there (the page changed, or never offered it), or no
+  // other participant: nothing is held and nothing is charged.
   if (input.pairTicket) {
     const block = await publishedOrderBlock(
       input.pairTicket.pageId,
       input.pairTicket.formId,
     );
-    const pair = block ? pairPriceFor(block.order, cls.code as string) : null;
-    if (!pair || !input.companion) return { kind: "class_unavailable" };
-    amountMyr = pair;
+    if (!block || people < 2) return { kind: "class_unavailable" };
+    const pair =
+      people === 2 ? pairPriceFor(block.order, cls.code as string) : null;
+    const amount =
+      pair ??
+      orderAmountFor(block.order, cls.code as string, people, amountMyr);
+    if (!amount) return { kind: "class_unavailable" };
+    amountMyr = amount;
+    if (!pair) quantity = people;
+  } else if (companions.length > 1) {
+    // Only a page that offers several people can sell them.
+    return { kind: "class_unavailable" };
   }
   if (senFromMyr(amountMyr) === null) {
     console.error("class has no usable price; registration refused", cls.code);
@@ -202,26 +221,30 @@ export async function register(
   // authority and raises `no_seats` on an oversell (§12.1).
   // A two-person ticket: the second participant becomes a person now, so the
   // seat for them is held with the buyer's and both die together if unpaid.
-  let companionPersonId: string | null = null;
-  if (input.companion) {
+  // Every other person on the order becomes a person now, so their seats are
+  // held with the buyer's and all die together if unpaid. Two of them (or
+  // one and the buyer) being the same person is refused: one seat each.
+  const companionPersonIds: string[] = [];
+  for (const one of companions) {
     const c = (await captureLead(
       leadSchema.parse({
-        fullName: input.companion.fullName,
-        email: input.companion.email,
-        phone: input.companion.phone,
+        fullName: one.fullName,
+        email: one.email,
+        phone: one.phone,
         createDeal: false,
         preferredLanguage: input.preferredLanguage,
       }),
       ctx,
     )) as { personId: string };
-    if (c.personId === lead.personId) return { kind: "companion_unavailable" };
-    companionPersonId = c.personId;
+    if (c.personId === lead.personId || companionPersonIds.includes(c.personId))
+      return { kind: "companion_unavailable" };
+    companionPersonIds.push(c.personId);
   }
 
   const held = await holdSeat(
     lead,
     cls,
-    companionPersonId,
+    companionPersonIds,
     input.pairTicket ? amountMyr : null,
   );
   if (held.kind === "companion_enrolled")
@@ -236,9 +259,10 @@ export async function register(
     amountMyr,
     productName: `${courseName(cls)} (${cls.code})`,
     expiresAt: held.expiresAt,
-    ...(held.companionEnrolmentId
-      ? { companionEnrolmentId: held.companionEnrolmentId }
+    ...(held.companionEnrolmentIds.length
+      ? { companionEnrolmentIds: held.companionEnrolmentIds }
       : {}),
+    ...(quantity > 1 ? { quantity } : {}),
     ...(promotionCodeId ? { promotionCodeId } : {}),
     ...(embeddedKey ? { embedded: embeddedMode(deps.env) } : {}),
     ...urls,
@@ -298,7 +322,8 @@ type HeldSeat =
       kind: "ok";
       enrolmentId: string;
       expiresAt: Date;
-      companionEnrolmentId?: string;
+      // The other people's held seats, in the order they were sent.
+      companionEnrolmentIds: string[];
     }
   | { kind: "no_seats" }
   | { kind: "already_enrolled" }
@@ -307,8 +332,9 @@ type HeldSeat =
 async function holdSeat(
   lead: { personId: string; dealId: string },
   cls: ClassRow,
-  companionPersonId: string | null = null,
-  // A 2-pax ticket's price: the buyer's seat records what the two paid.
+  companionPersonIds: string[] = [],
+  // A 2-pax or many-people ticket's price: the buyer's seat records what the
+  // whole order paid.
   pairPriceMyr: string | null = null,
 ): Promise<HeldSeat> {
   const classId = cls.id as string;
@@ -318,14 +344,14 @@ async function holdSeat(
       const sql = db();
       await sql`SELECT id FROM class WHERE id = ${classId} FOR UPDATE`;
 
-      // The second seat of a two-person ticket, held beside the buyer's. One
-      // price covers both, so this row carries no price. It is booked by the
+      // Another person's seat, held beside the buyer's. The buyer's seat
+      // records the whole price, so this row carries none. It is booked by the
       // buyer, holds the same moment, and is confirmed by the payment webhook
-      // together with the buyer's (metadata.companion_enrolment_id).
+      // together with the buyer's (paxMetadata in payments/checkout.ts).
       const holdCompanion = async (
+        companionPersonId: string,
         expiresAt: Date,
-      ): Promise<{ id: string } | "companion_enrolled" | "no_seats" | null> => {
-        if (!companionPersonId) return null;
+      ): Promise<{ id: string } | "companion_enrolled" | "no_seats"> => {
         const [theirs] = await sql`
           SELECT id, status, booker_person_id FROM enrolment
           WHERE person_id = ${companionPersonId} AND class_id = ${classId}
@@ -381,16 +407,21 @@ async function holdSeat(
         enrolmentId: string,
         expiresAt: Date,
       ): Promise<HeldSeat> => {
-        const c = await holdCompanion(expiresAt);
-        if (c === "companion_enrolled" || c === "no_seats")
-          return c === "no_seats"
-            ? { kind: "no_seats" }
-            : { kind: "companion_enrolled" };
+        const ids: string[] = [];
+        for (const personId of companionPersonIds) {
+          const c = await holdCompanion(personId, expiresAt);
+          // Thrown, not returned: the transaction is rolled back, so no seat
+          // of this order (the buyer's or an earlier person's) is left held.
+          if (c === "no_seats") throw new HoldRefused("no_seats");
+          if (c === "companion_enrolled")
+            throw new HoldRefused("companion_enrolled");
+          ids.push(c.id);
+        }
         return {
           kind: "ok",
           enrolmentId,
           expiresAt,
-          ...(c ? { companionEnrolmentId: c.id } : {}),
+          companionEnrolmentIds: ids,
         };
       };
 
@@ -446,11 +477,11 @@ async function holdSeat(
       }
 
       // The service's own check, for the friendly answer; the trigger is the
-      // authority and would refuse an oversell anyway (§12.1). A two-person
-      // ticket needs both seats free before either is held.
+      // authority and would refuse an oversell anyway (§12.1). An order of
+      // several people needs every seat free before any is held.
       if (
         !SEAT_GUARD_EXEMPT.includes(cls.status as string) &&
-        (await seatsTaken(classId)) + (companionPersonId ? 1 : 0) >=
+        (await seatsTaken(classId)) + companionPersonIds.length >=
           (cls.capacity as number)
       )
         return { kind: "no_seats" };
@@ -494,8 +525,19 @@ async function holdSeat(
       );
     });
   } catch (err) {
+    if (err instanceof HoldRefused) return { kind: err.kind };
     if (isNoSeats(err)) return { kind: "no_seats" };
     throw err;
+  }
+}
+
+// One person of a several-people order can't be seated: thrown inside the
+// seat transaction so every seat it held is rolled back with it.
+class HoldRefused extends Error {
+  readonly kind: "no_seats" | "companion_enrolled";
+  constructor(kind: "no_seats" | "companion_enrolled") {
+    super(kind);
+    this.kind = kind;
   }
 }
 

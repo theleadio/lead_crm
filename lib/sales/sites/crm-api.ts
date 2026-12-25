@@ -55,6 +55,9 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   embedded?: boolean | null;
   // Second participant of a two-person ticket: their seat is held with the buyer's.
   companion?: { fullName: string; email: string; phone: string } | null;
+  // A many-people order: everyone after the buyer, and the head count.
+  companions?: { fullName: string; email: string; phone: string }[] | null;
+  pax?: number | null;
   // A 2-pax ticket: where the CRM reads the 2-pax price (the published order
   // block), never the amount itself.
   pairTicket?: { pageId: string; formId: string } | null;

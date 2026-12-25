@@ -11,6 +11,7 @@ import {
   formSuccess,
   pairFor,
   parseSettings,
+  paxChoices,
   seatsFor,
   ticketLine,
   t,
@@ -533,4 +534,81 @@ test("runtime.css keeps a hidden form box hidden (the second participant on a 1-
     "the [hidden] rule must come after the fieldset display rule",
   );
   assert.match(css, /:where\(\.lead-form\) \[hidden\] \{\s*display: none;/);
+});
+
+test("a many-people block offers up to the seats left and sends everyone", () => {
+  const s = parseSettings(
+    JSON.stringify({
+      askCompany: false,
+      classCode: "",
+      classCodes: ["mastery-zh", "mastery-en"],
+      manyPax: true,
+      pairPriceMyr: [null, "1400"],
+    }),
+    "order",
+  )!;
+  assert.equal(s.many, true);
+  assert.equal(paxChoices(s, "mastery-zh", 7), 7);
+  assert.equal(paxChoices(s, "mastery-zh", 0), 1);
+  assert.equal(paxChoices(s, "mastery-zh", null), 50);
+  assert.equal(paxChoices(s, "other", 7), 1);
+  // Full price each, except 2 at a 2-pax price.
+  assert.deepEqual(ticketLine(780, null, 3, true), { qty: 3, total: 2340 });
+  assert.deepEqual(ticketLine(780, 1400, 2, true), { qty: 2, total: 1400 });
+  assert.deepEqual(ticketLine(780, 1400, 3, true), { qty: 3, total: 2340 });
+  assert.deepEqual(ticketLine(780, null, 3), { qty: 1, total: 780 });
+  assert.equal(seatsFor(s, "mastery-zh", 4), 4);
+  const people = [
+    { fullName: "A", email: "a@x.com", phone: "0121111111" },
+    { fullName: "B", email: "b@x.com", phone: "0122222222" },
+    { fullName: "C", email: "c@x.com", phone: "0123333333" },
+  ];
+  const ids = {
+    pageId: "p",
+    formId: "f",
+    idempotencyKey: "k-123456789",
+    landingUrl: "https://x/",
+    referrer: "",
+  };
+  const v = { fullName: "Buyer", email: "b@y.com", phone: "0120000000" };
+  const three = buildPayload(s, ids, v, false, undefined, {
+    classCode: "mastery-zh",
+    pax: 3,
+    companions: people,
+  });
+  assert.equal(three.pax, 3);
+  assert.deepEqual(three.companion, people[0]);
+  assert.deepEqual(three.companions, people.slice(0, 2));
+  const one = buildPayload(s, ids, v, false, undefined, {
+    classCode: "mastery-zh",
+    pax: 1,
+    companions: people,
+  });
+  assert.equal("pax" in one, false);
+  assert.equal("companions" in one, false);
+  // A block without the switch never sends more than 1.
+  const off = parseSettings(
+    JSON.stringify({ askCompany: false, classCode: "x-1" }),
+    "order",
+  )!;
+  assert.equal(paxChoices(off, "x-1", 9), 1);
+  assert.equal(
+    "pax" in
+      buildPayload(off, ids, v, false, undefined, {
+        pax: 3,
+        companions: people,
+      }),
+    false,
+  );
+});
+
+test("participant copy names the person's number in both languages", () => {
+  for (const lang of ["en", "zh"] as const)
+    for (const k of [
+      "participantN",
+      "participantNName",
+      "participantNEmail",
+      "participantNPhone",
+    ])
+      assert.ok(t(lang, k).includes("{n}"), `${lang} ${k}`);
 });

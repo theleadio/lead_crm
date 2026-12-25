@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { seatsLeftFor } from "@/lib/public/schedule";
 import { crmScheduleCached } from "@/lib/sales/sites/crm-api";
 import { isSiteApiHost, requestHost } from "@/lib/sales/sites/host";
 
@@ -25,7 +26,7 @@ export async function GET(
       startDate: c.startDate,
       endDate: c.endDate,
       priceMyr: c.priceMyr,
-      seatsLeft: null, // the CRM feed only exposes a label, not a count
+      seatsLeft: await seatsLeftFor(c.code).catch(() => null),
       status: c.seatsLabel,
     },
     {

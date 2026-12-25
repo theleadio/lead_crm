@@ -12,6 +12,8 @@ import {
   publishableKey,
   senFromMyr,
   sessionBody,
+  paxMetadata,
+  paxIdsFrom,
   createCheckoutSession,
   type CheckoutInput,
 } from "../lib/payments/checkout.ts";
@@ -368,11 +370,38 @@ test("the publishable key must look like one, and ui_mode defaults to embedded_p
 });
 
 test("a two-person ticket puts the second seat on the session for the webhook", () => {
-  const f = sessionBody(input({ companionEnrolmentId: "e-2" }), 36800);
+  const f = sessionBody(input({ companionEnrolmentIds: ["e-2"] }), 36800);
   assert.equal(f.get("metadata[companion_enrolment_id]"), "e-2");
   assert.equal(f.get("metadata[enrolment_id]"), "e-1");
   assert.equal(
     sessionBody(input(), 36800).get("metadata[companion_enrolment_id]"),
     null,
   );
+});
+
+test("a many-people order charges the price per person and carries every seat", () => {
+  const ids = Array.from(
+    { length: 29 },
+    (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+  );
+  const f = sessionBody(
+    input({ companionEnrolmentIds: ids, quantity: 30 }),
+    30 * 78000,
+  );
+  assert.equal(f.get("line_items[0][quantity]"), "30");
+  assert.equal(f.get("line_items[0][price_data][unit_amount]"), "78000");
+  const meta: Record<string, string> = {};
+  for (const [k, v] of f.entries()) {
+    const m = /^metadata\[(.+)\]$/.exec(k);
+    if (m) meta[m[1]] = v;
+  }
+  for (const v of Object.values(meta)) assert.ok(v.length <= 500);
+  assert.deepEqual(paxIdsFrom(meta), ids);
+  assert.equal(meta.companion_enrolment_id, ids[0]);
+  // An amount that does not split into whole sen stays one line.
+  const odd = sessionBody(input({ quantity: 3 }), 100);
+  assert.equal(odd.get("line_items[0][quantity]"), "1");
+  assert.equal(odd.get("line_items[0][price_data][unit_amount]"), "100");
+  assert.deepEqual(paxMetadata([]), {});
+  assert.deepEqual(paxIdsFrom({ companion_enrolment_id: "a" }), ["a"]);
 });
