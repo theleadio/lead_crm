@@ -11,8 +11,12 @@ export type PersonQuery = {
 export function parsePersonQuery(raw: string): PersonQuery | null {
   const text = raw.trim();
   if (!text) return null;
-  const phoneE164 = normalizePhoneE164(text);
-  const digits = text.replace(/\D/g, "");
+  // Only something that looks like a phone number is searched as one. An
+  // email or a name with digits in it ("jane920316@example.com") must not
+  // match other people's numbers by its digits.
+  const phoneLike = /^[+\d\s().-]+$/.test(text);
+  const phoneE164 = phoneLike ? normalizePhoneE164(text) : null;
+  const digits = phoneLike ? text.replace(/\D/g, "") : "";
   // Keep digits even when the whole thing normalised: "0123456789" becomes
   // +60123456789, so the typed digits are not a substring of the stored ones.
   return { text, phoneE164, digits: digits.length >= 3 ? digits : null };
