@@ -138,6 +138,9 @@ export type FormSettings = {
   seats?: number[];
   // Order blocks only: 2-pax price per class (MYR, SST included), null where none.
   pair?: (number | null)[];
+  // Order blocks only: the buyer picks any number of people up to the seats
+  // left, each at the full price (the 2-pax price still wins for 2).
+  many?: boolean;
   // Order blocks only: one display name per class, in the same order as classCodes.
   labels?: string[];
   ticketLabel?: string;
@@ -232,6 +235,7 @@ export function parseSettings(
       ...(o.coupon === true ? { coupon: true } : {}),
       ...(seats?.includes(2) ? { seats } : {}),
       ...(pair.some((x) => x !== null) ? { pair } : {}),
+      ...(o.manyPax === true ? { many: true } : {}),
       custom,
     };
   }
@@ -253,8 +257,33 @@ export type Extra = {
   classCode?: string;
   couponCode?: string;
   companion?: Companion;
+  // Everyone after the buyer on a many-people order (the first is `companion`
+  // when only that one is sent).
+  companions?: Companion[];
   pax?: number;
 };
+
+// The most people one order can hold, as the server's MAX_PAX (model.ts).
+export const MAX_PAX = 50;
+// How many people the picker offers for an intake: 2 where only a 2-pax price
+// is offered; on a many-people block the seats left (when the feed says),
+// never more than MAX_PAX; otherwise 1.
+export function paxChoices(
+  s: Pick<FormSettings, "classCodes" | "seats" | "pair" | "many">,
+  classCode: string,
+  seatsLeft: number | null,
+): number {
+  const i = s.classCodes.indexOf(classCode);
+  if (i < 0 || s.seats?.[i] === 2) return 1;
+  if (s.many) {
+    const left =
+      seatsLeft !== null && Number.isFinite(seatsLeft)
+        ? Math.floor(seatsLeft)
+        : MAX_PAX;
+    return Math.max(1, Math.min(left, MAX_PAX));
+  }
+  return pairFor(s, classCode) !== null && (seatsLeft ?? 2) >= 2 ? 2 : 1;
+}
 
 // The picked intake's 2-pax price, or null when it offers none.
 export function pairFor(
@@ -267,25 +296,35 @@ export function pairFor(
 // One ticket row: how many people and what they pay (SST included). 2 pax
 // pays the intake's 2-pax price, shown only once 2 is picked; otherwise the
 // class price for one.
+// On a many-people block, more than 1 (other than 2 at a 2-pax price) pays
+// the class price once per person.
 export function ticketLine(
   price: number | null,
   pair: number | null,
   pax: number,
+  many = false,
 ): { qty: number; total: number | null } {
-  return pax === 2 && pair !== null
-    ? { qty: 2, total: pair }
-    : { qty: 1, total: price };
+  if (pax === 2 && pair !== null) return { qty: 2, total: pair };
+  if (many && pax > 1)
+    return {
+      qty: pax,
+      total: price === null ? null : Math.round(price * 100 * pax) / 100,
+    };
+  return { qty: 1, total: price };
 }
 // People the picked intake covers: 2 for a two-person ticket, or for 2 pax
-// chosen where a 2-pax price is offered; otherwise 1.
+// chosen where a 2-pax price is offered; the number picked on a many-people
+// block; otherwise 1.
 export function seatsFor(
-  s: Pick<FormSettings, "classCodes" | "seats" | "pair">,
+  s: Pick<FormSettings, "classCodes" | "seats" | "pair" | "many">,
   classCode: string,
   pax = 1,
 ): number {
   const i = s.classCodes.indexOf(classCode);
   if (i >= 0 && s.seats?.[i] === 2) return 2;
-  return pax === 2 && pairFor(s, classCode) !== null ? 2 : 1;
+  if (i < 0) return 1;
+  if (pax === 2 && pairFor(s, classCode) !== null) return 2;
+  return s.many && Number.isInteger(pax) && pax > 1 && pax <= MAX_PAX ? pax : 1;
 }
 export function buildPayload(
   s: FormSettings,
@@ -329,13 +368,18 @@ export function buildPayload(
     p.couponCode = extra.couponCode.slice(0, 40);
   // A two-person ticket sends the second participant; the server checks it again.
   const picked = p.classCode ? String(p.classCode) : s.classCodes[0];
-  if (extra.pax === 2 && pairFor(s, picked) !== null) p.pax = 2;
-  if (extra.companion && seatsFor(s, picked, extra.pax) === 2) {
-    p.companion = {
-      fullName: extra.companion.fullName.slice(0, 200),
-      email: extra.companion.email.slice(0, 320),
-      phone: extra.companion.phone.slice(0, 50),
-    };
+  const people = seatsFor(s, picked, extra.pax);
+  const fixedTwo = s.seats?.[s.classCodes.indexOf(picked)] === 2;
+  if (people > 1 && !fixedTwo) p.pax = people;
+  const cut = (c: Companion): Companion => ({
+    fullName: c.fullName.slice(0, 200),
+    email: c.email.slice(0, 320),
+    phone: c.phone.slice(0, 50),
+  });
+  const others = extra.companions ?? (extra.companion ? [extra.companion] : []);
+  if (people >= 2 && others.length) {
+    p.companion = cut(others[0]);
+    if (people > 2) p.companions = others.slice(0, people - 1).map(cut);
   }
   return p;
 }

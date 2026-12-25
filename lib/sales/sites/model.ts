@@ -223,6 +223,11 @@ export const orderFormSettingsSchema = z.object({
     )
     .max(12)
     .optional(),
+  // Several people on one order (Shawn, 25 Dec): the buyer picks how many,
+  // up to the seats left in the picked class, and each person pays the full
+  // price. Every extra person gives their own name, email and phone and gets
+  // their own seat. An intake with a 2-pax price keeps that price for 2.
+  manyPax: z.boolean().optional(),
   askCompany: z.boolean(),
   custom: customFields,
 });
@@ -247,6 +252,36 @@ export function pairPriceFor(
   if (i < 0 || s.seats?.[i] === 2) return null;
   const p = s.pairPriceMyr?.[i];
   return p && Number(p) > 0 ? p : null;
+}
+
+// The most people one order can hold, whatever the seats left: every extra
+// person is a seat held in one transaction and an id in the payment's
+// metadata (paxMetadata). The seats left in the class are the real limit.
+export const MAX_PAX = 50;
+
+// What an order of `pax` people pays (MYR string, 2 decimals), or null when
+// the block does not offer that many: 1 always; 2 at the intake's 2-pax price
+// when it has one; otherwise, on a many-people block, the price once per
+// person. The price is the class's, read on the server.
+export function orderAmountFor(
+  s: Pick<
+    OrderFormSettings,
+    "classCode" | "classCodes" | "seats" | "pairPriceMyr" | "manyPax"
+  >,
+  classCode: string,
+  pax: number,
+  unitPriceMyr: string,
+): string | null {
+  if (!Number.isInteger(pax) || pax < 1 || pax > MAX_PAX) return null;
+  if (pax === 1) return unitPriceMyr;
+  const pair = pairPriceFor(s, classCode);
+  if (pax === 2 && pair) return pair;
+  if (!s.manyPax || !orderClassCodes(s).includes(classCode.trim())) return null;
+  const i = orderClassCodes(s).indexOf(classCode.trim());
+  if (s.seats?.[i] === 2) return null;
+  const sen = Math.round(Number(unitPriceMyr) * 100);
+  if (!(sen > 0)) return null;
+  return ((sen * pax) / 100).toFixed(2);
 }
 
 export function formNameFor(s: LeadFormSettings, pageSlug: string): string {

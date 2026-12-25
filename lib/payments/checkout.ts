@@ -32,10 +32,41 @@ export type CheckoutInput = {
   // page. The value is Stripe's `ui_mode`. If Stripe refuses it the session is
   // made again as a normal hosted one, so a payment is never lost to this.
   embedded?: EmbeddedMode;
-  // The second seat of a two-person ticket. The webhook confirms it together
-  // with the buyer's seat when the one payment arrives.
-  companionEnrolmentId?: string;
+  // The other seats of a two-person or many-people order. The webhook confirms
+  // them together with the buyer's seat when the one payment arrives.
+  companionEnrolmentIds?: string[];
+  // People charged the class price each (a many-people order): Stripe's page
+  // shows the price once per person. amountMyr is still the whole amount.
+  quantity?: number;
 };
+
+// Where the other seats of an order travel in the session's metadata. Stripe
+// caps a value at 500 characters, so the ids go 12 to a key:
+// companion_enrolment_id (the first, as a two-person ticket has always sent
+// it, so older sessions still confirm) and companion_enrolment_ids_1, _2, ...
+// for the rest, comma-separated. The webhook reads them back with paxIdsFrom.
+const IDS_PER_KEY = 12;
+export function paxMetadata(ids: string[]): Record<string, string> {
+  if (!ids.length) return {};
+  const out: Record<string, string> = { companion_enrolment_id: ids[0] };
+  const rest = ids.slice(1);
+  for (let i = 0; i * IDS_PER_KEY < rest.length; i++)
+    out[`companion_enrolment_ids_${i + 1}`] = rest
+      .slice(i * IDS_PER_KEY, (i + 1) * IDS_PER_KEY)
+      .join(",");
+  return out;
+}
+export function paxIdsFrom(metadata: Record<string, unknown>): string[] {
+  const ids: string[] = [];
+  const first = metadata.companion_enrolment_id;
+  if (typeof first === "string" && first) ids.push(first.trim());
+  for (let i = 1; ; i++) {
+    const v = metadata[`companion_enrolment_ids_${i}`];
+    if (typeof v !== "string") break;
+    for (const id of v.split(",")) if (id.trim()) ids.push(id.trim());
+  }
+  return [...new Set(ids)];
+}
 
 export type EmbeddedMode = "embedded_page" | "embedded";
 export const embeddedMode = (env: Env): EmbeddedMode =>
@@ -127,6 +158,10 @@ export function sessionBody(
   input: CheckoutInput,
   sen: number,
 ): URLSearchParams {
+  // A quantity is used only when the whole amount splits into whole sen per
+  // person, which it does when it is the class price times the people.
+  const q = input.quantity ?? 1;
+  const qty = Number.isInteger(q) && q > 1 && sen % q === 0 ? q : 1;
   const body = new URLSearchParams({
     mode: "payment",
     expires_at: String(clampExpiry(input.expiresAt)),
@@ -141,16 +176,18 @@ export function sessionBody(
     "metadata[enrolment_id]": input.enrolmentId,
     "metadata[class_id]": input.classId,
     client_reference_id: input.enrolmentId,
-    "line_items[0][quantity]": "1",
+    "line_items[0][quantity]": String(qty),
     // MYR only (§4). The amount is the class's, read on the server.
     "line_items[0][price_data][currency]": "myr",
-    "line_items[0][price_data][unit_amount]": String(sen),
+    "line_items[0][price_data][unit_amount]": String(sen / qty),
     "line_items[0][price_data][product_data][name]": input.productName,
   });
   if (input.promotionCodeId)
     body.set("discounts[0][promotion_code]", input.promotionCodeId);
-  if (input.companionEnrolmentId)
-    body.set("metadata[companion_enrolment_id]", input.companionEnrolmentId);
+  for (const [k, v] of Object.entries(
+    paxMetadata(input.companionEnrolmentIds ?? []),
+  ))
+    body.set(`metadata[${k}]`, v);
   return body;
 }
 

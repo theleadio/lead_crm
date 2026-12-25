@@ -172,6 +172,16 @@ export type LeadInput = z.output<typeof leadSchema>;
 // `locale` was added to the body on 26 Oct with Shawn's agreement: it picks
 // between the English and Chinese return addresses and nothing else. It is
 // not stored, not part of the capture, and not the lead's preferred language.
+const companionSchema = z.object({
+  fullName: z.string().trim().min(1).max(200),
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .refine((v) => isValidEmail(v), "Enter a valid email"),
+  phone: z.string().trim().min(5).max(40),
+});
+
 export const registerSchema = leadSchema.safeExtend({
   classCode: z.string().trim().min(1, "Choose a class").max(50),
   hrdcIntended: z
@@ -195,20 +205,27 @@ export const registerSchema = leadSchema.safeExtend({
     .transform((v) => v === true),
   // The second participant of a two-person ticket. Their seat is held with the
   // buyer's and confirmed with the one payment.
-  companion: z
-    .object({
-      fullName: z.string().trim().min(1).max(200),
-      email: z
-        .string()
-        .trim()
-        .max(254)
-        .refine((v) => isValidEmail(v), "Enter a valid email"),
-      phone: z.string().trim().min(5).max(40),
-    })
+  companion: companionSchema.nullish().transform((v) => v ?? null),
+  // A many-people order: everyone after the buyer, in order. Each gets their
+  // own seat, held with the buyer's and confirmed with the one payment. Sent
+  // instead of `companion` (one person in this list is the same as it).
+  companions: z
+    .array(companionSchema)
+    .max(49)
     .nullish()
     .transform((v) => v ?? null),
-  // A 2-pax ticket: the published order block that offers the 2-pax price.
-  // Only where to read the price is sent; register() reads the amount there.
+  // How many people the order is for, buyer included (default 1). More than 1
+  // needs `pairTicket` (where the CRM reads what the page offers) and one
+  // companion per extra person.
+  pax: z
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .nullish()
+    .transform((v) => v ?? 1),
+  // A 2-pax or many-people ticket: the published order block that offers it.
+  // Only where to read the offer is sent; register() reads the amount there.
   pairTicket: z
     .object({
       pageId: z.uuid(),

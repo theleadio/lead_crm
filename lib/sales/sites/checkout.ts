@@ -5,7 +5,12 @@ import { isValidEmail } from "../../format/email.ts";
 import { checkAnswers, withAnswers } from "./answers.ts";
 import { crmRegister, type CrmRegisterInput } from "./crm-api.ts";
 import { PUBLIC_HOST, websitePath } from "./host.ts";
-import { orderClassCodes, pairPriceFor, siteSettingsSchema } from "./model.ts";
+import {
+  MAX_PAX,
+  orderClassCodes,
+  pairPriceFor,
+  siteSettingsSchema,
+} from "./model.ts";
 import { publishedOrderBlock } from "./order-block.ts";
 import { landingAndAttribution, whatsappFallback } from "./public-request.ts";
 import { isUuid } from "./stats.ts";
@@ -21,7 +26,11 @@ export type OrderRaw = {
   answers?: unknown;
   // Second participant of a two-person ticket; checked against the page's own settings.
   companion?: unknown;
-  // 1 or 2 people on an intake that offers a 2-pax price (default 1).
+  // Everyone after the buyer on a many-people order, in order (the first may
+  // come as `companion` instead).
+  companions?: unknown;
+  // People on the order, buyer included (default 1): 2 on an intake with a
+  // 2-pax price, or any number on a many-people block.
   pax?: unknown;
   consentMarketing: boolean;
   idempotencyKey: string;
@@ -98,17 +107,20 @@ export async function submitOrder(
   // both people, and are never taken from a ticket the page does not mark as 2.
   // A 2-pax choice is the same: the visitor asks for 2, the page must offer a
   // 2-pax price for this intake, and the CRM reads that price from the page.
+  // A many-people block is the same again for any number: each extra person
+  // pays the class price, and the CRM checks the seats left.
   const pair = pairPriceFor(o, classCode);
-  const pax = raw.pax === 2 || raw.pax === "2" ? 2 : 1;
-  if (pax === 2 && !pair)
+  const fixedTwo = o.seats?.[offered.indexOf(classCode)] === 2;
+  const pax = fixedTwo ? 1 : paxOf(raw.pax);
+  if (
+    pax === null ||
+    (pax > 1 && !(pax === 2 && pair) && !(o.manyPax && pax <= MAX_PAX))
+  )
     return { kind: "invalid", fields: { pax: "invalid" } };
-  const pairTicket = pax === 2 && pair !== null;
-  const seats =
-    o.seats?.[offered.indexOf(classCode)] === 2 || pairTicket ? 2 : 1;
-  const companion =
-    seats === 2 ? checkCompanion(raw.companion, raw.email) : null;
-  if (companion && !companion.ok)
-    return { kind: "invalid", fields: companion.fields };
+  const pairTicket = pax > 1;
+  const people = fixedTwo ? 2 : pax;
+  const companions = checkCompanions(raw, people);
+  if (!companions.ok) return { kind: "invalid", fields: companions.fields };
   const [thanks] = await db()`
     SELECT path FROM sales.site_page WHERE site_id = ${page.site_id} AND kind = 'thank_you' AND active_version_id IS NOT NULL
     ORDER BY position LIMIT 1`;
@@ -128,10 +140,7 @@ export async function submitOrder(
     phone: raw.phone,
     companyName: o.askCompany ? raw.companyName : undefined,
     classCode,
-    message: withAnswers(undefined, [
-      ...answers.lines,
-      ...(companion?.ok ? companion.lines : []),
-    ]),
+    message: withAnswers(undefined, [...answers.lines, ...companions.lines]),
     hrdcIntended: answers.hrdc || undefined,
     consentMarketing: raw.consentMarketing,
     captchaToken: raw.captchaToken,
@@ -139,7 +148,12 @@ export async function submitOrder(
       o.coupon && raw.couponCode?.trim() ? raw.couponCode.trim() : undefined,
     returnUrl: `${ctx.returnOrigin ?? `https://${ctx.host ?? PUBLIC_HOST}`}${ctx.returnOrigin ? websitePath(thanks.path) : thanks.path}`,
     embedded: true,
-    ...(companion?.ok ? { companion: companion.person } : {}),
+    ...(companions.people.length === 1
+      ? { companion: companions.people[0] }
+      : {}),
+    ...(companions.people.length > 1
+      ? { companions: companions.people, pax: people }
+      : {}),
     ...(pairTicket
       ? { pairTicket: { pageId: raw.pageId, formId: raw.formId } }
       : {}),
@@ -191,6 +205,58 @@ export async function submitOrder(
   };
 }
 
+// The head count asked for: a whole number from 1, or null when it is not one.
+function paxOf(v: unknown): number | null {
+  if (v === undefined || v === null || v === "") return 1;
+  const n = typeof v === "number" ? v : Number(String(v).trim());
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+// Field names for the extra people: the second person keeps the two-person
+// ticket's names (companionFullName ...); the third on is companionFullName_3.
+export const companionField = (
+  name: "companionFullName" | "companionEmail" | "companionPhone",
+  person: number,
+) => (person === 2 ? name : `${name}_${person}`);
+
+// Every extra person on an order of `people`: their own name, a real email
+// and a phone, none of them the buyer's email or another person's.
+function checkCompanions(
+  raw: OrderRaw,
+  people: number,
+):
+  | {
+      ok: true;
+      lines: string[];
+      people: { fullName: string; email: string; phone: string }[];
+    }
+  | { ok: false; fields: Record<string, string> } {
+  if (people < 2) return { ok: true, lines: [], people: [] };
+  const list = Array.isArray(raw.companions) ? raw.companions : [raw.companion];
+  const bad: Record<string, string> = {};
+  const lines: string[] = [];
+  const out: { fullName: string; email: string; phone: string }[] = [];
+  const seen = new Set<string>();
+  for (let n = 2; n <= people; n++) {
+    const c = checkCompanion(list[n - 2], raw.email, n);
+    if (!c.ok) {
+      for (const [k, v] of Object.entries(c.fields))
+        bad[companionField(k as "companionEmail", n)] = v;
+      continue;
+    }
+    const e = c.person.email.toLowerCase();
+    if (seen.has(e)) {
+      bad[companionField("companionEmail", n)] = "same_as_other";
+      continue;
+    }
+    seen.add(e);
+    lines.push(...c.lines);
+    out.push(c.person);
+  }
+  if (Object.keys(bad).length) return { ok: false, fields: bad };
+  return { ok: true, lines, people: out };
+}
+
 export type CompanionCheck =
   | {
       ok: true;
@@ -204,6 +270,8 @@ export type CompanionCheck =
 export function checkCompanion(
   raw: unknown,
   buyerEmail: string,
+  // Which person on the order this is (2 = the second), for the lines.
+  person = 2,
 ): CompanionCheck {
   const c =
     raw && typeof raw === "object" && !Array.isArray(raw)
@@ -224,10 +292,17 @@ export function checkCompanion(
   return {
     ok: true,
     person: { fullName: fullName.replace(/\s+/g, " "), email, phone },
-    lines: [
-      `Second participant: ${fullName.replace(/\s+/g, " ")}`,
-      `Second participant email: ${email}`,
-      `Second participant phone: ${phone}`,
-    ],
+    lines:
+      person === 2
+        ? [
+            `Second participant: ${fullName.replace(/\s+/g, " ")}`,
+            `Second participant email: ${email}`,
+            `Second participant phone: ${phone}`,
+          ]
+        : [
+            `Participant ${person}: ${fullName.replace(/\s+/g, " ")}`,
+            `Participant ${person} email: ${email}`,
+            `Participant ${person} phone: ${phone}`,
+          ],
   };
 }
