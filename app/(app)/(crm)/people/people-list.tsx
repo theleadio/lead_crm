@@ -724,7 +724,7 @@ function PersonRow({
       )}
       {/* Same table trick as Tags: the cell owns a share of the row, so the
           contact line only shows "…" when that share is really too small. */}
-      <TableCell className="w-[24%] max-w-0 font-medium">
+      <TableCell className="w-[24%] max-w-0 font-medium max-md:max-w-56 max-md:min-w-44">
         <span className="flex min-w-0 items-center gap-2">
           {person.needsReview && (
             <span

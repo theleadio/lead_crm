@@ -407,14 +407,14 @@ export function DealsBoard({
           onChange={(funding) => update({ funding })}
           options={FUNDING}
         />
-        <label className="text-ink-muted flex items-center gap-2 text-sm">
+        <label className="text-ink-muted flex flex-wrap items-center gap-2 text-sm">
           Created
           <DateField
             aria-label="Created from"
             value={filters.from}
             max={filters.to || undefined}
             onChange={(v) => update({ from: v })}
-            className="w-40"
+            className="w-40 max-w-full"
           />
           to
           <DateField
@@ -422,7 +422,7 @@ export function DealsBoard({
             value={filters.to}
             min={filters.from || undefined}
             onChange={(v) => update({ to: v })}
-            className="w-40"
+            className="w-40 max-w-full"
           />
         </label>
         <label className="text-ink flex items-center gap-2 text-sm">
