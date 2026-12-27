@@ -51,7 +51,9 @@ export default async function DuplicatesPage() {
                     {p.origin === "exact" ? " (exact)" : ""}
                   </td>
                   <td className="p-2">
-                    {p.source.name}
+                    <Link href={`/people/${p.sourceId}`} className="underline">
+                      {p.source.name}
+                    </Link>
                     <br />
                     <span className="text-ink-muted">
                       {p.source.email ?? "no email"} ·{" "}
@@ -59,7 +61,9 @@ export default async function DuplicatesPage() {
                     </span>
                   </td>
                   <td className="p-2">
-                    {p.target.name}
+                    <Link href={`/people/${p.targetId}`} className="underline">
+                      {p.target.name}
+                    </Link>
                     <br />
                     <span className="text-ink-muted">
                       {p.target.email ?? "no email"} ·{" "}
