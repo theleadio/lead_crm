@@ -38,6 +38,8 @@ export const AUTO_WON_SINCE_DEFAULT = "2026-12-28T00:00:00+08:00";
 
 export async function sweepAutoWon(
   sinceRaw: string | undefined = process.env.AUTO_WON_SINCE,
+  // One person only: the check made right after their payment or seat.
+  onlyPersonId?: string,
 ): Promise<number> {
   const since = new Date(sinceRaw || AUTO_WON_SINCE_DEFAULT);
   if (Number.isNaN(since.getTime())) return 0;
@@ -51,7 +53,8 @@ export async function sweepAutoWon(
         AND coalesce(e.funding_type, '') NOT IN
             ('refresher', 'internal', 'guest', 'leaders_club')
         AND coalesce(cl.price_myr, 1) <> 0
-        AND e.updated_at >= ${since}),
+        AND e.updated_at >= ${since}
+        AND (${onlyPersonId ?? null}::uuid IS NULL OR e.person_id = ${onlyPersonId ?? null}::uuid)),
     fit AS (
       SELECT d.id AS deal_id, s.seat_id,
              count(*) OVER (PARTITION BY s.seat_id) AS deals_for_seat
@@ -116,4 +119,24 @@ export async function sweepAutoWon(
     if (done) won++;
   }
   return won;
+}
+
+// The same check for one person's seat, made right after a payment or a
+// confirmation is saved, so the deal does not wait for the job. The job stays
+// as the backup. It runs AFTER the payment is saved and can never undo or
+// block it: any failure is swallowed here (in its own savepoint, so a failed
+// query cannot poison a transaction this runs inside). The log line carries
+// the error message only, never a name.
+export async function autoWonForEnrolment(enrolmentId: string): Promise<void> {
+  try {
+    await withTransaction(async () => {
+      const [e] = await db()`
+        SELECT person_id FROM enrolment WHERE id = ${enrolmentId}`;
+      if (e) await sweepAutoWon(undefined, e.person_id as string);
+    });
+  } catch (err) {
+    console.error(
+      `auto-won (after save): ${err instanceof Error ? err.message.slice(0, 120) : "failed"}`,
+    );
+  }
 }

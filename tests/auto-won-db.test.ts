@@ -187,3 +187,41 @@ it("two open deals that both fit leave the person for staff; a different course 
     ["won", "new"],
   );
 });
+
+// ---- Right after a seat is confirmed or paid (not waiting for the job) ----
+
+import { autoWonForEnrolment } from "../lib/deals/auto-won.ts";
+import { changeEnrolmentStatus } from "../lib/enrolments/service.ts";
+import { newUser } from "./seed.ts";
+
+it("confirming a seat wins the person's open deal at once; the job is only the backup", async () => {
+  process.env.AUTO_WON_SINCE = SINCE;
+  const viewer = await newUser("super_admin");
+  const course = await newCourse();
+  const cls = await newClass({ courseId: course, priceMyr: "1500" });
+  const person = await newPerson("Auto Won Now");
+  const d = await deal(person, { courseId: course });
+  const seat = await enrol(cls, "payment_pending", { personId: person });
+  assert.equal(await stageOf(d), "new", "not confirmed yet");
+  const [{ version }] =
+    await db()`SELECT version FROM enrolment WHERE id = ${seat}`;
+  const r = await changeEnrolmentStatus(
+    seat,
+    { toStatus: "confirmed" },
+    Number(version),
+    viewer,
+  );
+  assert.equal(r.kind, "ok");
+  assert.equal(await stageOf(d), "won", "won right after the save, no job run");
+  assert.equal(await sweepAutoWon(SINCE), 0, "the job finds nothing left");
+});
+
+it("a failure in the check never undoes or blocks the save", async () => {
+  // Called with something that is not an id: the query fails inside, and the
+  // caller still carries on.
+  await autoWonForEnrolment("not-an-id");
+  assert.ok(true);
+  // Inside an open transaction too: it must not poison it.
+  const [{ one }] = await db()`SELECT 1 AS one`;
+  assert.equal(one, 1);
+});

@@ -10,6 +10,7 @@ import {
 } from "../crm/seats.ts";
 import { canChangeTo } from "../crm/status-rules.ts";
 import { paxIdsFrom } from "../../payments/checkout.ts";
+import { autoWonForEnrolment } from "../../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import { planCharge, recordCharge, type SpCharge } from "./charge-match.ts";
 
@@ -347,6 +348,9 @@ async function onPaid(
     const outcome = await recordMatched(paid, paid.enrolmentId);
     if (outcome.kind === "unmatched")
       return recordUnmatched(paid, outcome.reason);
+    // After the payment is saved: the buyer's open deal becomes Won by itself
+    // (lib/deals/auto-won.ts). Never able to undo or block the payment.
+    await autoWonForEnrolment(paid.enrolmentId);
     return outcome;
   } catch (e) {
     // Migration 006: confirming would oversell (the reservation had run out

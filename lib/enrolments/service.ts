@@ -15,6 +15,7 @@ import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { linkParticipants } from "../deals/company-link.ts";
 import { confirmHrdcSeats } from "../deals/hrdc-seats.ts";
+import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
   EnrolmentCreate,
@@ -378,6 +379,20 @@ async function classCode(classId: string): Promise<string> {
 // event move together. Nothing here writes a `class` row — seats and class
 // status are the database's (§12.1, §12.11).
 export async function changeEnrolmentStatus(
+  id: string,
+  body: EnrolmentStatusBody,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  const result = await saveStatusChange(id, body, ifMatch, viewer);
+  // After the change is saved: a seat that is now confirmed (or further on)
+  // wins the person's open deal (lib/deals/auto-won.ts). Never able to undo
+  // or block the change.
+  if (result.kind === "ok") await autoWonForEnrolment(id);
+  return result;
+}
+
+async function saveStatusChange(
   id: string,
   { toStatus, reason }: EnrolmentStatusBody,
   ifMatch: number,
