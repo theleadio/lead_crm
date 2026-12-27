@@ -871,7 +871,25 @@ export default function EditorRoot(props: EditorProps) {
             {banner.list && (
               <ul>
                 {banner.list.map((x, i) => (
-                  <li key={i}>{x}</li>
+                  <li key={i}>
+                    {x}
+                    {/privacy policy link/i.test(x) && (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() =>
+                            void go(
+                              `/sites/funnel/${siteId}?tab=settings#details`,
+                            )
+                          }
+                        >
+                          Open the site settings
+                        </button>
+                      </>
+                    )}
+                  </li>
                 ))}
               </ul>
             )}
