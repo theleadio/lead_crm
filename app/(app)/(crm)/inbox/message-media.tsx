@@ -13,15 +13,23 @@ const LABEL = {
   sticker: "Show sticker",
 } as const;
 
-// Pictures load by themselves when they scroll into view, one at a time (each
-// is a call to WATI through the CRM), and the browser keeps them for the
-// session (Cache-Control on the route). Voice, video and files wait for a
-// press.
-let busy: Promise<unknown> = Promise.resolve();
-function inTurn(load: () => Promise<unknown>) {
-  const next = busy.then(load, load);
-  busy = next.catch(() => undefined);
-  return next;
+// Pictures load by themselves when they scroll into view, three at a time
+// (each is a call to WATI through the CRM), and the browser keeps them for the
+// session (Cache-Control on the route). A picture that is not ready waits for
+// its retry outside the line, so it never holds up the others. Voice, video
+// and files wait for a press.
+const AT_ONCE = 3;
+let active = 0;
+const waiting: (() => void)[] = [];
+async function inTurn<T>(load: () => Promise<T>): Promise<T> {
+  if (active >= AT_ONCE) await new Promise<void>((r) => waiting.push(r));
+  active++;
+  try {
+    return await load();
+  } finally {
+    active--;
+    waiting.shift()?.();
+  }
 }
 
 export function MessageMedia({
@@ -47,19 +55,26 @@ export function MessageMedia({
     const seen = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       seen.disconnect();
-      // One at a time: the next waits for this one to finish.
-      void inTurn(async () => {
+      void (async () => {
         // A picture that has only just arrived may not be ready: try a few
-        // times, a few seconds apart, before asking staff to try again.
+        // times, a few seconds apart, before asking staff to try again. Only
+        // the request is in the line; the wait between tries is not.
         for (let attempt = 0; attempt < 5; attempt++) {
           if (cancelled) return;
-          const res = await fetch(src).catch(() => null);
+          const got = await inTurn(async () => {
+            const res = await fetch(src).catch(() => null);
+            return {
+              ok: Boolean(res?.ok),
+              status: res?.status ?? 0,
+              blob: res?.ok ? await res.blob() : null,
+            };
+          });
           if (cancelled) return;
-          if (res?.ok) {
-            setShown(URL.createObjectURL(await res.blob()));
+          if (got.ok && got.blob) {
+            setShown(URL.createObjectURL(got.blob));
             return;
           }
-          if (res?.status === 404) {
+          if (got.status === 404) {
             setFailed("WhatsApp no longer has this picture.");
             return;
           }
@@ -67,7 +82,7 @@ export function MessageMedia({
             await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
         }
         setFailed("This picture isn't ready yet.");
-      });
+      })();
     });
     seen.observe(el);
     return () => {
