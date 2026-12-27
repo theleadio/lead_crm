@@ -409,22 +409,25 @@ function SeveralDialog({
       ? `Only ${seatsLeft} ${seatsLeft === 1 ? "seat is" : "seats are"} left and ${needSeats} people need one. Remove ${needSeats - seatsLeft!} of them, or ask a super admin to raise the class capacity. Nobody is saved until it fits.`
       : payer === "company" && !company.trim()
         ? "Fill in the company's name."
-        : waiting.some((r) => !r.fullName.trim())
-          ? "Fill in everyone's name."
-          : amount && !isMoney(amount)
-            ? "Enter a price like 190 or 190.00."
-            : paid && !(Number(amount) > 0)
-              ? "Enter the price each of them paid."
-              : paid && !paidOn
-                ? "Pick the date the money came in."
-                : waiting.some((r) => r.existing && !choiceOf(r))
-                  ? "Choose who the person already in the CRM is."
-                  : payer === "company" &&
-                      waiting.some(
-                        (r) => askMoved(r, companyId) && r.moved === undefined,
-                      )
-                    ? "Say whether they moved to this company."
-                    : null;
+        : waiting.some((r) => r.fix)
+          ? "Check the rows marked in red first: something in the pasted text could not be used. Touch a row to confirm it."
+          : waiting.some((r) => !r.fullName.trim())
+            ? "Fill in everyone's name."
+            : amount && !isMoney(amount)
+              ? "Enter a price like 190 or 190.00."
+              : paid && !(Number(amount) > 0)
+                ? "Enter the price each of them paid."
+                : paid && !paidOn
+                  ? "Pick the date the money came in."
+                  : waiting.some((r) => r.existing && !choiceOf(r))
+                    ? "Choose who the person already in the CRM is."
+                    : payer === "company" &&
+                        waiting.some(
+                          (r) =>
+                            askMoved(r, companyId) && r.moved === undefined,
+                        )
+                      ? "Say whether they moved to this company."
+                      : null;
 
   return (
     <Dialog open onOpenChange={(next) => !next && !saving.current && leave()}>
