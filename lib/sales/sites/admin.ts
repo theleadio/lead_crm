@@ -158,6 +158,12 @@ export async function createFunnel(
   await guard(viewer, "create a funnel", true);
   const name = cleanName(input.name);
   const basePath = cleanPath(input.basePath);
+  // A new funnel on "/" would sit over the home page, so it must be typed on
+  // purpose elsewhere; the form no longer pre-fills it and the server refuses it.
+  if (basePath === "/")
+    throw new Error(
+      "Type a web address for this funnel, for example /certifications/your-course/. The home page address / is not allowed.",
+    );
   if (input.language !== "en" && input.language !== "zh")
     throw new Error("Unknown language.");
   return withTransaction(async () => {

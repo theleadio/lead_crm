@@ -356,7 +356,7 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                   <input
                     id="nf-path"
                     name="basePath"
-                    defaultValue="/"
+                    placeholder="/certifications/your-course/"
                     required
                     aria-describedby="nf-path-hint"
                     className={`${field} min-w-0 flex-1 rounded-l-none`}
