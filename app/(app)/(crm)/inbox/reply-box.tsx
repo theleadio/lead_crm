@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { shouldSendOnKey } from "@/lib/inbox/send-shortcut";
 
 // A WhatsApp reply from the inbox (POST /api/conversations/:id/reply). Shown
 // only inside the free-reply window, when WATI is connected.
@@ -11,11 +12,15 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Set at once on submit, so a second Cmd+Enter before React re-renders cannot send twice.
+  const sending = useRef(false);
   return (
     <form
       className="space-y-2 text-sm"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (sending.current || !text.trim()) return;
+        sending.current = true;
         setBusy(true);
         setMessage(null);
         const res = await fetch(`/api/conversations/${conversationId}/reply`, {
@@ -24,6 +29,7 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
           body: JSON.stringify({ text }),
         }).catch(() => null);
         setBusy(false);
+        sending.current = false;
         if (!res) {
           setMessage("Couldn't send — check your connection.");
           return;
@@ -58,7 +64,25 @@ export function ReplyBox({ conversationId }: { conversationId: string }) {
           rows={2}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Reply on WhatsApp"
+          onKeyDown={(e) => {
+            if (
+              shouldSendOnKey(
+                {
+                  key: e.key,
+                  metaKey: e.metaKey,
+                  ctrlKey: e.ctrlKey,
+                  repeat: e.repeat,
+                  isComposing: e.nativeEvent.isComposing,
+                  keyCode: e.keyCode,
+                },
+                { text, busy: busy || sending.current },
+              )
+            ) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder="Reply on WhatsApp (Cmd or Ctrl + Enter to send)"
           className="border-line-strong bg-surface-sunken focus-visible:outline-focus-ring min-w-0 flex-1 resize-y rounded-sm border p-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
         />
         <Button type="submit" disabled={busy || !text.trim()}>
