@@ -582,6 +582,7 @@ test("editing a row's email or phone asks again, but keeps a person it already a
     phone: "0111",
     error: null,
     existing: null,
+    joined: undefined,
     notThem: undefined,
     // Asked again with everything the row shows, or they could be added twice.
     without: undefined,
