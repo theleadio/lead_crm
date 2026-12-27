@@ -3,6 +3,9 @@
 name: wati-media-probe
 on:
   workflow_dispatch:
+  push:
+    branches: ["claude/enquiries-last-message-*"]
+    paths: [".github/workflows/wati-media-probe.yml"]
 permissions:
   contents: read
 jobs:
