@@ -104,6 +104,21 @@ export default async function EnquiryPage(props: PageProps<"/enquiries/[id]">) {
                     {m.attachments > 0 &&
                       ` · ${m.attachments} attachment${m.attachments === 1 ? "" : "s"}`}
                   </p>
+                  {m.attachments > 0 && (
+                    <p className="mb-1 text-xs">
+                      {Array.from({ length: m.attachments }, (_, i) => (
+                        <a
+                          key={i}
+                          href={`/api/enquiries/${id}/files/${m.id}/${i}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-blue-ink mr-3 underline"
+                        >
+                          Open file {i + 1}
+                        </a>
+                      ))}
+                    </p>
+                  )}
                   {/* An erased person's messages keep their place, not
                       their words. */}
                   <p className="whitespace-pre-wrap">
