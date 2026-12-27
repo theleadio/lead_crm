@@ -291,3 +291,46 @@ it("a message whose time is in decimal seconds is read, not dropped", async () =
     "2026-12-05T05:00:00",
   );
 });
+
+it("a window apply adds only in-window messages as imported history and creates no enquiry, deal, task or event", async () => {
+  const window = {
+    from: new Date("2026-12-02T10:00:00Z"),
+    to: new Date("2026-12-10T00:00:00Z"),
+  };
+  const wa = phone();
+  const p = await crmPerson(wa);
+  const c = chat(
+    wa,
+    [
+      { text: "too early", timestamp: unix("2026-12-01T05:00:00.000Z") },
+      { text: "in the gap", timestamp: unix("2026-12-05T05:00:00.000Z") },
+      {
+        owner: true,
+        text: "our reply",
+        timestamp: `${unix("2026-12-05T05:01:00.000Z")}.5`,
+      },
+      { text: "too late", timestamp: unix("2026-12-11T05:00:00.000Z") },
+    ],
+    "2026-12-11T05:00:00.000Z",
+  );
+  const count = async () =>
+    (
+      await db()`SELECT
+        (SELECT count(*)::int FROM enquiry) AS enquiry,
+        (SELECT count(*)::int FROM deal) AS deal,
+        (SELECT count(*)::int FROM task) AS task,
+        (SELECT count(*)::int FROM integration_event) AS ev`
+    )[0];
+  const before = await count();
+  const stats = await importWatiHistory(reader([c]).r, { window });
+  assert.equal(stats["new message"], 2);
+  const rows = await messagesOf(p);
+  assert.deepEqual(
+    rows.map((r) => [r.body, r.imported, r.direction]),
+    [
+      ["in the gap", true, "in"],
+      ["our reply", true, "out"],
+    ],
+  );
+  assert.deepEqual(await count(), before);
+});

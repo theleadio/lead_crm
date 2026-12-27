@@ -5,6 +5,11 @@
 //   npm run wati:history -- --apply          write
 //   npm run wati:history -- --days 7         only chats updated in the last 7 days
 //                                            (for a nightly delta)
+//   npm run wati:history -- --apply --from <ISO> --to <ISO>
+//                                            the same window, written: chat
+//                                            history only (marked imported),
+//                                            slow, stops at a repeated 429;
+//                                            prints table totals before/after
 //   npm run wati:history -- --count --from 2026-12-02T10:00:00Z --to 2026-12-10T00:00:00Z
 //                                            recovery count for a gap: reads
 //                                            only (READ ONLY transaction,
@@ -40,26 +45,53 @@ if (
   !token ||
   (days !== undefined && !(days > 0)) ||
   (countOnly && (!window || apply)) ||
-  (!countOnly && (from || to))
+  (!countOnly && !apply && (from || to)) ||
+  (apply && (from || to) && !window)
 ) {
   console.error(
-    "usage: DATABASE_URL, WATI_API_HOST and WATI_API_TOKEN must be set; --days needs a positive number; --count needs --from and --to (and never --apply)",
+    "usage: DATABASE_URL, WATI_API_HOST and WATI_API_TOKEN must be set; --days needs a positive number; --count needs --from and --to (and never --apply); a window needs both, from before to",
   );
   process.exit(1);
 }
 
+// Totals of the tables an import must never touch, plus the chat history
+// (counts only). Printed before and after a window run, so the log shows that
+// only messages (and, for people with no chat yet, chats) were added.
+async function totals(): Promise<Record<string, number>> {
+  const sql = db();
+  const n = async (q: Promise<Record<string, unknown>[]>) =>
+    Number((await q)[0].n);
+  return {
+    enquiry: await n(sql`SELECT count(*) AS n FROM enquiry`),
+    deal: await n(sql`SELECT count(*) AS n FROM deal`),
+    task: await n(sql`SELECT count(*) AS n FROM task`),
+    integration_event: await n(
+      sql`SELECT count(*) AS n FROM integration_event`,
+    ),
+    conversation: await n(sql`SELECT count(*) AS n FROM conversation`),
+    message: await n(sql`SELECT count(*) AS n FROM conversation_message`),
+    imported_in_window: window
+      ? await n(sql`SELECT count(*) AS n FROM conversation_message
+                    WHERE imported AND sent_at BETWEEN ${window.from} AND ${window.to}`)
+      : 0,
+  };
+}
+
 class DryRun extends Error {}
 let stats: Record<string, number> = {};
+let before: Record<string, number> | null = null;
+let after: Record<string, number> | null = null;
 try {
   const run = async () => {
     // First statement of the transaction: the database itself then refuses
     // any write, whatever the code does.
     if (countOnly) await db()`SET TRANSACTION READ ONLY`;
+    if (window) before = await totals();
     stats = await importWatiHistory(
       // A count for a gap shares WATI with staff replies and pictures: slow
       // (about 1.5 requests a second) and stop at the first repeated 429.
       watiReader(
-        countOnly
+        window
           ? { host, token, pauseMs: 700, busyRetries: 1, busyWaitMs: 20_000 }
           : { host, token },
       ),
@@ -69,6 +101,7 @@ try {
         readOnly: countOnly,
       },
     );
+    if (window) after = await totals();
     if (!apply) throw new DryRun();
   };
   // A dry run does the whole thing inside one transaction and rolls it back;
@@ -85,6 +118,9 @@ try {
 } finally {
   await closeDb();
 }
+if (before)
+  console.log(`wati history: totals before ${JSON.stringify(before)}`);
+if (after) console.log(`wati history: totals after ${JSON.stringify(after)}`);
 console.log(
   `wati history: ${process.exitCode ? "failed" : apply ? "applied" : countOnly ? "count only (read only, nothing saved)" : "dry run (rolled back)"} ${JSON.stringify(stats)}`,
 );
