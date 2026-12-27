@@ -32,7 +32,7 @@ export function Panel({
 // Equal-width columns so values line up down the panel.
 export function Row({ children }: { children: React.ReactNode }) {
   return (
-    <div className="border-line grid auto-cols-fr grid-flow-col gap-2 border-t py-2 text-sm first:border-t-0 [&>:last-child]:text-right">
+    <div className="border-line grid auto-cols-fr grid-flow-col gap-2 border-t py-2 text-sm first:border-t-0 max-sm:grid-flow-row max-sm:grid-cols-2 [&>*]:min-w-0 [&>*]:break-words [&>:last-child]:text-right">
       {children}
     </div>
   );

@@ -88,7 +88,7 @@ export default async function EnrolmentDetailPage(
         viewerId={user.id}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <Panel title="Person and class">
           <Row>
             <span className="text-ink-muted">Person</span>
