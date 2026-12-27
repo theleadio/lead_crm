@@ -192,6 +192,47 @@ it("lists Stripe charges no CRM payment holds, newest first", async () => {
   assert.match(calls[0], /created%5Bgte%5D=\d+/);
 });
 
+it("a charge already recorded from SalesProcess's records is not listed; a real gap still is", async () => {
+  const admin = await newUser("super_admin");
+  const classId = await newClass();
+  const enrolId = await enrol(classId, "confirmed");
+  const email = `payer-${crypto.randomUUID().slice(0, 8)}@lead.test`;
+  await db()`UPDATE person SET email = ${email}
+             WHERE id = (SELECT person_id FROM enrolment WHERE id = ${enrolId})`;
+  const t = Math.floor(Date.now() / 1000) - 3600;
+  // Recorded by hand: no payment intent, no "SalesProcess charge" note.
+  const p = await pay(enrolId, { amount: "240.00", method: "stripe_card" });
+  await db()`UPDATE payment SET paid_at = to_timestamp(${t + 60}) WHERE id = ${p}`;
+
+  const same = charge({
+    created: t,
+    amount: 24000,
+    billing_details: { email: email.toUpperCase(), name: "A" },
+  });
+  // One CRM payment answers one charge: a second one is still a gap.
+  const twin = charge({
+    created: t + 30,
+    amount: 24000,
+    billing_details: { email, name: "A" },
+  });
+  const otherPerson = charge({
+    created: t,
+    amount: 24000,
+    billing_details: { email: "someone-else@lead.test", name: "B" },
+  });
+  const noEmail = charge({
+    created: t,
+    amount: 24000,
+    billing_details: null,
+    receipt_email: null,
+  });
+  const { fetchImpl } = fakeStripe([same, twin, otherPerson, noEmail]);
+  const r = await stripeGap(admin, { secretKey: "sk_test_x", fetchImpl });
+  assert.ok(r && r.ok);
+  const listed = r.rows.map((x) => x.chargeId).sort();
+  assert.deepEqual(listed, [twin.id, otherPerson.id, noEmail.id].sort());
+});
+
 it("Stripe check: sales see none, no key or a Stripe error says so", async () => {
   const sales = await newUser("sales");
   const { fetchImpl, calls } = fakeStripe([charge({})]);
