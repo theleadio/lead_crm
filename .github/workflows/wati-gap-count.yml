@@ -1,4 +1,4 @@
-# One-off count (fourth run: waits longer when WATI is busy).
+# One-off count (fifth run, 27 Dec 15:30Z: slow reader, stops at a repeated 429).
 #
 # COUNT ONLY for the webhook gap of 2 Dec 18:00 to 10 Dec 08:00 (Malaysia
 # time). It reads the chats from WATI and compares them with the CRM, inside
