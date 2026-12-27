@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 import { apiError, forbidden, validationError } from "@/lib/api/errors";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { db } from "@/lib/sql";
+import { closeEnquiry } from "@/lib/enquiries/service";
 import {
   assignConversation,
   enquiryFromConversation,
@@ -48,6 +50,25 @@ export async function PATCH(
   if (result.kind === "not_found") return notFound();
   if (result.kind === "invalid")
     return apiError(422, "invalid", result.message);
+  // Only when staff answered yes to "Close the enquiry too?": each open enquiry
+  // of this conversation is closed the normal way (its own rules, audit and
+  // history). One the viewer may not close is left open.
+  if (
+    body.action === "status" &&
+    body.status === "closed" &&
+    body.closeEnquiries
+  ) {
+    const open = await db()`
+      SELECT id, version FROM enquiry
+      WHERE conversation_id = ${id} AND status IN ('open','waiting_customer')`;
+    for (const e of open)
+      await closeEnquiry(
+        e.id,
+        { status: "closed", note: "Closed together with the conversation." },
+        Number(e.version),
+        viewer,
+      );
+  }
   return new Response(null, { status: 204 });
 }
 

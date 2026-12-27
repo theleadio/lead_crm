@@ -52,14 +52,30 @@ export function ThreadControls({
   status,
   assignedUserId,
   agents,
+  openEnquiries,
 }: {
   conversationId: string;
   status: string;
   assignedUserId: string | null;
   agents: { id: string; name: string }[];
+  // Enquiries on this conversation still being worked.
+  openEnquiries: number;
 }) {
   const router = useRouter();
   const { busy, send, alert } = useSend(conversationId);
+  // Closing with an open enquiry asks first; it is never closed silently.
+  const [asking, setAsking] = useState(false);
+  async function close(closeEnquiries: boolean) {
+    setAsking(false);
+    if (
+      await send("PATCH", {
+        action: "status",
+        status: "closed",
+        closeEnquiries,
+      })
+    )
+      router.refresh();
+  }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
       <label className="sr-only" htmlFor="assign">
@@ -91,6 +107,10 @@ export function ThreadControls({
         variant="outline"
         disabled={busy}
         onClick={async () => {
+          if (status !== "closed" && openEnquiries > 0) {
+            setAsking(true);
+            return;
+          }
           if (
             await send("PATCH", {
               action: "status",
@@ -102,6 +122,37 @@ export function ThreadControls({
       >
         {status === "closed" ? "Reopen" : "Close conversation"}
       </Button>
+      {asking && (
+        <div
+          role="alertdialog"
+          aria-label="Close the enquiry too?"
+          className="border-line bg-surface-raised basis-full rounded-md border px-3 py-2"
+        >
+          <p className="font-medium">
+            Close the {openEnquiries === 1 ? "enquiry" : "enquiries"} too?
+          </p>
+          <p className="text-ink-muted text-xs">
+            This conversation has {openEnquiries} open{" "}
+            {openEnquiries === 1 ? "enquiry" : "enquiries"}. Closing an enquiry
+            is final.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button disabled={busy} onClick={() => close(true)}>
+              Yes, close the {openEnquiries === 1 ? "enquiry" : "enquiries"} too
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => close(false)}
+            >
+              No, only the conversation
+            </Button>
+            <Button variant="outline" onClick={() => setAsking(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
       {alert}
     </div>
   );
