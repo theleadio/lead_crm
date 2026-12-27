@@ -1,3 +1,5 @@
+# DROPPED 27 Dec 2026 (Shawn): the December import is not going ahead; the push
+# trigger is removed so nothing can start this. Do not merge.
 # One-off count (fifth run, 27 Dec 15:30Z: slow reader, stops at a repeated 429).
 #
 # COUNT ONLY for the webhook gap of 2 Dec 18:00 to 10 Dec 08:00 (Malaysia
@@ -13,12 +15,6 @@ name: wati-gap-count
 
 on:
   workflow_dispatch:
-  # Only while this branch exists: a workflow that is not on main can't be
-  # started by hand, so a push of this file to the branch starts it once.
-  # Removed again before anything is merged.
-  push:
-    branches: [claude/wati-gap-recovery-1798370000]
-    paths: [.github/workflows/wati-gap-count.yml]
 
 permissions:
   contents: read
