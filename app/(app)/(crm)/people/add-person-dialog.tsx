@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +46,11 @@ export function AddPersonDialog({
   const [form, setForm] = useState<Form>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Who already has that email or phone: linked, so nobody has to search.
+  const [existing, setExisting] = useState<{
+    id: string;
+    fullName: string;
+  } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const set = (key: keyof Form) => (value: string) =>
@@ -54,6 +60,7 @@ export function AddPersonDialog({
     e.preventDefault();
     setSaving(true);
     setError(null);
+    setExisting(null);
     setFieldErrors({});
     try {
       const res = await fetch("/api/people", {
@@ -66,6 +73,7 @@ export function AddPersonDialog({
         // Spec §9 cross-screen: never lose typed input on a failed save.
         setError(body.error?.message ?? "Couldn't add this person.");
         setFieldErrors(body.error?.fields ?? {});
+        setExisting(body.error?.existing ?? null);
         return;
       }
       setForm(EMPTY);
@@ -97,6 +105,17 @@ export function AddPersonDialog({
               className="bg-danger-soft text-danger rounded-md p-3 text-sm"
             >
               {error}
+              {existing && (
+                <>
+                  {" "}
+                  <Link
+                    href={`/people/${existing.id}`}
+                    className="font-medium underline"
+                  >
+                    Open {existing.fullName || "their record"}
+                  </Link>
+                </>
+              )}
             </p>
           )}
 
