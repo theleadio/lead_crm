@@ -19,6 +19,11 @@ export function watiReader(opts: {
   token: string;
   fetchImpl?: typeof fetch;
   pauseMs?: number;
+  // How many times a 429 ("busy") is waited out and tried again before the
+  // read stops with an error (default 3). A recovery run that shares WATI with
+  // staff stops at the first repeat.
+  busyRetries?: number;
+  busyWaitMs?: number;
 }): WatiReader {
   const base = new URL(opts.host).origin;
   const doFetch = opts.fetchImpl ?? fetch;
@@ -32,13 +37,8 @@ export function watiReader(opts: {
           Accept: "application/json",
         },
       });
-      // Busy: wait longer each time (WATI's own Retry-After if it sends
-      // one) before giving up. A long recovery run meets this often.
-      if (res.status === 429 && attempt < 8) {
-        const asked = Number(res.headers?.get?.("retry-after"));
-        const wait =
-          asked > 0 ? Math.min(asked, 60) * 1000 : 5000 * (attempt + 1);
-        await new Promise((r) => setTimeout(r, opts.pauseMs === 0 ? 0 : wait));
+      if (res.status === 429 && attempt < (opts.busyRetries ?? 3)) {
+        await new Promise((r) => setTimeout(r, opts.busyWaitMs ?? 3000));
         continue;
       }
       if (!res.ok)

@@ -55,11 +55,20 @@ try {
     // First statement of the transaction: the database itself then refuses
     // any write, whatever the code does.
     if (countOnly) await db()`SET TRANSACTION READ ONLY`;
-    stats = await importWatiHistory(watiReader({ host, token }), {
-      days,
-      window,
-      readOnly: countOnly,
-    });
+    stats = await importWatiHistory(
+      // A count for a gap shares WATI with staff replies and pictures: slow
+      // (about 1.5 requests a second) and stop at the first repeated 429.
+      watiReader(
+        countOnly
+          ? { host, token, pauseMs: 700, busyRetries: 1, busyWaitMs: 20_000 }
+          : { host, token },
+      ),
+      {
+        days,
+        window,
+        readOnly: countOnly,
+      },
+    );
     if (!apply) throw new DryRun();
   };
   // A dry run does the whole thing inside one transaction and rolls it back;
