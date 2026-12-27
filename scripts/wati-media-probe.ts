@@ -25,25 +25,84 @@ try {
       ORDER BY sent_at DESC LIMIT 4`;
     console.log(`media messages found: ${rows.length}`);
     const base = new URL(host).origin;
-    for (const r of rows) {
-      const kind = String(r.body).match(/^\[(\w+)\]/)?.[1];
-      for (const [which, id] of [
-        ["external", r.external_message_id],
-        ["provider", r.provider_message_id],
-      ] as const) {
-        if (!id) continue;
-        const res = await fetch(
-          `${base}/api/ext/v3/conversations/messages/file/${encodeURIComponent(id)}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token.replace(/^Bearer\s+/i, "")}`,
-            },
-          },
+    const auth = {
+      Authorization: `Bearer ${token.replace(/^Bearer\s+/i, "")}`,
+    };
+    const get = async (path: string) => {
+      const res = await fetch(base + path, { headers: auth });
+      await new Promise((r) => setTimeout(r, 150));
+      return res;
+    };
+    type J = Record<string, unknown>;
+    const list = async (
+      path: string,
+      key: string,
+      stop?: (x: J) => boolean,
+    ) => {
+      const out: J[] = [];
+      for (let page = 1; page < 400; page++) {
+        const res = await get(
+          `${path}${path.includes("?") ? "&" : "?"}page_number=${page}&page_size=100`,
         );
-        const buf = res.ok ? await res.arrayBuffer() : null;
-        console.log(
-          `${kind} via ${which} id: status ${res.status}, type ${res.headers.get("content-type")?.split(";")[0] ?? "none"}, size ${buf?.byteLength ?? 0}`,
+        if (!res.ok) throw new Error(`list ${key} status ${res.status}`);
+        const items = ((await res.json()) as J)[key] as J[];
+        out.push(...items);
+        if (items.length < 100 || (stop && items.some(stop))) break;
+      }
+      return out;
+    };
+    const wa = String(
+      (
+        await sql`SELECT external_thread_id FROM conversation WHERE id = ${chats[0].conversation_id}`
+      )[0].external_thread_id,
+    );
+    const contacts = await list(
+      "/api/ext/v3/contacts",
+      "contact_list",
+      (c) => String(c.wa_id ?? "").replace(/\D/g, "") === wa,
+    );
+    const contact = contacts.find(
+      (c) => String(c.wa_id ?? "").replace(/\D/g, "") === wa,
+    );
+    console.log(`contact found: ${contact ? "yes" : "no"}`);
+    if (contact) {
+      const convs = await list(
+        "/api/ext/v3/conversations?channel_type=whatsapp",
+        "conversation_list",
+        (c) => String(c.contact_id) === String(contact.id),
+      );
+      const conv = convs.find(
+        (c) => String(c.contact_id) === String(contact.id),
+      );
+      console.log(`conversation found: ${conv ? "yes" : "no"}`);
+      if (conv) {
+        const msgs = await list(
+          `/api/ext/v3/conversations/${encodeURIComponent(String(conv.id))}/messages`,
+          "message_list",
+          (m) => String(m.timestamp ?? "") < "1798363000",
         );
+        const media = msgs
+          .filter((m) => /^(image|audio|voice|ptt)$/.test(String(m.type)))
+          .slice(0, 2);
+        console.log(`media in WATI list: ${media.length}`);
+        for (const m of media) {
+          // Field NAMES only: never a value.
+          console.log(`${m.type} fields: ${Object.keys(m).sort().join(",")}`);
+          const ids = [
+            ["id", m.id],
+            ["whatsapp_message_id", m.whatsapp_message_id],
+          ] as const;
+          for (const [name, id] of ids) {
+            if (!id) continue;
+            const res = await get(
+              `/api/ext/v3/conversations/messages/file/${encodeURIComponent(String(id))}`,
+            );
+            const buf = res.ok ? await res.arrayBuffer() : null;
+            console.log(
+              `${m.type} via ${name}: status ${res.status}, type ${res.headers.get("content-type")?.split(";")[0] ?? "none"}, size ${buf?.byteLength ?? 0}`,
+            );
+          }
+        }
       }
     }
   }
