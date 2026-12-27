@@ -5,6 +5,7 @@ import { findDuplicate } from "../people/dedupe.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
 import { createEnquiry, followUpEnquiry } from "../enquiries/create.ts";
 import { suggestCategory } from "../enquiries/routing.ts";
+import { gateFor, unansweredChats } from "./gate.ts";
 import { markFirstResponse } from "../enquiries/service.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
 import { dedupeCandidates } from "../people/service.ts";
@@ -312,6 +313,12 @@ async function saveMessage(
         openEnquiryIfNone(conv.id, personId, at, ad !== null, bodyOf(e)),
       );
   }
+  // An answer saved after the customer's next message (webhooks can arrive out
+  // of order): the chat may qualify now (lib/wati/gate.ts).
+  if (direction === "out" && added)
+    await asideFromMessage("enquiry", () =>
+      openEnquiryIfNone(conv.id, personId, at, false, "", true),
+    );
   return { conversationId: conv.id as string, added: Boolean(added) };
 }
 
@@ -373,8 +380,21 @@ async function openEnquiryIfNone(
   at: Date,
   fromAd: boolean,
   text: string,
+  // Called when an outbound message was saved: only a chat with no enquiry at
+  // all may open one then, never a follow-up after a closed one.
+  viaAnswer = false,
 ) {
   const sql = db();
+  if (viaAnswer) {
+    const [any] = await sql`
+      SELECT 1 FROM enquiry WHERE conversation_id = ${conversationId} LIMIT 1`;
+    if (any) return;
+    // Our own message to someone who never wrote makes no enquiry.
+    const [heard] = await sql`
+      SELECT 1 FROM conversation_message
+      WHERE conversation_id = ${conversationId} AND direction = 'in' LIMIT 1`;
+    if (!heard) return;
+  }
   const [open] = await sql`
     SELECT 1 FROM enquiry
     WHERE conversation_id = ${conversationId}
@@ -403,24 +423,81 @@ async function openEnquiryIfNone(
     }
     return;
   }
+  // Dr Lau's rule (lib/wati/gate.ts): not before the customer writes again
+  // after the first answer.
+  const gate = await gateFor(conversationId, personId);
+  if (!gate.open) return;
+  if (gate.firstText) text = gate.firstText;
+  const ad =
+    fromAd ||
+    Boolean(
+      (
+        await sql`
+          SELECT 1 FROM touchpoint
+          WHERE person_id = ${personId} AND channel = 'ctwa' LIMIT 1`
+      )[0],
+    );
   const firstLine = text.split(/\r?\n/)[0].trim();
   const r = await createEnquiry(
     {
       personId,
       conversationId,
-      channel: fromAd ? "ctwa" : "whatsapp",
-      category: await suggestCategory(text),
+      channel: ad ? "ctwa" : "whatsapp",
+      category: await suggestCategory(gate.allText || text),
       subject:
         firstLine.length > 3
           ? firstLine.length > 80
             ? `${firstLine.slice(0, 77)}…`
             : firstLine
           : "WhatsApp message",
-      receivedAt: at,
+      receivedAt: gate.replyAt ?? at,
     },
     null,
   );
   if (r.kind !== "ok") console.error(`wati: enquiry not made: ${r.kind}`);
+}
+
+// Chats nobody answered (lib/wati/gate.ts): so the person is not lost, a chat
+// with a customer message older than 15 minutes and no outbound message at
+// all gets its enquiry. Run by the 5-minute job; safe to repeat.
+export async function openUnansweredEnquiries(
+  now: Date = new Date(),
+): Promise<number> {
+  let n = 0;
+  for (const c of await unansweredChats(now)) {
+    const made = await withTransaction(async () => {
+      const sql = db();
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${`wati-gate:${c.conversationId}`}))`;
+      const [any] = await sql`
+        SELECT 1 FROM enquiry WHERE conversation_id = ${c.conversationId} LIMIT 1`;
+      if (any) return false;
+      const gate = await gateFor(c.conversationId, c.personId);
+      const text = gate.open ? gate.firstText : "";
+      const [ad] = await sql`
+        SELECT 1 FROM touchpoint
+        WHERE person_id = ${c.personId} AND channel = 'ctwa' LIMIT 1`;
+      const firstLine = text.split(/\r?\n/)[0].trim();
+      const r = await createEnquiry(
+        {
+          personId: c.personId,
+          conversationId: c.conversationId,
+          channel: ad ? "ctwa" : "whatsapp",
+          category: await suggestCategory(text),
+          subject:
+            firstLine.length > 3
+              ? firstLine.length > 80
+                ? `${firstLine.slice(0, 77)}…`
+                : firstLine
+              : "WhatsApp message",
+          receivedAt: c.at,
+        },
+        null,
+      );
+      return r.kind === "ok";
+    });
+    if (made) n++;
+  }
+  return n;
 }
 
 // Staff answered on this thread: the first reply on each open enquiry of

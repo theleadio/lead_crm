@@ -7,8 +7,12 @@
 // ignored; unset, nothing runs). Prints counts only, never a name or number.
 import { sweepAdLeads } from "../lib/deals/ad-leads.ts";
 import { closeDb } from "../lib/sql.ts";
+import { openUnansweredEnquiries } from "../lib/wati/webhook.ts";
 
 try {
+  // Chats nobody answered still get their enquiry (lib/wati/gate.ts), before
+  // the deals look at them.
+  console.log(`unanswered chats opened: ${await openUnansweredEnquiries()}`);
   console.log(`ad-leads: ${JSON.stringify(await sweepAdLeads())}`);
 } catch (e) {
   console.error(`ad-leads: ${e instanceof Error ? e.message : String(e)}`);

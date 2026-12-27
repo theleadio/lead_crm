@@ -22,7 +22,7 @@ import {
   type InboxFilter,
   type InboxItem,
 } from "@/lib/inbox/service";
-import { recentTemplateNames, watiFromEnv } from "@/lib/wati/send";
+import { watiFromEnv } from "@/lib/wati/send";
 import { enquiryLabel } from "../enquiries/queue-view";
 import { InboxLive } from "./live";
 import { ReplyBox } from "./reply-box";
@@ -245,10 +245,9 @@ function ConversationList({
 
 async function Thread({ c }: { c: ConversationDetail }) {
   const wati = c.channel === "whatsapp" && Boolean(watiFromEnv());
-  const [categories, agents, templates] = await Promise.all([
+  const [categories, agents] = await Promise.all([
     listCategories(),
     inboxAgents(),
-    wati ? recentTemplateNames() : [],
   ]);
   const lastIn = [...c.messages].reverse().find((m) => m.direction === "in");
   const firstLine = (lastIn?.body ?? "").split(/\r?\n/)[0].trim().slice(0, 200);
@@ -357,7 +356,6 @@ async function Thread({ c }: { c: ConversationDetail }) {
         {wati && (
           <TemplateBox
             conversationId={c.id}
-            suggestions={templates}
             greetingName={
               /\p{L}/u.test(c.person.fullName) ? c.person.fullName : "there"
             }

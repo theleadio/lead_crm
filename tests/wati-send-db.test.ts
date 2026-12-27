@@ -6,15 +6,20 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { closeDb, db } from "../lib/sql.ts";
 import { createEnquiry } from "../lib/enquiries/create.ts";
-import {
-  recentTemplateNames,
-  sendInboxReply,
-  sendInboxTemplate,
-} from "../lib/wati/send.ts";
+import { sendInboxReply, sendInboxTemplate } from "../lib/wati/send.ts";
 import { parseParams } from "../app/(app)/(crm)/inbox/template-params.ts";
 import { it, newPerson, newUser } from "./seed.ts";
 
 after(closeDb);
+
+const tpl = (name: string, body: string) => ({
+  name,
+  status: "approved",
+  category: "MARKETING",
+  language_option: JSON.stringify({ value: "en_US" }),
+  body,
+  body_original: body,
+});
 
 type Call = { url: string; body: Record<string, unknown>; auth: string };
 function fake(
@@ -25,6 +30,16 @@ function fake(
 ) {
   const calls: Call[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
+    // WATI's template list (read before a template goes out): fake templates.
+    if (!init?.method || init.method === "GET")
+      return Response.json({
+        templates: [
+          tpl("follow_up_en", "Hello {{name}}, are you still keen?"),
+          tpl("nope", "Nope text"),
+          tpl("maybe", "Maybe text"),
+        ],
+        total: 3,
+      });
     calls.push({
       url,
       body: JSON.parse(String(init.body)),
@@ -210,7 +225,8 @@ it("a template goes out with our id as local_message_id, is saved as ours, and s
   assert.deepEqual(
     [m.body, m.status, m.sent_by_user_id, m.external_message_id],
     [
-      "[template follow_up_en]",
+      // The filled-in wording, so WATI's echo of it adopts this row.
+      "Hello Mei Ling, are you still keen?",
       "sent",
       u.id,
       body.recipients[0].local_message_id,
@@ -221,10 +237,6 @@ it("a template goes out with our id as local_message_id, is saved as ours, and s
       SELECT first_response_at FROM enquiry WHERE id = ${made.enquiry.id}`;
     assert.ok(e.first_response_at, "a template from staff is a reply");
   }
-  assert.deepEqual(await recentTemplateNames(), [
-    "follow_up_en",
-    ...(await recentTemplateNames()).filter((n) => n !== "follow_up_en"),
-  ]);
 });
 
 it("a refused template is failed; no clear answer leaves it queued and says so; a bad name sends nothing", async () => {
@@ -240,18 +252,51 @@ it("a refused template is failed; no clear answer leaves it queued and says so; 
   );
   const rows = await db()`
     SELECT body, status FROM conversation_message
-    WHERE conversation_id = ${conv} ORDER BY created_at`;
+    WHERE conversation_id = ${conv} ORDER BY body DESC`;
   assert.deepEqual(
     rows.map((r) => [r.body, r.status]),
     [
-      ["[template nope]", "failed"],
-      ["[template maybe]", "queued"],
+      ["Nope text", "failed"],
+      ["Maybe text", "queued"],
     ],
   );
   const f = fake();
   const bad = await sendInboxTemplate(f.o, u, conv, "Not A Name!", []);
   assert.equal(bad.kind, "invalid");
   assert.equal(f.calls.length, 0);
+});
+
+it("a template WATI does not list, or with an empty variable, sends nothing and saves nothing", async () => {
+  const u = await newUser("management");
+  const { conv } = await chat(null);
+  const f = fake();
+  const unknown = await sendInboxTemplate(f.o, u, conv, "test", []);
+  assert.equal(unknown.kind, "invalid");
+  const empty = await sendInboxTemplate(f.o, u, conv, "follow_up_en", [
+    { name: "name", value: "  " },
+  ]);
+  assert.deepEqual(empty, { kind: "invalid", message: "Fill in: name." });
+  assert.equal(f.calls.length, 0);
+  const [n] = await db()`
+    SELECT count(*)::int AS n FROM conversation_message
+    WHERE conversation_id = ${conv}`;
+  assert.equal(n.n, 0);
+});
+
+it("WATI's own reason comes back with a refusal", async () => {
+  const u = await newUser("management");
+  const { conv } = await chat(null);
+  const r = await sendInboxTemplate(
+    fake(400, { message: "Template is paused" }).o,
+    u,
+    conv,
+    "nope",
+    [],
+  );
+  assert.deepEqual(r, {
+    kind: "send_failed",
+    detail: "WATI refused it (400): Template is paused",
+  });
 });
 
 test("template parameters: one name=value per line", () => {
@@ -266,7 +311,11 @@ it("WATI busy (429, 408) is not a wrong name: the row is failed and the user is 
   const u = await newUser("management");
   const { conv } = await chat("1 hour");
   assert.equal(
-    (await sendInboxTemplate(fake(429).o, u, conv, "follow_up_en", [])).kind,
+    (
+      await sendInboxTemplate(fake(429).o, u, conv, "follow_up_en", [
+        { name: "name", value: "Sam" },
+      ])
+    ).kind,
     "busy",
   );
   assert.equal(
@@ -274,7 +323,11 @@ it("WATI busy (429, 408) is not a wrong name: the row is failed and the user is 
     "busy",
   );
   assert.equal(
-    (await sendInboxTemplate(fake(400).o, u, conv, "follow_up_en", [])).kind,
+    (
+      await sendInboxTemplate(fake(400).o, u, conv, "follow_up_en", [
+        { name: "name", value: "Sam" },
+      ])
+    ).kind,
     "send_failed",
   );
   const rows = await db()`

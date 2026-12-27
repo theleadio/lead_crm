@@ -71,7 +71,7 @@ export async function POST(
       return apiError(
         422,
         "send_failed",
-        "WATI refused the template. Check the name, that it is approved, and its parameters.",
+        `WATI refused the template${r.detail ? ` (${r.detail})` : ""}. It was not sent.`,
       );
     case "unknown":
       return apiError(
