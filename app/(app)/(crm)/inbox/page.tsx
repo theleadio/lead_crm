@@ -89,8 +89,10 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
     // As WATI lays it out: the list and the chat side by side, filling the
     // screen below the top bar, each scrolling on its own; the reply box
     // stays at the bottom of the chat. 7rem = the shell's padding, top bar
-    // and gap (app/(app)/(crm)/layout.tsx).
-    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-7rem)]">
+    // and gap (app/(app)/(crm)/layout.tsx). On a short window (a laptop at
+    // 125% zoom) the page scrolls instead of squeezing the messages to a
+    // sliver: 40rem is the least height that leaves room to read.
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-7rem)] lg:min-h-[40rem]">
       <InboxLive />
       <h1 className="text-xl font-semibold">Inbox</h1>
       {!seesWholeInbox(user.role) && (
@@ -246,6 +248,9 @@ function ConversationList({
   );
 }
 
+const captionOf = (body: string | null) =>
+  (body ?? "").replace(/^\[\w+\]\s*/, "").trim();
+
 async function Thread({ c }: { c: ConversationDetail }) {
   const wati = c.channel === "whatsapp" && Boolean(watiFromEnv());
   const [categories, agents] = await Promise.all([
@@ -253,6 +258,14 @@ async function Thread({ c }: { c: ConversationDetail }) {
     inboxAgents(),
   ]);
   const lastIn = [...c.messages].reverse().find((m) => m.direction === "in");
+  // The newest pictures load when the chat opens; older ones on scroll.
+  const eagerIds = new Set(
+    [...c.messages]
+      .reverse()
+      .filter((m) => m.media === "image")
+      .slice(0, 6)
+      .map((m) => m.id),
+  );
   const firstLine = (lastIn?.body ?? "").split(/\r?\n/)[0].trim().slice(0, 200);
   return (
     <div className="border-line bg-surface-raised flex min-w-0 flex-col rounded-md border lg:min-h-0">
@@ -288,7 +301,7 @@ async function Thread({ c }: { c: ConversationDetail }) {
 
       {/* The thread's enquiries, and "Make enquiry" folded away until
           wanted, so the chat keeps the room. */}
-      <div className="border-line max-h-40 shrink-0 overflow-y-auto border-b px-4 py-2 text-sm">
+      <div className="border-line max-h-28 shrink-0 overflow-y-auto border-b px-4 py-2 text-sm">
         {c.enquiries.length > 0 && (
           <ul className="flex flex-col gap-1">
             {c.enquiries.map((e) => (
@@ -336,16 +349,27 @@ async function Thread({ c }: { c: ConversationDetail }) {
 
       {/* Newest first in the markup + column-reverse: shows oldest at top
           but opens scrolled to the latest message, with no script. */}
-      <ol className="flex max-h-[60vh] flex-col-reverse gap-3 overflow-y-auto p-4 lg:max-h-none lg:min-h-0 lg:flex-1">
+      <ol className="flex max-h-[60vh] flex-col-reverse gap-3 overflow-y-auto p-4 lg:max-h-none lg:min-h-40 lg:flex-1">
         {[...c.messages].reverse().map((m) => (
           <li
             key={m.id}
             className={`max-w-[85%] rounded-md border px-4 py-2 text-sm ${m.direction === "in" ? "border-line bg-surface self-start" : "border-line bg-blue-soft self-end"}`}
           >
-            <p className="break-words whitespace-pre-wrap">
-              {m.body ?? <em className="text-ink-muted">Removed</em>}
-            </p>
-            {m.media && <MessageMedia messageId={m.id} kind={m.media} />}
+            {/* A file's own text is "[image]" etc.: its caption only. */}
+            {(!m.media || captionOf(m.body)) && (
+              <p className="break-words whitespace-pre-wrap">
+                {m.media
+                  ? captionOf(m.body)
+                  : (m.body ?? <em className="text-ink-muted">Removed</em>)}
+              </p>
+            )}
+            {m.media && (
+              <MessageMedia
+                messageId={m.id}
+                kind={m.media}
+                eager={eagerIds.has(m.id)}
+              />
+            )}
             {m.direction === "out" && m.status === "failed" && (
               <NotSent messageId={m.id} />
             )}
@@ -369,7 +393,7 @@ async function Thread({ c }: { c: ConversationDetail }) {
         ))}
       </ol>
 
-      <div className="border-line max-h-[50%] shrink-0 space-y-3 overflow-y-auto border-t p-4">
+      <div className="border-line max-h-[40%] shrink-0 space-y-3 overflow-y-auto border-t p-4">
         {wati && c.replyWindow === "open" && <ReplyBox conversationId={c.id} />}
         {/* Any time on WhatsApp; the way to reply once the window has
             closed. A name that is only the number greets as "there". */}
