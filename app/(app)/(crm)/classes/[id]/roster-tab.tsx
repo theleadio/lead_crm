@@ -44,6 +44,7 @@ export function RosterTab({
   rows,
   canExport,
   canWriteEnrolment,
+  canAddPerson,
   pendingOnly,
 }: {
   classId: string;
@@ -54,6 +55,8 @@ export function RosterTab({
   canExport: boolean;
   // §6 enrolment row: super_admin and operations add; the route checks again.
   canWriteEnrolment: boolean;
+  // The People screen's rule: the Add search may then add a new person.
+  canAddPerson: boolean;
   // ?pending=1: only the people holding a seat without having paid.
   pendingOnly: boolean;
 }) {
@@ -128,7 +131,7 @@ export function RosterTab({
                 classPriceMyr={classPriceMyr}
                 classLanguage={classLanguage}
               />
-              <AddEnrolment classId={classId} />
+              <AddEnrolment classId={classId} canAddPerson={canAddPerson} />
             </>
           )}
           {canExport && (

@@ -128,3 +128,65 @@ it("two presses one after the other make one person and one deal", async () => {
   assert.equal(after.people, before.people + 1);
   assert.equal(after.deals, before.deals + 1);
 });
+
+// ---- Add someone to a class (lib/people/with-new-person.ts, enrolments) ----
+
+import { createEnrolment } from "../lib/enrolments/service.ts";
+import { withNewPerson } from "../lib/people/with-new-person.ts";
+import { enrol, newClass } from "./seed.ts";
+
+const seatFor = (
+  viewer: Awaited<ReturnType<typeof newUser>>,
+  classId: string,
+) =>
+  withNewPerson(
+    {
+      fullName: "Fake Seat Holder",
+      email: "seat.holder@example.test",
+      phone: "+60 11-222 3333",
+      preferredLanguage: "en",
+    },
+    viewer,
+    (personId) =>
+      createEnrolment(
+        { personId, classId, status: "reserved", payerType: "self" },
+        viewer,
+      ),
+    (r) => r.kind === "created",
+  );
+
+it("adds the person and their seat together", async () => {
+  const viewer = await newUser("operations");
+  const cls = await newClass({ capacity: 5, priceMyr: "1500" });
+  const r = await seatFor(viewer, cls);
+  assert.equal(r.kind === "made" && r.result.kind, "created");
+  const [row] = await db()`
+    SELECT p.full_name, e.status FROM enrolment e JOIN person p ON p.id = e.person_id
+    WHERE e.class_id = ${cls}`;
+  assert.deepEqual(
+    { ...row },
+    { full_name: "Fake Seat Holder", status: "reserved" },
+  );
+});
+
+it("a full class takes no seat and leaves no new person behind", async () => {
+  const viewer = await newUser("operations");
+  const cls = await newClass({ capacity: 1, priceMyr: "1500" });
+  await enrol(cls, "confirmed");
+  const before = await counts();
+  const r = await seatFor(viewer, cls);
+  assert.equal(r.kind === "made" && r.result.kind, "no_seats");
+  assert.deepEqual(await counts(), before, "both or neither");
+});
+
+it("a known email or phone offers that person and adds no seat", async () => {
+  const viewer = await newUser("operations");
+  const cls = await newClass({ capacity: 5, priceMyr: "1500" });
+  const known = await newPerson("Fake Known");
+  await db()`UPDATE person SET phone_e164 = '+60112223333' WHERE id = ${known}`;
+  const before = await counts();
+  const r = await seatFor(viewer, cls);
+  assert.equal(r.kind, "person_duplicate");
+  assert.equal(r.kind === "person_duplicate" && r.existing.id, known);
+  assert.deepEqual(await counts(), before);
+});

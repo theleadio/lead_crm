@@ -5,7 +5,11 @@ import { apiError, forbidden, validationError } from "@/lib/api/errors";
 import { listEnrolments } from "@/lib/enrolments/list";
 import { createEnrolment } from "@/lib/enrolments/service";
 import { enrolmentWriteResponse } from "@/lib/enrolments/write-response";
-import { enrolmentCreateSchema } from "@/lib/validation/enrolment";
+import {
+  enrolmentCreateSchema,
+  enrolmentCreateWithPersonSchema,
+} from "@/lib/validation/enrolment";
+import { duplicateFields, withNewPerson } from "@/lib/people/with-new-person";
 import {
   enrolmentListQuerySchema,
   readEnrolmentParams,
@@ -44,9 +48,37 @@ export async function POST(request: NextRequest) {
       resource: "enrolment",
     });
 
-  const parsed = enrolmentCreateSchema.safeParse(
-    await request.json().catch(() => null),
-  );
+  const raw: unknown = await request.json().catch(() => null);
+
+  // Someone not in the CRM yet: the person and the seat, together.
+  if (raw && typeof raw === "object" && "newPerson" in raw) {
+    const withPerson = enrolmentCreateWithPersonSchema.safeParse(raw);
+    if (!withPerson.success) return validationError(withPerson.error);
+    const { newPerson, ...seat } = withPerson.data;
+    const made = await withNewPerson(
+      newPerson,
+      viewer,
+      (personId) => createEnrolment({ ...seat, personId }, viewer),
+      (r) => r.kind === "created",
+    );
+    if (made.kind === "no_person_rights")
+      return forbidden(viewer, request, {
+        what: "add people",
+        resource: "person",
+      });
+    if (made.kind === "person_duplicate") {
+      const d = duplicateFields(made);
+      return apiError(409, "duplicate", d.message, d.extra);
+    }
+    return enrolmentWriteResponse(
+      made.result,
+      viewer,
+      request,
+      "add enrolments",
+    );
+  }
+
+  const parsed = enrolmentCreateSchema.safeParse(raw);
   if (!parsed.success) return validationError(parsed.error);
 
   const result = await createEnrolment(parsed.data, viewer);
