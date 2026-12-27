@@ -12,7 +12,10 @@ try {
   const sql = db();
   const chats = await sql`
     SELECT DISTINCT m.conversation_id FROM conversation_message m
-    WHERE m.direction = 'out' AND m.body = 'hi' AND m.sent_at > '2026-12-27 06:00+00'`;
+    WHERE m.direction = 'out' AND m.sent_at BETWEEN '2026-12-27 09:10+00' AND '2026-12-27 09:22+00'
+      AND EXISTS (SELECT 1 FROM conversation_message x
+        WHERE x.conversation_id = m.conversation_id AND x.direction = 'in'
+          AND x.sent_at > '2026-12-27 09:20+00' AND x.body ~ '^\\[(audio|image|voice)\\]')`;
   console.log(`test chats found: ${chats.length}`);
   if (chats.length === 1) {
     const rows = await sql`
