@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { AddPersonNow } from "@/components/new-person-fields";
 import { PersonSearch } from "@/components/person-search";
 import { Toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ export function EditEnrolment({
   canEditIc,
   canEditPrice,
   canWrite,
+  canAddPerson = false,
 }: {
   enrolment: Pick<
     EnrolmentDetail,
@@ -37,12 +39,16 @@ export function EditEnrolment({
   canEditPrice: boolean;
   // Booked by and remark.
   canWrite: boolean;
+  // The People screen's rule: the Booked by search may add a new person.
+  canAddPerson?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [ic, setIc] = useState("");
   const [booker, setBooker] = useState<Booker>(null);
   const [searching, setSearching] = useState(false);
+  // What was typed when nobody was found: opens the add-a-person form.
+  const [adding, setAdding] = useState<string | null>(null);
   const [price, setPrice] = useState("");
   const [reason, setReason] = useState("");
   const [remark, setRemark] = useState("");
@@ -136,12 +142,25 @@ export function EditEnrolment({
             <p>Booked by</p>
             {searching ? (
               <>
-                <PersonSearch
-                  onPick={(p) => {
-                    setBooker({ id: p.id, name: p.fullName });
-                    setSearching(false);
-                  }}
-                />
+                {adding !== null ? (
+                  <AddPersonNow
+                    typed={adding}
+                    onBack={() => setAdding(null)}
+                    onCreated={(p) => {
+                      setBooker({ id: p.id, name: p.fullName });
+                      setAdding(null);
+                      setSearching(false);
+                    }}
+                  />
+                ) : (
+                  <PersonSearch
+                    onPick={(p) => {
+                      setBooker({ id: p.id, name: p.fullName });
+                      setSearching(false);
+                    }}
+                    onAddNew={canAddPerson ? setAdding : undefined}
+                  />
+                )}
                 <button
                   type="button"
                   className="text-blue-ink underline"

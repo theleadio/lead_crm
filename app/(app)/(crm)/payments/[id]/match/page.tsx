@@ -1,3 +1,4 @@
+import { canAddPersonStandalone } from "@/lib/auth/permissions";
 import { NoAccess } from "../../../ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -134,7 +135,11 @@ export default async function PaymentMatchPage(
           </p>
         </Panel>
       ) : open ? (
-        <MatchForm paymentId={payment.id} amountMyr={payment.amountMyr} />
+        <MatchForm
+          paymentId={payment.id}
+          amountMyr={payment.amountMyr}
+          canAddPerson={canAddPersonStandalone(user)}
+        />
       ) : (
         <Panel title="Not matchable">
           <p className="text-sm">

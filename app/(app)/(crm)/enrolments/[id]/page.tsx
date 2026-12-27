@@ -6,6 +6,7 @@ import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
+  canAddPersonStandalone,
   canEditEnrolmentPrice,
   canWriteEnrolment,
   permissionFor,
@@ -79,6 +80,7 @@ export default async function EnrolmentDetailPage(
       <EnrolmentHeader
         enrolment={enrolment}
         canWrite={canWrite}
+        canAddPerson={canAddPersonStandalone(user)}
         // The IC number is the person's, so the person row decides.
         canEditIc={permissionFor(user, "person", "write").allowed}
         canEditPrice={canEditEnrolmentPrice(user)}
@@ -433,6 +435,7 @@ export default async function EnrolmentDetailPage(
 function EnrolmentHeader({
   enrolment,
   canWrite,
+  canAddPerson,
   canEditIc,
   canEditPrice,
   taskWrite,
@@ -440,6 +443,7 @@ function EnrolmentHeader({
 }: {
   enrolment: EnrolmentDetail;
   canWrite: boolean;
+  canAddPerson: boolean;
   canEditIc: boolean;
   canEditPrice: boolean;
   // §9.14 Add task: the §6 task row, not the enrolment row.
@@ -488,6 +492,7 @@ function EnrolmentHeader({
               canWrite={canWrite}
               canEditIc={canEditIc}
               canEditPrice={canEditPrice}
+              canAddPerson={canAddPerson}
             />
           )}
         </>

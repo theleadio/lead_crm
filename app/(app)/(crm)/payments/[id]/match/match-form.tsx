@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { flash } from "@/components/flash-toast";
 import { Panel } from "@/components/detail-kit";
 import { Button } from "@/components/ui/button";
+import { AddPersonNow } from "@/components/new-person-fields";
 import { Input } from "@/components/ui/input";
 import { classLabel, type ClassListItem } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
@@ -19,14 +20,19 @@ import type { ListResponse, PersonListItem } from "@/lib/people/types";
 export function MatchForm({
   paymentId,
   amountMyr,
+  canAddPerson = false,
 }: {
   paymentId: string;
   amountMyr: string;
+  // The People screen's rule: the search may then add a new person.
+  canAddPerson?: boolean;
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [results, setResults] = useState<PersonListItem[] | null>(null);
   const [person, setPerson] = useState<PersonListItem | null>(null);
+  // What was typed when nobody was found: opens the add-a-person form.
+  const [adding, setAdding] = useState<string | null>(null);
   const [classes, setClasses] = useState<ClassListItem[] | null>(null);
   const [classQ, setClassQ] = useState("");
   const [classId, setClassId] = useState<string | null>(null);
@@ -142,6 +148,15 @@ export function MatchForm({
                 Change
               </button>
             </p>
+          ) : adding !== null ? (
+            <AddPersonNow
+              typed={adding}
+              onBack={() => setAdding(null)}
+              onCreated={(p) => {
+                setPerson({ email: null, phone: null, ...p } as PersonListItem);
+                setAdding(null);
+              }}
+            />
           ) : (
             <>
               <Input
@@ -153,7 +168,18 @@ export function MatchForm({
               <div className="max-h-56 space-y-1 overflow-y-auto">
                 {results?.length === 0 && (
                   <p className="text-ink-muted text-sm">
-                    Nobody found. Add the person on the People screen first.
+                    Nobody found.{" "}
+                    {canAddPerson && q.trim() ? (
+                      <button
+                        type="button"
+                        className="text-blue-ink underline"
+                        onClick={() => setAdding(q.trim())}
+                      >
+                        Add them as a new person
+                      </button>
+                    ) : (
+                      "Add the person on the People screen first."
+                    )}
                   </p>
                 )}
                 {results?.map((r) => (
