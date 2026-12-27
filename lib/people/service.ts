@@ -293,8 +293,28 @@ export type CreatePersonResult =
   | {
       kind: "duplicate";
       on: "email" | "phone";
-      existing: { id: string; fullName: string };
+      // `bare`: only the phone matched, and their record is a WhatsApp contact
+      // holding nothing but a nickname and the number.
+      existing: { id: string; fullName: string; bare?: boolean };
     };
+
+// A person made from a WhatsApp chat that nobody has filled in: no email, IC,
+// company, sign-up, payment (they hang on a sign-up) or deal.
+async function isBareWhatsappContact(personId: string): Promise<boolean> {
+  const [r] = await db()`
+    SELECT (
+      p.email IS NULL AND p.ic_number IS NULL AND p.company_name_given IS NULL
+      AND p.erased_at IS NULL AND p.deleted_at IS NULL AND p.merged_into_id IS NULL
+      AND (p.wati_contact_id IS NOT NULL
+           OR EXISTS (SELECT 1 FROM conversation c WHERE c.person_id = p.id))
+      AND NOT EXISTS (SELECT 1 FROM company_membership m WHERE m.person_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM enrolment e
+                      WHERE e.person_id = p.id OR e.booker_person_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM deal d WHERE d.person_id = p.id)
+    ) AS bare
+    FROM person p WHERE p.id = ${personId}`;
+  return r?.bare === true;
+}
 
 const blankToNull = (s: string | undefined) => (s ? s : null);
 
@@ -323,7 +343,13 @@ export async function createPerson(
       return {
         kind: "duplicate",
         on: dup.on,
-        existing: { id: dup.match.id, fullName: dup.match.fullName },
+        existing: {
+          id: dup.match.id,
+          fullName: dup.match.fullName,
+          ...(dup.on === "phone" && {
+            bare: await isBareWhatsappContact(dup.match.id),
+          }),
+        },
       };
 
     // Spec §4: an unnormalisable phone is kept and flagged, never dropped.

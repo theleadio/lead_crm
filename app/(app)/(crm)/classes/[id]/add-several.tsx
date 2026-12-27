@@ -241,7 +241,12 @@ function SeveralDialog({
     company: string | null,
     keep: (patch: Partial<Row>) => void,
   ): Promise<Partial<Row>> {
-    const person = await savePerson(row, false, classLanguage);
+    const phoneDigits = row.phone.replace(/\D/g, "");
+    const onlyOnePhone =
+      phoneDigits.length > 0 &&
+      (rows ?? []).filter((r) => r.phone.replace(/\D/g, "") === phoneDigits)
+        .length === 1;
+    const person = await savePerson(row, false, classLanguage, onlyOnePhone);
     if ("stop" in person) return person.stop;
     keep(person);
     const { personId } = person;
@@ -319,8 +324,17 @@ function SeveralDialog({
       }
       onSaved();
       if (!failed) return onClose(added + waiting.length);
+      const total = rows?.length ?? 0;
       setError(
-        `${failed} ${failed === 1 ? "person" : "people"} still to check. The rest are saved.`,
+        `${total - failed} of ${total} saved. ${failed} ${failed === 1 ? "person needs" : "people need"} your attention below (marked “not saved yet”). Fix or answer, then press Save again.`,
+      );
+      // Take staff to the first one that is not saved.
+      setTimeout(
+        () =>
+          document
+            .querySelector("[data-unsaved='true']")
+            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        50,
       );
     } catch (e) {
       setError(
@@ -331,6 +345,19 @@ function SeveralDialog({
     }
     saving.current = false;
     setBusy(false);
+  }
+
+  // Closing with somebody still unsaved would lose them quietly.
+  const unsaved = waiting.filter((r) => r.error);
+  function leave() {
+    if (
+      unsaved.length &&
+      !window.confirm(
+        `${unsaved.length} ${unsaved.length === 1 ? "person is" : "people are"} NOT saved yet. Close anyway?`,
+      )
+    )
+      return;
+    onClose(added);
   }
 
   const missing = !waiting.length
@@ -355,10 +382,7 @@ function SeveralDialog({
                   : null;
 
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => !next && !saving.current && onClose(added)}
-    >
+    <Dialog open onOpenChange={(next) => !next && !saving.current && leave()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add several people to this class</DialogTitle>
@@ -570,7 +594,11 @@ function SeveralDialog({
               )}
             </p>
             {rows.map((row, i) => (
-              <div key={row.key} className="space-y-2">
+              <div
+                key={row.key}
+                data-unsaved={!row.added && Boolean(row.error)}
+                className="space-y-2"
+              >
                 <PersonFields
                   row={row}
                   number={i + 1}
@@ -634,11 +662,7 @@ function SeveralDialog({
               Back to the text
             </Button>
           )}
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => onClose(added)}
-          >
+          <Button variant="outline" disabled={busy} onClick={leave}>
             {added ? "Close" : "Cancel"}
           </Button>
           {rows ? (

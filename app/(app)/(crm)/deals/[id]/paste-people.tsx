@@ -40,6 +40,9 @@ export type PasteRow = PastedPerson & {
   notThem?: string;
   // Details that are somebody else's, left out.
   without?: ("email" | "phone")[];
+  // Saved as the same person as a bare WhatsApp contact with this phone; this
+  // is that contact's nickname, kept on the record as their preferred name.
+  joined?: string;
   // They were sent and no answer came: they may be saved already.
   unsure?: boolean;
   error: string | null;
@@ -69,8 +72,12 @@ export async function savePerson(
   unseen = false,
   // For somebody new; an existing person keeps theirs.
   preferredLanguage?: "en" | "zh",
+  // Only this row has the phone: a WhatsApp contact with nothing but a nickname
+  // and that phone is taken to be them, without asking.
+  joinBareContact = false,
 ): Promise<
-  { personId: string; created?: boolean } | { stop: Partial<PasteRow> }
+  | { personId: string; created?: boolean; joined?: string }
+  | { stop: Partial<PasteRow> }
 > {
   if (!row.personId) {
     // An email or phone finds them again by itself; a name alone doesn't.
@@ -119,6 +126,15 @@ export async function savePerson(
       // Already said to be another person: they share this detail too.
       if (existing && existing.id === row.notThem)
         return { stop: leftOut(row, takenBy(e)) };
+      if (existing?.bare && joinBareContact && e?.fields?.phone) {
+        const joined = await savePerson(
+          { ...row, personId: existing.id, existing },
+          unseen,
+        );
+        return "stop" in joined
+          ? joined
+          : { ...joined, joined: String(existing.fullName ?? "") };
+      }
       return {
         stop: existing
           ? { existing, error: null }
@@ -179,6 +195,9 @@ export function PersonFields({
             </span>
           )}
           {row.added && <span className="text-success"> added</span>}
+          {!row.added && row.error && (
+            <span className="text-danger"> · not saved yet</span>
+          )}
         </span>
         {!row.added && !locked && (
           <button
@@ -205,6 +224,14 @@ export function PersonFields({
           </label>
         ))}
       </div>
+      {row.joined && (
+        <p className="text-ink-muted text-xs">
+          This phone was already in the CRM as a WhatsApp contact
+          {row.joined ? ` (“${row.joined}”)` : ""}, with nothing else on it.
+          They are saved as the same person; that name is kept as the nickname
+          and the chat stays linked.
+        </p>
+      )}
       {row.error && (
         <p role="alert" className="text-danger">
           {row.error}
