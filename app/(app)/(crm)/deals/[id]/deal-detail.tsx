@@ -383,13 +383,25 @@ export function DealDetailView({
             {d.stageHistory.length > 1 && (
               <p className="text-ink-muted mb-1 text-xs">Newest first</p>
             )}
-            {d.stageHistory.map((h) => (
+            {d.stageHistory.map((h, i) => (
               <Row key={h.id}>
                 <span className="capitalize">
                   {h.fromStage
                     ? stageLabel(d.pipeline, h.fromStage)
                     : "Created"}{" "}
                   → {stageLabel(d.pipeline, h.toStage)}
+                  {/* The deal keeps one reason, the latest, so it is shown on
+                      the newest Lost move only while the deal is still lost. */}
+                  {h.toStage === "lost" &&
+                    d.stage === "lost" &&
+                    d.lostReason &&
+                    d.stageHistory.findIndex((x) => x.toStage === "lost") ===
+                      i && (
+                      <span className="text-ink-muted normal-case">
+                        {" "}
+                        ({d.lostReason.labelEn})
+                      </span>
+                    )}
                 </span>
                 <span>{formatDate(h.changedAt)}</span>
                 <span>{h.changedBy ?? "—"}</span>
