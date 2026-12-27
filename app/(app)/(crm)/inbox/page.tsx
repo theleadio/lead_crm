@@ -24,6 +24,7 @@ import {
 } from "@/lib/inbox/service";
 import { recentTemplateNames, watiFromEnv } from "@/lib/wati/send";
 import { enquiryLabel } from "../enquiries/queue-view";
+import { InboxLive } from "./live";
 import { ReplyBox } from "./reply-box";
 import { TemplateBox } from "./template-box";
 import { MakeEnquiry, ThreadControls } from "./thread-actions";
@@ -87,6 +88,7 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
     // stays at the bottom of the chat. 7rem = the shell's padding, top bar
     // and gap (app/(app)/(crm)/layout.tsx).
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-7rem)]">
+      <InboxLive />
       <h1 className="text-xl font-semibold">Inbox</h1>
       {!seesWholeInbox(user.role) && (
         <p className="text-ink-muted text-sm">
