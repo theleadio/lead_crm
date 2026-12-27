@@ -62,7 +62,7 @@ async function post(o: WatiOpts, path: string, body: unknown): Promise<void> {
   }
   let res: Response;
   try {
-    res = await guardedFetch("send", o.fetchImpl ?? fetch, origin + path, {
+    res = await guardedFetch("staff", o.fetchImpl ?? fetch, origin + path, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${o.token.replace(/^Bearer\s+/i, "")}`,

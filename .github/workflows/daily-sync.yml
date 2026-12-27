@@ -59,10 +59,13 @@ jobs:
     steps:
       - id: day
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%u)" = "7" ]; then
+          # By hand: always. By schedule: Sundays 19:00 UTC (Monday 03:00 in
+          # Malaysia) and not before 3 Jan 2027, the first Sunday after WATI's
+          # monthly limit resets on the 1st (27 Dec 2026: the limit was used up).
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || { [ "$(date -u +%u)" = "7" ] && [ "$(date -u +%F)" \> "2027-01-02" ]; }; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Not the weekly day: skipped (no WATI calls)"
+            echo "Not the weekly day (or before 3 Jan 2027): skipped, no WATI calls"
           fi
       - if: steps.day.outputs.run == 'true'
         uses: actions/checkout@v4

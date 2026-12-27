@@ -9,7 +9,10 @@ import { db } from "../sql.ts";
 //    monthly budget (WATI_MONTHLY_READ_BUDGET, default 3,000) and a daily cap
 //    of twice its daily share. Past either, the read is refused here and
 //    nothing is sent to WATI.
-//  - SENDS are never held back by the budget, only by the breaker.
+//  - AUTOMATION SENDS are never held back by the budget, only by the breaker.
+//  - STAFF SENDS (a person pressing Send) are never held back at all: if WATI
+//    works again (plan topped up) they go through at once, and the first
+//    answer that is not a 429 lifts the pause for everybody.
 //  - BREAKER: a 429 sets a pause for every caller at once. If WATI's own words
 //    say it is the monthly/usage limit the pause is 1 hour, otherwise 2
 //    minutes (a speed limit). The next call after it ends tests again.
@@ -21,7 +24,10 @@ import { db } from "../sql.ts";
 // Logs and notes carry WATI's words only after phone numbers, tokens and
 // emails are masked (safeText).
 
-export type Kind = "read" | "send";
+// "staff": a person pressing Send in the Inbox. Never held back by anything
+// here; WATI alone decides. "send": automation sends (sales jobs), held only by
+// the breaker. "read": everything else, held by the breaker and the budget.
+export type Kind = "read" | "send" | "staff";
 
 export const DEFAULT_MONTHLY_READS = 3_000;
 const MONTHLY_PAUSE_MS = 60 * 60_000;
@@ -93,6 +99,7 @@ export async function blockedNow(
   env: NodeJS.ProcessEnv = process.env,
   want = 1,
 ): Promise<WatiLimited | null> {
+  if (kind === "staff") return null;
   try {
     const c = await counts(now);
     if (c.breaker && Date.parse(c.breaker.until) > now.getTime())
@@ -123,6 +130,7 @@ export async function blockedNow(
 
 export async function addCalls(kind: Kind, n = 1, now = new Date()) {
   if (n <= 0) return;
+  if (kind === "staff") kind = "send";
   try {
     for (const key of [dayKey(now), monthKey(now)])
       await db()`
@@ -161,6 +169,17 @@ export async function noteRefusal(
   return { kind, text };
 }
 
+async function liftPause() {
+  try {
+    await db()`
+      UPDATE app_setting SET value = jsonb_set(value, '{until}', to_jsonb(now()::text)),
+             updated_at = now(), version = version + 1
+      WHERE key = ${BREAKER} AND (value ->> 'until')::timestamptz > now()`;
+  } catch {
+    /* ignore */
+  }
+}
+
 // Every WATI call goes through here. Throws WatiLimited before calling WATI
 // when it must not go out; counts the call; on a 429 starts the pause and
 // logs WATI's words (masked).
@@ -177,6 +196,9 @@ export async function guardedFetch(
   if (blocked && !(kind === "send" && blocked.why === "budget")) throw blocked;
   const res = await doFetch(url, init);
   await addCalls(kind);
+  // WATI answered with something other than "too many": it works, so a pause
+  // from earlier no longer holds anybody back.
+  if (res.status !== 429 && res.status < 500) await liftPause();
   if (res.status === 429) {
     const body = await res
       .clone()
@@ -191,7 +213,11 @@ export async function guardedFetch(
 // What staff should be told in the Inbox, or null.
 export async function limitNotice(now = new Date()): Promise<string | null> {
   const b = await blockedNow("send", now);
-  if (b) return b.message + ". Replies and pictures may fail meanwhile.";
+  if (b)
+    return (
+      b.message +
+      ". Pictures, voice and history wait; replies are still tried, and the first one WATI accepts lifts this."
+    );
   const r = await blockedNow("read", now);
   return r ? r.message + "." : null;
 }

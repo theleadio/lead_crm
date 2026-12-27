@@ -2,6 +2,7 @@
 // pause live in app_setting. Fake WATI: nothing leaves the machine.
 import { after, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { closeDb, db } from "../lib/sql.ts";
 import {
   addCalls,
@@ -17,7 +18,7 @@ import {
   WatiLimited,
 } from "../lib/wati/guard.ts";
 import { watiReader } from "../lib/wati/api.ts";
-import { sendText, WatiBusy } from "../lib/wati/client.ts";
+import { sendText } from "../lib/wati/client.ts";
 import { importWatiHistory } from "../lib/wati/history.ts";
 
 after(closeDb);
@@ -145,20 +146,38 @@ describe("guardedFetch and its callers", () => {
     assert.equal(calls, 1);
   });
 
-  it("an Inbox send while paused is refused as 'busy', and nothing is sent", async () => {
+  it("a staff send is never held back: it goes out while paused or over budget, and a good answer lifts the pause", async () => {
     await noteRefusal(429, "monthly usage limit used up");
+    await addCalls("read", 5_000);
+    assert.ok(await blockedNow("read"));
+    assert.ok(await blockedNow("send"));
+    assert.equal(await blockedNow("staff"), null);
     let calls = 0;
     const fetchImpl = (async () => {
       calls++;
       return res(200, { result: true });
     }) as unknown as typeof fetch;
+    await sendText(
+      { host: "https://w.test", token: "t", fetchImpl },
+      "60123",
+      "hi",
+    );
+    assert.equal(calls, 1);
+    // WATI answered: automation sends are free again (reads stay over budget).
+    assert.equal(await blockedNow("send"), null);
+    assert.equal((await blockedNow("read"))?.why, "budget");
+  });
+
+  it("an automation send while paused is refused and nothing is sent", async () => {
+    await noteRefusal(429, "monthly usage limit used up");
+    let calls = 0;
+    const doFetch = (async () => {
+      calls++;
+      return res(200, {});
+    }) as unknown as typeof fetch;
     await assert.rejects(
-      sendText(
-        { host: "https://w.test", token: "t", fetchImpl },
-        "60123",
-        "hi",
-      ),
-      WatiBusy,
+      guardedFetch("send", doFetch, "https://x.test/s"),
+      WatiLimited,
     );
     assert.equal(calls, 0);
   });
@@ -253,5 +272,16 @@ describe("guardedFetch and its callers", () => {
     // No CRM person has this number, so nothing needs reading: plan passes.
     const stats = await importWatiHistory(reader, { days: 1, maxCalls: 5 });
     assert.equal(stats["plan: chats to read"], 0);
+  });
+});
+
+describe("the weekly wati-ctwa job", () => {
+  const yml = readFileSync(".github/workflows/daily-sync.yml", "utf8");
+  const block = yml.slice(yml.indexOf("  wati-ctwa:"), yml.indexOf("  lms:"));
+  it("starts by hand at any time, by schedule only on Sundays from 3 Jan 2027", () => {
+    assert.match(block, /workflow_dispatch/);
+    assert.match(block, /date -u \+%u\)" = "7"/);
+    assert.match(block, /"2027-01-02"/);
+    assert.match(block, /WATI_CTWA_OFF != 'true'/);
   });
 });
