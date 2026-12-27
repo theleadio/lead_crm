@@ -106,6 +106,8 @@ export type EnrolmentDetail = {
   // §6 payment row: null when the viewer may not read payments at all, so an
   // empty list and no access read differently on screen.
   payments: EnrolmentPaymentRow[] | null;
+  // Moved here from another seat that holds the succeeded payment.
+  paidOnEarlierSeat: { enrolmentId: string; classLabel: string } | null;
   // The same word the lists show; null when payments is null.
   paymentStatus: PaymentStatus | null;
   // Two-person ticket: the buyer's seat in this class holds a succeeded

@@ -171,12 +171,39 @@ export async function getEnrolment(
     // no access and an empty list read differently on screen.
     payments,
     paymentStatus: payments ? (r.payment_status as PaymentStatus) : null,
+    paidOnEarlierSeat: await paidOnEarlierSeat(id),
     coveredByName: await coveredBy(
       id,
       r.booker_person_id as string | null,
       r.class_id as string,
     ),
   };
+}
+
+// After a transfer the payment stays on the old, Transferred seat (so revenue
+// counts it once). This finds that seat so the new one can say so.
+async function paidOnEarlierSeat(
+  id: string,
+): Promise<{ enrolmentId: string; classLabel: string } | null> {
+  const [r] = await db()`
+    SELECT s.id, c.code, co.name_en, c.language::text AS language
+    FROM enrolment s
+    JOIN class c ON c.id = s.class_id
+    JOIN course co ON co.id = c.course_id
+    WHERE s.transferred_to_enrolment_id = ${id}
+      AND EXISTS (SELECT 1 FROM payment pay
+                  WHERE pay.enrolment_id = s.id AND pay.status = 'succeeded')
+    LIMIT 1`;
+  return r
+    ? {
+        enrolmentId: r.id as string,
+        classLabel: classLabel(
+          r.code as string,
+          r.name_en as string,
+          r.language as string,
+        ),
+      }
+    : null;
 }
 
 // A companion (booker_person_id set) is covered when the buyer's seat in the

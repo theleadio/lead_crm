@@ -231,9 +231,23 @@ export default async function EnrolmentDetailPage(
                       ? "Refunded"
                       : enrolment.coveredByName
                         ? `Paid, covered by ${enrolment.coveredByName}'s payment`
-                        : PAYMENT_STATUS_LABEL[
-                            enrolment.paymentStatus ?? "unpaid"
-                          ]}
+                        : enrolment.paidOnEarlierSeat
+                          ? "Paid on the earlier seat"
+                          : PAYMENT_STATUS_LABEL[
+                              enrolment.paymentStatus ?? "unpaid"
+                            ]}
+                {enrolment.paidOnEarlierSeat &&
+                  !enrolment.payments.some((x) => x.status === "succeeded") && (
+                    <span className="block text-xs">
+                      <Link
+                        href={`/enrolments/${enrolment.paidOnEarlierSeat.enrolmentId}`}
+                        className="text-blue-ink hover:underline"
+                      >
+                        {enrolment.paidOnEarlierSeat.classLabel}
+                      </Link>{" "}
+                      (the payment stays there, counted once)
+                    </span>
+                  )}
               </span>
             </Row>
           )}
