@@ -10,6 +10,9 @@ import { fetchWatiMedia, mediaKindOf, watiMessageId } from "@/lib/wati/media";
 // from WATI through the CRM: the WATI access never reaches the browser, and
 // only a saved message's own file is ever fetched. ?download=1 forces a
 // download (Safari can't play every voice format).
+// A message this young may not have its file ready yet.
+const RECENT_MS = 15 * 60 * 1000;
+
 export async function GET(
   request: NextRequest,
   ctx: RouteContext<"/api/inbox/media/[messageId]">,
@@ -30,8 +33,17 @@ export async function GET(
   if (!watiId) return apiError(404, "not_found", "That file isn't available.");
 
   const file = await fetchWatiMedia(wati, watiId);
-  if (file.kind === "gone")
+  if (file.kind === "gone") {
+    // A file that has only just arrived may not be at WATI (or its event not
+    // saved here) yet: say "try again" instead of "gone".
+    if (Date.now() - message.sentAt.getTime() < RECENT_MS)
+      return apiError(
+        503,
+        "not_ready",
+        "This file is still arriving. Try again in a moment.",
+      );
     return apiError(404, "not_found", "WhatsApp no longer has this file.");
+  }
   if (file.kind === "too_big")
     return apiError(413, "too_big", "This file is too large to open here.");
   if (file.kind === "unavailable")

@@ -72,16 +72,21 @@ function visible(viewer: Viewer) {
 export async function visibleMessage(
   viewer: Viewer,
   messageId: string,
-): Promise<{ body: string | null; externalId: string | null } | null> {
+): Promise<{
+  body: string | null;
+  externalId: string | null;
+  sentAt: Date;
+} | null> {
   if (!isUuid(messageId)) return null;
   const [m] = await db()`
-    SELECT m.body, m.external_message_id FROM conversation_message m
+    SELECT m.body, m.external_message_id, m.sent_at FROM conversation_message m
     JOIN conversation c ON c.id = m.conversation_id
     WHERE m.id = ${messageId} AND m.channel = 'whatsapp' AND ${visible(viewer)}`;
   return m
     ? {
         body: m.body as string | null,
         externalId: m.external_message_id as string | null,
+        sentAt: m.sent_at as Date,
       }
     : null;
 }

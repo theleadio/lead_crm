@@ -37,6 +37,8 @@ export function MessageMedia({
   const auto = kind === "image" || kind === "sticker";
   const holder = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
+  // Pressed on "Try again": loads the picture once more.
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     if (!auto || !holder.current) return;
@@ -47,16 +49,24 @@ export function MessageMedia({
       seen.disconnect();
       // One at a time: the next waits for this one to finish.
       void inTurn(async () => {
-        if (cancelled) return;
-        const res = await fetch(src).catch(() => null);
-        if (cancelled) return;
-        if (res?.ok) setShown(URL.createObjectURL(await res.blob()));
-        else
-          setFailed(
-            res?.status === 404
-              ? "WhatsApp no longer has this picture."
-              : "Couldn't load this picture. Reload to try again.",
-          );
+        // A picture that has only just arrived may not be ready: try a few
+        // times, a few seconds apart, before asking staff to try again.
+        for (let attempt = 0; attempt < 5; attempt++) {
+          if (cancelled) return;
+          const res = await fetch(src).catch(() => null);
+          if (cancelled) return;
+          if (res?.ok) {
+            setShown(URL.createObjectURL(await res.blob()));
+            return;
+          }
+          if (res?.status === 404) {
+            setFailed("WhatsApp no longer has this picture.");
+            return;
+          }
+          if (attempt < 4)
+            await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+        }
+        setFailed("This picture isn't ready yet.");
       });
     });
     seen.observe(el);
@@ -64,7 +74,7 @@ export function MessageMedia({
       cancelled = true;
       seen.disconnect();
     };
-  }, [auto, src]);
+  }, [auto, src, tries]);
 
   useEffect(
     () => () => {
@@ -91,7 +101,19 @@ export function MessageMedia({
           />
         ) : failed ? (
           <p role="alert" className="text-danger text-xs">
-            {failed}
+            {failed}{" "}
+            {!failed.includes("no longer") && (
+              <button
+                type="button"
+                className="text-blue-ink underline"
+                onClick={() => {
+                  setFailed(null);
+                  setTries(tries + 1);
+                }}
+              >
+                Try again
+              </button>
+            )}
           </p>
         ) : (
           <p className="text-ink-muted text-xs">Loading picture…</p>
@@ -140,7 +162,7 @@ export function MessageMedia({
           onError={() => {
             setOpen(false);
             setFailed(
-              "This voice message can't be played here. Try Download, or WhatsApp may no longer have it.",
+              "This voice message can't be played yet. Press Play to try again, or Download.",
             );
           }}
         />
