@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { flash } from "@/components/flash-toast";
 import { Panel } from "@/components/detail-kit";
 import { Button } from "@/components/ui/button";
+import { AddPersonNow } from "@/components/new-person-fields";
 import { Input } from "@/components/ui/input";
 import { classLabel, type ClassListItem } from "@/lib/classes/types";
 import { formatDateRange } from "@/lib/format/date";
@@ -19,15 +20,23 @@ import type { ListResponse, PersonListItem } from "@/lib/people/types";
 export function MatchForm({
   paymentId,
   amountMyr,
+  canAddPerson = false,
 }: {
   paymentId: string;
   amountMyr: string;
+  // The People screen's rule: the search may then add a new person.
+  canAddPerson?: boolean;
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [results, setResults] = useState<PersonListItem[] | null>(null);
   const [person, setPerson] = useState<PersonListItem | null>(null);
+  // What was typed when nobody was found: opens the add-a-person form.
+  const [adding, setAdding] = useState<string | null>(null);
   const [classes, setClasses] = useState<ClassListItem[] | null>(null);
+  // Finished classes are kept apart: a late payment for a past class stays
+  // possible, but they are listed only when staff search for one.
+  const [pastIds, setPastIds] = useState<Set<string>>(new Set());
   const [classQ, setClassQ] = useState("");
   const [classId, setClassId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,10 +76,12 @@ export function MatchForm({
       ),
     )
       .then(([upcoming, past]) => {
-        if (!ignore)
+        if (!ignore) {
           setClasses(
             [...upcoming, ...past].filter((c) => c.status !== "cancelled"),
           );
+          setPastIds(new Set(past.map((c) => c.id)));
+        }
       })
       .catch(() => {
         if (!ignore)
@@ -85,13 +96,15 @@ export function MatchForm({
     const term = classQ.trim().toLowerCase();
     return (classes ?? []).filter(
       (c) =>
-        !term ||
-        c.code.toLowerCase().includes(term) ||
-        classLabel(c.code, c.courseName, c.language)
-          .toLowerCase()
-          .includes(term),
+        // Finished classes only when searched for.
+        (term ? true : !pastIds.has(c.id)) &&
+        (!term ||
+          c.code.toLowerCase().includes(term) ||
+          classLabel(c.code, c.courseName, c.language)
+            .toLowerCase()
+            .includes(term)),
     );
-  }, [classes, classQ]);
+  }, [classes, classQ, pastIds]);
   const chosen = classes?.find((c) => c.id === classId) ?? null;
 
   async function match() {
@@ -142,6 +155,15 @@ export function MatchForm({
                 Change
               </button>
             </p>
+          ) : adding !== null ? (
+            <AddPersonNow
+              typed={adding}
+              onBack={() => setAdding(null)}
+              onCreated={(p) => {
+                setPerson({ email: null, phone: null, ...p } as PersonListItem);
+                setAdding(null);
+              }}
+            />
           ) : (
             <>
               <Input
@@ -153,7 +175,18 @@ export function MatchForm({
               <div className="max-h-56 space-y-1 overflow-y-auto">
                 {results?.length === 0 && (
                   <p className="text-ink-muted text-sm">
-                    Nobody found. Add the person on the People screen first.
+                    Nobody found.{" "}
+                    {canAddPerson && q.trim() ? (
+                      <button
+                        type="button"
+                        className="text-blue-ink underline"
+                        onClick={() => setAdding(q.trim())}
+                      >
+                        Add them as a new person
+                      </button>
+                    ) : (
+                      "Add the person on the People screen first."
+                    )}
                   </p>
                 )}
                 {results?.map((r) => (
@@ -184,6 +217,10 @@ export function MatchForm({
             value={classQ}
             onChange={(e) => setClassQ(e.target.value)}
           />
+          <p className="text-ink-muted text-xs">
+            Upcoming classes are listed. For a late payment to a finished class,
+            type its code or name.
+          </p>
           {classes === null && !error && (
             <p className="text-ink-muted text-sm">Loading classes…</p>
           )}

@@ -89,6 +89,9 @@ export type EnquiryRow = {
   assignedUserId: string | null;
   assigneeName: string | null;
   firstMessageAt: string | null;
+  // The newest message of the enquiry's chat (the conversation's last message
+  // time); for an enquiry with no chat, its first message or creation time.
+  lastMessageAt: string | null;
   firstResponseAt: string | null;
   // Minutes since COALESCE(first_message_at, created_at), decided by the
   // database's clock (design: one waiting time for the column, the order, the

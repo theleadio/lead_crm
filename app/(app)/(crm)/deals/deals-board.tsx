@@ -106,6 +106,7 @@ export function DealsBoard({
   initialBoard,
   canWriteIn,
   canPaste,
+  canAddPerson,
 }: {
   initial: BoardFilters;
   initialBoard: Extract<Board, { status: "ready" }> | null;
@@ -113,6 +114,7 @@ export function DealsBoard({
   canWriteIn: Record<Pipeline, boolean>;
   // Finance and super admin start an HRDC deal from a pasted message.
   canPaste: boolean;
+  canAddPerson: boolean;
 }) {
   const [filters, setFilters] = useState(initial);
   const [board, setBoard] = useState<Board>(
@@ -349,6 +351,7 @@ export function DealsBoard({
             key={filters.pipeline}
             pipeline={filters.pipeline}
             canPaste={canPaste && filters.pipeline === "corporate"}
+            canAddPerson={canAddPerson}
           />
         )}
       </ListHeader>
@@ -404,14 +407,14 @@ export function DealsBoard({
           onChange={(funding) => update({ funding })}
           options={FUNDING}
         />
-        <label className="text-ink-muted flex items-center gap-2 text-sm">
+        <label className="text-ink-muted flex flex-wrap items-center gap-2 text-sm">
           Created
           <DateField
             aria-label="Created from"
             value={filters.from}
             max={filters.to || undefined}
             onChange={(v) => update({ from: v })}
-            className="w-40"
+            className="w-40 max-w-full"
           />
           to
           <DateField
@@ -419,7 +422,7 @@ export function DealsBoard({
             value={filters.to}
             min={filters.from || undefined}
             onChange={(v) => update({ to: v })}
-            className="w-40"
+            className="w-40 max-w-full"
           />
         </label>
         <label className="text-ink flex items-center gap-2 text-sm">
@@ -473,7 +476,11 @@ export function DealsBoard({
               )}
             </p>
           )}
-          <div className="grid auto-cols-fr grid-flow-col gap-3 overflow-x-auto pb-2">
+          {/* Phone: columns keep a readable width and scroll sideways. */}
+          <p className="text-ink-muted text-xs md:hidden">
+            Swipe sideways to see the other stages.
+          </p>
+          <div className="grid auto-cols-fr grid-flow-col gap-3 overflow-x-auto pb-2 max-md:snap-x max-md:auto-cols-[minmax(16rem,85%)]">
             {stages.map((stage) => {
               const total = ready?.totals.find((t) => t.stage === stage);
               const cards = ready?.columns[stage] ?? [];
@@ -497,7 +504,7 @@ export function DealsBoard({
                     if (dragging) requestMove(dragging, stage);
                     setDragging(null);
                   }}
-                  className={`bg-surface-sunken flex min-h-64 min-w-[10rem] flex-col gap-2 rounded-md p-2 ${
+                  className={`bg-surface-sunken flex min-h-64 min-w-[10rem] flex-col gap-2 rounded-md p-2 max-md:snap-start ${
                     dropTarget === stage ? "outline-lead-blue outline-2" : ""
                   }`}
                 >

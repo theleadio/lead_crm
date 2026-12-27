@@ -71,6 +71,14 @@ it("marketing creates a funnel with Home, Payment Form and Thank You steps", asy
   );
 });
 
+it("a new funnel cannot sit on the home page address", async () => {
+  const m = await newUser("marketing");
+  await assert.rejects(
+    createFunnel(m, { name: "F", language: "en", basePath: "/" }),
+    /web address/,
+  );
+});
+
 it("sales cannot create a funnel and the refusal is audited", async () => {
   const s = await newUser("sales");
   await assert.rejects(
@@ -84,11 +92,21 @@ it("sales cannot create a funnel and the refusal is audited", async () => {
 
 it("a stale draft save is refused as conflict", async () => {
   const m = await newUser("marketing");
-  const { siteId } = await createFunnel(m, { name: "F", language: "en", basePath: base() });
+  const { siteId } = await createFunnel(m, {
+    name: "F",
+    language: "en",
+    basePath: base(),
+  });
   const page = (await getSite(m, siteId))!.steps[0];
   const one = paraPage("one");
-  assert.deepEqual(await saveDraft(m, page.id, { project: one }, page.version), { kind: "ok", version: page.version + 1 });
-  assert.deepEqual(await saveDraft(m, page.id, { project: paraPage("two") }, page.version), { kind: "conflict" });
+  assert.deepEqual(
+    await saveDraft(m, page.id, { project: one }, page.version),
+    { kind: "ok", version: page.version + 1 },
+  );
+  assert.deepEqual(
+    await saveDraft(m, page.id, { project: paraPage("two") }, page.version),
+    { kind: "conflict" },
+  );
   const d = await getDraft(m, page.id);
   assert.deepEqual(d.project, one);
   assert.equal(d.html, "");
@@ -97,14 +115,40 @@ it("a stale draft save is refused as conflict", async () => {
 
 it("an invalid tree is refused as 'invalid' and nothing is stored; rich text is sanitised on save", async () => {
   const m = await newUser("marketing");
-  const { siteId } = await createFunnel(m, { name: "F", language: "en", basePath: base() });
+  const { siteId } = await createFunnel(m, {
+    name: "F",
+    language: "en",
+    basePath: base(),
+  });
   const page = (await getSite(m, siteId))!.steps[0];
-  const r = await saveDraft(m, page.id, { project: { version: 1 } }, page.version);
+  const r = await saveDraft(
+    m,
+    page.id,
+    { project: { version: 1 } },
+    page.version,
+  );
   assert.equal(r.kind, "invalid");
-  assert.deepEqual((await getDraft(m, page.id)).project, { version: 2, sections: [], popups: [] }); // the blank a new step starts with
+  assert.deepEqual((await getDraft(m, page.id)).project, {
+    version: 2,
+    sections: [],
+    popups: [],
+  }); // the blank a new step starts with
   assert.equal((await getSite(m, siteId))!.steps[0].version, page.version);
-  assert.equal((await saveDraft(m, page.id, { project: paraPage('a<script>x</script><b>b</b>') }, page.version)).kind, "ok");
-  assert.match(JSON.stringify((await getDraft(m, page.id)).project), /"text":"a<b>b<\/b>"/);
+  assert.equal(
+    (
+      await saveDraft(
+        m,
+        page.id,
+        { project: paraPage("a<script>x</script><b>b</b>") },
+        page.version,
+      )
+    ).kind,
+    "ok",
+  );
+  assert.match(
+    JSON.stringify((await getDraft(m, page.id)).project),
+    /"text":"a<b>b<\/b>"/,
+  );
 });
 
 it("a second editor sees the first editor as lock holder until 2 minutes pass", async () => {
@@ -322,26 +366,54 @@ it("save-template error outside the base path reads as a message", async () => {
 it("setStepPath: changes a path, refuses duplicates and stale versions, keeps the live route until republished", async () => {
   const m = await newUser("marketing");
   const b = base();
-  const { siteId } = await createFunnel(m, { name: "F", language: "en", basePath: b });
+  const { siteId } = await createFunnel(m, {
+    name: "F",
+    language: "en",
+    basePath: b,
+  });
   let s = (await getSite(m, siteId))!;
   const [home, pay] = s.steps;
-  assert.deepEqual(await setStepPath(m, siteId, s.version, pay.id, ` ${b}/Pay-Now/ `), { kind: "ok", version: s.version + 1 });
+  assert.deepEqual(
+    await setStepPath(m, siteId, s.version, pay.id, ` ${b}/Pay-Now/ `),
+    { kind: "ok", version: s.version + 1 },
+  );
   s = (await getSite(m, siteId))!;
   assert.equal(s.steps[1].path, `${b}/pay-now`);
-  await assert.rejects(setStepPath(m, siteId, s.version, pay.id, home.path), /already uses that path/);
-  await assert.rejects(setStepPath(m, siteId, s.version, pay.id, "/Bad Path"), /Invalid path/);
-  assert.deepEqual(await setStepPath(m, siteId, s.version - 1, pay.id, `${b}/other`), { kind: "conflict" });
-  const [a] = await db()`SELECT before, after FROM audit_log WHERE entity = 'site_page' AND entity_id = ${pay.id} ORDER BY created_at DESC LIMIT 1`;
-  assert.deepEqual([a.before, a.after], [{ path: `${b}/payment` }, { path: `${b}/pay-now` }]);
+  await assert.rejects(
+    setStepPath(m, siteId, s.version, pay.id, home.path),
+    /already uses that path/,
+  );
+  await assert.rejects(
+    setStepPath(m, siteId, s.version, pay.id, "/Bad Path"),
+    /Invalid path/,
+  );
+  assert.deepEqual(
+    await setStepPath(m, siteId, s.version - 1, pay.id, `${b}/other`),
+    { kind: "conflict" },
+  );
+  const [a] =
+    await db()`SELECT before, after FROM audit_log WHERE entity = 'site_page' AND entity_id = ${pay.id} ORDER BY created_at DESC LIMIT 1`;
+  assert.deepEqual(
+    [a.before, a.after],
+    [{ path: `${b}/payment` }, { path: `${b}/pay-now` }],
+  );
 });
 
 it("setStepPath: a view-only role is refused and audited", async () => {
   const m = await newUser("marketing");
   const o = await newUser("operations");
-  const { siteId } = await createFunnel(m, { name: "F", language: "en", basePath: base() });
+  const { siteId } = await createFunnel(m, {
+    name: "F",
+    language: "en",
+    basePath: base(),
+  });
   const s = (await getSite(m, siteId))!;
-  await assert.rejects(setStepPath(o, siteId, s.version, s.steps[0].id, "/x-y"), SitesPermissionError);
-  const [{ n }] = await db()`SELECT count(*)::int AS n FROM audit_log WHERE user_id = ${o.id} AND action = 'permission_denied'`;
+  await assert.rejects(
+    setStepPath(o, siteId, s.version, s.steps[0].id, "/x-y"),
+    SitesPermissionError,
+  );
+  const [{ n }] =
+    await db()`SELECT count(*)::int AS n FROM audit_log WHERE user_id = ${o.id} AND action = 'permission_denied'`;
   assert.equal(n, 1);
   assert.equal((await getSite(m, siteId))!.steps[0].path, s.steps[0].path);
 });
@@ -349,7 +421,11 @@ it("setStepPath: a view-only role is refused and audited", async () => {
 it("after a forced take-over the displaced editor's save is refused and the draft is untouched", async () => {
   const a = await newUser("marketing");
   const b = await newUser("marketing");
-  const { siteId } = await createFunnel(a, { name: "F", language: "en", basePath: base() });
+  const { siteId } = await createFunnel(a, {
+    name: "F",
+    language: "en",
+    basePath: base(),
+  });
   const page = (await getSite(a, siteId))!.steps[0];
   assert.equal((await takeEditLock(a, page.id)).holder, null);
   const a1 = paraPage("a1");
@@ -363,30 +439,46 @@ it("after a forced take-over the displaced editor's save is refused and the draf
   assert.deepEqual(await getDraft(b, page.id).then((d) => d.project), a1);
   // the take-over bumped the version: even after the lock goes stale, a's old version conflicts.
   await db()`UPDATE sales.site_page SET edit_lock_at = now() - interval '3 minutes' WHERE id = ${page.id}`;
-  assert.deepEqual(await saveDraft(a, page.id, { project: paraPage("a3") }, v), { kind: "conflict" });
+  assert.deepEqual(
+    await saveDraft(a, page.id, { project: paraPage("a3") }, v),
+    { kind: "conflict" },
+  );
   assert.deepEqual(await getDraft(b, page.id).then((d) => d.project), a1);
   // b, on the current version, saves fine.
   const cur = (await getDraft(b, page.id)).version;
   assert.equal(cur, v + 1);
-  assert.equal((await saveDraft(b, page.id, { project: paraPage("b") }, cur)).kind, "ok");
+  assert.equal(
+    (await saveDraft(b, page.id, { project: paraPage("b") }, cur)).kind,
+    "ok",
+  );
 });
 
 it("the three starter templates create funnels with all their steps and html", async () => {
-  const { TEMPLATES } = await import("../../scripts/sales/site-templates-data.ts");
+  const { TEMPLATES } =
+    await import("../../scripts/sales/site-templates-data.ts");
   const m = await newUser("marketing");
   for (const t of TEMPLATES) {
     const name = `${t.name} ${crypto.randomUUID().slice(0, 6)}`;
     const [row] = await db()`
       INSERT INTO sales.site_template (kind, name, payload)
       VALUES ('funnel', ${name}, ${db().json({ steps: t.steps } as never)}) RETURNING id`;
-    const { siteId } = await createFunnel(m, { name: "From template", language: "en", basePath: base(), templateId: row.id });
+    const { siteId } = await createFunnel(m, {
+      name: "From template",
+      language: "en",
+      basePath: base(),
+      templateId: row.id,
+    });
     const steps = (await getSite(m, siteId))!.steps;
     assert.equal(steps.length, t.steps.length, t.name);
     for (const [i, s] of steps.entries()) {
       assert.equal(s.name, t.steps[i].name);
       assert.equal(s.kind, t.steps[i].kind);
       const d = await getDraft(m, s.id);
-      assert.equal(pageSchema.safeParse(d.project).success, true, `${t.name} / ${s.name}`);
+      assert.equal(
+        pageSchema.safeParse(d.project).success,
+        true,
+        `${t.name} / ${s.name}`,
+      );
     }
   }
 });
@@ -394,10 +486,15 @@ it("the three starter templates create funnels with all their steps and html", a
 it("a funnel can be renamed, moved, duplicated (drafts only) and deleted when nothing is live", async () => {
   const m = await newUser("marketing");
   const b = base();
-  const { siteId } = await createFunnel(m, { name: "F", language: "en", basePath: b });
+  const { siteId } = await createFunnel(m, {
+    name: "F",
+    language: "en",
+    basePath: b,
+  });
   await renameSite(m, siteId, "  Renamed  ");
   await createFolder(m, "funnel", "Folder");
-  const [{ id: folderId }] = await db()`SELECT id FROM sales.site_folder WHERE name = 'Folder' ORDER BY created_at DESC LIMIT 1`;
+  const [{ id: folderId }] =
+    await db()`SELECT id FROM sales.site_folder WHERE name = 'Folder' ORDER BY created_at DESC LIMIT 1`;
   await moveSiteToFolder(m, siteId, folderId as string);
   const s = (await getSite(m, siteId))!;
   assert.deepEqual([s.name, s.folderId], ["Renamed", folderId]);
@@ -405,7 +502,10 @@ it("a funnel can be renamed, moved, duplicated (drafts only) and deleted when no
   const c = (await getSite(m, copyId))!;
   assert.equal(c.name, "Renamed copy");
   assert.equal(c.basePath, `${b}-copy`);
-  assert.deepEqual(c.steps.map((x) => x.path), [`${b}-copy`, `${b}-copy/payment`, `${b}-copy/thank-you`]);
+  assert.deepEqual(
+    c.steps.map((x) => x.path),
+    [`${b}-copy`, `${b}-copy/payment`, `${b}-copy/thank-you`],
+  );
   assert.ok(c.steps.every((x) => !x.live));
   await db()`UPDATE sales.site_page SET active_version_id = (SELECT id FROM sales.page_version WHERE page_id = ${s.steps[0].id} LIMIT 1) WHERE id = ${s.steps[0].id}`;
   await assert.rejects(deleteSite(m, siteId), /Unpublish/);

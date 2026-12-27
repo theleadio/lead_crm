@@ -108,6 +108,7 @@ export function DealDetailView({
     confirmMoney: boolean;
     brochure: boolean;
     enrol: boolean;
+    classWrite: boolean;
   };
   whatsappReady: boolean;
   bukkuReady: boolean;
@@ -245,6 +246,7 @@ export function DealDetailView({
               deal={d}
               canWrite={canWrite}
               canEnrol={access.enrol}
+              canAddClass={access.classWrite}
               onNotice={setToast}
               onReload={reload}
             />
@@ -381,13 +383,25 @@ export function DealDetailView({
             {d.stageHistory.length > 1 && (
               <p className="text-ink-muted mb-1 text-xs">Newest first</p>
             )}
-            {d.stageHistory.map((h) => (
+            {d.stageHistory.map((h, i) => (
               <Row key={h.id}>
                 <span className="capitalize">
                   {h.fromStage
                     ? stageLabel(d.pipeline, h.fromStage)
                     : "Created"}{" "}
                   → {stageLabel(d.pipeline, h.toStage)}
+                  {/* The deal keeps one reason, the latest, so it is shown on
+                      the newest Lost move only while the deal is still lost. */}
+                  {h.toStage === "lost" &&
+                    d.stage === "lost" &&
+                    d.lostReason &&
+                    d.stageHistory.findIndex((x) => x.toStage === "lost") ===
+                      i && (
+                      <span className="text-ink-muted normal-case">
+                        {" "}
+                        ({d.lostReason.labelEn})
+                      </span>
+                    )}
                 </span>
                 <span>{formatDate(h.changedAt)}</span>
                 <span>{h.changedBy ?? "—"}</span>
@@ -441,6 +455,7 @@ function DealActions({
   deal,
   canWrite,
   canEnrol,
+  canAddClass,
   onNotice,
   onReload,
 }: {
@@ -449,6 +464,7 @@ function DealActions({
   // Sales write the deal but not its seats, so on the HRDC board they don't
   // see a button that would only refuse them.
   canEnrol: boolean;
+  canAddClass: boolean;
   onNotice: (message: React.ReactNode) => void;
   onReload: () => void;
 }) {
@@ -468,6 +484,7 @@ function DealActions({
           pickPerson={deal.pipeline === "corporate"}
           courseId={deal.course?.id ?? null}
           classId={deal.class?.id ?? null}
+          canAddClass={canAddClass}
           onCreated={onReload}
         />
       )}

@@ -248,16 +248,23 @@ export function EnquiryActions({
                 </label>
               ))}
             </fieldset>
-            <textarea
-              aria-label="Outcome note"
-              className={AREA}
-              rows={2}
-              maxLength={2000}
-              value={closeNote}
-              onChange={(e) => setCloseNote(e.target.value)}
-            />
+            <label className="block">
+              <span className="font-medium">
+                Outcome note (required to close)
+              </span>
+              <textarea
+                className={AREA}
+                rows={2}
+                maxLength={2000}
+                placeholder="What happened, in a few words"
+                value={closeNote}
+                onChange={(e) => setCloseNote(e.target.value)}
+              />
+            </label>
             <p className="text-ink-muted text-xs">
-              Closing is final. If they write again, that is a new enquiry.
+              {closeNote.trim()
+                ? "Closing is final. If they write again, that is a new enquiry."
+                : "The Close enquiry button stays grey until you write a note. Closing is final: if they write again, that is a new enquiry."}
             </p>
             <Button type="submit" disabled={busy || !closeNote.trim()}>
               Close enquiry

@@ -18,6 +18,8 @@ export const conversationUpdateSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("status"),
     status: z.enum(["open", "snoozed", "closed"]),
+    // Only with "closed": staff said yes to "Close the enquiry too?".
+    closeEnquiries: z.boolean().optional(),
   }),
 ]);
 

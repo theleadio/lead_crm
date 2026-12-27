@@ -6,6 +6,7 @@ import { BackLink, DetailHeader, Panel, Row } from "@/components/detail-kit";
 import { clientIp, writeAudit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
+  canAddPersonStandalone,
   canEditEnrolmentPrice,
   canWriteEnrolment,
   permissionFor,
@@ -79,6 +80,7 @@ export default async function EnrolmentDetailPage(
       <EnrolmentHeader
         enrolment={enrolment}
         canWrite={canWrite}
+        canAddPerson={canAddPersonStandalone(user)}
         // The IC number is the person's, so the person row decides.
         canEditIc={permissionFor(user, "person", "write").allowed}
         canEditPrice={canEditEnrolmentPrice(user)}
@@ -86,7 +88,7 @@ export default async function EnrolmentDetailPage(
         viewerId={user.id}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <Panel title="Person and class">
           <Row>
             <span className="text-ink-muted">Person</span>
@@ -229,9 +231,23 @@ export default async function EnrolmentDetailPage(
                       ? "Refunded"
                       : enrolment.coveredByName
                         ? `Paid, covered by ${enrolment.coveredByName}'s payment`
-                        : PAYMENT_STATUS_LABEL[
-                            enrolment.paymentStatus ?? "unpaid"
-                          ]}
+                        : enrolment.paidOnEarlierSeat
+                          ? "Paid on the earlier seat"
+                          : PAYMENT_STATUS_LABEL[
+                              enrolment.paymentStatus ?? "unpaid"
+                            ]}
+                {enrolment.paidOnEarlierSeat &&
+                  !enrolment.payments.some((x) => x.status === "succeeded") && (
+                    <span className="block text-xs">
+                      <Link
+                        href={`/enrolments/${enrolment.paidOnEarlierSeat.enrolmentId}`}
+                        className="text-blue-ink hover:underline"
+                      >
+                        {enrolment.paidOnEarlierSeat.classLabel}
+                      </Link>{" "}
+                      (the payment stays there, counted once)
+                    </span>
+                  )}
               </span>
             </Row>
           )}
@@ -433,6 +449,7 @@ export default async function EnrolmentDetailPage(
 function EnrolmentHeader({
   enrolment,
   canWrite,
+  canAddPerson,
   canEditIc,
   canEditPrice,
   taskWrite,
@@ -440,6 +457,7 @@ function EnrolmentHeader({
 }: {
   enrolment: EnrolmentDetail;
   canWrite: boolean;
+  canAddPerson: boolean;
   canEditIc: boolean;
   canEditPrice: boolean;
   // §9.14 Add task: the §6 task row, not the enrolment row.
@@ -488,6 +506,7 @@ function EnrolmentHeader({
               canWrite={canWrite}
               canEditIc={canEditIc}
               canEditPrice={canEditPrice}
+              canAddPerson={canAddPerson}
             />
           )}
         </>

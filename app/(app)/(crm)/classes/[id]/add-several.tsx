@@ -19,6 +19,7 @@ import type { CompanyListItem } from "@/lib/companies/types";
 import {
   type PastedPerson,
   companyNote,
+  flagUnclear,
   sortPasted,
 } from "@/lib/deals/hrdc-paste";
 import { formatMoneyMyr } from "@/lib/format/money";
@@ -53,7 +54,7 @@ type CompanyOption = Pick<CompanyListItem, "id" | "legalName">;
 const today = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
 const isMoney = (s: string) => /^\d{1,10}(\.\d{1,2})?$/.test(s);
-const toRow = (p: PastedPerson, key: number): Row => ({
+const toRow = (p: PastedPerson & { fix?: string }, key: number): Row => ({
   ...p,
   key,
   personId: null,
@@ -61,6 +62,36 @@ const toRow = (p: PastedPerson, key: number): Row => ({
   error: null,
   added: false,
 });
+// A phone that is only a bare WhatsApp contact is taken to be the same person
+// BEFORE saving, shown in the row with "Same person" chosen and "Different
+// person" one press away. Not when two rows share the phone.
+async function withBareMatches(list: Row[]): Promise<Row[]> {
+  const digits = (r: Row) => r.phone.replace(/\D/g, "");
+  return Promise.all(
+    list.map(async (r) => {
+      const d = digits(r);
+      if (!d || list.filter((x) => digits(x) === d).length !== 1) return r;
+      try {
+        const res = await fetch(
+          `/api/people/phone-match?phone=${encodeURIComponent(r.phone)}`,
+        );
+        if (!res.ok) return r;
+        const { match } = (await res.json()) as {
+          match: { id: string; fullName: string; bare: boolean } | null;
+        };
+        if (!match?.bare) return r;
+        return {
+          ...r,
+          existing: { id: match.id, fullName: match.fullName },
+          personId: match.id,
+          joined: match.fullName,
+        };
+      } catch {
+        return r;
+      }
+    }),
+  );
+}
 const JSON_POST = (body: object, headers = {}) => ({
   method: "POST",
   headers: { "Content-Type": "application/json", ...headers },
@@ -74,11 +105,14 @@ export function AddSeveral({
   classId,
   classPriceMyr,
   classLanguage,
+  seatsLeft,
 }: {
   classId: string;
   classPriceMyr: string | null;
   // What new people are written to in.
   classLanguage: "en" | "zh";
+  // Free seats now; null when the class has no limit.
+  seatsLeft: number | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -94,6 +128,7 @@ export function AddSeveral({
           classId={classId}
           classPriceMyr={classPriceMyr}
           classLanguage={classLanguage}
+          seatsLeft={seatsLeft}
           onClose={(added) => {
             setOpen(false);
             if (added)
@@ -113,6 +148,7 @@ function SeveralDialog({
   classId,
   classPriceMyr,
   classLanguage,
+  seatsLeft,
   onClose,
   onSaved,
 }: {
@@ -120,6 +156,7 @@ function SeveralDialog({
   classPriceMyr: string | null;
   // What new people are written to in.
   classLanguage: "en" | "zh";
+  seatsLeft: number | null;
   onClose: (added: number) => void;
   onSaved: () => void;
 }) {
@@ -194,7 +231,11 @@ function SeveralDialog({
       setCompanyPhone(sorted.companyPhone ?? "");
       setPayer(sorted.company ? "company" : "self");
       setPics(sorted.people.filter((p) => p.pic));
-      setRows(sorted.people.filter((p) => !p.pic).map(toRow));
+      const list = flagUnclear(
+        text,
+        sorted.people.filter((p) => !p.pic),
+      ).map(toRow);
+      setRows(await withBareMatches(list));
     } catch {
       setError("Couldn't check the company list. Press Sort details again.");
     } finally {
@@ -319,8 +360,17 @@ function SeveralDialog({
       }
       onSaved();
       if (!failed) return onClose(added + waiting.length);
+      const total = rows?.length ?? 0;
       setError(
-        `${failed} ${failed === 1 ? "person" : "people"} still to check. The rest are saved.`,
+        `${total - failed} of ${total} saved. ${failed} ${failed === 1 ? "person needs" : "people need"} your attention below (marked “not saved yet”). Fix or answer, then press Save again.`,
+      );
+      // Take staff to the first one that is not saved.
+      setTimeout(
+        () =>
+          document
+            .querySelector("[data-unsaved='true']")
+            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        50,
       );
     } catch (e) {
       setError(
@@ -333,32 +383,54 @@ function SeveralDialog({
     setBusy(false);
   }
 
+  // Closing with somebody still unsaved would lose them quietly.
+  const unsaved = waiting.filter(
+    (r) => r.error || r.fix || (r.existing && !choiceOf(r)),
+  );
+  function leave() {
+    if (
+      unsaved.length &&
+      !window.confirm(
+        `${unsaved.length} ${unsaved.length === 1 ? "person is" : "people are"} NOT saved yet (waiting for a choice or a correction). Close anyway?`,
+      )
+    )
+      return;
+    onClose(added);
+  }
+
+  // Seats the people still waiting would take. Told before anybody is saved,
+  // so nobody is created without a seat.
+  const needSeats = waiting.filter((r) => !seated(r)).length;
+  const tooMany = seatsLeft !== null && needSeats > seatsLeft;
+
   const missing = !waiting.length
     ? "Nobody left to add."
-    : payer === "company" && !company.trim()
-      ? "Fill in the company's name."
-      : waiting.some((r) => !r.fullName.trim())
-        ? "Fill in everyone's name."
-        : amount && !isMoney(amount)
-          ? "Enter a price like 190 or 190.00."
-          : paid && !(Number(amount) > 0)
-            ? "Enter the price each of them paid."
-            : paid && !paidOn
-              ? "Pick the date the money came in."
-              : waiting.some((r) => r.existing && !choiceOf(r))
-                ? "Choose who the person already in the CRM is."
-                : payer === "company" &&
-                    waiting.some(
-                      (r) => askMoved(r, companyId) && r.moved === undefined,
-                    )
-                  ? "Say whether they moved to this company."
-                  : null;
+    : tooMany
+      ? `Only ${seatsLeft} ${seatsLeft === 1 ? "seat is" : "seats are"} left and ${needSeats} people need one. Remove ${needSeats - seatsLeft!} of them, or ask a super admin to raise the class capacity. Nobody is saved until it fits.`
+      : payer === "company" && !company.trim()
+        ? "Fill in the company's name."
+        : waiting.some((r) => r.fix)
+          ? "Check the rows marked in red first: something in the pasted text could not be used. Touch a row to confirm it."
+          : waiting.some((r) => !r.fullName.trim())
+            ? "Fill in everyone's name."
+            : amount && !isMoney(amount)
+              ? "Enter a price like 190 or 190.00."
+              : paid && !(Number(amount) > 0)
+                ? "Enter the price each of them paid."
+                : paid && !paidOn
+                  ? "Pick the date the money came in."
+                  : waiting.some((r) => r.existing && !choiceOf(r))
+                    ? "Choose who the person already in the CRM is."
+                    : payer === "company" &&
+                        waiting.some(
+                          (r) =>
+                            askMoved(r, companyId) && r.moved === undefined,
+                        )
+                      ? "Say whether they moved to this company."
+                      : null;
 
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => !next && !saving.current && onClose(added)}
-    >
+    <Dialog open onOpenChange={(next) => !next && !saving.current && leave()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add several people to this class</DialogTitle>
@@ -546,7 +618,9 @@ function SeveralDialog({
 
             <p className="text-ink-muted text-xs">
               Found {rows.length} {rows.length === 1 ? "person" : "people"}.
-              Check them before you save.{" "}
+              Check them before you save.
+              {seatsLeft !== null &&
+                ` This class has ${seatsLeft} ${seatsLeft === 1 ? "seat" : "seats"} left.`}{" "}
               {pics.length > 0 && (
                 <>
                   Left out as the contact person:{" "}
@@ -570,7 +644,16 @@ function SeveralDialog({
               )}
             </p>
             {rows.map((row, i) => (
-              <div key={row.key} className="space-y-2">
+              <div
+                key={row.key}
+                data-unsaved={
+                  !row.added &&
+                  Boolean(
+                    row.error || row.fix || (row.existing && !choiceOf(row)),
+                  )
+                }
+                className="space-y-2"
+              >
                 <PersonFields
                   row={row}
                   number={i + 1}
@@ -634,11 +717,7 @@ function SeveralDialog({
               Back to the text
             </Button>
           )}
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => onClose(added)}
-          >
+          <Button variant="outline" disabled={busy} onClick={leave}>
             {added ? "Close" : "Cancel"}
           </Button>
           {rows ? (

@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  NewPersonFields,
+  type NewPersonValue,
+  startingFrom,
+} from "@/components/new-person-fields";
 import { PersonSearch } from "@/components/person-search";
 import { Toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -23,27 +28,50 @@ const STATUSES = [
   { value: "payment_pending", label: "Payment pending (offline payment)" },
 ] as const;
 
-export function AddEnrolment({ classId }: { classId: string }) {
+export function AddEnrolment({
+  classId,
+  canAddPerson = false,
+}: {
+  classId: string;
+  // Who may add a person: the search then offers to add whoever was typed.
+  canAddPerson?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [person, setPerson] = useState<PersonListItem | null>(null);
   const [status, setStatus] = useState<string>("reserved");
   const [payerType, setPayerType] = useState("self");
+  const [fresh, setFresh] = useState<NewPersonValue | null>(null);
+  const [already, setAlready] = useState<{
+    id: string;
+    fullName: string;
+    on: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // §13: the roster refreshes in place, so the outcome is named here.
   const [done, setDone] = useState<string | null>(null);
 
   async function save() {
-    if (!person) return;
+    if (!person && !fresh) return;
     setSaving(true);
     setError(null);
+    setAlready(null);
     try {
+      // Someone new goes in the same request as their seat: both or neither.
       const res = await fetch("/api/enrolments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          personId: person.id,
+          ...(person
+            ? { personId: person.id }
+            : {
+                newPerson: {
+                  fullName: fresh!.fullName.trim(),
+                  ...(fresh!.email.trim() && { email: fresh!.email.trim() }),
+                  ...(fresh!.phone.trim() && { phone: fresh!.phone.trim() }),
+                },
+              }),
           classId,
           status,
           payerType,
@@ -51,10 +79,19 @@ export function AddEnrolment({ classId }: { classId: string }) {
       });
       if (!res.ok) {
         const payload = await res.json().catch(() => null);
+        if (res.status === 409 && payload?.error?.existing && fresh) {
+          setAlready({
+            ...payload.error.existing,
+            on: Object.keys(payload.error.fields ?? {})[0] ?? "email",
+          });
+          return;
+        }
         setError(payload?.error?.message ?? "Couldn't add this enrolment.");
         return;
       }
-      setDone(`${person.fullName} added to this class.`);
+      setDone(
+        `${person?.fullName ?? fresh!.fullName.trim()} added to this class.`,
+      );
       close();
       router.refresh();
     } catch {
@@ -67,6 +104,8 @@ export function AddEnrolment({ classId }: { classId: string }) {
   function close() {
     setOpen(false);
     setPerson(null);
+    setFresh(null);
+    setAlready(null);
     setStatus("reserved");
     setPayerType("self");
     setError(null);
@@ -95,8 +134,35 @@ export function AddEnrolment({ classId }: { classId: string }) {
                 Change
               </button>
             </p>
+          ) : fresh ? (
+            <NewPersonFields
+              value={fresh}
+              onChange={(next) => {
+                setFresh(next);
+                setAlready(null);
+                setError(null);
+              }}
+              onBack={() => {
+                setFresh(null);
+                setAlready(null);
+                setError(null);
+              }}
+              already={already}
+              onUse={(p) => {
+                setPerson(p as PersonListItem);
+                setFresh(null);
+                setAlready(null);
+              }}
+            />
           ) : (
-            <PersonSearch onPick={setPerson} />
+            <PersonSearch
+              onPick={setPerson}
+              onAddNew={
+                canAddPerson
+                  ? (typed) => setFresh(startingFrom(typed))
+                  : undefined
+              }
+            />
           )}
 
           <label className="text-sm">
@@ -141,7 +207,10 @@ export function AddEnrolment({ classId }: { classId: string }) {
             <Button variant="outline" onClick={close}>
               Cancel
             </Button>
-            <Button disabled={!person || saving} onClick={save}>
+            <Button
+              disabled={(!person && !fresh?.fullName.trim()) || saving}
+              onClick={save}
+            >
               {saving ? "Saving…" : "Add enrolment"}
             </Button>
           </DialogFooter>

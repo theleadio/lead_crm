@@ -9,6 +9,7 @@ import {
 } from "../enrolments/service.ts";
 import { canChangeTo } from "../enrolments/status-rules.ts";
 import { isUuid } from "../people/service.ts";
+import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { PaymentMatchBody } from "../validation/payment.ts";
 import { canRecordPayment } from "./service.ts";
@@ -56,6 +57,18 @@ export type PaymentMatchResult =
 const KEEPS_STATUS = ["confirmed", "onboarded", "attended", "completed"];
 
 export async function matchPayment(
+  paymentId: string,
+  body: PaymentMatchBody,
+  viewer: Viewer,
+): Promise<PaymentMatchResult> {
+  const result = await saveMatch(paymentId, body, viewer);
+  // After the match is saved: the person's open deal becomes Won by itself
+  // (lib/deals/auto-won.ts). Never able to undo or block the match.
+  if (result.kind === "ok") await autoWonForEnrolment(result.match.enrolmentId);
+  return result;
+}
+
+async function saveMatch(
   paymentId: string,
   body: PaymentMatchBody,
   viewer: Viewer,

@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -45,7 +46,7 @@ import {
 export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canViewSites(user.role)) redirect("/home");
+  if (!canViewSites(user.role)) return <NoAccess />;
   const q = await searchParams;
   const one = (k: string) => (Array.isArray(q[k]) ? q[k][0] : q[k]) ?? "";
   const search = one("q").trim().toLowerCase();
@@ -355,7 +356,7 @@ export default async function SitesPage({ searchParams }: PageProps<"/sites">) {
                   <input
                     id="nf-path"
                     name="basePath"
-                    defaultValue="/"
+                    placeholder="/certifications/your-course/"
                     required
                     aria-describedby="nf-path-hint"
                     className={`${field} min-w-0 flex-1 rounded-l-none`}

@@ -3,6 +3,7 @@ import {
   canConfirmHrdcMoney,
   canWriteBrochure,
   canWriteDealIn,
+  canWriteClass,
   canWriteEnrolment,
   permissionFor,
 } from "@/lib/auth/permissions";
@@ -40,6 +41,7 @@ export default async function DealPage(props: PageProps<"/deals/[id]">) {
         confirmMoney: canConfirmHrdcMoney(user),
         brochure: canWriteBrochure(user),
         enrol: canWriteEnrolment(user),
+        classWrite: canWriteClass(user),
       }}
       whatsappReady={Boolean(watiFromEnv())}
       bukkuReady={Boolean(bukkuFromEnv())}

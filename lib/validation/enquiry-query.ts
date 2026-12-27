@@ -15,8 +15,12 @@ const uuid = z
   );
 
 // §7 sort=: allow-list only. `age` is the waiting time, so ascending is the
-// longest-waiting first, the same order as no sort at all.
+// longest-waiting first. No sort at all is the newest activity first
+// (`-lastMessage`, changed 27 Dec 2026: the oldest-first queue buried new
+// customers on the last page).
 export const ENQUIRY_SORTS = [
+  "lastMessage",
+  "-lastMessage",
   "age",
   "-age",
   "firstMessage",

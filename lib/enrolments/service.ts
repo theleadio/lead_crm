@@ -15,6 +15,7 @@ import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { linkParticipants } from "../deals/company-link.ts";
 import { confirmHrdcSeats } from "../deals/hrdc-seats.ts";
+import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
   EnrolmentCreate,
@@ -170,12 +171,39 @@ export async function getEnrolment(
     // no access and an empty list read differently on screen.
     payments,
     paymentStatus: payments ? (r.payment_status as PaymentStatus) : null,
+    paidOnEarlierSeat: await paidOnEarlierSeat(id),
     coveredByName: await coveredBy(
       id,
       r.booker_person_id as string | null,
       r.class_id as string,
     ),
   };
+}
+
+// After a transfer the payment stays on the old, Transferred seat (so revenue
+// counts it once). This finds that seat so the new one can say so.
+async function paidOnEarlierSeat(
+  id: string,
+): Promise<{ enrolmentId: string; classLabel: string } | null> {
+  const [r] = await db()`
+    SELECT s.id, c.code, co.name_en, c.language::text AS language
+    FROM enrolment s
+    JOIN class c ON c.id = s.class_id
+    JOIN course co ON co.id = c.course_id
+    WHERE s.transferred_to_enrolment_id = ${id}
+      AND EXISTS (SELECT 1 FROM payment pay
+                  WHERE pay.enrolment_id = s.id AND pay.status = 'succeeded')
+    LIMIT 1`;
+  return r
+    ? {
+        enrolmentId: r.id as string,
+        classLabel: classLabel(
+          r.code as string,
+          r.name_en as string,
+          r.language as string,
+        ),
+      }
+    : null;
 }
 
 // A companion (booker_person_id set) is covered when the buyer's seat in the
@@ -378,6 +406,20 @@ async function classCode(classId: string): Promise<string> {
 // event move together. Nothing here writes a `class` row — seats and class
 // status are the database's (§12.1, §12.11).
 export async function changeEnrolmentStatus(
+  id: string,
+  body: EnrolmentStatusBody,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  const result = await saveStatusChange(id, body, ifMatch, viewer);
+  // After the change is saved: a seat that is now confirmed (or further on)
+  // wins the person's open deal (lib/deals/auto-won.ts). Never able to undo
+  // or block the change.
+  if (result.kind === "ok") await autoWonForEnrolment(id);
+  return result;
+}
+
+async function saveStatusChange(
   id: string,
   { toStatus, reason }: EnrolmentStatusBody,
   ifMatch: number,

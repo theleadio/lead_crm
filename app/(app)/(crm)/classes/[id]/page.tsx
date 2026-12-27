@@ -8,6 +8,7 @@ import { SeatBar } from "@/components/seat-bar";
 import { TabStrip } from "@/components/tab-strip";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
+  canAddPersonStandalone,
   canExportClassLists,
   canWriteBrochure,
   canWriteClass,
@@ -136,12 +137,14 @@ export default async function ClassDetailPage(
           key={search.pending === "1" ? "pending" : "all"}
           classId={id}
           classLanguage={cls.language}
+          seatsLeft={cls.seatsAvailable ?? null}
           classPriceMyr={cls.priceMyr ?? course?.listPriceMyr ?? null}
           rows={await listRoster(id, user)}
           canExport={canExportClassLists(user)}
           // §6 enrolment row: super_admin and operations add; §9.11 owns the
           // status and transfer moves, so those are not on this tab.
           canWriteEnrolment={canWriteEnrolment(user)}
+          canAddPerson={canAddPersonStandalone(user)}
           pendingOnly={search.pending === "1"}
         />
       )}

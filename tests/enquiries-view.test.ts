@@ -47,6 +47,7 @@ const row = (over: Partial<EnquiryRow> = {}): EnquiryRow => ({
   assignedUserId: null,
   assigneeName: null,
   firstMessageAt: null,
+  lastMessageAt: null,
   firstResponseAt: null,
   waitedMinutes: 5,
   slaDueAt: null,
@@ -58,7 +59,7 @@ const row = (over: Partial<EnquiryRow> = {}): EnquiryRow => ({
 const dir = "app/(app)/(crm)/enquiries";
 const source = (file: string) => readFileSync(`${dir}/${file}`, "utf8");
 
-test("the eight §9.13 columns, in order, plus Team (migration 019)", () => {
+test("the §9.13 columns, in order, plus Team (migration 019) and Last message", () => {
   assert.deepEqual(QUEUE_COLUMNS, [
     "Person",
     "Channel",
@@ -67,6 +68,7 @@ test("the eight §9.13 columns, in order, plus Team (migration 019)", () => {
     "Status",
     "Assigned",
     "First message",
+    "Last message",
     "First response",
     "Age",
   ]);
@@ -77,6 +79,7 @@ test("no first message and no reply read as dashes, not invented times", () => {
   const cells = queueCells(row());
   assert.equal(cells[6], DASH);
   assert.equal(cells[7], DASH);
+  assert.equal(cells[8], DASH);
   // Unset category and assignee too.
   assert.equal(cells[2], DASH);
   assert.equal(cells[5], DASH);
@@ -97,11 +100,13 @@ test("set times are shown", () => {
   const cells = queueCells(
     row({
       firstMessageAt: "2026-11-03T01:00:00.000Z",
+      lastMessageAt: "2026-11-05T01:00:00.000Z",
       firstResponseAt: "2026-11-03T01:10:00.000Z",
     }),
   );
   assert.notEqual(cells[6], DASH);
   assert.notEqual(cells[7], DASH);
+  assert.notEqual(cells[8], DASH);
 });
 
 test("a person with no name shows the phone the server put in its place", () => {
@@ -141,7 +146,7 @@ test("the first response reads as how long the reply took", () => {
       firstResponseAt: "2026-11-03T01:10:00.000Z",
     }),
   );
-  assert.equal(cells[7], "10m");
+  assert.equal(cells[8], "10m");
 });
 
 test("labels spell brand and acronym values properly", () => {
@@ -308,7 +313,7 @@ test("the stub is gone; New enquiry shows only to those who may create", () => {
   assert.match(queue, /Clear filters/);
   assert.match(
     queue,
-    /They arrive from WhatsApp, the help\s+form and the inbox, or are added by hand/,
+    /They arrive from WhatsApp,\s+the help\s+form and the inbox, or are added by hand/,
   );
 });
 

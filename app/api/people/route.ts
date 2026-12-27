@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     return apiError(
       409,
       "duplicate",
-      `This ${what} already belongs to ${name}. Open their record, or merge them.`,
+      `This ${what} already belongs to ${name}. Open their record instead of adding them again.`,
       {
         fields: { [result.on]: `Already belongs to ${name}` },
         existing: result.existing,

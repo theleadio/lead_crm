@@ -102,6 +102,22 @@ export default async function CrmLayout({
             />
           </div>
         </header>
+        {/* On a phone the search sits under the bar, as wide as the screen. */}
+        <form action="/people" method="get" className="relative sm:hidden">
+          <Search
+            aria-hidden="true"
+            className="text-ink-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+          />
+          <input
+            type="search"
+            name="q"
+            required
+            pattern=".*\S.*"
+            aria-label="Search people"
+            placeholder="Search people by name, email or phone…"
+            className="border-line bg-surface-raised text-ink placeholder:text-ink-subtle focus-visible:outline-focus-ring w-full rounded-full border py-2 pr-3 pl-9 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2"
+          />
+        </form>
         <main className="text-ink min-w-0 flex-1">{children}</main>
         <FlashToast />
         {/* Starts overdue background jobs; absent until the token is set. */}

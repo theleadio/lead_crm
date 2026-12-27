@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ENROLMENT_STATUSES } from "../enrolments/status-rules.ts";
-import { personUpdateSchema } from "./person.ts";
+import { personSchema, personUpdateSchema } from "./person.ts";
 
 // Bodies for the §9.11 writes: POST /api/enrolments, POST /api/enrolments/:id/
 // status and POST /api/enrolments/:id/transfer (§7.1).
@@ -45,6 +45,15 @@ export const enrolmentCreateSchema = z.object({
 });
 
 export type EnrolmentCreate = z.infer<typeof enrolmentCreateSchema>;
+
+// The same, for someone not in the CRM yet: their own fields (the People
+// screen's rules) instead of a `personId`; person and seat are made together.
+export const enrolmentCreateWithPersonSchema = enrolmentCreateSchema
+  .omit({ personId: true })
+  .extend({ newPerson: personSchema });
+export type EnrolmentCreateWithPerson = z.infer<
+  typeof enrolmentCreateWithPersonSchema
+>;
 
 // §12.4 is checked against the stored status in the service, not here: a body
 // is only well-formed or not. A move to `cancelled` carries the reason the

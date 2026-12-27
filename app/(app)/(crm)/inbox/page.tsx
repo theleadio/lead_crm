@@ -27,6 +27,9 @@ import { enquiryLabel } from "../enquiries/queue-view";
 import { InboxLive } from "./live";
 import { ReplyBox } from "./reply-box";
 import { TemplateBox } from "./template-box";
+import { MessageMedia } from "./message-media";
+import { EmailReply } from "./email-reply";
+import { NotSent } from "./not-sent";
 import { MakeEnquiry, ThreadControls } from "./thread-actions";
 
 // The inbox (migration 019, moved from lead_sales): conversations on the left,
@@ -273,6 +276,13 @@ async function Thread({ c }: { c: ConversationDetail }) {
           status={c.status}
           assignedUserId={c.assignedUserId}
           agents={agents}
+          openEnquiries={
+            c.enquiries.filter(
+              (e) =>
+                e.canOpen &&
+                (e.status === "open" || e.status === "waiting_customer"),
+            ).length
+          }
         />
       </header>
 
@@ -335,6 +345,16 @@ async function Thread({ c }: { c: ConversationDetail }) {
             <p className="break-words whitespace-pre-wrap">
               {m.body ?? <em className="text-ink-muted">Removed</em>}
             </p>
+            {m.media && <MessageMedia messageId={m.id} kind={m.media} />}
+            {m.direction === "out" && m.status === "failed" && (
+              <NotSent messageId={m.id} />
+            )}
+            {m.maybeSent && (
+              <p className="text-warning mt-1 text-xs">
+                WATI did not answer clearly, so this may have been sent. Check
+                the chat in WATI before sending it again.
+              </p>
+            )}
             <p className="text-ink-muted mt-1 text-xs">
               {/* Who sent it: a CRM user (here or in WATI), else WATI's bot
                   or a broadcast, else (older messages) just "LEAD". */}
@@ -364,9 +384,16 @@ async function Thread({ c }: { c: ConversationDetail }) {
           />
         )}
 
+        {c.channel === "web_form" && (
+          <EmailReply
+            email={c.person.email}
+            ticketNumber={c.enquiries.find((e) => e.canOpen)?.number ?? null}
+            enquiryId={c.enquiries.find((e) => e.canOpen)?.id ?? null}
+          />
+        )}
         <p className="text-ink-muted text-xs">
           {c.channel === "web_form"
-            ? "Help-form messages can't be answered here yet: reply by email or phone until email replies are connected."
+            ? "Help-form messages can't be answered inside the CRM yet: use Reply by email (opens your own email app)."
             : c.channel === "whatsapp" && c.messages.length === 0
               ? "No messages yet: WhatsApp needs an approved template to start the chat."
               : c.replyWindow === "closed"

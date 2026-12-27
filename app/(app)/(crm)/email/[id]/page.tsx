@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import { TagPicker } from "./tag-picker";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -33,7 +34,7 @@ export default async function CampaignPage({
 }: PageProps<"/email/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canEditEmail(user.role)) redirect("/home");
+  if (!canEditEmail(user.role)) return <NoAccess />;
   const { id } = await params;
   const c = await getCampaign(id);
   if (!c) notFound();

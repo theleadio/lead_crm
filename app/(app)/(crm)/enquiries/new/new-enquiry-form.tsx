@@ -1,8 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import {
+  NewPersonFields,
+  type NewPersonValue,
+  startingFrom,
+} from "@/components/new-person-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CategoryOption } from "@/lib/enquiries/routing";
@@ -26,13 +30,23 @@ const CHANNELS = [
 // subject and how they got in touch. POST /api/enquiries routes it.
 export function NewEnquiryForm({
   categories,
+  canAddPerson = false,
 }: {
   categories: CategoryOption[];
+  // The People screen's rule: when nobody is found, add the person here.
+  canAddPerson?: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<PersonListItem[]>([]);
   const [person, setPerson] = useState<PersonListItem | null>(null);
+  // Someone not in the CRM yet: made together with the enquiry.
+  const [fresh, setFresh] = useState<NewPersonValue | null>(null);
+  const [already, setAlready] = useState<{
+    id: string;
+    fullName: string;
+    on: string;
+  } | null>(null);
   const [category, setCategory] = useState("");
   const [subject, setSubject] = useState("");
   const [channel, setChannel] = useState<string>("phone");
@@ -61,18 +75,27 @@ export function NewEnquiryForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!person) {
+    if (!person && !fresh?.fullName.trim()) {
       setFields({ personId: "Pick a person" });
       return;
     }
     setBusy(true);
     setError(null);
     setFields({});
+    setAlready(null);
     const res = await fetch("/api/enquiries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        personId: person.id,
+        ...(person
+          ? { personId: person.id }
+          : {
+              newPerson: {
+                fullName: fresh!.fullName.trim(),
+                ...(fresh!.email.trim() && { email: fresh!.email.trim() }),
+                ...(fresh!.phone.trim() && { phone: fresh!.phone.trim() }),
+              },
+            }),
         category,
         subject,
         channel,
@@ -86,6 +109,13 @@ export function NewEnquiryForm({
       return;
     }
     const body = await res.json().catch(() => null);
+    if (res.status === 409 && body?.error?.existing && fresh) {
+      setAlready({
+        ...body.error.existing,
+        on: Object.keys(body.error.fields ?? {})[0] ?? "email",
+      });
+      return;
+    }
     if (!res.ok) {
       setError(body?.error?.message ?? "Couldn't create the enquiry.");
       setFields(body?.error?.fields ?? {});
@@ -126,6 +156,24 @@ export function NewEnquiryForm({
               Change
             </Button>
           </div>
+        ) : fresh ? (
+          <NewPersonFields
+            value={fresh}
+            onChange={(next) => {
+              setFresh(next);
+              setAlready(null);
+            }}
+            onBack={() => {
+              setFresh(null);
+              setAlready(null);
+            }}
+            already={already}
+            onUse={(p) => {
+              setPerson(p as PersonListItem);
+              setFresh(null);
+              setAlready(null);
+            }}
+          />
         ) : (
           <>
             <Input
@@ -154,10 +202,17 @@ export function NewEnquiryForm({
                 {found.length === 0 && (
                   <li className="text-ink-muted px-3 py-2">
                     Nobody found.{" "}
-                    <Link href="/people" className="text-blue-ink underline">
-                      Add them on People
-                    </Link>{" "}
-                    first.
+                    {canAddPerson ? (
+                      <button
+                        type="button"
+                        className="text-blue-ink underline"
+                        onClick={() => setFresh(startingFrom(search))}
+                      >
+                        Add them as a new person
+                      </button>
+                    ) : (
+                      "Ask someone who can add people to add them first."
+                    )}
                   </li>
                 )}
               </ul>

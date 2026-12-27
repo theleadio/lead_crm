@@ -7,7 +7,10 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      // Phone only: a soft edge on the side where the table still goes on,
+      // so a cut-off column is not mistaken for the end. Nothing shows when
+      // the table fits, and the desktop look is unchanged.
+      className="relative w-full overflow-x-auto max-md:[background-image:linear-gradient(to_right,var(--surface-raised),var(--surface-raised)),linear-gradient(to_left,var(--surface-raised),var(--surface-raised)),linear-gradient(to_right,rgb(0_0_0/0.16),transparent),linear-gradient(to_left,rgb(0_0_0/0.16),transparent)] max-md:[background-size:2rem_100%,2rem_100%,0.75rem_100%,0.75rem_100%] max-md:[background-attachment:local,local,scroll,scroll] max-md:[background-position:left_center,right_center,left_center,right_center] max-md:bg-no-repeat"
     >
       <table
         data-slot="table"

@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -41,7 +42,7 @@ export default async function PostPage({
 }: PageProps<"/social/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canUseSocial(user.role)) redirect("/home");
+  if (!canUseSocial(user.role)) return <NoAccess />;
   const { id } = await params;
   const q = await searchParams;
   const one = (v: string | string[] | undefined) =>

@@ -5,6 +5,7 @@ import { createEnquiry, type CreateResult } from "../enquiries/create.ts";
 import { suggestCategory } from "../enquiries/routing.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
+import { type MediaKind, mediaKindOf } from "../wati/media.ts";
 
 // The inbox (migration 019, from the lead_sales ticket design §4–§6): one list
 // of customer conversations from every channel. Today the website help form
@@ -65,6 +66,29 @@ function visible(viewer: Viewer) {
     SELECT 1 FROM enquiry e
     JOIN team_member m ON m.team_id = e.team_id AND m.user_id = ${viewer.id}
     WHERE e.conversation_id = c.id)`;
+}
+
+// One WhatsApp message's saved text and id, when the viewer may see its chat.
+export async function visibleMessage(
+  viewer: Viewer,
+  messageId: string,
+): Promise<{
+  body: string | null;
+  externalId: string | null;
+  sentAt: Date;
+} | null> {
+  if (!isUuid(messageId)) return null;
+  const [m] = await db()`
+    SELECT m.body, m.external_message_id, m.sent_at FROM conversation_message m
+    JOIN conversation c ON c.id = m.conversation_id
+    WHERE m.id = ${messageId} AND m.channel = 'whatsapp' AND ${visible(viewer)}`;
+  return m
+    ? {
+        body: m.body as string | null,
+        externalId: m.external_message_id as string | null,
+        sentAt: m.sent_at as Date,
+      }
+    : null;
 }
 
 // Whether the inbox link shows: everyone who sees it whole, and any team
@@ -294,8 +318,13 @@ export type ConversationDetail = {
     id: string;
     direction: "in" | "out";
     body: string | null;
+    // A picture, voice message or other file held at WATI (lib/wati/media.ts).
+    media: MediaKind | null;
     sentAt: Date;
     status: string;
+    // Still "queued" minutes after it was sent: WATI never answered clearly, so
+    // it may have gone out (no blind resend is offered).
+    maybeSent: boolean;
     senderName: string | null;
     // Sent by the system or a WATI bot or broadcast, not a person.
     automated: boolean;
@@ -389,9 +418,14 @@ export async function conversationDetail(
       body: m.body,
       sentAt: m.sent_at,
       status: m.status,
+      maybeSent:
+        m.direction === "out" &&
+        m.status === "queued" &&
+        Date.now() - new Date(m.sent_at).getTime() > 30_000,
       senderName: m.sender_name,
       automated: m.automated,
       attachments: Number(m.attachments ?? 0),
+      media: c.channel === "whatsapp" ? mediaKindOf(m.body) : null,
     })),
     enquiries: enquiries.map((e) => ({
       id: e.id,

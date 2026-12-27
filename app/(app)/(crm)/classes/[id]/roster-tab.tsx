@@ -41,19 +41,24 @@ export function RosterTab({
   classId,
   classPriceMyr,
   classLanguage,
+  seatsLeft,
   rows,
   canExport,
   canWriteEnrolment,
+  canAddPerson,
   pendingOnly,
 }: {
   classId: string;
   classPriceMyr: string | null;
   classLanguage: "en" | "zh";
+  seatsLeft: number | null;
   rows: RosterRow[];
   // §6 export row: super_admin full, operations "class lists".
   canExport: boolean;
   // §6 enrolment row: super_admin and operations add; the route checks again.
   canWriteEnrolment: boolean;
+  // The People screen's rule: the Add search may then add a new person.
+  canAddPerson: boolean;
   // ?pending=1: only the people holding a seat without having paid.
   pendingOnly: boolean;
 }) {
@@ -127,8 +132,9 @@ export function RosterTab({
                 classId={classId}
                 classPriceMyr={classPriceMyr}
                 classLanguage={classLanguage}
+                seatsLeft={seatsLeft}
               />
-              <AddEnrolment classId={classId} />
+              <AddEnrolment classId={classId} canAddPerson={canAddPerson} />
             </>
           )}
           {canExport && (

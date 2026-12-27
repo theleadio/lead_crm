@@ -9,6 +9,7 @@ import {
 } from "../enrolments/service.ts";
 import { canChangeTo } from "../enrolments/status-rules.ts";
 import { isUuid } from "../people/service.ts";
+import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import { proofKeyBelongsTo, readObject, signRead } from "../uploads/signer.ts";
 import { verifyProof, type ProofCheck } from "../uploads/verify.ts";
@@ -122,6 +123,19 @@ export async function readPaymentProof(
 // class row locks writes the payment, the status move §12.4 allows, the §11.1
 // events and the audit rows together.
 export async function recordManualPayment(
+  body: PaymentManualBody,
+  ifMatch: number,
+  viewer: Viewer,
+  readProofBytes: (key: string) => Promise<Uint8Array | null> = readObject,
+): Promise<PaymentWriteResult> {
+  const result = await saveManualPayment(body, ifMatch, viewer, readProofBytes);
+  // After the payment is saved: the person's open deal becomes Won by itself
+  // (lib/deals/auto-won.ts). Never able to undo or block the payment.
+  if (result.kind === "ok") await autoWonForEnrolment(body.enrolmentId);
+  return result;
+}
+
+async function saveManualPayment(
   body: PaymentManualBody,
   ifMatch: number,
   viewer: Viewer,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { personSchema } from "./person.ts";
 import {
   ALL_STAGES,
   FUNDING_TYPES,
@@ -122,3 +123,16 @@ export const dealCreateSchema = dealFields
   })
   .strict();
 export type DealCreateBody = z.infer<typeof dealCreateSchema>;
+
+// The same deal, for someone not in the CRM yet: the person's own fields
+// (the People screen's rules) instead of a `personId`. Created together.
+export const dealCreateWithPersonSchema = dealFields
+  .omit({ lostReasonId: true })
+  .extend({
+    pipeline: z.enum(PIPELINES),
+    newPerson: personSchema,
+  })
+  .strict();
+export type DealCreateWithPersonBody = z.infer<
+  typeof dealCreateWithPersonSchema
+>;

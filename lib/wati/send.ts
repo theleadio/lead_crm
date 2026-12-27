@@ -72,6 +72,12 @@ export async function sendInboxReply(
   try {
     await sendText(o, c.external_thread_id, body);
   } catch (e) {
+    // No clear answer (timeout, 5xx): it may have gone out, so the row stays
+    // queued and nobody is offered a blind resend.
+    if (!(e instanceof WatiRefused)) {
+      console.error(`wati send unclear: ${failureDetail(e)}`);
+      return { kind: "unknown" };
+    }
     await db()`
       UPDATE conversation_message SET status = 'failed'
       WHERE channel = 'whatsapp' AND external_message_id = ${ext}`;
@@ -87,6 +93,55 @@ export async function sendInboxReply(
     WHERE channel = 'whatsapp' AND external_message_id = ${ext}
       AND status = 'queued'`;
   await markReplied(conversationId);
+  return { kind: "sent" };
+}
+
+// "Try again" on a message WATI refused (status failed). Only the one press
+// that moves it failed -> queued sends, so a double press sends once. Free
+// text only inside the 24-hour window; after that staff send a template.
+export async function retryFailedMessage(
+  o: WatiOpts,
+  viewer: Viewer,
+  messageId: string,
+): Promise<ReplyResult> {
+  const [m] = await db()`
+    SELECT id, conversation_id, body FROM conversation_message
+    WHERE id = ${messageId} AND channel = 'whatsapp' AND direction = 'out'`;
+  if (!m) return { kind: "not_found" };
+  if (!(await conversationDetail(viewer, m.conversation_id)))
+    return { kind: "not_found" };
+  const [c] = await db()`
+    SELECT external_thread_id, last_inbound_at
+    FROM conversation WHERE id = ${m.conversation_id}`;
+  if (!c) return { kind: "not_found" };
+  if (replyWindow("whatsapp", c.last_inbound_at) !== "open")
+    return {
+      kind: "invalid",
+      message:
+        "The 24-hour window has closed, so WhatsApp only takes an approved template now. Use Send template.",
+    };
+  const [claimed] = await db()`
+    UPDATE conversation_message SET status = 'queued'
+    WHERE id = ${messageId} AND status = 'failed' RETURNING id`;
+  if (!claimed)
+    return {
+      kind: "invalid",
+      message: "This message is already being sent again, or was not failed.",
+    };
+  try {
+    await sendText(o, c.external_thread_id, String(m.body ?? ""));
+  } catch (e) {
+    if (!(e instanceof WatiRefused)) return { kind: "unknown" };
+    await db()`
+      UPDATE conversation_message SET status = 'failed' WHERE id = ${messageId}`;
+    return e instanceof WatiBusy
+      ? { kind: "busy" }
+      : { kind: "send_failed", detail: failureDetail(e) };
+  }
+  await db()`
+    UPDATE conversation_message SET status = 'sent'
+    WHERE id = ${messageId} AND status = 'queued'`;
+  await markReplied(m.conversation_id);
   return { kind: "sent" };
 }
 

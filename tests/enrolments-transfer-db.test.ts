@@ -2,7 +2,7 @@
 // confirmed student to another class, and every way that is refused.
 import { after } from "node:test";
 import assert from "node:assert/strict";
-import { transferEnrolment } from "../lib/enrolments/service.ts";
+import { getEnrolment, transferEnrolment } from "../lib/enrolments/service.ts";
 import { closeDb, db } from "../lib/sql.ts";
 import {
   enrol,
@@ -73,10 +73,16 @@ it("leaves the payment on the row it was recorded against", async () => {
   const id = await enrol(from, "confirmed", { pricePaid: "1800.00" });
   const paymentId = await pay(id);
 
-  await transferEnrolment(id, { toClassId: to }, 1, viewer);
+  const t = await transferEnrolment(id, { toClassId: to }, 1, viewer);
   const [payment] = await db()`
     SELECT enrolment_id FROM payment WHERE id = ${paymentId}`;
   assert.equal(payment.enrolment_id, id);
+
+  // The new seat points at the old one, so staff do not chase a payment that exists.
+  const newId = t.kind === "transferred" ? t.newEnrolmentId : "";
+  const detail = await getEnrolment(newId, viewer);
+  assert.equal(detail?.paidOnEarlierSeat?.enrolmentId, id);
+  assert.equal(detail?.payments?.length, 0, "nothing is recorded twice");
 });
 
 it("refuses a target class with no seats left, writing nothing", async () => {

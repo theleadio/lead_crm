@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
@@ -333,7 +334,7 @@ export default async function PaymentsPage({
 }: PageProps<"/payments">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canSeePayments(user.role)) redirect("/home");
+  if (!canSeePayments(user.role)) return <NoAccess />;
 
   const q = await searchParams;
   const rawView = one(q.view);

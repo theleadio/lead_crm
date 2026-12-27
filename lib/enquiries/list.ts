@@ -24,8 +24,14 @@ const and = (sql: postgres.Sql, parts: Fragment[]) =>
 const waitingSince = (sql: postgres.Sql) =>
   sql`COALESCE(e.first_message_at, e.created_at)`;
 
+// The newest message of the chat (conversation `cv`, joined in selectRows); an
+// enquiry with no chat falls back to when it was first written.
+const lastActivity = (sql: postgres.Sql) =>
+  sql`COALESCE(cv.last_message_at, e.first_message_at, e.created_at)`;
+
 // Spec §7 sort=, mapped to fixed fragments — never interpolated. Ties break on
-// id so paging is stable. No sort is the §9.13 default: oldest first.
+// id so paging is stable. No sort is the newest activity first (27 Dec 2026;
+// §9.13 had oldest first, which put today's customers on the last page).
 export function orderSql(sql: postgres.Sql, sort: EnquiryListQuery["sort"]) {
   const dir = sort?.startsWith("-") ? sql`DESC` : sql`ASC`;
   switch (sort?.replace("-", "")) {
@@ -35,8 +41,10 @@ export function orderSql(sql: postgres.Sql, sort: EnquiryListQuery["sort"]) {
       return sql`e.status ${dir}, ${waitingSince(sql)}, e.id`;
     case "age":
       return sql`${waitingSince(sql)} ${dir}, e.id`;
+    case "lastMessage":
+      return sql`${lastActivity(sql)} ${dir}, e.id`;
     default:
-      return sql`${waitingSince(sql)}, e.id`;
+      return sql`${lastActivity(sql)} DESC, e.id`;
   }
 }
 
@@ -97,6 +105,7 @@ async function selectRows(
                e.category, c.label_en AS category_label, e.team_id,
                t.name AS team_name, e.priority, e.status,
                e.assigned_user_id, e.first_message_at, e.first_response_at,
+               ${lastActivity(sql)} AS last_message_at,
                e.deal_id, e.sla_due_at,
                extract(epoch FROM coalesce(e.first_response_at, now()) - e.sla_due_at)
                  AS over_due_seconds,
@@ -113,6 +122,7 @@ async function selectRows(
         JOIN team t ON t.id = e.team_id
         LEFT JOIN enquiry_category c ON c.code = e.category
         LEFT JOIN app_user u ON u.id = e.assigned_user_id
+        LEFT JOIN conversation cv ON cv.id = e.conversation_id
         WHERE ${where}
         ${tail}`,
   ]);
@@ -149,6 +159,9 @@ export function toEnquiryRow(
     assigneeName: (r.assignee_name as string | null) ?? null,
     firstMessageAt: r.first_message_at
       ? new Date(r.first_message_at as string).toISOString()
+      : null,
+    lastMessageAt: r.last_message_at
+      ? new Date(r.last_message_at as string).toISOString()
       : null,
     firstResponseAt: r.first_response_at
       ? new Date(r.first_response_at as string).toISOString()

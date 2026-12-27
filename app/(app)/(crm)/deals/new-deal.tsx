@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { NewPersonFields, startingFrom } from "@/components/new-person-fields";
 import { PersonSearch } from "@/components/person-search";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,6 +59,7 @@ export function NewDeal({
   person,
   label = "New deal",
   canPaste = false,
+  canAddPerson = false,
 }: {
   pipeline: "individual" | "corporate";
   // Fixed when the dialog is opened from a person's own screen (§9.2);
@@ -66,6 +68,9 @@ export function NewDeal({
   label?: string;
   // HRDC board, Finance and super admin: start from the company's own message.
   canPaste?: boolean;
+  // Who may add a person (the People screen's rule): the search then offers
+  // to add whoever was typed, in this same window.
+  canAddPerson?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -87,6 +92,18 @@ export function NewDeal({
   const [picName, setPicName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Someone not in the CRM yet, typed into the search: created with the deal.
+  const [fresh, setFresh] = useState<{
+    fullName: string;
+    email: string;
+    phone: string;
+  } | null>(null);
+  // Who already has that email or phone, offered instead of a second record.
+  const [already, setAlready] = useState<{
+    id: string;
+    fullName: string;
+    on: string;
+  } | null>(null);
   const nameless =
     pasted?.contact !== undefined &&
     pasted.contact >= 0 &&
@@ -198,11 +215,52 @@ export function NewDeal({
   }
 
   async function save() {
-    if (!chosen && !pasted?.people.length) return;
+    if (!chosen && !pasted?.people.length && !fresh) return;
     setSaving(true);
     setError(null);
+    setAlready(null);
     let leaving = false;
     try {
+      if (fresh && !chosen) {
+        // One request: the person and the deal are made together, or neither.
+        const res = await fetch("/api/deals", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pipeline,
+            newPerson: {
+              fullName: fresh.fullName.trim(),
+              ...(fresh.email.trim() && { email: fresh.email.trim() }),
+              ...(fresh.phone.trim() && { phone: fresh.phone.trim() }),
+            },
+            ...(courseId && { courseId }),
+            ...(classId && { classId }),
+            ...(amount.trim() && { amountMyr: amount.trim() }),
+            ...(pipeline === "corporate" &&
+              headcount.trim() && { headcount: Number(headcount) }),
+          }),
+        });
+        const body = await res.json().catch(() => null);
+        if (res.status === 409 && body?.error?.existing) {
+          setAlready({
+            ...body.error.existing,
+            on: body.error.fields ? Object.keys(body.error.fields)[0] : "email",
+          });
+          return;
+        }
+        if (!res.ok) {
+          setError(
+            (Object.values(body?.error?.fields ?? {})[0] as
+              string | undefined) ??
+              body?.error?.message ??
+              "Couldn't create this deal.",
+          );
+          return;
+        }
+        leaving = true;
+        router.push(`/deals/${body.id}`);
+        return;
+      }
       const personId = pasted?.people.length
         ? await contactId(pasted)
         : chosen!.id;
@@ -264,6 +322,8 @@ export function NewDeal({
     setHeadcount("");
     setPasted(null);
     setPicName("");
+    setFresh(null);
+    setAlready(null);
     setError(null);
   }
 
@@ -392,8 +452,35 @@ export function NewDeal({
                 </button>
               )}
             </p>
+          ) : fresh ? (
+            <NewPersonFields
+              value={fresh}
+              onChange={(next) => {
+                setFresh(next);
+                setAlready(null);
+                setError(null);
+              }}
+              onBack={() => {
+                setFresh(null);
+                setAlready(null);
+                setError(null);
+              }}
+              already={already}
+              onUse={(p) => {
+                setChosen({ id: p.id, fullName: p.fullName });
+                setFresh(null);
+                setAlready(null);
+              }}
+            />
           ) : (
-            <PersonSearch onPick={setChosen} />
+            <PersonSearch
+              onPick={setChosen}
+              onAddNew={
+                canAddPerson && !pasted
+                  ? (typed) => setFresh(startingFrom(typed))
+                  : undefined
+              }
+            />
           )}
           {!chosen && pasted?.people[pasted.contact] && nameless && (
             <label className="text-sm">
@@ -471,7 +558,9 @@ export function NewDeal({
             <Button
               onClick={save}
               disabled={
+                (!chosen && fresh && !fresh.fullName.trim()) ||
                 (!chosen &&
+                  !fresh &&
                   (!pasted?.people.length ||
                     pasted.contact === -1 ||
                     (nameless && !picName.trim()))) ||

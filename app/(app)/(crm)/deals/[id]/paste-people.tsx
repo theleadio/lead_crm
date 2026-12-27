@@ -40,6 +40,12 @@ export type PasteRow = PastedPerson & {
   notThem?: string;
   // Details that are somebody else's, left out.
   without?: ("email" | "phone")[];
+  // Found before saving: this phone is a bare WhatsApp contact (this is its
+  // nickname). "Same person" is chosen for them; staff can switch it.
+  joined?: string;
+  // Something in the pasted text could not be used (a name with digits, a bad
+  // email): kept in the list and marked until staff touch the row.
+  fix?: string;
   // They were sent and no answer came: they may be saved already.
   unsure?: boolean;
   error: string | null;
@@ -179,6 +185,9 @@ export function PersonFields({
             </span>
           )}
           {row.added && <span className="text-success"> added</span>}
+          {!row.added && row.error && (
+            <span className="text-danger"> · not saved yet</span>
+          )}
         </span>
         {!row.added && !locked && (
           <button
@@ -205,6 +214,20 @@ export function PersonFields({
           </label>
         ))}
       </div>
+      {row.fix && (
+        <p role="alert" className="text-danger text-xs">
+          {row.fix}
+        </p>
+      )}
+      {row.joined && (
+        <p className="text-ink-muted text-xs">
+          This phone is already in the CRM as a WhatsApp contact
+          {row.joined ? ` (“${row.joined}”)` : ""}, with nothing else on it, so
+          “Same person” is chosen below. Their name here replaces the nickname
+          (kept as preferred name) and the chat stays linked. Choose “Different
+          person” if the phone is shared.
+        </p>
+      )}
       {row.error && (
         <p role="alert" className="text-danger">
           {row.error}
@@ -227,6 +250,7 @@ export function PersonFields({
           onNew={(shared) =>
             onChange({
               personId: null,
+              joined: undefined,
               notThem: row.existing!.id,
               without: [...(row.without ?? []), ...shared],
               error: null,

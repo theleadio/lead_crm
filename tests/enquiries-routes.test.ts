@@ -35,6 +35,8 @@ test("no query is the §9.13 default: open or waiting, page 1 of 25", () => {
 test("an unknown sort is refused, not ignored", () => {
   assert.equal(query("sort=person_id").success, false);
   for (const sort of [
+    "lastMessage",
+    "-lastMessage",
     "age",
     "-age",
     "firstMessage",

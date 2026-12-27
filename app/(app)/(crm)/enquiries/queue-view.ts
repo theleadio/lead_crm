@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from "../../../../lib/format/date.ts";
 // Spec §9.13 view logic, in a plain module so a test can drive it without a
 // browser, and so the server page can import its values (a `"use client"`
 // module would hand it a reference instead; tests/client-boundary.test.ts).
-// The eight columns in §9.13's order, plus Team after Category (migration
+// The columns in §9.13's order, plus Team after Category (migration
 // 019: the team decides who works it).
 export const QUEUE_COLUMNS = [
   "Person",
@@ -17,6 +17,7 @@ export const QUEUE_COLUMNS = [
   "Status",
   "Assigned",
   "First message",
+  "Last message",
   "First response",
   "Age",
 ] as const;
@@ -85,6 +86,7 @@ export function queueCells(row: EnquiryRow): string[] {
     enquiryLabel(row.status),
     row.assigneeName ?? DASH,
     row.firstMessageAt ? queueDateTime(row.firstMessageAt) : DASH,
+    row.lastMessageAt ? queueDateTime(row.lastMessageAt) : DASH,
     responseLabel(row),
     ageLabel(row.waitedMinutes),
   ];

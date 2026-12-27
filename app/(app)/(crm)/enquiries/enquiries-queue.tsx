@@ -66,7 +66,7 @@ type Body =
   | { action: "category"; category: string }
   | { action: "close"; status: string; note: string };
 
-// Spec §9.13 Enquiries queue: open or waiting, oldest first; filters, sort
+// Spec §9.13 Enquiries queue: open or waiting, newest activity first; filters, sort
 // and paging in the URL; three actions per row; the person beside the
 // selected row. Since migration 019 it is also the ticket queue: teams,
 // categories from Settings, a next-working-day deadline.
@@ -195,7 +195,7 @@ export function EnquiriesQueue({
   // Filtered to one status, every badge would say the same word the filter
   // already says.
   const showStatus = view.status === "all";
-  const columns = 8 + (showStatus ? 1 : 0) + (showActions ? 1 : 0);
+  const columns = 9 + (showStatus ? 1 : 0) + (showActions ? 1 : 0);
 
   async function save(
     row: EnquiryRow,
@@ -276,7 +276,8 @@ export function EnquiriesQueue({
     <SortableHead
       label={label}
       column={column}
-      sort={view.sort || undefined}
+      // No sort chosen is the newest activity first.
+      sort={view.sort || "-lastMessage"}
       onSort={(sort) => update({ sort })}
     />
   );
@@ -387,7 +388,7 @@ export function EnquiriesQueue({
       >
         <div className="min-w-0 space-y-4">
           <TableCard>
-            {/* Tighter cells than other lists: nine columns share the
+            {/* Tighter cells than other lists: ten columns share the
                 width with the person panel. */}
             <Table className="[&_td]:px-2 [&_th]:px-2">
               <TableHeader>
@@ -399,6 +400,7 @@ export function EnquiriesQueue({
                   {showStatus && sortHead("Status", "status")}
                   <TableHead>Assigned</TableHead>
                   {sortHead("First message", "firstMessage")}
+                  {sortHead("Last message", "lastMessage")}
                   <TableHead>First response</TableHead>
                   {sortHead("Age", "age")}
                   {showActions && <TableHead>Actions</TableHead>}
@@ -435,9 +437,9 @@ export function EnquiriesQueue({
                   ) : (
                     <EmptyRow columns={columns}>
                       This is the support queue: every enquiry waiting for a
-                      reply, oldest first. They arrive from WhatsApp, the help
-                      form and the inbox, or are added by hand — there are none
-                      open right now.
+                      reply, newest activity first. They arrive from WhatsApp,
+                      the help form and the inbox, or are added by hand — there
+                      are none open right now.
                     </EmptyRow>
                   ))}
                 {rows.map((row) => {
