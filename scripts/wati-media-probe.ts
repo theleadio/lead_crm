@@ -21,7 +21,7 @@ try {
     const rows = await sql`
       SELECT body, external_message_id, provider_message_id, sent_at FROM conversation_message
       WHERE conversation_id = ${chats[0].conversation_id} AND direction = 'in'
-        AND sent_at > '2026-12-27 09:20+00' AND body ~ '^\[(audio|image|voice)\]'
+        AND sent_at > '2026-12-27 09:20+00' AND body ~ '^\\[(audio|image|voice|ptt|video|document)'
       ORDER BY sent_at DESC LIMIT 4`;
     console.log(`media messages found: ${rows.length}`);
     const base = new URL(host).origin;
