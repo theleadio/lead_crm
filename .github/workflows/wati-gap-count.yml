@@ -13,6 +13,12 @@ name: wati-gap-count
 
 on:
   workflow_dispatch:
+  # Only while this branch exists: a workflow that is not on main can't be
+  # started by hand, so a push of this file to the branch starts it once.
+  # Removed again before anything is merged.
+  push:
+    branches: [claude/wati-gap-recovery-1798370000]
+    paths: [.github/workflows/wati-gap-count.yml]
 
 permissions:
   contents: read
