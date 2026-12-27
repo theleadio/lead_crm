@@ -28,3 +28,12 @@ test("a changed stamp reloads, the same one does not", () => {
   assert.equal(shouldRefresh("a", "a"), false);
   assert.equal(shouldRefresh("a", null), false);
 });
+
+test("the gap is never below 15 seconds, so a page reloads at most once per 15 seconds", () => {
+  let d = POLL_MS;
+  for (const ok of [true, false, true, true, false, false, false, true]) {
+    d = nextDelay(ok, d);
+    assert.ok(d >= POLL_MS && d <= MAX_POLL_MS);
+  }
+  assert.equal(nextDelay(false, 1), 30_000);
+});
