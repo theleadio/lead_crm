@@ -1,6 +1,6 @@
 import { listClasses } from "@/lib/classes/service";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { permissionFor } from "@/lib/auth/permissions";
+import { canWriteClass, permissionFor } from "@/lib/auth/permissions";
 import { listCourses } from "@/lib/courses/service";
 import { classListQuerySchema } from "@/lib/validation/class-query";
 import { courseListQuerySchema } from "@/lib/validation/course";
@@ -44,6 +44,7 @@ export default async function ClassesPage(props: PageProps<"/classes">) {
       key={String(pendingNotice)}
       initial={initial}
       initialPendingNotice={pendingNotice}
+      canWrite={user ? canWriteClass(user) : false}
       courses={
         courses?.data.map((c) => ({
           id: c.id,

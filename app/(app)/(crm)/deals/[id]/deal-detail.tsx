@@ -108,6 +108,7 @@ export function DealDetailView({
     confirmMoney: boolean;
     brochure: boolean;
     enrol: boolean;
+    classWrite: boolean;
   };
   whatsappReady: boolean;
   bukkuReady: boolean;
@@ -245,6 +246,7 @@ export function DealDetailView({
               deal={d}
               canWrite={canWrite}
               canEnrol={access.enrol}
+              canAddClass={access.classWrite}
               onNotice={setToast}
               onReload={reload}
             />
@@ -441,6 +443,7 @@ function DealActions({
   deal,
   canWrite,
   canEnrol,
+  canAddClass,
   onNotice,
   onReload,
 }: {
@@ -449,6 +452,7 @@ function DealActions({
   // Sales write the deal but not its seats, so on the HRDC board they don't
   // see a button that would only refuse them.
   canEnrol: boolean;
+  canAddClass: boolean;
   onNotice: (message: React.ReactNode) => void;
   onReload: () => void;
 }) {
@@ -468,6 +472,7 @@ function DealActions({
           pickPerson={deal.pipeline === "corporate"}
           courseId={deal.course?.id ?? null}
           classId={deal.class?.id ?? null}
+          canAddClass={canAddClass}
           onCreated={onReload}
         />
       )}

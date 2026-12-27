@@ -62,12 +62,16 @@ export function ClassesList({
   initial,
   initialPendingNotice,
   courses,
+  canWrite,
 }: {
   initial: ListResponse<ClassListItem> | null;
   // §9.0 links here with the notice filter already on, so the control has to
   // open set — otherwise the screen shows filtered rows under "all".
   initialPendingNotice: boolean;
   courses: CourseOption[];
+  // §6 course/class row: super_admin and operations. Hiding the control is
+  // UX; POST /api/classes keeps its own check.
+  canWrite: boolean;
 }) {
   const [when, setWhen] = useState<"upcoming" | "past">("upcoming");
   const [courseId, setCourseId] = useState("");
@@ -180,7 +184,13 @@ export function ClassesList({
 
   return (
     <div className="space-y-4">
-      <ListHeader title="Classes" />
+      <ListHeader title="Classes">
+        {canWrite && (
+          <Button asChild>
+            <Link href="/classes/new">Add class</Link>
+          </Button>
+        )}
+      </ListHeader>
 
       {/* design.pen "Tab Row": a pill group, active tab filled. Two views of
           one schedule, so tabs rather than another filter select (§9.8). */}
@@ -315,8 +325,15 @@ export function ClassesList({
                     <>
                       No class is scheduled. This screen lists the scheduled
                       runs of a course — each one takes enrolments, and people
-                      can sign up and pay online when it is public. Classes are
-                      created in the LMS and arrive here on the nightly sync.
+                      can sign up and pay online when it is public.{" "}
+                      {canWrite && (
+                        <Link
+                          href="/classes/new"
+                          className="text-blue-ink font-semibold"
+                        >
+                          Add a class
+                        </Link>
+                      )}
                     </>
                   )}
                 </EmptyRow>

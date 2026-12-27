@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PersonSearch } from "@/components/person-search";
@@ -32,6 +33,7 @@ export function CreateEnrolment({
   pickPerson,
   courseId,
   classId,
+  canAddClass = false,
   onCreated,
 }: {
   dealId: string;
@@ -42,6 +44,8 @@ export function CreateEnrolment({
   courseId: string | null;
   // The deal's class, chosen already when the dialog opens.
   classId: string | null;
+  // Who may create classes (the §6 class row): the empty list then links to Add class.
+  canAddClass?: boolean;
   // This screen fetches its own data, so a router refresh would not show the
   // new enrolment — the panel is filled from that fetch, not from a server
   // component.
@@ -188,8 +192,14 @@ export function CreateEnrolment({
         )}
         {classes?.length === 0 && (
           <p className="text-ink-muted text-sm">
-            No upcoming class runs this course yet. Add one on the Classes
-            screen.
+            No upcoming class runs this course yet.{" "}
+            {canAddClass ? (
+              <Link href="/classes/new" className="text-blue-ink underline">
+                Add a class
+              </Link>
+            ) : (
+              "Ask someone who can add classes to add one."
+            )}
           </p>
         )}
         {classes?.map((cls) => (
