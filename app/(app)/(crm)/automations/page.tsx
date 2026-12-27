@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -21,7 +22,7 @@ export default async function AutomationsPage({
 }: PageProps<"/automations">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canEditAutomations(user.role)) redirect("/home");
+  if (!canEditAutomations(user.role)) return <NoAccess />;
   const q = await searchParams;
   const result = Array.isArray(q.result) ? q.result[0] : q.result;
   const automations = await listAutomations();

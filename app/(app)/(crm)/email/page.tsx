@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Copy, Plus } from "lucide-react";
@@ -41,7 +42,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 export default async function EmailPage({ searchParams }: PageProps<"/email">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canEditEmail(user.role)) redirect("/home");
+  if (!canEditEmail(user.role)) return <NoAccess />;
   const q = await searchParams;
   const result = one(q.result);
   const show: Filter =

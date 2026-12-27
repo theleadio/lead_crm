@@ -1,3 +1,4 @@
+import { NoAccess } from "../../../ui";
 import { shownHost } from "@/lib/sales/sites/host";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -20,7 +21,7 @@ export default async function EditorPage({
 }: PageProps<"/sites/editor/[pageId]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canViewSites(user.role)) redirect("/home");
+  if (!canViewSites(user.role)) return <NoAccess />;
   const { pageId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(pageId)) notFound();
   const { mode } = await searchParams;

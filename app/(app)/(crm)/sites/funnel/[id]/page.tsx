@@ -1,3 +1,4 @@
+import { NoAccess } from "../../../ui";
 import Link from "next/link";
 import { shownHost } from "@/lib/sales/sites/host";
 import { notFound, redirect } from "next/navigation";
@@ -90,7 +91,7 @@ export default async function FunnelPage({
 }: PageProps<"/sites/funnel/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canViewSites(user.role)) redirect("/home");
+  if (!canViewSites(user.role)) return <NoAccess />;
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const site = await getSite(user, id);

@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -22,7 +23,7 @@ export default async function AutomationPage({
 }: PageProps<"/automations/[id]">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canEditAutomations(user.role)) redirect("/home");
+  if (!canEditAutomations(user.role)) return <NoAccess />;
   const { id } = await params;
   const a = await automationDetail(id);
   if (!a) notFound();

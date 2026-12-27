@@ -1,3 +1,4 @@
+import { NoAccess } from "../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -74,7 +75,7 @@ export default async function SocialPage({
 }: PageProps<"/social">) {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canUseSocial(user.role)) redirect("/home");
+  if (!canUseSocial(user.role)) return <NoAccess />;
   const q = await searchParams;
   const view: View =
     one(q.view) === "week" ? "week" : one(q.view) === "list" ? "list" : "month";

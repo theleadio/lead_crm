@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -9,7 +10,7 @@ import { canViewSites } from "@/lib/sales/sites/permissions";
 export default async function SectionsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canViewSites(user.role)) redirect("/home");
+  if (!canViewSites(user.role)) return <NoAccess />;
   const sections = await listGlobalSections(user);
   return (
     <section className="max-w-3xl">

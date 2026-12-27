@@ -1,3 +1,4 @@
+import { NoAccess } from "../../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -9,7 +10,7 @@ import { myt } from "../../ui";
 export default async function TemplatesPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
-  if (!canViewSites(user.role)) redirect("/home");
+  if (!canViewSites(user.role)) return <NoAccess />;
   const templates = await listTemplates(user, "funnel");
   return (
     <section className="max-w-3xl">
