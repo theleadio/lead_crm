@@ -27,6 +27,7 @@ export const canSeeStripeGap = (role: Role) => ALL_ROLES.includes(role);
 export const GAP_DAYS = 7;
 const LIMIT = 100;
 const TIMEOUT_MS = 8_000;
+const WINDOW_MS = 10 * 60_000;
 
 export type StripeCharge = {
   id: string;
@@ -116,7 +117,7 @@ export async function chargesInCrm(
        OR notes = ANY(${notes}::text[])`;
   const pis = new Set(rows.map((r) => r.pi as string | null).filter(Boolean));
   const ns = new Set(rows.map((r) => r.notes as string | null).filter(Boolean));
-  return new Set(
+  const found = new Set(
     charges
       .filter(
         (c) =>
@@ -125,6 +126,52 @@ export async function chargesInCrm(
       )
       .map((c) => c.id),
   );
+  // 27 Dec 2026: a payment recorded from SalesProcess's own records carries
+  // neither the intent nor the note, so its charge showed as missing. Second
+  // look, only for charges still open: a CRM payment of the same amount,
+  // paid within 10 minutes, whose person (or the booker) has the payer's
+  // email. Each CRM payment answers one charge, never two. A charge with no
+  // email at all is not matched this way: it stays listed.
+  const open = charges.filter(
+    (c) => !found.has(c.id) && c.status === "succeeded" && c.paid,
+  );
+  if (!open.length) return found;
+  const from = new Date(
+    Math.min(...open.map((c) => c.created)) * 1000 - WINDOW_MS,
+  );
+  const to = new Date(
+    Math.max(...open.map((c) => c.created)) * 1000 + WINDOW_MS,
+  );
+  const cand = await db()`
+    SELECT p.id, p.amount_myr::text AS amount, p.paid_at,
+           lower(btrim(per.email)) AS e1, lower(btrim(bk.email)) AS e2
+    FROM payment p
+    LEFT JOIN enrolment en ON en.id = p.enrolment_id
+    LEFT JOIN person per ON per.id = en.person_id
+    LEFT JOIN person bk ON bk.id = en.booker_person_id
+    WHERE p.paid_at BETWEEN ${from} AND ${to}
+      AND p.status = 'succeeded'`;
+  const used = new Set<string>();
+  for (const c of open.sort((a, b) => a.created - b.created)) {
+    const email = (c.billing_details?.email ?? c.receipt_email ?? "")
+      .trim()
+      .toLowerCase();
+    if (!email) continue;
+    const amount = (c.amount / 100).toFixed(2);
+    const hit = cand.find(
+      (r) =>
+        !used.has(r.id as string) &&
+        r.amount === amount &&
+        Math.abs((r.paid_at as Date).getTime() - c.created * 1000) <=
+          WINDOW_MS &&
+        (r.e1 === email || r.e2 === email),
+    );
+    if (hit) {
+      used.add(hit.id as string);
+      found.add(c.id);
+    }
+  }
+  return found;
 }
 
 // Successful charges only: a failed card attempt is not money.

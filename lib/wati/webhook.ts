@@ -1,3 +1,4 @@
+import { announceInboxChange } from "../realtime/inbox.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { writeAudit } from "../audit.ts";
 import { referralOf, saveCtwaTouch } from "../import/wati-ctwa.ts";
@@ -686,6 +687,7 @@ export async function processWatiEvent(key: string): Promise<ProcessResult> {
           attempts = attempts + 1, payload = ${sql.json(kept(row.payload) as never)},
           updated_at = now()
       WHERE id = ${row.id}`;
+    if (done.kind === "saved") await announceInboxChange();
     return done;
   } catch (err) {
     const attempts = row.attempts + 1;

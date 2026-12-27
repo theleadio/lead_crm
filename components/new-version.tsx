@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { newerBuild } from "@/lib/build-check";
 
 // A tab left open across an update keeps running the old page until it is
-// reloaded. Every few minutes (and when the tab comes back into view) this
-// asks which build is live; if it is not the one this tab was loaded from, a
-// small note offers a refresh. Nothing reloads by itself, so a half-typed
-// reply is never lost. No note on a local run (no build id).
-const EVERY_MS = 3 * 60 * 1000;
+// reloaded. When the tab comes back into view (no timer: nothing asks the
+// server while it sits there) this asks which build is live; if it is not the
+// one this tab was loaded from, a small note offers a refresh. At most one ask
+// a minute. Nothing reloads by itself, so a half-typed reply is never lost. No
+// note on a local run (no build id).
+const MIN_GAP_MS = 60 * 1000;
 const MINE = process.env.NEXT_PUBLIC_BUILD_ID ?? "";
 
 export function NewVersion() {
@@ -16,8 +17,11 @@ export function NewVersion() {
   useEffect(() => {
     if (!MINE) return;
     let stopped = false;
+    let last = 0;
     const ask = async () => {
       if (stopped || document.visibilityState !== "visible") return;
+      if (Date.now() - last < MIN_GAP_MS) return;
+      last = Date.now();
       try {
         const res = await fetch("/api/version", { cache: "no-store" });
         if (!res.ok) return;
@@ -27,13 +31,9 @@ export function NewVersion() {
         // Offline or a blip: asked again next time.
       }
     };
-    const first = setTimeout(ask, 30_000);
-    const timer = setInterval(ask, EVERY_MS);
     document.addEventListener("visibilitychange", ask);
     return () => {
       stopped = true;
-      clearTimeout(first);
-      clearInterval(timer);
       document.removeEventListener("visibilitychange", ask);
     };
   }, []);
