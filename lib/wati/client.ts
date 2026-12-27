@@ -28,6 +28,30 @@ export function failureDetail(e: unknown): string {
     : "no answer from WATI";
 }
 
+// WATI's own words for a refusal, made safe to show: only a short plain
+// string from the usual message fields, with any run of 7 or more digits (a
+// phone number) and anything shaped like a token masked.
+export function safeReason(body: unknown): string | undefined {
+  if (!body || typeof body !== "object") return undefined;
+  const b = body as Record<string, unknown>;
+  const pick = [
+    b.message,
+    b.error,
+    b.info,
+    b.title,
+    b.detail,
+    b.errorMessage,
+  ].find((v) => typeof v === "string" && v.trim()) as string | undefined;
+  if (!pick) return undefined;
+  return pick
+    .replace(/Bearer\s+\S+/gi, "[hidden]")
+    .replace(/[A-Za-z0-9_-]{24,}/g, "[hidden]")
+    .replace(/\+?\d[\d\s-]{5,}\d/g, "[number hidden]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
 async function post(o: WatiOpts, path: string, body: unknown): Promise<void> {
   let origin: string;
   try {
@@ -46,8 +70,12 @@ async function post(o: WatiOpts, path: string, body: unknown): Promise<void> {
   });
   if (res.status === 408 || res.status === 429)
     throw new WatiBusy(`WATI is busy (${res.status})`);
-  if (res.status >= 400 && res.status < 500)
-    throw new WatiRefused(`WATI refused it (${res.status})`);
+  if (res.status >= 400 && res.status < 500) {
+    const reason = safeReason(await res.json().catch(() => null));
+    throw new WatiRefused(
+      `WATI refused it (${res.status})${reason ? `: ${reason}` : ""}`,
+    );
+  }
   if (!res.ok) throw new Error(`WATI answered ${res.status}`);
   // WATI can answer 200 with result:false.
   const json = (await res.json().catch(() => null)) as {

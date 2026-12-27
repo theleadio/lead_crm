@@ -10,6 +10,7 @@ import {
   type WatiOpts,
 } from "./client.ts";
 import { markReplied } from "./webhook.ts";
+import { approvedTemplates, checkTemplate, fillTemplate } from "./templates.ts";
 
 export { watiFromEnv, type WatiOpts } from "./client.ts";
 
@@ -114,7 +115,41 @@ export async function sendInboxTemplate(
     };
   if (!(await conversationDetail(viewer, conversationId)))
     return { kind: "not_found" };
-  return deliverTemplate(o, viewer, conversationId, name, params);
+  // Only a template WATI lists as approved, with every variable filled.
+  let list;
+  try {
+    list = await approvedTemplates(o);
+  } catch {
+    return {
+      kind: "invalid",
+      message: "Couldn't load WATI's templates. Try again in a minute.",
+    };
+  }
+  const check = checkTemplate(list, name, params);
+  if (check.kind === "unknown_template")
+    return {
+      kind: "invalid",
+      message:
+        "That isn't an approved template in WATI. Pick one from the list.",
+    };
+  if (check.kind === "missing")
+    return {
+      kind: "invalid",
+      message: `Fill in: ${check.names.join(", ")}.`,
+    };
+  const t = check.template;
+  const wording = fillTemplate(
+    t.body,
+    Object.fromEntries(check.params.map((p) => [p.name, p.value])),
+  );
+  return deliverTemplate(
+    o,
+    viewer,
+    conversationId,
+    name,
+    check.params,
+    wording,
+  );
 }
 
 // The sending itself, for callers that checked access their own way: the
@@ -125,6 +160,9 @@ export async function deliverTemplate(
   conversationId: string,
   name: string,
   params: { name: string; value: string }[],
+  // The filled-in wording, saved as the message so WATI's echo of it adopts
+  // this row and one send shows once. Without it the row says "[template x]".
+  wording?: string,
 ): Promise<ReplyResult> {
   const [c] = await db()`
     SELECT person_id, channel, external_thread_id
@@ -135,7 +173,7 @@ export async function deliverTemplate(
     INSERT INTO conversation_message (conversation_id, person_id, channel,
       direction, external_message_id, body, status, sent_by_user_id)
     VALUES (${conversationId}, ${c.person_id}, 'whatsapp', 'out', ${ext},
-            ${`[template ${name}]`}, 'queued', ${viewer.id})`;
+            ${wording?.trim() || `[template ${name}]`}, 'queued', ${viewer.id})`;
   await db()`
     UPDATE conversation
     SET last_message_at = greatest(last_message_at, clock_timestamp())
@@ -147,7 +185,9 @@ export async function deliverTemplate(
       await db()`
         UPDATE conversation_message SET status = 'failed'
         WHERE channel = 'whatsapp' AND external_message_id = ${ext}`;
-      return { kind: e instanceof WatiBusy ? "busy" : "send_failed" };
+      return e instanceof WatiBusy
+        ? { kind: "busy" }
+        : { kind: "send_failed", detail: failureDetail(e) };
     }
     return { kind: "unknown" };
   }
@@ -157,21 +197,4 @@ export async function deliverTemplate(
       AND status = 'queued'`;
   await markReplied(conversationId);
   return { kind: "sent" };
-}
-
-// Template names sent before from the inbox or by automations, newest first:
-// suggestions for the template box, so nobody has to remember them.
-export async function recentTemplateNames(): Promise<string[]> {
-  const rows = await db()`
-    SELECT substr(body, 11, length(body) - 11) AS name,
-           max(created_at) AS last
-    FROM conversation_message
-    WHERE channel = 'whatsapp' AND direction = 'out'
-      -- "[template <name>]": the name sits between the 10-character
-      -- prefix and the closing bracket; anything else is dropped below.
-      AND body LIKE '[template %]'
-    GROUP BY 1
-    ORDER BY last DESC
-    LIMIT 30`;
-  return rows.map((r) => r.name as string).filter((n) => TEMPLATE_NAME.test(n));
 }
