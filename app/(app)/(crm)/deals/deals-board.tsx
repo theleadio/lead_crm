@@ -476,7 +476,11 @@ export function DealsBoard({
               )}
             </p>
           )}
-          <div className="grid auto-cols-fr grid-flow-col gap-3 overflow-x-auto pb-2">
+          {/* Phone: columns keep a readable width and scroll sideways. */}
+          <p className="text-ink-muted text-xs md:hidden">
+            Swipe sideways to see the other stages.
+          </p>
+          <div className="grid auto-cols-fr grid-flow-col gap-3 overflow-x-auto pb-2 max-md:snap-x max-md:auto-cols-[minmax(16rem,85%)]">
             {stages.map((stage) => {
               const total = ready?.totals.find((t) => t.stage === stage);
               const cards = ready?.columns[stage] ?? [];
@@ -500,7 +504,7 @@ export function DealsBoard({
                     if (dragging) requestMove(dragging, stage);
                     setDragging(null);
                   }}
-                  className={`bg-surface-sunken flex min-h-64 min-w-[10rem] flex-col gap-2 rounded-md p-2 ${
+                  className={`bg-surface-sunken flex min-h-64 min-w-[10rem] flex-col gap-2 rounded-md p-2 max-md:snap-start ${
                     dropTarget === stage ? "outline-lead-blue outline-2" : ""
                   }`}
                 >
