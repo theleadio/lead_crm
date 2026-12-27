@@ -96,7 +96,9 @@ export async function importWatiHistory(
   const sql = db();
 
   const phoneOf = new Map<string, string>();
+  const known = new Set<string>();
   for (const c of await reader.contacts()) {
+    known.add(c.id);
     const e164 = e164Of(c);
     if (e164) phoneOf.set(c.id, e164);
   }
@@ -130,6 +132,16 @@ export async function importWatiHistory(
     const e164 = phoneOf.get(conv.contactId);
     if (!e164) {
       bump("skip: contact has no phone");
+      // Counted only: could these be real chats from the window?
+      if (opts.readOnly) {
+        bump(
+          known.has(conv.contactId)
+            ? "no phone: the contact has no usable number"
+            : "no phone: contact not in WATI's contact list",
+        );
+        if (inWindow(conv.lastUpdated))
+          bump("no phone: chat last updated inside the window");
+      }
       continue;
     }
     const personId = personOf.get(e164);
@@ -163,6 +175,32 @@ export async function importWatiHistory(
       }
       if (!/^\d+$/.test(m.timestamp ?? "")) {
         bump("skip: no timestamp");
+        if (opts.readOnly) {
+          // Counted only: what shape the timestamp has, and whether the
+          // message would fall in the window if it could be read.
+          const t = m.timestamp ?? "";
+          const when = /^\d+\.\d+$/.test(t) ? Number(t) * 1000 : Date.parse(t);
+          bump(
+            !t
+              ? "no timestamp: field empty"
+              : isNaN(when)
+                ? "no timestamp: unreadable text"
+                : /^\d+\.\d+$/.test(t)
+                  ? "no timestamp: decimal seconds"
+                  : "no timestamp: date text",
+          );
+          bump(
+            m.owner
+              ? "no timestamp: sent by us"
+              : "no timestamp: from customer",
+          );
+          if (
+            !isNaN(when) &&
+            when >= (opts.window?.from.getTime() ?? 0) &&
+            when <= (opts.window?.to.getTime() ?? Infinity)
+          )
+            bump("no timestamp: readable and inside the window");
+        }
         continue;
       }
       const at = new Date(Number(m.timestamp) * 1000).toISOString();
