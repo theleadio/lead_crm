@@ -5,6 +5,10 @@
 //   npm run wati:history -- --apply          write
 //   npm run wati:history -- --days 7         only chats updated in the last 7 days
 //                                            (for a nightly delta)
+//   npm run wati:history -- --count --from 2026-12-02T10:00:00Z --to 2026-12-10T00:00:00Z
+//                                            recovery count for a gap: reads
+//                                            only (READ ONLY transaction,
+//                                            nothing saved), totals only
 //
 // Needs DATABASE_URL, WATI_API_HOST (host only) and WATI_API_TOKEN, and
 // migration 020. Reads WATI only. A full read is one request per chat
@@ -12,21 +16,34 @@
 // message or a number: Actions logs can be public.
 import { watiReader } from "../lib/wati/api.ts";
 import { importWatiHistory } from "../lib/wati/history.ts";
-import { closeDb, withTransaction } from "../lib/sql.ts";
+import { closeDb, db, withTransaction } from "../lib/sql.ts";
 
 const apply = process.argv.includes("--apply");
 const daysAt = process.argv.indexOf("--days");
 const days = daysAt > 0 ? Number(process.argv[daysAt + 1]) : undefined;
+const arg = (n: string) => {
+  const i = process.argv.indexOf(n);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+const countOnly = process.argv.includes("--count");
+const from = arg("--from") ? new Date(arg("--from")!) : undefined;
+const to = arg("--to") ? new Date(arg("--to")!) : undefined;
+const window =
+  from && to && !isNaN(+from) && !isNaN(+to) && from < to
+    ? { from, to }
+    : undefined;
 const host = process.env.WATI_API_HOST;
 const token = process.env.WATI_API_TOKEN;
 if (
   !process.env.DATABASE_URL ||
   !host ||
   !token ||
-  (days !== undefined && !(days > 0))
+  (days !== undefined && !(days > 0)) ||
+  (countOnly && (!window || apply)) ||
+  (!countOnly && (from || to))
 ) {
   console.error(
-    "usage: DATABASE_URL, WATI_API_HOST and WATI_API_TOKEN must be set; --days needs a positive number",
+    "usage: DATABASE_URL, WATI_API_HOST and WATI_API_TOKEN must be set; --days needs a positive number; --count needs --from and --to (and never --apply)",
   );
   process.exit(1);
 }
@@ -35,7 +52,14 @@ class DryRun extends Error {}
 let stats: Record<string, number> = {};
 try {
   const run = async () => {
-    stats = await importWatiHistory(watiReader({ host, token }), { days });
+    // First statement of the transaction: the database itself then refuses
+    // any write, whatever the code does.
+    if (countOnly) await db()`SET TRANSACTION READ ONLY`;
+    stats = await importWatiHistory(watiReader({ host, token }), {
+      days,
+      window,
+      readOnly: countOnly,
+    });
     if (!apply) throw new DryRun();
   };
   // A dry run does the whole thing inside one transaction and rolls it back;
@@ -53,5 +77,5 @@ try {
   await closeDb();
 }
 console.log(
-  `wati history: ${process.exitCode ? "failed" : apply ? "applied" : "dry run (rolled back)"} ${JSON.stringify(stats)}`,
+  `wati history: ${process.exitCode ? "failed" : apply ? "applied" : countOnly ? "count only (read only, nothing saved)" : "dry run (rolled back)"} ${JSON.stringify(stats)}`,
 );

@@ -76,9 +76,20 @@ type Row = {
   status: string;
 };
 
+export type HistoryWindow = { from: Date; to: Date };
+
+// A recovery run for a gap in the webhook: only messages inside `window` are
+// considered, chats last updated before its start are skipped, and with
+// `readOnly` nothing is written (the caller wraps it in a READ ONLY
+// transaction), so the counts show what an apply would do.
 export async function importWatiHistory(
   reader: WatiReader,
-  opts: { days?: number; now?: Date },
+  opts: {
+    days?: number;
+    now?: Date;
+    window?: HistoryWindow;
+    readOnly?: boolean;
+  },
 ): Promise<Record<string, number>> {
   const stats: Record<string, number> = {};
   const bump = (k: string, n = 1) => (stats[k] = (stats[k] ?? 0) + n);
@@ -97,14 +108,23 @@ export async function importWatiHistory(
     ORDER BY created_at, id`)
     if (!personOf.has(p.phone_e164)) personOf.set(p.phone_e164, p.id);
 
-  const since =
-    opts.days === undefined
+  const since = opts.window
+    ? opts.window.from.getTime()
+    : opts.days === undefined
       ? null
       : (opts.now ?? new Date()).getTime() - opts.days * 86_400_000;
+  const inWindow = (iso: string) =>
+    !opts.window ||
+    (Date.parse(iso) >= opts.window.from.getTime() &&
+      Date.parse(iso) <= opts.window.to.getTime());
 
   for (const conv of await reader.conversations()) {
     if (since !== null && Date.parse(conv.lastUpdated) < since) {
-      bump(`skip: older than ${opts.days} days`);
+      bump(
+        opts.window
+          ? "skip: last updated before the window"
+          : `skip: older than ${opts.days} days`,
+      );
       continue;
     }
     const e164 = phoneOf.get(conv.contactId);
@@ -115,6 +135,23 @@ export async function importWatiHistory(
     const personId = personOf.get(e164);
     if (!personId) {
       bump("skip: no CRM person");
+      if (opts.readOnly) {
+        // Counted only: somebody who wrote in the window and has no record.
+        const theirs = (await reader.messages(conv.id)).filter(
+          (m) =>
+            m.eventType === "message" &&
+            !m.owner &&
+            /^\d+$/.test(m.timestamp ?? "") &&
+            inWindow(new Date(Number(m.timestamp) * 1000).toISOString()),
+        );
+        if (theirs.length) {
+          bump("not in the CRM: chats with a customer message in the window");
+          bump(
+            "not in the CRM: customer messages in the window",
+            theirs.length,
+          );
+        }
+      }
       continue;
     }
 
@@ -128,11 +165,16 @@ export async function importWatiHistory(
         bump("skip: no timestamp");
         continue;
       }
+      const at = new Date(Number(m.timestamp) * 1000).toISOString();
+      if (!inWindow(at)) {
+        bump("skip: outside the window");
+        continue;
+      }
       rows.push({
         direction: m.owner ? "out" : "in",
         ext: m.id,
         body: bodyOf(m),
-        at: new Date(Number(m.timestamp) * 1000).toISOString(),
+        at,
         status: m.owner ? (OUT_STATUS[m.status ?? ""] ?? "sent") : "received",
       });
     }
@@ -145,6 +187,12 @@ export async function importWatiHistory(
         .map((r) => r.at)
         .sort()
         .at(-1) ?? null;
+
+    if (opts.readOnly) {
+      await countOnly(sql, e164.slice(1), rows, bump);
+      bump("chats read");
+      continue;
+    }
 
     await withTransaction(async () => {
       const [c] = await sql`
@@ -182,4 +230,76 @@ export async function importWatiHistory(
     bump("chats imported");
   }
   return stats;
+}
+
+// What an apply would do for one chat, by reading only. Totals, never text.
+async function countOnly(
+  sql: ReturnType<typeof db>,
+  thread: string,
+  rows: Row[],
+  bump: (k: string, n?: number) => void,
+): Promise<void> {
+  const [conv] = await sql`
+    SELECT id FROM conversation
+    WHERE channel = 'whatsapp' AND external_thread_id = ${thread}`;
+  const arr = (f: (r: Row) => string) => rows.map(f);
+  // Rows an apply would add: not there by WATI's id, nor by direction + text
+  // within 5 seconds (the importer's own rule).
+  const fresh = conv
+    ? await sql`
+        SELECT t.direction, t.at, t.body
+        FROM unnest(${arr((r) => r.direction)}::text[],
+                    ${arr((r) => r.ext)}::text[],
+                    ${arr((r) => r.body)}::text[],
+                    ${arr((r) => r.at)}::timestamptz[])
+             AS t(direction, ext, body, at)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM conversation_message m
+          WHERE m.channel = 'whatsapp' AND m.external_message_id = t.ext)
+          AND NOT EXISTS (
+          SELECT 1 FROM conversation_message m
+          WHERE m.conversation_id = ${conv.id} AND m.direction = t.direction
+            AND m.body = t.body
+            AND m.sent_at BETWEEN t.at - interval '5 seconds'
+                              AND t.at + interval '5 seconds')`
+    : rows.map((r) => ({ direction: r.direction, at: r.at, body: r.body }));
+  bump("would add: messages", fresh.length);
+  bump("already there: messages", rows.length - fresh.length);
+  if (!conv) bump("would add: new chats for people already in the CRM");
+  if (!fresh.length) return;
+  // Possible doubles: a saved message of the same direction within a minute
+  // whose text differs (a template or media copy saved under another id).
+  if (conv) {
+    const [dup] = await sql`
+      SELECT count(*)::int AS n
+      FROM unnest(${fresh.map((r) => r.direction as string)}::text[],
+                  ${fresh.map((r) => new Date(r.at).toISOString())}::timestamptz[])
+           AS t(direction, at)
+      WHERE EXISTS (
+        SELECT 1 FROM conversation_message m
+        WHERE m.conversation_id = ${conv.id} AND m.direction = t.direction
+          AND m.sent_at BETWEEN t.at - interval '60 seconds'
+                            AND t.at + interval '60 seconds')`;
+    bump("possible doubles: close to a saved message with other text", dup.n);
+  }
+  const bracket = fresh.filter((r) => String(r.body).startsWith("[")).length;
+  bump(
+    "would add: media or template messages (the likeliest doubles)",
+    bracket,
+  );
+  // Needs reply: the chat's last message would become the customer's.
+  const newest = [...fresh]
+    .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
+    .at(-1)!;
+  if (newest.direction === "in") {
+    const [last] = conv
+      ? await sql`
+          SELECT direction, sent_at FROM conversation_message
+          WHERE conversation_id = ${conv.id}
+          ORDER BY sent_at DESC LIMIT 1`
+      : [];
+    const lastAt = last ? new Date(last.sent_at).getTime() : 0;
+    if (new Date(newest.at).getTime() > lastAt && last?.direction !== "in")
+      bump("chats that would move to Needs reply");
+  }
 }

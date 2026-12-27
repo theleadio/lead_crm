@@ -1,0 +1,41 @@
+# One-off, by hand only: Actions > wati-gap-count > Run workflow.
+#
+# COUNT ONLY for the webhook gap of 2 Dec 18:00 to 10 Dec 08:00 (Malaysia
+# time). It reads the chats from WATI and compares them with the CRM, inside
+# a READ ONLY database transaction (the database refuses any write), so
+# nothing is saved or sent. Adding the messages is a separate, later step
+# (npm run wati:history -- --apply) that needs its own yes.
+#
+# The log shows totals only: no names, numbers or message text
+# (scripts/ci-errors.mjs keeps an uncaught error to its message).
+# Secrets: DATABASE_URL, WATI_API_HOST, WATI_API_TOKEN.
+name: wati-gap-count
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wati-gap-count
+  cancel-in-progress: false
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DB_POOL_MAX: "1"
+      WATI_API_HOST: ${{ secrets.WATI_API_HOST }}
+      WATI_API_TOKEN: ${{ secrets.WATI_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      # 2 Dec 18:00 +08:00 = 10:00Z; 10 Dec 08:00 +08:00 = 00:00Z.
+      - run: >
+          node --import=./scripts/ci-errors.mjs scripts/import-wati-history.ts
+          --count --from 2026-12-02T10:00:00Z --to 2026-12-10T00:00:00Z

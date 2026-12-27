@@ -208,3 +208,66 @@ it("a Malaysian number saved without its country code still finds the CRM person
   assert.equal(stats["new message"], 1);
   assert.equal((await messagesOf(p)).length, 1);
 });
+
+it("a gap window counts what a recovery would do and writes nothing", async () => {
+  const window = {
+    from: new Date("2026-12-02T10:00:00Z"),
+    to: new Date("2026-12-10T00:00:00Z"),
+  };
+  const wa = phone();
+  const p = await crmPerson(wa);
+  const [conv] = await db()`
+    INSERT INTO conversation (person_id, channel, external_thread_id, last_message_at)
+    VALUES (${p}, 'whatsapp', ${wa}, '2026-12-01T02:00:00Z') RETURNING id`;
+  await db()`
+    INSERT INTO conversation_message (conversation_id, person_id, channel, direction, body, sent_at, status)
+    VALUES (${conv.id}, ${p}, 'whatsapp', 'out', 'Welcome', '2026-12-01T02:00:00Z', 'sent')`;
+  const known = chat(
+    wa,
+    [
+      { text: "before", timestamp: unix("2026-12-01T05:00:00.000Z") },
+      { text: "in the gap", timestamp: unix("2026-12-05T05:00:00.000Z") },
+      {
+        type: "image",
+        text: "",
+        timestamp: unix("2026-12-06T05:00:00.000Z"),
+      },
+      { text: "after", timestamp: unix("2026-12-11T05:00:00.000Z") },
+    ],
+    "2026-12-11T05:00:00.000Z",
+  );
+  const stranger = chat(
+    phone(),
+    [{ text: "hello?", timestamp: unix("2026-12-04T05:00:00.000Z") }],
+    "2026-12-04T05:00:00.000Z",
+  );
+  const untouched = chat(
+    phone(),
+    [{ text: "old", timestamp: unix("2026-11-20T05:00:00.000Z") }],
+    "2026-11-20T05:00:00.000Z",
+  );
+  const before =
+    await db()`SELECT count(*)::int AS n FROM conversation_message`;
+  const stats = await importWatiHistory(
+    reader([known, stranger, untouched]).r,
+    {
+      window,
+      readOnly: true,
+    },
+  );
+  const after2 =
+    await db()`SELECT count(*)::int AS n FROM conversation_message`;
+  assert.equal(after2[0].n, before[0].n);
+  assert.equal(stats["would add: messages"], 2);
+  assert.equal(stats["skip: outside the window"], 2);
+  assert.equal(stats["chats that would move to Needs reply"], 1);
+  assert.equal(
+    stats["not in the CRM: chats with a customer message in the window"],
+    1,
+  );
+  assert.equal(stats["skip: last updated before the window"], 1);
+  assert.equal(
+    stats["would add: media or template messages (the likeliest doubles)"],
+    1,
+  );
+});
