@@ -2,7 +2,7 @@
 // WhatsApp contact (nickname + phone only). Fake names and numbers only.
 import { after } from "node:test";
 import assert from "node:assert/strict";
-import { createPerson } from "../lib/people/service.ts";
+import { createPerson, findPhoneMatch } from "../lib/people/service.ts";
 import { closeDb, db } from "../lib/sql.ts";
 import { it, newUser } from "./seed.ts";
 
@@ -45,4 +45,12 @@ it("a contact with a deal is not bare", async () => {
   const r = await createPerson(input({ phone: "+60 19-000 0103" }), v);
   assert.equal(r.kind, "duplicate");
   if (r.kind === "duplicate") assert.equal(r.existing.bare, false);
+});
+
+it("findPhoneMatch tells staff before saving: bare contact, with the nickname", async () => {
+  const id = await contact("+60190000104");
+  const m = await findPhoneMatch("+60 19-000 0104");
+  assert.equal(m?.id, id);
+  assert.equal(m?.bare, true);
+  assert.equal(await findPhoneMatch("+60 19-000 9999"), null);
 });

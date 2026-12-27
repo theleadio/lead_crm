@@ -296,6 +296,7 @@ export function editRow(
     error: null,
     ...((field === "phone" || field === "email") && {
       existing: null,
+      joined: undefined,
       notThem: undefined,
       without: row.created
         ? row.without?.filter((w) => w !== field)

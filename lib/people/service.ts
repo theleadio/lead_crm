@@ -300,7 +300,9 @@ export type CreatePersonResult =
 
 // A person made from a WhatsApp chat that nobody has filled in: no email, IC,
 // company, sign-up, payment (they hang on a sign-up) or deal.
-async function isBareWhatsappContact(personId: string): Promise<boolean> {
+export async function isBareWhatsappContact(
+  personId: string,
+): Promise<boolean> {
   const [r] = await db()`
     SELECT (
       p.email IS NULL AND p.ic_number IS NULL AND p.company_name_given IS NULL
@@ -484,4 +486,25 @@ export async function listTagOptions(): Promise<TagOption[]> {
   const rows = await sql`
     SELECT id, name FROM tag WHERE is_active ORDER BY lower(name)`;
   return rows.map((r) => ({ id: r.id, name: r.name }));
+}
+
+// Who already has this phone, and whether it is only a WhatsApp contact (a
+// nickname and the number). Read-only: "Add several people" shows it before
+// saving so staff can say it is somebody else.
+export async function findPhoneMatch(
+  phone: string,
+): Promise<{ id: string; fullName: string; bare: boolean } | null> {
+  const e164 = normalizePhoneE164(phone);
+  if (!e164) return null;
+  const [r] = await db()`
+    SELECT id, full_name FROM person
+    WHERE phone_e164 = ${e164} AND deleted_at IS NULL AND merged_into_id IS NULL
+    LIMIT 1`;
+  return r
+    ? {
+        id: r.id as string,
+        fullName: r.full_name as string,
+        bare: await isBareWhatsappContact(r.id as string),
+      }
+    : null;
 }

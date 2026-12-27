@@ -61,6 +61,36 @@ const toRow = (p: PastedPerson, key: number): Row => ({
   error: null,
   added: false,
 });
+// A phone that is only a bare WhatsApp contact is taken to be the same person
+// BEFORE saving, shown in the row with "Same person" chosen and "Different
+// person" one press away. Not when two rows share the phone.
+async function withBareMatches(list: Row[]): Promise<Row[]> {
+  const digits = (r: Row) => r.phone.replace(/\D/g, "");
+  return Promise.all(
+    list.map(async (r) => {
+      const d = digits(r);
+      if (!d || list.filter((x) => digits(x) === d).length !== 1) return r;
+      try {
+        const res = await fetch(
+          `/api/people/phone-match?phone=${encodeURIComponent(r.phone)}`,
+        );
+        if (!res.ok) return r;
+        const { match } = (await res.json()) as {
+          match: { id: string; fullName: string; bare: boolean } | null;
+        };
+        if (!match?.bare) return r;
+        return {
+          ...r,
+          existing: { id: match.id, fullName: match.fullName },
+          personId: match.id,
+          joined: match.fullName,
+        };
+      } catch {
+        return r;
+      }
+    }),
+  );
+}
 const JSON_POST = (body: object, headers = {}) => ({
   method: "POST",
   headers: { "Content-Type": "application/json", ...headers },
@@ -200,7 +230,8 @@ function SeveralDialog({
       setCompanyPhone(sorted.companyPhone ?? "");
       setPayer(sorted.company ? "company" : "self");
       setPics(sorted.people.filter((p) => p.pic));
-      setRows(sorted.people.filter((p) => !p.pic).map(toRow));
+      const list = sorted.people.filter((p) => !p.pic).map(toRow);
+      setRows(await withBareMatches(list));
     } catch {
       setError("Couldn't check the company list. Press Sort details again.");
     } finally {
@@ -247,12 +278,7 @@ function SeveralDialog({
     company: string | null,
     keep: (patch: Partial<Row>) => void,
   ): Promise<Partial<Row>> {
-    const phoneDigits = row.phone.replace(/\D/g, "");
-    const onlyOnePhone =
-      phoneDigits.length > 0 &&
-      (rows ?? []).filter((r) => r.phone.replace(/\D/g, "") === phoneDigits)
-        .length === 1;
-    const person = await savePerson(row, false, classLanguage, onlyOnePhone);
+    const person = await savePerson(row, false, classLanguage);
     if ("stop" in person) return person.stop;
     keep(person);
     const { personId } = person;
