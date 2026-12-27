@@ -43,10 +43,11 @@ export async function GET(
     headers: {
       "Content-Type": file.type,
       "Content-Length": String(file.body.byteLength),
-      // Never run as a page, and kept off shared caches: staff only.
+      // Never run as a page. Private: only this browser may keep it, an hour (a
+      // message's file never changes), so scrolling back doesn't ask WATI again.
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "sandbox; default-src 'none'",
-      "Cache-Control": "private, no-store",
+      "Cache-Control": "private, max-age=3600",
       "Content-Disposition": download
         ? 'attachment; filename="file"'
         : "inline",
