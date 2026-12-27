@@ -51,6 +51,12 @@ export async function POST(
         "busy",
         "WATI is busy right now, so it wasn't sent. Wait a minute and send it again.",
       );
+    case "unknown":
+      return apiError(
+        502,
+        "unknown",
+        "WATI didn't answer clearly, so the message may have gone out. Check the chat in WATI before sending it again.",
+      );
     case "send_failed":
       return apiError(
         502,

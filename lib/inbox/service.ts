@@ -322,6 +322,9 @@ export type ConversationDetail = {
     media: MediaKind | null;
     sentAt: Date;
     status: string;
+    // Still "queued" minutes after it was sent: WATI never answered clearly, so
+    // it may have gone out (no blind resend is offered).
+    maybeSent: boolean;
     senderName: string | null;
     // Sent by the system or a WATI bot or broadcast, not a person.
     automated: boolean;
@@ -415,6 +418,10 @@ export async function conversationDetail(
       body: m.body,
       sentAt: m.sent_at,
       status: m.status,
+      maybeSent:
+        m.direction === "out" &&
+        m.status === "queued" &&
+        Date.now() - new Date(m.sent_at).getTime() > 3 * 60_000,
       senderName: m.sender_name,
       automated: m.automated,
       attachments: Number(m.attachments ?? 0),
