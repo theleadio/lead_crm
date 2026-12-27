@@ -77,6 +77,27 @@ async function totals(): Promise<Record<string, number>> {
   };
 }
 
+// Rows created since the run began for the people whose chats got imported
+// messages: separates "the import caused it" from "a customer wrote meanwhile"
+// (whole-table totals move with live traffic). Expected: all 0.
+async function newRowsForImported(
+  since: Date,
+): Promise<Record<string, number>> {
+  const sql = db();
+  const people = sql`SELECT DISTINCT person_id FROM conversation_message
+                     WHERE imported AND sent_at BETWEEN ${window!.from} AND ${window!.to}`;
+  const n = async (q: Promise<Record<string, unknown>[]>) =>
+    Number((await q)[0].n);
+  return {
+    enquiry_new_for_imported: await n(sql`SELECT count(*) AS n FROM enquiry
+      WHERE created_at >= ${since} AND person_id IN (${people})`),
+    deal_new_for_imported: await n(sql`SELECT count(*) AS n FROM deal
+      WHERE created_at >= ${since} AND person_id IN (${people})`),
+    task_new_for_imported: await n(sql`SELECT count(*) AS n FROM task
+      WHERE created_at >= ${since} AND person_id IN (${people})`),
+  };
+}
+
 class DryRun extends Error {}
 let stats: Record<string, number> = {};
 let before: Record<string, number> | null = null;
@@ -87,6 +108,7 @@ try {
     // any write, whatever the code does.
     if (countOnly) await db()`SET TRANSACTION READ ONLY`;
     if (window) before = await totals();
+    const startedAt = new Date();
     stats = await importWatiHistory(
       // A count for a gap shares WATI with staff replies and pictures: slow
       // (about 1.5 requests a second) and stop at the first repeated 429.
@@ -101,7 +123,8 @@ try {
         readOnly: countOnly,
       },
     );
-    if (window) after = await totals();
+    if (window)
+      after = { ...(await totals()), ...(await newRowsForImported(startedAt)) };
     if (!apply) throw new DryRun();
   };
   // A dry run does the whole thing inside one transaction and rolls it back;
