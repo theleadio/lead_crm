@@ -18,7 +18,7 @@ import {
 } from "@/lib/validation/enquiry-query";
 import { EnquiriesQueue } from "./enquiries-queue";
 
-// Spec §9.13 — Support's queue of enquiries, open and oldest first; since
+// Spec §9.13 — Support's queue of enquiries, open, newest activity first; since
 // migration 019 every team's queue too.
 export default async function EnquiriesPage(props: PageProps<"/enquiries">) {
   const user = await getCurrentUser();

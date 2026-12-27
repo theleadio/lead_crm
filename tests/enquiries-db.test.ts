@@ -68,7 +68,7 @@ const setSla = (minutes: number) =>
 
 // --- The queue ----------------------------------------------------------
 
-it("the default view is open enquiries, longest-waiting first", async () => {
+it("the default view is open enquiries, newest activity first", async () => {
   const support = await newUser("support");
   const name = tag();
   const person = await newPerson(name);
@@ -87,17 +87,59 @@ it("the default view is open enquiries, longest-waiting first", async () => {
   const open = await list(support, { q: name });
   assert.deepEqual(
     open.data.map((r) => r.id),
-    [oldest, noMessage, newest],
+    [newest, noMessage, oldest],
   );
   assert.equal(open.page.total, 3);
   const row = open.data[1];
   assert.equal(row.firstMessageAt, null);
+  // With no chat, the last message falls back to when it was created.
+  assert.ok(row.lastMessageAt);
   assert.equal(row.waitedMinutes, 120);
 
   const all = await list(support, { q: name, status: "all" });
   assert.deepEqual(
     all.data.map((r) => r.id),
-    [closed, oldest, noMessage, newest],
+    [newest, noMessage, oldest, closed],
+  );
+});
+
+it("a customer who writes again under an old open enquiry brings it to the top; sort=lastMessage puts it last", async () => {
+  const support = await newUser("support");
+  const name = tag();
+  const person = await newPerson(name);
+  const old = await newEnquiry(person, { messageAgo: "3 days" });
+  const recent = await newEnquiry(person, { messageAgo: "1 hour" });
+  const [c] = await db()`
+    INSERT INTO conversation (person_id, channel, external_thread_id, last_message_at)
+    VALUES (${person}, 'whatsapp', ${crypto.randomUUID()}, now() - interval '5 minutes')
+    RETURNING id`;
+  await db()`UPDATE enquiry SET conversation_id = ${c.id} WHERE id = ${old}`;
+
+  const byDefault = await list(support, { q: name });
+  assert.deepEqual(
+    byDefault.data.map((r) => r.id),
+    [old, recent],
+    "the old enquiry's chat has the newest message",
+  );
+  // Its own first message date is untouched.
+  assert.ok(
+    Date.parse(byDefault.data[0].firstMessageAt!) < Date.now() - 2 * 86400_000,
+  );
+  const asc = await list(support, { q: name, sort: "lastMessage" });
+  assert.deepEqual(
+    asc.data.map((r) => r.id),
+    [recent, old],
+  );
+  const desc = await list(support, { q: name, sort: "-lastMessage" });
+  assert.deepEqual(
+    desc.data.map((r) => r.id),
+    [old, recent],
+  );
+  // Age still means the longest wait since the first message.
+  const age = await list(support, { q: name, sort: "age" });
+  assert.deepEqual(
+    age.data.map((r) => r.id),
+    [old, recent],
   );
 });
 
