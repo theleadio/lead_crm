@@ -50,6 +50,38 @@ type Form = {
 
 const LANGUAGE = { en: "English", zh: "Chinese" } as const;
 const label = (s: string) => s.replace(/_/g, " ");
+const sentence = (s: string) => {
+  const t = s.replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+// Plain words for the Enquiries row (codes like "human_resolved" are not for staff).
+const ENQUIRY_CHANNEL_WORDS: Record<string, string> = {
+  whatsapp: "WhatsApp",
+  ctwa: "WhatsApp ad",
+  web_form: "Website form",
+  lead_form: "Ad form",
+  email: "Email",
+  phone: "Phone call",
+  walk_in: "Walk-in",
+  payment_link: "Payment link",
+};
+const ENQUIRY_CATEGORY_WORDS: Record<string, string> = {
+  api_key: "API key",
+  certificate_request: "Certificate request",
+  einvoice: "E-invoice",
+  hrdc: "HRDC",
+  login_access: "Login or access",
+  post_class: "After the class",
+};
+const ENQUIRY_STATUS_WORDS: Record<string, string> = {
+  open: "Open",
+  waiting_customer: "Waiting for the customer",
+  ai_resolved: "Solved by AI",
+  human_resolved: "Solved by staff",
+  converted: "Became a deal",
+  closed: "Closed",
+};
 
 function toForm(p: Person): Form {
   return {
@@ -381,10 +413,20 @@ export function PersonDetailView({
             <Panel title="Enquiries" empty={!detail.enquiries.length}>
               {detail.enquiries.map((q) => (
                 <Row key={q.id}>
-                  <span className="capitalize">{label(q.channel)}</span>
-                  <span className="capitalize">{label(q.category)}</span>
-                  <span className="capitalize">{label(q.status)}</span>
-                  <span>{q.handledBy === "ai" ? "AI" : "Staff"}</span>
+                  <span>
+                    {ENQUIRY_CHANNEL_WORDS[q.channel] ?? sentence(q.channel)}
+                  </span>
+                  <span>
+                    {ENQUIRY_CATEGORY_WORDS[q.category] ?? sentence(q.category)}
+                  </span>
+                  <span>
+                    {ENQUIRY_STATUS_WORDS[q.status] ?? sentence(q.status)}
+                  </span>
+                  <span>
+                    {q.handledBy === "ai"
+                      ? "Answered by AI"
+                      : "Handled by staff"}
+                  </span>
                 </Row>
               ))}
             </Panel>
