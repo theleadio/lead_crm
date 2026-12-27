@@ -1,4 +1,4 @@
-# One-off count (second run adds totals for messages without a time and chats without a number).
+# One-off count (third run: messages with a decimal time are now read).
 #
 # COUNT ONLY for the webhook gap of 2 Dec 18:00 to 10 Dec 08:00 (Malaysia
 # time). It reads the chats from WATI and compares them with the CRM, inside

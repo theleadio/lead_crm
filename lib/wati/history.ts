@@ -153,7 +153,7 @@ export async function importWatiHistory(
           (m) =>
             m.eventType === "message" &&
             !m.owner &&
-            /^\d+$/.test(m.timestamp ?? "") &&
+            /^\d+(\.\d+)?$/.test(m.timestamp ?? "") &&
             inWindow(new Date(Number(m.timestamp) * 1000).toISOString()),
         );
         if (theirs.length) {
@@ -173,7 +173,7 @@ export async function importWatiHistory(
         bump("skip: not a message event");
         continue;
       }
-      if (!/^\d+$/.test(m.timestamp ?? "")) {
+      if (!/^\d+(\.\d+)?$/.test(m.timestamp ?? "")) {
         bump("skip: no timestamp");
         if (opts.readOnly) {
           // Counted only: what shape the timestamp has, and whether the

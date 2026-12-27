@@ -271,3 +271,23 @@ it("a gap window counts what a recovery would do and writes nothing", async () =
     1,
   );
 });
+
+it("a message whose time is in decimal seconds is read, not dropped", async () => {
+  const wa = phone();
+  const p = await crmPerson(wa);
+  const c = chat(wa, [
+    {
+      owner: true,
+      text: "Sent with a decimal time",
+      timestamp: `${unix("2026-12-05T05:00:00.000Z")}.482`,
+    },
+  ]);
+  const stats = await importWatiHistory(reader([c]).r, {});
+  assert.equal(stats["new message"], 1);
+  assert.equal(stats["skip: no timestamp"] ?? 0, 0);
+  const [m] = await messagesOf(p);
+  assert.equal(
+    new Date(m.sent_at).toISOString().slice(0, 19),
+    "2026-12-05T05:00:00",
+  );
+});
