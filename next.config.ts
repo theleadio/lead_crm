@@ -33,7 +33,13 @@ const SECURITY_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 ];
 
+// Which build this is, so an open tab can tell the site has been updated
+// (components/new-version.tsx, GET /api/version). Netlify sets DEPLOY_ID in
+// every build; without it (local runs) no note is ever shown.
+const BUILD_ID = process.env.DEPLOY_ID || process.env.COMMIT_REF || "";
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   // The help form's optional receipt or HRDC letter goes up with the form: up
   // to 5MB (lib/public/help.ts), so the action's body limit is a little more.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },

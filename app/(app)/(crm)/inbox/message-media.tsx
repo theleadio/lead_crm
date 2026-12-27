@@ -35,9 +35,13 @@ async function inTurn<T>(load: () => Promise<T>): Promise<T> {
 export function MessageMedia({
   messageId,
   kind,
+  eager = false,
 }: {
   messageId: string;
   kind: keyof typeof LABEL;
+  // The newest pictures of a chat load as soon as it opens, even where the
+  // message area is too small to show them yet; older ones load on scroll.
+  eager?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -47,14 +51,15 @@ export function MessageMedia({
   const [shown, setShown] = useState<string | null>(null);
   // Pressed on "Try again": loads the picture once more.
   const [tries, setTries] = useState(0);
+  // Set once the picture is on screen, so a change of `eager` (a newer
+  // message arrived) never loads it twice.
+  const loaded = useRef(false);
 
   useEffect(() => {
-    if (!auto || !holder.current) return;
+    if (!auto || !holder.current || loaded.current) return;
     const el = holder.current;
     let cancelled = false;
-    const seen = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      seen.disconnect();
+    const load = () => {
       void (async () => {
         // A picture that has only just arrived may not be ready: try a few
         // times, a few seconds apart, before asking staff to try again. Only
@@ -71,6 +76,7 @@ export function MessageMedia({
           });
           if (cancelled) return;
           if (got.ok && got.blob) {
+            loaded.current = true;
             setShown(URL.createObjectURL(got.blob));
             return;
           }
@@ -83,13 +89,24 @@ export function MessageMedia({
         }
         setFailed("This picture isn't ready yet.");
       })();
+    };
+    if (eager) {
+      load();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      seen.disconnect();
+      load();
     });
     seen.observe(el);
     return () => {
       cancelled = true;
       seen.disconnect();
     };
-  }, [auto, src, tries]);
+  }, [auto, src, tries, eager]);
 
   useEffect(
     () => () => {

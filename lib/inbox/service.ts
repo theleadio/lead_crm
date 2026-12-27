@@ -6,6 +6,7 @@ import { suggestCategory } from "../enquiries/routing.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import { type MediaKind, mediaKindOf } from "../wati/media.ts";
+import { previewOf } from "./preview.ts";
 
 // The inbox (migration 019, from the lead_sales ticket design §4–§6): one list
 // of customer conversations from every channel. Today the website help form
@@ -291,7 +292,7 @@ export async function listConversations(
     assigneeName: r.assignee_name,
     lastMessageAt: r.last_message_at,
     lastDirection: r.last_direction,
-    preview: r.preview,
+    preview: previewOf(r.preview),
     openEnquiries: r.open_enquiries,
   }));
 }

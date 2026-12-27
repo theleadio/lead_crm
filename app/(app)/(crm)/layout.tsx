@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { FlashToast } from "@/components/flash-toast";
 import { JobTicker } from "@/components/job-ticker";
+import { NewVersion } from "@/components/new-version";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { tickEnabled } from "@/lib/jobs/tick";
 import { navFor } from "@/lib/auth/nav";
@@ -122,6 +123,7 @@ export default async function CrmLayout({
         <FlashToast />
         {/* Starts overdue background jobs; absent until the token is set. */}
         {tickEnabled(process.env) ? <JobTicker /> : null}
+        <NewVersion />
       </div>
     </div>
   );
