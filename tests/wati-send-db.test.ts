@@ -252,7 +252,7 @@ it("a refused template is failed; no clear answer leaves it queued and says so; 
   );
   const rows = await db()`
     SELECT body, status FROM conversation_message
-    WHERE conversation_id = ${conv} ORDER BY created_at`;
+    WHERE conversation_id = ${conv} ORDER BY body DESC`;
   assert.deepEqual(
     rows.map((r) => [r.body, r.status]),
     [
