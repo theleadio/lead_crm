@@ -12,6 +12,13 @@ import { db, withTransaction } from "../sql.ts";
 // Facebook/Instagram utm_source). Each one without an open deal gets a `new`
 // deal and a first follow-up task.
 //
+// A click-to-WhatsApp chat is a lead only once the customer writes again after
+// the first answer (Dr Lau, 27 Dec 2026): the deal waits for the chat's enquiry,
+// which the WhatsApp intake opens at that reply (lib/wati/gate.ts). Someone who
+// taps the button, gets the bot's reply and never writes again stays in the
+// Inbox with no deal and no task. So the 24 h / 24 h / Lost steps below start
+// from that reply. Meta forms and website forms are unchanged.
+//
 // The clock starts when the deal opens. A reply is any inbound WhatsApp or
 // email message from that person after that moment.
 //   - 24 h without a reply: a second follow-up task.
@@ -129,6 +136,10 @@ async function openDeals(since: Date): Promise<number> {
      ) k ON true
      WHERE t.occurred_at >= ${since} AND ${adTouch(sql)}
        AND p.deleted_at IS NULL AND p.merged_into_id IS NULL
+       AND (t.channel <> 'ctwa' OR EXISTS (
+         SELECT 1 FROM enquiry e
+         JOIN conversation c ON c.id = e.conversation_id
+         WHERE e.person_id = t.person_id AND c.channel = 'whatsapp'))
        AND NOT (k.class_id IS NOT NULL AND coalesce(k.price_myr = 0, false))
        AND NOT EXISTS (
          SELECT 1 FROM deal d

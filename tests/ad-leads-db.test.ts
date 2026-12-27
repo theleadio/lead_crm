@@ -19,6 +19,7 @@ async function adLead(
   formName: string | null,
   ago: number,
   campaignId: string | null = null,
+  replied = true,
 ) {
   const sql = db();
   const [p] = await sql`
@@ -29,6 +30,16 @@ async function adLead(
                             is_first_touch, utm_campaign_id)
     VALUES (${p.id}, ${channel}, ${at}, ${formName}, true, ${campaignId})
     RETURNING id`;
+  // Dr Lau's rule: an ad chat waits for the customer's reply to the bot before
+  // it becomes an enquiry, and only then a deal. `replied` = that has happened.
+  if (channel === "ctwa" && replied) {
+    const [c] = await sql`
+      INSERT INTO conversation (person_id, channel, external_thread_id)
+      VALUES (${p.id}, 'whatsapp', ${`t-${p.id}`}) RETURNING id`;
+    await sql`
+      INSERT INTO enquiry (person_id, conversation_id, channel, subject)
+      VALUES (${p.id}, ${c.id}, 'ctwa', 'Hello')`;
+  }
   return { personId: p.id as string, touchId: t.id as string };
 }
 
@@ -253,4 +264,19 @@ it("two members take turns; an empty or inactive Sales team leaves it unowned", 
   assert.equal(d.stage, "new");
   const [deal] = await db()`SELECT owner_user_id FROM deal WHERE id = ${d.id}`;
   assert.equal(deal.owner_user_id, null);
+});
+
+it("an ad chat whose customer has not replied to the bot yet opens no deal; once the enquiry exists it does", async () => {
+  const { personId } = await adLead("ctwa", null, 1, null, false);
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal(await dealOf(personId), undefined);
+  const sql = db();
+  const [c] = await sql`
+    INSERT INTO conversation (person_id, channel, external_thread_id)
+    VALUES (${personId}, 'whatsapp', ${`t-${personId}`}) RETURNING id`;
+  await sql`
+    INSERT INTO enquiry (person_id, conversation_id, channel, subject)
+    VALUES (${personId}, ${c.id}, 'ctwa', 'Hello')`;
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(personId)).stage, "new");
 });

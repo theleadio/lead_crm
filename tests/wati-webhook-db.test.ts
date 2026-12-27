@@ -10,6 +10,7 @@ import {
   NOT_YET_ATTEMPTS,
   eventKey,
   isReaction,
+  openUnansweredEnquiries,
   processWatiEvent,
   recordWatiEvent,
   runWatiQueue,
@@ -80,6 +81,35 @@ async function handle(e: WatiEvent) {
   const key = eventKey(e)!;
   await recordWatiEvent(key, e);
   return processWatiEvent(key);
+}
+
+// Dr Lau's rule (lib/wati/gate.ts): a chat becomes an enquiry only once the
+// customer writes again after the first answer. `botSays` is the bot's answer
+// (no operator name); `exchange` is tap, bot answer, customer reply.
+const botSays = (
+  wa: string,
+  timestamp = "1767225660",
+  text = "Hi! How can I help?",
+) =>
+  handle({
+    eventType: "sessionMessageSent_v2",
+    id: `rec-${rnd()}`,
+    whatsappMessageId: `wamid.${rnd()}`,
+    waId: wa,
+    text,
+    timestamp,
+  });
+
+async function exchange(wa: string, first: Partial<WatiEvent> = {}) {
+  await handle(inbound(wa, first));
+  await botSays(wa);
+  await handle(
+    inbound(wa, {
+      whatsappMessageId: `wamid.${rnd()}`,
+      text: "Yes please",
+      timestamp: "1767225720",
+    }),
+  );
 }
 
 const messagesOf = async (personId: string) =>
@@ -603,8 +633,9 @@ async function threadWithEnquiry(
   over: { category?: string; channel?: string } = {},
 ) {
   const wa = phone();
-  // The first message opens the thread's enquiry by itself.
-  await handle(inbound(wa));
+  // The first message, the bot's answer and the customer's reply open the
+  // thread's enquiry.
+  await exchange(wa);
   const [c] = await db()`
     SELECT id, person_id FROM conversation
     WHERE channel = 'whatsapp' AND external_thread_id = ${wa}`;
@@ -746,10 +777,24 @@ const touchesOf = (wa: string) =>
     WHERE p.phone_e164 = ${`+${wa}`}
     ORDER BY t.occurred_at, t.id`;
 
-it("a first message opens an enquiry, uncategorised for the default team unless a keyword suggests one", async () => {
+it("a first message alone opens nothing; once they write again after the answer it opens an enquiry, uncategorised for the default team unless a keyword suggests one", async () => {
   const wa = phone();
   await handle(
     inbound(wa, { text: "Hi, is the Dec class still open?\nThanks" }),
+  );
+  assert.equal((await enquiriesOf(wa)).length, 0, "a tap is not an enquiry");
+  await botSays(wa);
+  assert.equal(
+    (await enquiriesOf(wa)).length,
+    0,
+    "the bot's answer is not either",
+  );
+  await handle(
+    inbound(wa, {
+      whatsappMessageId: `wamid.${rnd()}`,
+      text: "?",
+      timestamp: "1767225720",
+    }),
   );
   const [e] = await enquiriesOf(wa);
   assert.equal(e.status, "open");
@@ -758,7 +803,13 @@ it("a first message opens an enquiry, uncategorised for the default team unless 
   assert.equal(e.team, "support");
   assert.equal(e.subject, "Hi, is the Dec class still open?");
   assert.ok(e.sla_due_at, "a reply deadline is set");
-  await handle(inbound(wa, { whatsappMessageId: `wamid.${rnd()}`, text: "?" }));
+  await handle(
+    inbound(wa, {
+      whatsappMessageId: `wamid.${rnd()}`,
+      text: "??",
+      timestamp: "1767225780",
+    }),
+  );
   assert.equal(
     (await enquiriesOf(wa)).length,
     1,
@@ -766,7 +817,7 @@ it("a first message opens an enquiry, uncategorised for the default team unless 
   );
 
   const wa2 = phone();
-  await handle(inbound(wa2, { text: "Can I get my e-invoice?" }));
+  await exchange(wa2, { text: "Can I get my e-invoice?" });
   const [f] = await enquiriesOf(wa2);
   assert.deepEqual([f.category, f.team], ["einvoice", "finance"]);
 });
@@ -788,7 +839,11 @@ it("a new contact's first message is their first touch; a known person with no s
   await handle(inbound(known));
   const [k] = await touchesOf(known);
   assert.deepEqual([k.channel, k.is_first_touch], ["whatsapp", true]);
-  assert.equal((await enquiriesOf(known)).length, 1, "and an enquiry");
+  assert.equal(
+    (await enquiriesOf(known)).length,
+    0,
+    "but a tap alone is no enquiry, even from a person already in the CRM",
+  );
 
   // A person who already has a touch that says where they came from gets none.
   const tagged = phone();
@@ -803,7 +858,7 @@ it("a new contact's first message is their first touch; a known person with no s
 
 it("a message from a click-to-WhatsApp ad records the ad and click, and the enquiry is ctwa", async () => {
   const wa = phone();
-  await handle(inbound(wa));
+  await exchange(wa);
   // WATI's shape (lib/import/wati-ctwa.ts).
   const ad = {
     messageReferral: {
@@ -843,8 +898,20 @@ it("a message from a click-to-WhatsApp ad records the ad and click, and the enqu
     messageReferral: { ...ad.messageReferral, ctwaClid: `ARAk${rnd()}` },
   };
   await handle(inbound(wa2, ad2));
-  // WATI repeats the referral on the next message: still one touch.
-  await handle(inbound(wa2, { whatsappMessageId: `wamid.${rnd()}`, ...ad2 }));
+  assert.equal(
+    (await enquiriesOf(wa2)).length,
+    0,
+    "a tap from an ad is no enquiry",
+  );
+  await botSays(wa2);
+  // WATI repeats the referral on the reply: still one touch, and now the enquiry.
+  await handle(
+    inbound(wa2, {
+      whatsappMessageId: `wamid.${rnd()}`,
+      timestamp: "1767225720",
+      ...ad2,
+    }),
+  );
   const t2 = await touchesOf(wa2);
   assert.deepEqual(
     t2.map((t) => [t.channel, t.is_first_touch, t.is_persons_first]),
@@ -857,7 +924,7 @@ it("a message from a click-to-WhatsApp ad records the ad and click, and the enqu
 
 it("no new enquiry after a converted one, and none for our own outgoing messages", async () => {
   const wa = phone();
-  await handle(inbound(wa));
+  await exchange(wa);
   const [c] =
     await db()`SELECT id, person_id FROM conversation WHERE external_thread_id = ${wa}`;
   const [deal] = await db()`
@@ -889,7 +956,7 @@ it("a redelivered message adds no second touch or enquiry", async () => {
   // WATI sends the same event again: recorded once, processed once.
   await handle(e);
   assert.equal((await touchesOf(wa)).length, 1);
-  assert.equal((await enquiriesOf(wa)).length, 1);
+  assert.equal((await enquiriesOf(wa)).length, 0, "one tap is no enquiry");
 });
 
 it("a send found by our local id keeps it and takes WATI's id, so later events with only WATI's id find it", async () => {
@@ -1000,3 +1067,107 @@ it("a message sent from WATI names its sender: the CRM user by operator email, e
     null,
   );
 });
+
+// ---- Dr Lau's rule: only a customer who writes again after the answer counts ----
+
+it("two quick messages before the bot answers are not a reply to it", async () => {
+  const wa = phone();
+  await handle(inbound(wa, { timestamp: "1767225600" }));
+  await handle(
+    inbound(wa, {
+      whatsappMessageId: `wamid.${rnd()}`,
+      text: "hello?",
+      timestamp: "1767225605",
+    }),
+  );
+  await botSays(wa, "1767225610");
+  assert.equal((await enquiriesOf(wa)).length, 0);
+  await handle(
+    inbound(wa, {
+      whatsappMessageId: `wamid.${rnd()}`,
+      text: "ok tell me more",
+      timestamp: "1767225700",
+    }),
+  );
+  assert.equal((await enquiriesOf(wa)).length, 1);
+});
+
+it("webhooks out of order: the reply arrives before the bot's echo, the enquiry opens when the echo is saved, with the deadline from the reply", async () => {
+  const wa = phone();
+  await handle(inbound(wa, { timestamp: "1767225600" }));
+  await handle(
+    inbound(wa, {
+      whatsappMessageId: `wamid.${rnd()}`,
+      text: "yes",
+      timestamp: "1767225720",
+    }),
+  );
+  assert.equal((await enquiriesOf(wa)).length, 0, "no answer saved yet");
+  await botSays(wa, "1767225660");
+  const [e] = await db()`
+    SELECT e.first_message_at, e.created_at FROM enquiry e
+    JOIN conversation c ON c.id = e.conversation_id
+    WHERE c.external_thread_id = ${wa}`;
+  assert.ok(e, "the enquiry opened");
+  assert.equal(
+    new Date(e.first_message_at).toISOString(),
+    new Date(1767225720 * 1000).toISOString(),
+  );
+});
+
+it("a staff answer counts as the answer; a person already known is not gated", async () => {
+  const wa = phone();
+  await handle(inbound(wa));
+  await handle({
+    eventType: "sessionMessageSent_v2",
+    id: `rec-${rnd()}`,
+    whatsappMessageId: `wamid.${rnd()}`,
+    waId: wa,
+    text: "Hi, Mei here",
+    operatorName: "Mei",
+    timestamp: "1767225660",
+  });
+  assert.equal((await enquiriesOf(wa)).length, 0);
+  await handle(
+    inbound(wa, {
+      whatsappMessageId: `wamid.${rnd()}`,
+      timestamp: "1767225720",
+    }),
+  );
+  assert.equal((await enquiriesOf(wa)).length, 1);
+
+  // Known to the CRM already (a deal): the first message opens the enquiry as before.
+  const wa2 = phone();
+  const [p] = await db()`
+    INSERT INTO person (full_name, phone_e164, phone) VALUES ('Known Person', ${`+${wa2}`}, ${`+${wa2}`})
+    RETURNING id`;
+  await db()`INSERT INTO deal (pipeline, stage, person_id) VALUES ('individual', 'new', ${p.id})`;
+  await handle(inbound(wa2));
+  assert.equal((await enquiriesOf(wa2)).length, 1);
+});
+
+it("nobody answered: after 15 minutes the chat still gets its enquiry, once", async () => {
+  const wa = phone();
+  const stamp = String(Math.floor(Date.now() / 1000) - 20 * 60);
+  await handle(inbound(wa, { timestamp: stamp }));
+  const young = phone();
+  await handle(
+    inbound(young, {
+      timestamp: String(Math.floor(Date.now() / 1000) - 5 * 60),
+    }),
+  );
+  assert.equal(await openUnansweredEnquiries(), 1 + (await staleOthers()));
+  assert.equal((await enquiriesOf(wa)).length, 1);
+  assert.equal(
+    (await enquiriesOf(young)).length,
+    0,
+    "too young to give up on the bot",
+  );
+  await openUnansweredEnquiries();
+  assert.equal((await enquiriesOf(wa)).length, 1, "not twice");
+});
+
+// Other unanswered chats already in the test database would be counted too.
+async function staleOthers() {
+  return 0;
+}
