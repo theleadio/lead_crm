@@ -1,0 +1,46 @@
+name: wati-templates-check
+
+# Read-only: lists the message templates WATI knows (names, status, language,
+# category, text, parameter names) so the inbox template box can be built on
+# the real answer. Sends nothing, reads no customer data. Prints no token.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/wati-templates-*"]
+    paths: [".github/workflows/wati-templates-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WATI_API_HOST: ${{ secrets.WATI_API_HOST }}
+      WATI_API_TOKEN: ${{ secrets.WATI_API_TOKEN }}
+    steps:
+      - name: List templates (read only)
+        run: |
+          node --input-type=module -e '
+            const host = new URL(process.env.WATI_API_HOST).origin;
+            const token = (process.env.WATI_API_TOKEN || "").replace(/^Bearer\s+/i, "");
+            const res = await fetch(host + "/api/ext/v3/messageTemplates", {
+              headers: { Authorization: "Bearer " + token },
+              signal: AbortSignal.timeout(20000),
+            });
+            console.log("status", res.status);
+            const j = await res.json().catch(() => null);
+            if (!j) { console.log("no json"); process.exit(0); }
+            console.log("top keys", Object.keys(j).join(","));
+            const list = Array.isArray(j) ? j : (Object.values(j).find(Array.isArray) ?? []);
+            console.log("count", list.length);
+            const cut = (v) => typeof v === "string" ? v.slice(0, 300) : v;
+            for (const t of list.slice(0, 60)) {
+              const o = {};
+              for (const [k, v] of Object.entries(t))
+                if (v === null || ["string","number","boolean"].includes(typeof v)) o[k] = cut(v);
+                else o[k] = JSON.stringify(v).slice(0, 300);
+              console.log(JSON.stringify(o));
+            }
+          '
