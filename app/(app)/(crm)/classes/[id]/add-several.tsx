@@ -19,6 +19,7 @@ import type { CompanyListItem } from "@/lib/companies/types";
 import {
   type PastedPerson,
   companyNote,
+  flagUnclear,
   sortPasted,
 } from "@/lib/deals/hrdc-paste";
 import { formatMoneyMyr } from "@/lib/format/money";
@@ -53,7 +54,7 @@ type CompanyOption = Pick<CompanyListItem, "id" | "legalName">;
 const today = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
 const isMoney = (s: string) => /^\d{1,10}(\.\d{1,2})?$/.test(s);
-const toRow = (p: PastedPerson, key: number): Row => ({
+const toRow = (p: PastedPerson & { fix?: string }, key: number): Row => ({
   ...p,
   key,
   personId: null,
@@ -230,7 +231,10 @@ function SeveralDialog({
       setCompanyPhone(sorted.companyPhone ?? "");
       setPayer(sorted.company ? "company" : "self");
       setPics(sorted.people.filter((p) => p.pic));
-      const list = sorted.people.filter((p) => !p.pic).map(toRow);
+      const list = flagUnclear(
+        text,
+        sorted.people.filter((p) => !p.pic),
+      ).map(toRow);
       setRows(await withBareMatches(list));
     } catch {
       setError("Couldn't check the company list. Press Sort details again.");
@@ -380,12 +384,14 @@ function SeveralDialog({
   }
 
   // Closing with somebody still unsaved would lose them quietly.
-  const unsaved = waiting.filter((r) => r.error);
+  const unsaved = waiting.filter(
+    (r) => r.error || r.fix || (r.existing && !choiceOf(r)),
+  );
   function leave() {
     if (
       unsaved.length &&
       !window.confirm(
-        `${unsaved.length} ${unsaved.length === 1 ? "person is" : "people are"} NOT saved yet. Close anyway?`,
+        `${unsaved.length} ${unsaved.length === 1 ? "person is" : "people are"} NOT saved yet (waiting for a choice or a correction). Close anyway?`,
       )
     )
       return;
@@ -637,7 +643,12 @@ function SeveralDialog({
             {rows.map((row, i) => (
               <div
                 key={row.key}
-                data-unsaved={!row.added && Boolean(row.error)}
+                data-unsaved={
+                  !row.added &&
+                  Boolean(
+                    row.error || row.fix || (row.existing && !choiceOf(row)),
+                  )
+                }
                 className="space-y-2"
               >
                 <PersonFields

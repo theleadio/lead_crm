@@ -43,6 +43,9 @@ export type PasteRow = PastedPerson & {
   // Found before saving: this phone is a bare WhatsApp contact (this is its
   // nickname). "Same person" is chosen for them; staff can switch it.
   joined?: string;
+  // Something in the pasted text could not be used (a name with digits, a bad
+  // email): kept in the list and marked until staff touch the row.
+  fix?: string;
   // They were sent and no answer came: they may be saved already.
   unsure?: boolean;
   error: string | null;
@@ -211,6 +214,11 @@ export function PersonFields({
           </label>
         ))}
       </div>
+      {row.fix && (
+        <p role="alert" className="text-danger text-xs">
+          {row.fix}
+        </p>
+      )}
       {row.joined && (
         <p className="text-ink-muted text-xs">
           This phone is already in the CRM as a WhatsApp contact

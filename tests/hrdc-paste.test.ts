@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   comparePerson,
   editRow,
+  flagUnclear,
   personChange,
   contactMatch,
   newerDetails,
@@ -581,6 +582,7 @@ test("editing a row's email or phone asks again, but keeps a person it already a
   assert.deepEqual(editRow(row, "phone", "0111"), {
     phone: "0111",
     error: null,
+    fix: undefined,
     existing: null,
     joined: undefined,
     notThem: undefined,
@@ -598,6 +600,7 @@ test("editing a row's email or phone asks again, but keeps a person it already a
   assert.deepEqual(editRow(row, "fullName", "Lee"), {
     fullName: "Lee",
     error: null,
+    fix: undefined,
   });
 });
 
@@ -926,4 +929,18 @@ test("only a registration number is one", () => {
   assert.equal(reg("202601012345 (1234567-X)"), "202601012345 (1234567-X)");
   assert.equal(reg("1234567-X"), "1234567-X");
   assert.equal(reg("LLP0012345-LGN"), "LLP0012345-LGN");
+});
+
+test("a name with digits and a bad email stay in the list, marked", () => {
+  const text =
+    "1. Fake Person2\nEmail: a@example.test\nMobile: 012-345 6789\n\n2. Ana Bee\nEmail: bad-email\nMobile: 013-111 2222";
+  const rows = flagUnclear(text, sortPasted(text).people);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].fullName, "Fake Person2");
+  assert.match(rows[0].fix ?? "", /digits/);
+  assert.equal(rows[1].email, "");
+  assert.match(rows[1].fix ?? "", /bad-email/);
+  // A clean paste is not marked.
+  const clean = "1. Ana Bee\nEmail: ana@example.test";
+  assert.equal(flagUnclear(clean, sortPasted(clean).people)[0].fix, undefined);
 });

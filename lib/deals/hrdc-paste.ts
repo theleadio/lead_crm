@@ -294,6 +294,7 @@ export function editRow(
   return {
     [field]: value,
     error: null,
+    fix: undefined,
     ...((field === "phone" || field === "email") && {
       existing: null,
       joined: undefined,
@@ -304,6 +305,80 @@ export function editRow(
       personId: row.existing && !row.created ? null : row.personId,
     }),
   };
+}
+
+// Things the sorter cannot use but must not lose quietly: a name with digits
+// (it reads as no name) and an email that is not an address (it reads as no
+// email). The person stays in the list, marked with what to correct.
+export function flagUnclear(
+  text: string,
+  people: PastedPerson[],
+): (PastedPerson & { fix?: string })[] {
+  const lines = text.split(/\r?\n/).map((l) =>
+    l
+      .replace(/\p{Cf}/gu, "")
+      .replace(/\*/g, "")
+      .replace(/^\s*(?:[-•·]+|\d{1,2}[.)])\s*/, "")
+      .trim(),
+  );
+  const anchor = people.map((p) =>
+    lines.findIndex(
+      (l) =>
+        l &&
+        ((p.email && l.includes(p.email)) ||
+          (p.phone && l.includes(p.phone)) ||
+          (p.fullName && l.includes(p.fullName))),
+    ),
+  );
+  const out: (PastedPerson & { fix?: string })[] = people.map((p) => ({
+    ...p,
+  }));
+  const LABELLED = /^[\p{L} ]{2,20}[:：]/u;
+  out.forEach((p, k) => {
+    if (p.fullName || anchor[k] < 0) return;
+    // The line of the name: the contact line itself, minus its contacts, or
+    // the nearest plain line above it.
+    const strip = (l: string) =>
+      l
+        .replace(EMAIL, " ")
+        .replace(IC, " ")
+        .replace(PHONE, " ")
+        .replace(/^(?:name|nama|full name)\s*[:：]\s*/i, "")
+        .replace(/[()<>\s]+/g, " ")
+        .trim();
+    for (let i = anchor[k]; i >= Math.max(0, anchor[k] - 3); i--) {
+      const l = lines[i];
+      if (!l || (i < anchor[k] && l.includes("@"))) continue;
+      if (
+        i < anchor[k] &&
+        LABELLED.test(l) &&
+        !/^(?:name|nama|full name)\s*[:：]/i.test(l)
+      )
+        continue;
+      const name = strip(l);
+      if (/\p{L}/u.test(name) && !LABELLED.test(name)) {
+        p.fullName = name;
+        p.fix = `The name “${name}” has digits or is unclear. Check it, then press Save.`;
+        return;
+      }
+    }
+  });
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(
+      /^(?:e-?mail(?: address)?|emel)\s*[:：-]\s*(\S.*)$/i,
+    );
+    if (!m || EMAIL.test(m[1])) continue;
+    if (/company|billing|office/i.test(lines[i])) continue;
+    let k = -1;
+    anchor.forEach((a, j) => {
+      if (a >= 0 && a <= i) k = j;
+    });
+    if (k < 0) k = 0;
+    if (!out[k] || out[k].email) continue;
+    out[k].fix =
+      `${out[k].fix ? out[k].fix + " " : ""}The email “${m[1].slice(0, 60)}” is not a valid address. Correct it or leave it empty.`;
+  }
+  return out;
 }
 
 export function sortPasted(text: string): Sorted {

@@ -421,7 +421,7 @@ export async function conversationDetail(
       maybeSent:
         m.direction === "out" &&
         m.status === "queued" &&
-        Date.now() - new Date(m.sent_at).getTime() > 3 * 60_000,
+        Date.now() - new Date(m.sent_at).getTime() > 30_000,
       senderName: m.sender_name,
       automated: m.automated,
       attachments: Number(m.attachments ?? 0),
