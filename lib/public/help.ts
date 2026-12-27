@@ -1,3 +1,4 @@
+import { announceInboxChange } from "../realtime/inbox.ts";
 import { z } from "zod";
 import { writeAudit } from "../audit.ts";
 import { createEnquiry } from "../enquiries/create.ts";
@@ -239,6 +240,15 @@ async function findOrCreatePerson(input: HelpFormInput): Promise<string> {
 // ---- Submit -------------------------------------------------------------------
 
 export async function submitHelpForm(
+  ...args: Parameters<typeof submitHelpFormInner>
+): Promise<HelpResult> {
+  const r = await submitHelpFormInner(...args);
+  // A new ticket is a new Inbox message: open Inbox pages load it.
+  if (r.kind === "created" && !r.replayed) await announceInboxChange();
+  return r;
+}
+
+async function submitHelpFormInner(
   input: HelpFormInput,
   ctx: {
     ip: string | null;

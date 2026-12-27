@@ -7,6 +7,7 @@ import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import { type MediaKind, mediaKindOf } from "../wati/media.ts";
 import { previewOf } from "./preview.ts";
+import { announceInboxChange } from "../realtime/inbox.ts";
 
 // The inbox (migration 019, from the lead_sales ticket design §4–§6): one list
 // of customer conversations from every channel. Today the website help form
@@ -512,6 +513,7 @@ export async function assignConversation(
       before: { assignedUserId: c.assigned_user_id },
       after: { assignedUserId: userId },
     });
+    await announceInboxChange();
     return { kind: "ok" };
   });
 }
@@ -534,6 +536,7 @@ export async function setConversationStatus(
       before: { status: c.status },
       after: { status },
     });
+    await announceInboxChange();
     return { kind: "ok" };
   });
 }

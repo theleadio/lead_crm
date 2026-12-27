@@ -1,3 +1,4 @@
+import { announceInboxChange } from "../realtime/inbox.ts";
 import type { Viewer } from "../auth/permissions.ts";
 import { conversationDetail, replyWindow } from "../inbox/service.ts";
 import { db } from "../sql.ts";
@@ -37,9 +38,20 @@ export type ReplyResult =
   // Template only: WATI gave no clear answer, so it may have gone out.
   | { kind: "unknown" };
 
+export async function sendInboxReply(
+  ...args: Parameters<typeof sendInboxReplyInner>
+): Promise<ReplyResult> {
+  try {
+    return await sendInboxReplyInner(...args);
+  } finally {
+    // Open Inbox pages load the change (lib/realtime/inbox.ts).
+    await announceInboxChange();
+  }
+}
+
 // A reply typed in the inbox. Only inside the free-reply window. The first
 // one stops the reply deadline of the conversation's open enquiries.
-export async function sendInboxReply(
+async function sendInboxReplyInner(
   o: WatiOpts,
   viewer: Viewer,
   conversationId: string,
@@ -96,10 +108,21 @@ export async function sendInboxReply(
   return { kind: "sent" };
 }
 
+export async function retryFailedMessage(
+  ...args: Parameters<typeof retryFailedMessageInner>
+): Promise<ReplyResult> {
+  try {
+    return await retryFailedMessageInner(...args);
+  } finally {
+    // Open Inbox pages load the change (lib/realtime/inbox.ts).
+    await announceInboxChange();
+  }
+}
+
 // "Try again" on a message WATI refused (status failed). Only the one press
 // that moves it failed -> queued sends, so a double press sends once. Free
 // text only inside the 24-hour window; after that staff send a template.
-export async function retryFailedMessage(
+async function retryFailedMessageInner(
   o: WatiOpts,
   viewer: Viewer,
   messageId: string,
@@ -207,9 +230,20 @@ export async function sendInboxTemplate(
   );
 }
 
+export async function deliverTemplate(
+  ...args: Parameters<typeof deliverTemplateInner>
+): Promise<ReplyResult> {
+  try {
+    return await deliverTemplateInner(...args);
+  } finally {
+    // Open Inbox pages load the change (lib/realtime/inbox.ts).
+    await announceInboxChange();
+  }
+}
+
 // The sending itself, for callers that checked access their own way: the
 // inbox above, and the HRDC deal's reminder.
-export async function deliverTemplate(
+async function deliverTemplateInner(
   o: WatiOpts,
   viewer: Viewer,
   conversationId: string,

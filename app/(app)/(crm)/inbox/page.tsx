@@ -25,6 +25,7 @@ import {
 import { watiFromEnv } from "@/lib/wati/send";
 import { enquiryLabel } from "../enquiries/queue-view";
 import { InboxLive } from "./live";
+import { inboxRealtime } from "@/lib/realtime/inbox";
 import { ReplyBox } from "./reply-box";
 import { TemplateBox } from "./template-box";
 import { MessageMedia } from "./message-media";
@@ -93,7 +94,7 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
     // 125% zoom) the page scrolls instead of squeezing the messages to a
     // sliver: 40rem is the least height that leaves room to read.
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-7rem)] lg:min-h-[40rem]">
-      <InboxLive />
+      <InboxLive realtime={inboxRealtime()} />
       <h1 className="text-xl font-semibold">Inbox</h1>
       {!seesWholeInbox(user.role) && (
         <p className="text-ink-muted text-sm">
