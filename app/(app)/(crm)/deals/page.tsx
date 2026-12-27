@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
+  canAddPersonStandalone,
   canConfirmHrdcMoney,
   canWriteDealIn,
   permissionFor,
@@ -90,6 +91,7 @@ export default async function DealsPage({
         totals: columns[0].stageTotals,
       }}
       canPaste={canConfirmHrdcMoney(user)}
+      canAddPerson={canAddPersonStandalone(user)}
       canWriteIn={{
         individual: canWriteDealIn(user, "individual"),
         corporate: canWriteDealIn(user, "corporate"),

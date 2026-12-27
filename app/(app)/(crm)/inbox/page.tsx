@@ -27,6 +27,7 @@ import { enquiryLabel } from "../enquiries/queue-view";
 import { InboxLive } from "./live";
 import { ReplyBox } from "./reply-box";
 import { TemplateBox } from "./template-box";
+import { MessageMedia } from "./message-media";
 import { MakeEnquiry, ThreadControls } from "./thread-actions";
 
 // The inbox (migration 019, moved from lead_sales): conversations on the left,
@@ -335,6 +336,7 @@ async function Thread({ c }: { c: ConversationDetail }) {
             <p className="break-words whitespace-pre-wrap">
               {m.body ?? <em className="text-ink-muted">Removed</em>}
             </p>
+            {m.media && <MessageMedia messageId={m.id} kind={m.media} />}
             <p className="text-ink-muted mt-1 text-xs">
               {/* Who sent it: a CRM user (here or in WATI), else WATI's bot
                   or a broadcast, else (older messages) just "LEAD". */}

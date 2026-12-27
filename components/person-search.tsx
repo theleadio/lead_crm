@@ -9,9 +9,13 @@ import type { ListResponse, PersonListItem } from "@/lib/people/types";
 export function PersonSearch({
   onPick,
   emptyText = "Nobody found. Add the person on the People screen first.",
+  onAddNew,
 }: {
   onPick: (person: PersonListItem) => void;
   emptyText?: string;
+  // Where the caller can add the person on the spot: shown instead of
+  // emptyText when something was typed. Gets what was typed.
+  onAddNew?: (typed: string) => void;
 }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<PersonListItem[] | null>(null);
@@ -55,9 +59,21 @@ export function PersonSearch({
         </p>
       )}
       <div className="max-h-48 space-y-1 overflow-y-auto">
-        {results?.length === 0 && (
-          <p className="text-ink-muted text-sm">{emptyText}</p>
-        )}
+        {results?.length === 0 &&
+          (onAddNew && q.trim() ? (
+            <p className="text-ink-muted text-sm">
+              Nobody found.{" "}
+              <button
+                type="button"
+                className="text-blue-ink underline"
+                onClick={() => onAddNew(q.trim())}
+              >
+                Add them as a new person
+              </button>
+            </p>
+          ) : (
+            <p className="text-ink-muted text-sm">{emptyText}</p>
+          ))}
         {results?.map((r) => (
           <button
             key={r.id}
