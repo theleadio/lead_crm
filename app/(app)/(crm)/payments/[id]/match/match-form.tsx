@@ -34,6 +34,9 @@ export function MatchForm({
   // What was typed when nobody was found: opens the add-a-person form.
   const [adding, setAdding] = useState<string | null>(null);
   const [classes, setClasses] = useState<ClassListItem[] | null>(null);
+  // Finished classes are kept apart: a late payment for a past class stays
+  // possible, but they are listed only when staff search for one.
+  const [pastIds, setPastIds] = useState<Set<string>>(new Set());
   const [classQ, setClassQ] = useState("");
   const [classId, setClassId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,10 +76,12 @@ export function MatchForm({
       ),
     )
       .then(([upcoming, past]) => {
-        if (!ignore)
+        if (!ignore) {
           setClasses(
             [...upcoming, ...past].filter((c) => c.status !== "cancelled"),
           );
+          setPastIds(new Set(past.map((c) => c.id)));
+        }
       })
       .catch(() => {
         if (!ignore)
@@ -91,13 +96,15 @@ export function MatchForm({
     const term = classQ.trim().toLowerCase();
     return (classes ?? []).filter(
       (c) =>
-        !term ||
-        c.code.toLowerCase().includes(term) ||
-        classLabel(c.code, c.courseName, c.language)
-          .toLowerCase()
-          .includes(term),
+        // Finished classes only when searched for.
+        (term ? true : !pastIds.has(c.id)) &&
+        (!term ||
+          c.code.toLowerCase().includes(term) ||
+          classLabel(c.code, c.courseName, c.language)
+            .toLowerCase()
+            .includes(term)),
     );
-  }, [classes, classQ]);
+  }, [classes, classQ, pastIds]);
   const chosen = classes?.find((c) => c.id === classId) ?? null;
 
   async function match() {
@@ -210,6 +217,10 @@ export function MatchForm({
             value={classQ}
             onChange={(e) => setClassQ(e.target.value)}
           />
+          <p className="text-ink-muted text-xs">
+            Upcoming classes are listed. For a late payment to a finished class,
+            type its code or name.
+          </p>
           {classes === null && !error && (
             <p className="text-ink-muted text-sm">Loading classes…</p>
           )}
