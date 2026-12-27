@@ -38,5 +38,5 @@ export async function readEnquiryAttachment(
     before: null,
     after: { attachment: true },
   });
-  return { kind: "ok", url: await signRead(key) };
+  return { kind: "ok", url: await signRead(key, { download: true }) };
 }

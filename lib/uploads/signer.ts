@@ -77,10 +77,16 @@ export async function signUpload(
 // A short-lived signed URL for reading one proof back (§14). Minted per click
 // by the proof route, which audits the read (§6), so nothing in a rendered
 // page outlives the click.
-export async function signRead(key: string): Promise<string> {
+// `download` makes the storage answer as a download, so a customer's file
+// (HTML, SVG) is saved, never opened inside a page.
+export async function signRead(
+  key: string,
+  options?: { download?: boolean },
+): Promise<string> {
   const { data, error } = await bucket().createSignedUrl(
     key,
     READ_URL_TTL_SECONDS,
+    options?.download ? { download: true } : undefined,
   );
   if (error || !data) throw error ?? new Error("could not sign the read");
   return data.signedUrl;
