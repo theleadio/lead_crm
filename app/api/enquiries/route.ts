@@ -4,7 +4,11 @@ import { apiError, forbidden, validationError } from "@/lib/api/errors";
 import { mayUseEnquiries } from "@/lib/enquiries/access";
 import { createEnquiry } from "@/lib/enquiries/create";
 import { listEnquiries } from "@/lib/enquiries/list";
-import { enquiryCreateSchema } from "@/lib/validation/enquiry";
+import { duplicateFields, withNewPerson } from "@/lib/people/with-new-person";
+import {
+  enquiryCreateSchema,
+  enquiryCreateWithPersonSchema,
+} from "@/lib/validation/enquiry";
 import {
   enquiryListQuerySchema,
   readEnquiryParams,
@@ -37,11 +41,35 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const viewer = await getCurrentUser();
   if (!viewer) return apiError(401, "unauthenticated", "Sign in to continue.");
-  const parsed = enquiryCreateSchema.safeParse(
-    await request.json().catch(() => null),
-  );
-  if (!parsed.success) return validationError(parsed.error);
-  const result = await createEnquiry(parsed.data, viewer);
+  const raw: unknown = await request.json().catch(() => null);
+
+  // Someone not in the CRM yet: the person and the enquiry, together.
+  let result: Awaited<ReturnType<typeof createEnquiry>>;
+  if (raw && typeof raw === "object" && "newPerson" in raw) {
+    const withPerson = enquiryCreateWithPersonSchema.safeParse(raw);
+    if (!withPerson.success) return validationError(withPerson.error);
+    const { newPerson, ...rest } = withPerson.data;
+    const made = await withNewPerson(
+      newPerson,
+      viewer,
+      (personId) => createEnquiry({ ...rest, personId }, viewer),
+      (r) => r.kind === "ok",
+    );
+    if (made.kind === "no_person_rights")
+      return forbidden(viewer, request, {
+        what: "add people",
+        resource: "person",
+      });
+    if (made.kind === "person_duplicate") {
+      const d = duplicateFields(made);
+      return apiError(409, "duplicate", d.message, d.extra);
+    }
+    result = made.result;
+  } else {
+    const parsed = enquiryCreateSchema.safeParse(raw);
+    if (!parsed.success) return validationError(parsed.error);
+    result = await createEnquiry(parsed.data, viewer);
+  }
   switch (result.kind) {
     case "ok":
       return Response.json(

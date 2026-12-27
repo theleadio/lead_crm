@@ -190,3 +190,51 @@ it("a known email or phone offers that person and adds no seat", async () => {
   assert.equal(r.kind === "person_duplicate" && r.existing.id, known);
   assert.deepEqual(await counts(), before);
 });
+
+// ---- New enquiry (POST /api/enquiries with newPerson) ----
+
+import { createEnquiry } from "../lib/enquiries/create.ts";
+
+const enquiryFor = (
+  viewer: Awaited<ReturnType<typeof newUser>>,
+  subject: string,
+) =>
+  withNewPerson(
+    {
+      fullName: "Fake Caller",
+      phone: "+60 13-444 5555",
+      preferredLanguage: "en",
+    },
+    viewer,
+    (personId) =>
+      createEnquiry(
+        {
+          personId,
+          channel: "phone",
+          category: "price",
+          subject,
+          priority: "normal",
+        } as never,
+        viewer,
+        new Set(),
+      ),
+    (r) => r.kind === "ok",
+  );
+
+it("an enquiry for someone new makes the person and the enquiry together", async () => {
+  const viewer = await newUser("super_admin");
+  const r = await enquiryFor(viewer, "How much is AIM?");
+  assert.equal(r.kind === "made" && r.result.kind, "ok");
+  const [row] = await db()`
+    SELECT p.full_name FROM enquiry e JOIN person p ON p.id = e.person_id
+    WHERE p.phone_e164 = '+60134445555'`;
+  assert.equal(row.full_name, "Fake Caller");
+});
+
+it("an enquiry that is refused leaves no new person behind", async () => {
+  const viewer = await newUser("super_admin");
+  const before = await counts();
+  const r = await enquiryFor(viewer, "   ");
+  assert.equal(r.kind === "made" && r.result.kind, "invalid");
+  assert.deepEqual(await counts(), before);
+});

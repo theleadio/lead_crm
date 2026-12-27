@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { personSchema } from "./person.ts";
 import {
   ACTIVE_STATUSES,
   CATEGORY_CODE,
@@ -82,6 +83,15 @@ export const enquiryCreateSchema = z.object({
     .optional(),
 });
 export type EnquiryCreate = z.output<typeof enquiryCreateSchema>;
+
+// The same, for someone not in the CRM yet: their own fields (the People
+// screen's rules) instead of a `personId`; person and enquiry are made together.
+export const enquiryCreateWithPersonSchema = enquiryCreateSchema
+  .omit({ personId: true })
+  .extend({ newPerson: personSchema });
+export type EnquiryCreateWithPerson = z.output<
+  typeof enquiryCreateWithPersonSchema
+>;
 
 // POST /api/enquiries/:id/convert (§9.13). The rest of the deal (company,
 // headcount, amount, funding) is filled on the deal itself afterwards.

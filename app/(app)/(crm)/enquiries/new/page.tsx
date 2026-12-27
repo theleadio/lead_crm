@@ -1,6 +1,7 @@
 import { NoAccess } from "../../ui";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/detail-kit";
+import { canAddPersonStandalone } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { mayCreateEnquiries } from "@/lib/enquiries/create";
 import { listCategories } from "@/lib/enquiries/routing";
@@ -17,7 +18,10 @@ export default async function NewEnquiryPage() {
     <div className="max-w-xl space-y-6">
       <BackLink href="/enquiries" label="Enquiries" />
       <h1 className="text-xl font-semibold">New enquiry</h1>
-      <NewEnquiryForm categories={categories} />
+      <NewEnquiryForm
+        categories={categories}
+        canAddPerson={canAddPersonStandalone(user)}
+      />
     </div>
   );
 }
