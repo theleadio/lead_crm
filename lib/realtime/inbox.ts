@@ -23,6 +23,9 @@ import { createHmac } from "node:crypto";
 // by Shawn on LEAD CRM SG): it is public by design, the Data API exposes only
 // `public`, and no table there is open to anon. tests/anon-access.test.ts
 // keeps that true for new tables. NEVER put the secret / service_role key here.
+// The project's address (LEAD CRM SG), seen on the live landing pages' picture
+// links (page-images bucket). Env NEXT_PUBLIC_SUPABASE_URL overrides it.
+export const DEFAULT_SUPABASE_URL = "https://umfmddqwnibpjbwlejdg.supabase.co";
 export const DEFAULT_PUBLISHABLE_KEY =
   "sb_publishable_WE6oP_Lx2vywDvbHK6Y0ZA_7iYAs8FR";
 
@@ -43,7 +46,7 @@ export function inboxTopic(secret = process.env.SESSION_SECRET): string | null {
 export function inboxRealtime(
   env: NodeJS.ProcessEnv = process.env,
 ): InboxRealtime | null {
-  const url = env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const url = env.NEXT_PUBLIC_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL;
   const key =
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || DEFAULT_PUBLISHABLE_KEY;
   const topic = inboxTopic(env.SESSION_SECRET);
@@ -58,7 +61,7 @@ export async function announceInboxChange(
   env: NodeJS.ProcessEnv = process.env,
   doFetch: typeof fetch = fetch,
 ): Promise<void> {
-  const url = env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const url = env.NEXT_PUBLIC_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL;
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const topic = inboxTopic(env.SESSION_SECRET);
   if (!url || !key || !topic || !/^https:\/\//.test(url)) return;

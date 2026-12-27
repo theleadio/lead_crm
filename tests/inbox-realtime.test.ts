@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_PUBLISHABLE_KEY,
+  DEFAULT_SUPABASE_URL,
   announceInboxChange,
   inboxRealtime,
   inboxTopic,
@@ -36,6 +37,10 @@ describe("inbox realtime", () => {
       DEFAULT_PUBLISHABLE_KEY,
     );
     assert.match(DEFAULT_PUBLISHABLE_KEY, /^sb_publishable_/);
+    assert.equal(
+      inboxRealtime({ ...ENV, NEXT_PUBLIC_SUPABASE_URL: "" })?.url,
+      DEFAULT_SUPABASE_URL,
+    );
     assert.equal(inboxRealtime({ ...ENV, SESSION_SECRET: "" }), null);
     assert.equal(
       inboxRealtime({ ...ENV, NEXT_PUBLIC_SUPABASE_URL: "http://x" }),
