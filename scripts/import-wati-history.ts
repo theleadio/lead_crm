@@ -5,6 +5,8 @@
 //   npm run wati:history -- --apply          write
 //   npm run wati:history -- --days 7         only chats updated in the last 7 days
 //                                            (for a nightly delta)
+//   --max-calls N                            stop before reading chats if the plan
+//                                            needs more than N calls (default 1500)
 //
 // Needs DATABASE_URL, WATI_API_HOST (host only) and WATI_API_TOKEN, and
 // migration 020. Reads WATI only. A full read is one request per chat
@@ -13,17 +15,21 @@
 import { watiReader } from "../lib/wati/api.ts";
 import { importWatiHistory } from "../lib/wati/history.ts";
 import { closeDb, withTransaction } from "../lib/sql.ts";
+import { addCalls } from "../lib/wati/guard.ts";
 
 const apply = process.argv.includes("--apply");
 const daysAt = process.argv.indexOf("--days");
 const days = daysAt > 0 ? Number(process.argv[daysAt + 1]) : undefined;
+const maxAt = process.argv.indexOf("--max-calls");
+const maxCalls = maxAt > 0 ? Number(process.argv[maxAt + 1]) : 1500;
 const host = process.env.WATI_API_HOST;
 const token = process.env.WATI_API_TOKEN;
 if (
   !process.env.DATABASE_URL ||
   !host ||
   !token ||
-  (days !== undefined && !(days > 0))
+  (days !== undefined && !(days > 0)) ||
+  !(maxCalls > 0)
 ) {
   console.error(
     "usage: DATABASE_URL, WATI_API_HOST and WATI_API_TOKEN must be set; --days needs a positive number",
@@ -32,10 +38,12 @@ if (
 }
 
 class DryRun extends Error {}
+let reader: ReturnType<typeof watiReader> | undefined;
 let stats: Record<string, number> = {};
 try {
   const run = async () => {
-    stats = await importWatiHistory(watiReader({ host, token }), { days });
+    reader = watiReader({ host, token, maxCalls });
+    stats = await importWatiHistory(reader, { days, maxCalls });
     if (!apply) throw new DryRun();
   };
   // A dry run does the whole thing inside one transaction and rolls it back;
@@ -50,6 +58,11 @@ try {
     process.exitCode = 1;
   }
 } finally {
+  // Add this run's calls to the month's count (lib/wati/guard.ts), in a
+  // plain connection after the work, so a read-only run can still be counted.
+  const made = reader?.calls?.() ?? 0;
+  stats["wati calls made"] = made;
+  await addCalls("read", made).catch(() => undefined);
   await closeDb();
 }
 console.log(

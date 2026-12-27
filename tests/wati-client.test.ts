@@ -7,6 +7,9 @@ import {
   WatiRefused,
 } from "../lib/wati/client.ts";
 
+// Fake 429s here must not trip the shared pause (lib/wati/guard.ts).
+process.env.WATI_GUARD = "off";
+
 const o = (status: number) => ({
   host: "https://live-mt-server.wati.io",
   token: "t",

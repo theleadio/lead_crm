@@ -26,6 +26,7 @@ import { watiFromEnv } from "@/lib/wati/send";
 import { enquiryLabel } from "../enquiries/queue-view";
 import { InboxLive } from "./live";
 import { inboxRealtime } from "@/lib/realtime/inbox";
+import { limitNotice } from "@/lib/wati/guard";
 import { ReplyBox } from "./reply-box";
 import { TemplateBox } from "./template-box";
 import { MessageMedia } from "./message-media";
@@ -67,10 +68,11 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
   const filter: InboxFilter = { channel, who, status, needsReply };
 
   const selectedId = one(q.c);
-  const [items, selected, waiting] = await Promise.all([
+  const [items, selected, waiting, limitNote] = await Promise.all([
     listConversations(user, filter),
     selectedId ? conversationDetail(user, selectedId) : Promise.resolve(null),
     needsReplyCount(user, { channel, who, status }),
+    limitNotice().catch(() => null),
   ]);
 
   const params = (over: Record<string, string>) => {
@@ -95,6 +97,14 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
     // sliver: 40rem is the least height that leaves room to read.
     <div className="flex flex-col gap-3 lg:h-[calc(100dvh-7rem)] lg:min-h-[40rem]">
       <InboxLive realtime={inboxRealtime()} />
+      {limitNote && (
+        <p
+          role="status"
+          className="border-line bg-surface-raised text-ink rounded-md border px-3 py-2 text-sm"
+        >
+          WATI: {limitNote}
+        </p>
+      )}
       <h1 className="text-xl font-semibold">Inbox</h1>
       {!seesWholeInbox(user.role) && (
         <p className="text-ink-muted text-sm">
@@ -259,12 +269,14 @@ async function Thread({ c }: { c: ConversationDetail }) {
     inboxAgents(),
   ]);
   const lastIn = [...c.messages].reverse().find((m) => m.direction === "in");
-  // The newest pictures load when the chat opens; older ones on scroll.
+  // The newest 2 pictures load when the chat opens; older ones when staff
+  // press them. Each load is one WATI call and WATI's plan has a monthly
+  // limit (lib/wati/guard.ts), so 6 at once was too many (27 Dec 2026).
   const eagerIds = new Set(
     [...c.messages]
       .reverse()
       .filter((m) => m.media === "image")
-      .slice(0, 6)
+      .slice(0, 2)
       .map((m) => m.id),
   );
   const firstLine = (lastIn?.body ?? "").split(/\r?\n/)[0].trim().slice(0, 200);

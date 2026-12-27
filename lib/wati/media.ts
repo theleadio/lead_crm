@@ -1,4 +1,5 @@
 import { db } from "../sql.ts";
+import { guardedFetch } from "./guard.ts";
 import type { WatiOpts } from "./client.ts";
 
 // Pictures, voice messages and other files of WhatsApp messages. The CRM keeps
@@ -98,7 +99,9 @@ export async function fetchWatiMedia(
   }
   let res: Response;
   try {
-    res = await (o.fetchImpl ?? fetch)(
+    res = await guardedFetch(
+      "read",
+      o.fetchImpl ?? fetch,
       `${origin}/api/ext/v3/conversations/messages/file/${encodeURIComponent(id)}`,
       {
         headers: {

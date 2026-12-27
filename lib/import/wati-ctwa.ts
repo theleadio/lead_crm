@@ -1,4 +1,5 @@
 import { writeAudit } from "../audit.ts";
+import { guardedFetch, WatiLimited } from "../wati/guard.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
 import { findDuplicate } from "../people/dedupe.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
@@ -209,7 +210,7 @@ async function watiGet(path: string): Promise<Record<string, unknown>> {
         setTimeout(r, watiRetry.baseMs * 2 ** (attempt - 2)),
       );
     try {
-      const res = await fetch(`${host}${path}`, {
+      const res = await guardedFetch("read", fetch, `${host}${path}`, {
         headers: { Authorization: auth },
       });
       if (res.ok) return (await res.json()) as Record<string, unknown>;
@@ -217,6 +218,9 @@ async function watiGet(path: string): Promise<Record<string, unknown>> {
         throw new Error(`WATI ${where}: HTTP ${res.status}`);
       last = `HTTP ${res.status}`;
     } catch (err) {
+      // Our own limit guard (lib/wati/guard.ts): stop at once, no retries.
+      if (err instanceof WatiLimited)
+        throw new Error(`WATI ${where}: ${err.message}`);
       if (err instanceof Error && err.message.startsWith("WATI ")) throw err;
       last = err instanceof Error ? err.message : String(err); // network error
     }

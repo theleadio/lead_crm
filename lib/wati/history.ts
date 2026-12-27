@@ -41,8 +41,10 @@ export type WatiHistoryMessage = {
 };
 export type WatiReader = {
   contacts(): Promise<WatiContact[]>;
-  conversations(): Promise<WatiConversation[]>;
+  conversations(o?: { olderThan?: Date }): Promise<WatiConversation[]>;
   messages(conversationId: string): Promise<WatiHistoryMessage[]>;
+  // Calls made so far, when the reader counts them (lib/wati/api.ts).
+  calls?(): number;
 };
 
 function e164Of(c: WatiContact): string | null {
@@ -78,7 +80,7 @@ type Row = {
 
 export async function importWatiHistory(
   reader: WatiReader,
-  opts: { days?: number; now?: Date },
+  opts: { days?: number; now?: Date; maxCalls?: number },
 ): Promise<Record<string, number>> {
   const stats: Record<string, number> = {};
   const bump = (k: string, n = 1) => (stats[k] = (stats[k] ?? 0) + n);
@@ -102,7 +104,28 @@ export async function importWatiHistory(
       ? null
       : (opts.now ?? new Date()).getTime() - opts.days * 86_400_000;
 
-  for (const conv of await reader.conversations()) {
+  const convs = await reader.conversations(
+    since !== null ? { olderThan: new Date(since) } : undefined,
+  );
+  // The plan, before any chat is read: one call (more for a long chat) per
+  // chat updated in the window whose contact has a number and a CRM person
+  // .
+  const needs = (c: WatiConversation) => {
+    if (since !== null && Date.parse(c.lastUpdated) < since) return false;
+    const e = phoneOf.get(c.contactId);
+    return Boolean(e) && Boolean(personOf.get(e!));
+  };
+  const planned = convs.filter(needs).length;
+  bump("plan: chats to read", planned);
+  if (reader.calls) {
+    bump("plan: calls already made (lists)", reader.calls());
+    if (opts.maxCalls !== undefined && reader.calls() + planned > opts.maxCalls)
+      throw new Error(
+        `plan needs about ${reader.calls() + planned} calls, more than the ${opts.maxCalls} allowed: nothing read`,
+      );
+  }
+
+  for (const conv of convs) {
     if (since !== null && Date.parse(conv.lastUpdated) < since) {
       bump(`skip: older than ${opts.days} days`);
       continue;

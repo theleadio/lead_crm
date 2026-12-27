@@ -1,5 +1,6 @@
 import { Final, type Sender } from "../automations/run.ts";
 import { db, outsideTransaction, withTransaction } from "../sql.ts";
+import { guardedFetch, WatiLimited } from "../../wati/guard.ts";
 
 // The automations engine's WhatsApp Sender: an approved WATI template, by the
 // name the step gives (and its Chinese one for a Chinese run). Wording lives
@@ -54,24 +55,33 @@ async function sendTemplate(
   } catch {
     throw new Refused("WATI_API_HOST is not a valid address");
   }
-  const res = await (o.fetchImpl ?? fetch)(
-    origin + "/api/ext/v3/messageTemplates/send",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${o.token.replace(/^Bearer\s+/i, "")}`,
-        "Content-Type": "application/json",
+  let res: Response;
+  try {
+    res = await guardedFetch(
+      "send",
+      o.fetchImpl ?? fetch,
+      origin + "/api/ext/v3/messageTemplates/send",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${o.token.replace(/^Bearer\s+/i, "")}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          template_name: template,
+          broadcast_name: `${template}-${new Date().toISOString().slice(0, 10)}`,
+          recipients: [
+            { target: to, local_message_id: localId, custom_params: params },
+          ],
+        }),
+        signal: AbortSignal.timeout(15_000),
       },
-      body: JSON.stringify({
-        template_name: template,
-        broadcast_name: `${template}-${new Date().toISOString().slice(0, 10)}`,
-        recipients: [
-          { target: to, local_message_id: localId, custom_params: params },
-        ],
-      }),
-      signal: AbortSignal.timeout(15_000),
-    },
-  );
+    );
+  } catch (e) {
+    // Paused by our own limit guard (lib/wati/guard.ts): nothing was sent.
+    if (e instanceof WatiLimited) throw new Busy(e.message);
+    throw e;
+  }
   if (res.status === 408 || res.status === 429)
     throw new Busy(`WATI is busy (${res.status})`);
   if (res.status >= 400 && res.status < 500)

@@ -45,20 +45,34 @@ jobs:
         env:
           META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
 
-  # Click-to-WhatsApp opt-ins from WATI. --since 3 days overlaps the last
-  # runs, so a missed night is caught up; re-runs add nothing twice.
-  # Off switch (27 Dec 2026): set the Actions variable WATI_CTWA_OFF to true to
-  # skip this job while the other jobs keep running. On by default.
+  # Click-to-WhatsApp opt-ins from WATI. The WATI webhook already saves each
+  # ad touch live (lib/wati/webhook.ts, saveCtwaTouch, keyed on the Meta click
+  # id), so this is only a catch-up for a missed webhook. It costs about one
+  # WATI call per contact touched in the window, and WATI's plan has a monthly
+  # call limit (27 Dec 2026), so it runs WEEKLY (Mondays 03:00 MYT) over the
+  # last 8 days, or by hand from the Actions tab (Run workflow). Re-runs add
+  # nothing twice. Off switch: Actions variable WATI_CTWA_OFF = true.
   wati-ctwa:
     if: vars.WATI_CTWA_OFF != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - id: day
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%u)" = "7" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not the weekly day: skipped (no WATI calls)"
+          fi
+      - if: steps.day.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.day.outputs.run == 'true'
+        uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
-      - run: npm ci --ignore-scripts
-      - run: node --import=./scripts/ci-errors.mjs scripts/sync-wati-ctwa.ts --apply
+      - if: steps.day.outputs.run == 'true'
+        run: npm ci --ignore-scripts
+      - if: steps.day.outputs.run == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/sync-wati-ctwa.ts --apply --since "$(date -u -d '8 days ago' +%F)"
         env:
           WATI_API_HOST: ${{ secrets.WATI_API_HOST }}
           WATI_API_TOKEN: ${{ secrets.WATI_API_TOKEN }}

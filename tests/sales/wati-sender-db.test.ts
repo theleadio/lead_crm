@@ -9,6 +9,9 @@ import { Final } from "../../lib/sales/automations/run.ts";
 import { closeDb, db } from "../../lib/sales/sql.ts";
 import { watiSender } from "../../lib/sales/wati/sender.ts";
 
+// Fake 429s here must not trip the shared pause (lib/wati/guard.ts).
+process.env.WATI_GUARD = "off";
+
 after(closeDb);
 
 const skip = !process.env.DATABASE_URL && "no DATABASE_URL";

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { watiMessagesSince, watiRetry } from "../lib/import/wati-ctwa.ts";
 
+// Fake 429s here must not trip the shared pause (lib/wati/guard.ts).
+process.env.WATI_GUARD = "off";
+
 const realFetch = globalThis.fetch;
 let calls = 0;
 

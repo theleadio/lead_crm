@@ -10,6 +10,9 @@ import {
   placeholders,
 } from "../lib/wati/templates.ts";
 
+// Fake 429s here must not trip the shared pause (lib/wati/guard.ts).
+process.env.WATI_GUARD = "off";
+
 // Fake templates only: made-up names and wording, no real customers.
 const raw = (over: Record<string, unknown> = {}) => ({
   name: "class_reminder",

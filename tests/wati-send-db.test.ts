@@ -14,6 +14,9 @@ import {
 import { parseParams } from "../app/(app)/(crm)/inbox/template-params.ts";
 import { it, newPerson, newUser } from "./seed.ts";
 
+// Fake 429s here must not trip the shared pause (lib/wati/guard.ts).
+process.env.WATI_GUARD = "off";
+
 after(closeDb);
 
 const tpl = (name: string, body: string) => ({

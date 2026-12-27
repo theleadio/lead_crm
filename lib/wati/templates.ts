@@ -1,4 +1,5 @@
 import { type WatiOpts } from "./client.ts";
+import { guardedFetch } from "./guard.ts";
 import { placeholders, type WatiTemplate } from "./templates-shared.ts";
 
 export {
@@ -64,7 +65,9 @@ async function fetchAll(o: WatiOpts): Promise<WatiTemplate[]> {
   const origin = new URL(o.host).origin;
   const out: WatiTemplate[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await (o.fetchImpl ?? fetch)(
+    const res = await guardedFetch(
+      "read",
+      o.fetchImpl ?? fetch,
       `${origin}/api/ext/v3/messageTemplates?page_size=${PAGE_SIZE}&page_number=${page}`,
       {
         headers: {

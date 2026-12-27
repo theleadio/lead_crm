@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { watiReader } from "../lib/wati/api.ts";
 
+// Fake 429s here must not trip the shared pause (lib/wati/guard.ts).
+process.env.WATI_GUARD = "off";
+
 function fakeWati(routes: Record<string, (page: number) => unknown>) {
   const calls: string[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {

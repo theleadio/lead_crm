@@ -1,3 +1,4 @@
+import { guardedFetch, WatiLimited } from "./guard.ts";
 // Sending through WATI API v3 (docs.wati.io): the pieces the inbox reply
 // (send.ts) uses. Host only,
 // Bearer token. Errors carry the status only: a body can echo the phone
@@ -59,15 +60,22 @@ async function post(o: WatiOpts, path: string, body: unknown): Promise<void> {
   } catch {
     throw new WatiRefused("WATI_API_HOST is not a valid address");
   }
-  const res = await (o.fetchImpl ?? fetch)(origin + path, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${o.token.replace(/^Bearer\s+/i, "")}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15_000),
-  });
+  let res: Response;
+  try {
+    res = await guardedFetch("send", o.fetchImpl ?? fetch, origin + path, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${o.token.replace(/^Bearer\s+/i, "")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (e) {
+    // Paused by our own limit guard: nothing was sent to WATI.
+    if (e instanceof WatiLimited) throw new WatiBusy(e.message);
+    throw e;
+  }
   if (res.status === 408 || res.status === 429)
     throw new WatiBusy(`WATI is busy (${res.status})`);
   if (res.status >= 400 && res.status < 500) {

@@ -19,23 +19,28 @@ export function watiReader(opts: {
   token: string;
   fetchImpl?: typeof fetch;
   pauseMs?: number;
+  // Hard stop for one run: the call after this many throws (27 Dec 2026, the
+  // WATI plan has a monthly call limit; see lib/wati/guard.ts).
+  maxCalls?: number;
 }): WatiReader {
+  let made = 0;
   const base = new URL(opts.host).origin;
   const doFetch = opts.fetchImpl ?? fetch;
   const pause = opts.pauseMs ?? 150;
 
   async function get(path: string): Promise<Json> {
     for (let attempt = 0; ; attempt++) {
+      if (opts.maxCalls !== undefined && made >= opts.maxCalls)
+        throw new Error(`WATI call limit for this run reached (${made})`);
+      made++;
       const res = await doFetch(base + path, {
         headers: {
           Authorization: `Bearer ${opts.token.replace(/^Bearer\s+/i, "")}`,
           Accept: "application/json",
         },
       });
-      if (res.status === 429 && attempt < 3) {
-        await new Promise((r) => setTimeout(r, 3000));
-        continue;
-      }
+      // A 429 is a stop, not a retry: when the plan's monthly limit is used
+      // up every retry only spends more of it (27 Dec 2026).
       if (!res.ok)
         throw new Error(
           `WATI answered ${res.status} to ${path.split("?")[0].replace(/\/[0-9a-f]{24}\//, "/{id}/")}`,
@@ -46,7 +51,12 @@ export function watiReader(opts: {
   }
 
   // Every page of a list, newest first as WATI returns it.
-  async function all(path: string, key: string): Promise<Json[]> {
+  async function all(
+    path: string,
+    key: string,
+    // Newest-first lists: true when nothing later can matter, so paging stops.
+    done?: (page: Json[]) => boolean,
+  ): Promise<Json[]> {
     const out: Json[] = [];
     for (let page = 1; ; page++) {
       const body = await get(
@@ -56,7 +66,7 @@ export function watiReader(opts: {
       if (!Array.isArray(items))
         throw new Error(`WATI list ${path.split("?")[0]} has no "${key}"`);
       out.push(...(items as Json[]));
-      if (items.length < PAGE) return out;
+      if (items.length < PAGE || done?.(items as Json[])) return out;
     }
   }
 
@@ -72,11 +82,21 @@ export function watiReader(opts: {
           name: s(c.name),
         }),
       ),
-    conversations: async () =>
+    calls: () => made,
+    conversations: async (o) =>
       (
         await all(
           "/api/ext/v3/conversations?channel_type=whatsapp",
           "conversation_list",
+          // WATI lists the newest first: after a whole page older than the
+          // earliest day we want, the rest is older still.
+          o?.olderThan
+            ? (page) =>
+                page.every(
+                  (c) =>
+                    Date.parse(String(c.last_updated)) < o.olderThan!.getTime(),
+                )
+            : undefined,
         )
       ).map((c): WatiConversation => ({
         id: String(c.id),
