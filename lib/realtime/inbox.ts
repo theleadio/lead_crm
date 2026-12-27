@@ -14,10 +14,17 @@ import { createHmac } from "node:crypto";
 // only to signed-in staff in the Inbox page, never written in the JS bundle.
 //
 // Settings: the server already has NEXT_PUBLIC_SUPABASE_URL and
-// SUPABASE_SERVICE_ROLE_KEY (proof uploads). The only new one is the public
-// key NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Read here at run time and passed
-// to the page, so no rebuild is needed to set it. Without any of them
+// SUPABASE_SERVICE_ROLE_KEY (proof uploads). The public (publishable) key is
+// built in below, so no new setting is needed; NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+// overrides it. Read here at run time and passed to the page. Without the URL
 // everything still works: the page loads on open, on focus and after a send.
+//
+// Why the key may sit in the code (checked 27 Dec 2026, sql-pending/130, run
+// by Shawn on LEAD CRM SG): it is public by design, the Data API exposes only
+// `public`, and no table there is open to anon. tests/anon-access.test.ts
+// keeps that true for new tables. NEVER put the secret / service_role key here.
+export const DEFAULT_PUBLISHABLE_KEY =
+  "sb_publishable_WE6oP_Lx2vywDvbHK6Y0ZA_7iYAs8FR";
 
 export type InboxRealtime = { url: string; key: string; topic: string };
 
@@ -37,7 +44,8 @@ export function inboxRealtime(
   env: NodeJS.ProcessEnv = process.env,
 ): InboxRealtime | null {
   const url = env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
+  const key =
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || DEFAULT_PUBLISHABLE_KEY;
   const topic = inboxTopic(env.SESSION_SECRET);
   if (!url || !key || !topic || !/^https:\/\//.test(url)) return null;
   return { url: url.replace(/\/+$/, ""), key, topic };

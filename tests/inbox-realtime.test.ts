@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_PUBLISHABLE_KEY,
   announceInboxChange,
   inboxRealtime,
   inboxTopic,
@@ -24,15 +25,17 @@ describe("inbox realtime", () => {
     assert.equal(inboxTopic(undefined), null);
   });
 
-  it("the page gets settings only when all three are set", () => {
+  it("the page gets settings only when the URL and secret are set", () => {
     const r = inboxRealtime(ENV)!;
     assert.equal(r.url, "https://abc.supabase.co");
     assert.equal(r.key, "sb_publishable_test");
     assert.equal(r.topic, inboxTopic(SECRET));
+    // No key set: the built-in public key is used (a service_role key never).
     assert.equal(
-      inboxRealtime({ ...ENV, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "" }),
-      null,
+      inboxRealtime({ ...ENV, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "" })?.key,
+      DEFAULT_PUBLISHABLE_KEY,
     );
+    assert.match(DEFAULT_PUBLISHABLE_KEY, /^sb_publishable_/);
     assert.equal(inboxRealtime({ ...ENV, SESSION_SECRET: "" }), null);
     assert.equal(
       inboxRealtime({ ...ENV, NEXT_PUBLIC_SUPABASE_URL: "http://x" }),
