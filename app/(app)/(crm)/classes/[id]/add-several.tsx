@@ -74,11 +74,14 @@ export function AddSeveral({
   classId,
   classPriceMyr,
   classLanguage,
+  seatsLeft,
 }: {
   classId: string;
   classPriceMyr: string | null;
   // What new people are written to in.
   classLanguage: "en" | "zh";
+  // Free seats now; null when the class has no limit.
+  seatsLeft: number | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -94,6 +97,7 @@ export function AddSeveral({
           classId={classId}
           classPriceMyr={classPriceMyr}
           classLanguage={classLanguage}
+          seatsLeft={seatsLeft}
           onClose={(added) => {
             setOpen(false);
             if (added)
@@ -113,6 +117,7 @@ function SeveralDialog({
   classId,
   classPriceMyr,
   classLanguage,
+  seatsLeft,
   onClose,
   onSaved,
 }: {
@@ -120,6 +125,7 @@ function SeveralDialog({
   classPriceMyr: string | null;
   // What new people are written to in.
   classLanguage: "en" | "zh";
+  seatsLeft: number | null;
   onClose: (added: number) => void;
   onSaved: () => void;
 }) {
@@ -360,26 +366,33 @@ function SeveralDialog({
     onClose(added);
   }
 
+  // Seats the people still waiting would take. Told before anybody is saved,
+  // so nobody is created without a seat.
+  const needSeats = waiting.filter((r) => !seated(r)).length;
+  const tooMany = seatsLeft !== null && needSeats > seatsLeft;
+
   const missing = !waiting.length
     ? "Nobody left to add."
-    : payer === "company" && !company.trim()
-      ? "Fill in the company's name."
-      : waiting.some((r) => !r.fullName.trim())
-        ? "Fill in everyone's name."
-        : amount && !isMoney(amount)
-          ? "Enter a price like 190 or 190.00."
-          : paid && !(Number(amount) > 0)
-            ? "Enter the price each of them paid."
-            : paid && !paidOn
-              ? "Pick the date the money came in."
-              : waiting.some((r) => r.existing && !choiceOf(r))
-                ? "Choose who the person already in the CRM is."
-                : payer === "company" &&
-                    waiting.some(
-                      (r) => askMoved(r, companyId) && r.moved === undefined,
-                    )
-                  ? "Say whether they moved to this company."
-                  : null;
+    : tooMany
+      ? `Only ${seatsLeft} ${seatsLeft === 1 ? "seat is" : "seats are"} left and ${needSeats} people need one. Remove ${needSeats - seatsLeft!} of them, or ask a super admin to raise the class capacity. Nobody is saved until it fits.`
+      : payer === "company" && !company.trim()
+        ? "Fill in the company's name."
+        : waiting.some((r) => !r.fullName.trim())
+          ? "Fill in everyone's name."
+          : amount && !isMoney(amount)
+            ? "Enter a price like 190 or 190.00."
+            : paid && !(Number(amount) > 0)
+              ? "Enter the price each of them paid."
+              : paid && !paidOn
+                ? "Pick the date the money came in."
+                : waiting.some((r) => r.existing && !choiceOf(r))
+                  ? "Choose who the person already in the CRM is."
+                  : payer === "company" &&
+                      waiting.some(
+                        (r) => askMoved(r, companyId) && r.moved === undefined,
+                      )
+                    ? "Say whether they moved to this company."
+                    : null;
 
   return (
     <Dialog open onOpenChange={(next) => !next && !saving.current && leave()}>
@@ -570,7 +583,9 @@ function SeveralDialog({
 
             <p className="text-ink-muted text-xs">
               Found {rows.length} {rows.length === 1 ? "person" : "people"}.
-              Check them before you save.{" "}
+              Check them before you save.
+              {seatsLeft !== null &&
+                ` This class has ${seatsLeft} ${seatsLeft === 1 ? "seat" : "seats"} left.`}{" "}
               {pics.length > 0 && (
                 <>
                   Left out as the contact person:{" "}

@@ -137,6 +137,7 @@ export default async function ClassDetailPage(
           key={search.pending === "1" ? "pending" : "all"}
           classId={id}
           classLanguage={cls.language}
+          seatsLeft={cls.seatsAvailable ?? null}
           classPriceMyr={cls.priceMyr ?? course?.listPriceMyr ?? null}
           rows={await listRoster(id, user)}
           canExport={canExportClassLists(user)}

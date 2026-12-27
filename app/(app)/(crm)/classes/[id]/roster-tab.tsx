@@ -41,6 +41,7 @@ export function RosterTab({
   classId,
   classPriceMyr,
   classLanguage,
+  seatsLeft,
   rows,
   canExport,
   canWriteEnrolment,
@@ -50,6 +51,7 @@ export function RosterTab({
   classId: string;
   classPriceMyr: string | null;
   classLanguage: "en" | "zh";
+  seatsLeft: number | null;
   rows: RosterRow[];
   // §6 export row: super_admin full, operations "class lists".
   canExport: boolean;
@@ -130,6 +132,7 @@ export function RosterTab({
                 classId={classId}
                 classPriceMyr={classPriceMyr}
                 classLanguage={classLanguage}
+                seatsLeft={seatsLeft}
               />
               <AddEnrolment classId={classId} canAddPerson={canAddPerson} />
             </>
