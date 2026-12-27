@@ -32,8 +32,13 @@ export function watiReader(opts: {
           Accept: "application/json",
         },
       });
-      if (res.status === 429 && attempt < 3) {
-        await new Promise((r) => setTimeout(r, 3000));
+      // Busy: wait longer each time (WATI's own Retry-After if it sends
+      // one) before giving up. A long recovery run meets this often.
+      if (res.status === 429 && attempt < 8) {
+        const asked = Number(res.headers?.get?.("retry-after"));
+        const wait =
+          asked > 0 ? Math.min(asked, 60) * 1000 : 5000 * (attempt + 1);
+        await new Promise((r) => setTimeout(r, opts.pauseMs === 0 ? 0 : wait));
         continue;
       }
       if (!res.ok)
