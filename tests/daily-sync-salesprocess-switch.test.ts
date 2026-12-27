@@ -12,9 +12,17 @@ test("daily-sync ghl job is skipped when SALESPROCESS_ENDED is true", () => {
     /if: \$\{\{ vars\.SALESPROCESS_ENDED != 'true' \}\}/,
   );
   // the other nightly jobs must keep running
-  for (const job of ["ads:", "wati-ctwa:", "lms:"]) {
+  for (const job of ["ads:", "lms:"]) {
     const i = yml.indexOf("\n  " + job);
     assert.ok(i > 0, job);
     assert.doesNotMatch(yml.slice(i, i + 120), /SALESPROCESS_ENDED/);
   }
+});
+
+// WATI's monthly API limit was used up on 27 Dec 2026: no scheduled job may
+// call WATI. (Hand-run scripts are separate.)
+test("daily-sync has no WATI job and no WATI secret", () => {
+  const yml = readFileSync(".github/workflows/daily-sync.yml", "utf8");
+  assert.doesNotMatch(yml, /\n  wati-ctwa:/);
+  assert.doesNotMatch(yml, /WATI_API_(HOST|TOKEN): \$\{\{/);
 });

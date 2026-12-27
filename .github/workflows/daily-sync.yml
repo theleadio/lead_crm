@@ -8,8 +8,7 @@
 #
 # Secrets (repo Settings > Secrets and variables > Actions): DATABASE_URL,
 # LMS_DATABASE_URL, META_ACCESS_TOKEN, META_AD_ACCOUNT_ID,
-# SALESPROCESS_API_TOKEN, SALESPROCESS_LOCATION_ID, WATI_API_HOST,
-# WATI_API_TOKEN.
+# SALESPROCESS_API_TOKEN, SALESPROCESS_LOCATION_ID.
 #
 # Logs are public: scripts print counts only, and scripts/ci-errors.mjs keeps
 # an uncaught error to its message.
@@ -45,23 +44,10 @@ jobs:
         env:
           META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
 
-  # Click-to-WhatsApp opt-ins from WATI. --since 3 days overlaps the last
-  # runs, so a missed night is caught up; re-runs add nothing twice.
-  # Off switch (27 Dec 2026): set the Actions variable WATI_CTWA_OFF to true to
-  # skip this job while the other jobs keep running. On by default.
-  wati-ctwa:
-    if: vars.WATI_CTWA_OFF != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci --ignore-scripts
-      - run: node --import=./scripts/ci-errors.mjs scripts/sync-wati-ctwa.ts --apply
-        env:
-          WATI_API_HOST: ${{ secrets.WATI_API_HOST }}
-          WATI_API_TOKEN: ${{ secrets.WATI_API_TOKEN }}
+  # The nightly wati-ctwa job was REMOVED on 27 Dec 2026: WATI's monthly API
+  # limit was used up, and the WATI webhook already saves click-to-WhatsApp ad
+  # touches live. Nothing in this workflow calls WATI now. The script
+  # (scripts/sync-wati-ctwa.ts) stays for a hand run if ever needed.
 
   lms:
     runs-on: ubuntu-latest
