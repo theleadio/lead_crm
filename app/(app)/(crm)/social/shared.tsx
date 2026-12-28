@@ -5,13 +5,15 @@ import {
   isReason,
   REASONS,
   STATE_LABEL,
+  isAuto,
   mytTime,
+  needsHand,
   postText,
   type PostState,
 } from "@/lib/sales/social/planner";
 import { CopyButton } from "./copy-button";
 import { Badge, type Tone } from "../ui";
-import type { Post } from "@/lib/sales/social/social";
+import type { Post, PostChannel } from "@/lib/sales/social/social";
 
 // Pieces shared by the social planner pages.
 
@@ -21,13 +23,13 @@ export const RESULTS: Record<string, { text: string; ok: boolean }> = {
     ok: true,
   },
   scheduled: {
-    text: 'Scheduled. Facebook posts go out automatically within a few minutes of the time; other channels show up under "Needs you" when it\'s time to post them.',
+    text: 'Scheduled. Facebook and Instagram posts go out on their own at about that time; other channels show up under "Needs you" when it\'s time to post them.',
     ok: true,
   },
   deleted: { text: "Post deleted.", ok: true },
   marked: { text: "Marked as posted.", ok: true },
   retrying: {
-    text: "Sent back to the queue. It goes out within a few minutes.",
+    text: "Sent back to the queue. It goes out on the next run.",
     ok: true,
   },
   uploaded: { text: "Image added to the library.", ok: true },
@@ -35,7 +37,10 @@ export const RESULTS: Record<string, { text: string; ok: boolean }> = {
     text: "Image removed from the library. Posts that already use it keep it.",
     ok: true,
   },
-  gone: { text: "That post or image is gone.", ok: false },
+  reply_saved: { text: "Rule saved.", ok: true },
+  reply_deleted: { text: "Rule deleted.", ok: true },
+  testers_saved: { text: "Testers saved.", ok: true },
+  gone: { text: "That is gone. Someone may have deleted it.", ok: false },
   locked: {
     text: "Part of this post has already gone out, so it can't be changed or deleted.",
     ok: false,
@@ -155,6 +160,34 @@ export function PostChip({ p }: { p: Post }) {
       </span>
       <ChannelChips p={p} />
     </Link>
+  );
+}
+
+// "12 likes, 3 comments, 1 share", or "" while Meta hasn't been asked.
+export function statsText(c: PostChannel): string {
+  const n = (v: number | null, one: string, many: string) =>
+    v === null ? null : `${v.toLocaleString()} ${v === 1 ? one : many}`;
+  return [
+    n(c.likes, "like", "likes"),
+    n(c.comments, "comment", "comments"),
+    n(c.shares, "share", "shares"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+// An automatic post that is late may still go out by itself, so whoever posts
+// it by hand has to say so, or it appears twice.
+export function LateNote({ p, now }: { p: Post; now: Date }) {
+  const late = p.channels.some(
+    (c) => isAuto(c.channel) && needsHand(c, p.scheduledAt, now),
+  );
+  if (!late) return null;
+  return (
+    <p className="text-warn mt-1.5 text-xs">
+      This one is late but may still go out by itself. If you post it by hand,
+      press Mark posted first, or it could appear twice.
+    </p>
   );
 }
 

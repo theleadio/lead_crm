@@ -27,14 +27,15 @@ export default async function LibraryPage({
   const media = await listMedia();
 
   return (
-    <section className="max-w-5xl">
+    <section className="w-full max-w-[1680px]">
       <Link href="/social" className="text-ink-muted text-sm underline">
         Social planner
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">Image library</h1>
       <p className="text-ink-muted mt-1 text-sm">
         Images here can be added to any post. They are stored at a public link,
-        because Facebook fetches them from there.
+        because Facebook and Instagram fetch them from there. New images are
+        saved as JPG, the only type Instagram takes.
       </p>
       <ResultNote code={result} />
       <div className="mt-6">
@@ -44,11 +45,11 @@ export default async function LibraryPage({
         <div className="border-line bg-surface-muted mt-6 rounded-2xl border p-10 text-center">
           <p className="font-medium">No images yet</p>
           <p className="text-ink-muted mt-1 text-sm">
-            Upload JPG or PNG images of up to 4 MB.
+            Upload JPG or PNG images.
           </p>
         </div>
       ) : (
-        <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-6">
           {media.map((m) => (
             <li
               key={m.id}

@@ -8,6 +8,13 @@ import {
   subscriptionChallenge,
   verifyMetaSignature,
 } from "@/lib/sales/meta/webhook";
+import { connectSocial } from "@/lib/sales/social/connect";
+import {
+  claimReply,
+  commentNotices,
+  repliesReady,
+  sendReply,
+} from "@/lib/sales/social/replies";
 
 // Meta Lead Ads webhook (docs/specs/2026-11-04-meta-lead-ads-intake.md §3).
 //
@@ -79,6 +86,24 @@ export async function POST(request: NextRequest) {
           e instanceof Error ? e.message : String(e),
         );
       }
+    }
+
+  // Comments on LEAD's posts: keyword auto-replies, for testers only.
+  const comments = commentNotices(body);
+  if (comments.length)
+    try {
+      if (await repliesReady())
+        for (const n of comments) {
+          const reply = await claimReply(n);
+          if (reply) await sendReply(n, reply.message, () => connectSocial());
+        }
+    } catch (e) {
+      // By message only: a comment is personal data. Not answered with a 5xx:
+      // the leads in the same delivery are already saved.
+      console.error(
+        "meta webhook: comment reply failed:",
+        e instanceof Error ? e.message : String(e),
+      );
     }
   return Response.json({ received: true, recorded: fresh.length, saved });
 }

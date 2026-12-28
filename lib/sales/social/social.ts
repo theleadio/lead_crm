@@ -4,8 +4,13 @@ import type { Role } from "../auth/roles.ts";
 import { isUuid } from "../crm/people.ts";
 import { imageType, type ImageStore } from "../sites/images.ts";
 import { db, withTransaction } from "../sql.ts";
-import { publishToFacebook, type FacebookConfig } from "./facebook.ts";
+import type { SocialAccounts } from "./connect.ts";
+import { publishToFacebook } from "./facebook.ts";
+import { publishToInstagram } from "./instagram.ts";
 import {
+  AUTO_CHANNELS,
+  AUTO_GRACE_MS,
+  instagramProblem,
   isAuto,
   isChannel,
   isEditable,
@@ -21,7 +26,7 @@ import {
 } from "./planner.ts";
 
 // The social planner: posts on a calendar, an image library, and the job that
-// posts to the Facebook Page. Every function that changes something takes
+// posts to the Facebook Page and Instagram. Every function that changes something takes
 // the actor first; a refusal is audited and throws.
 
 export type Actor = { id: string; role: Role };
@@ -152,6 +157,11 @@ export type PostChannel = ChannelState & {
   error: string | null;
   postedAt: Date | null;
   externalUrl: string | null;
+  // From Meta, for posts the job published (stats.ts); null when unknown.
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  statsAt: Date | null;
 };
 
 export type Post = {
@@ -174,7 +184,12 @@ const POST_SELECT = (sql: ReturnType<typeof db>) => sql`
       SELECT jsonb_agg(jsonb_build_object(
                'channel', c.channel, 'status', c.status, 'attempts', c.attempts,
                'error', c.error, 'postedAt', c.posted_at,
-               'externalUrl', c.external_url)
+               'externalUrl', c.external_url,
+               -- Through to_jsonb, so the page works before migration 014.
+               'likes', to_jsonb(c)->'likes',
+               'comments', to_jsonb(c)->'comments',
+               'shares', to_jsonb(c)->'shares',
+               'statsAt', to_jsonb(c)->'stats_at')
              ORDER BY c.channel)
       FROM sales.social_post_channel c WHERE c.post_id = p.id), '[]') AS channels,
     coalesce((
@@ -192,6 +207,10 @@ function toPost(r: postgres.Row, now: Date): Post {
       error: (c.error as string | null) ?? null,
       postedAt: c.postedAt ? new Date(c.postedAt as string) : null,
       externalUrl: (c.externalUrl as string | null) ?? null,
+      likes: (c.likes as number | null) ?? null,
+      comments: (c.comments as number | null) ?? null,
+      shares: (c.shares as number | null) ?? null,
+      statsAt: c.statsAt ? new Date(c.statsAt as string) : null,
     }),
   );
   const p = {
@@ -247,11 +266,12 @@ export async function listNeedsAction(): Promise<Post[]> {
       SELECT 1 FROM sales.social_post_channel c
       WHERE c.post_id = p.id
         AND (c.status = 'failed'
-             OR (c.status = 'pending' AND c.channel <> 'facebook'
-                 AND p.scheduled_at <= now())
-             -- Facebook the job hasn't posted (planner.ts AUTO_GRACE_MS).
-             OR (c.status = 'pending' AND c.channel = 'facebook'
-                 AND p.scheduled_at <= now() - interval '15 minutes')))
+             OR (c.status = 'pending' AND p.scheduled_at <= now()
+                 -- An automatic channel is a person's only when the job
+                 -- hasn't posted it in time (planner.ts AUTO_GRACE_MS).
+                 AND (NOT c.channel = ANY(${[...AUTO_CHANNELS]}::text[])
+                      OR p.scheduled_at <= now()
+                         - ${`${AUTO_GRACE_MS / 1000} seconds`}::interval))))
     ORDER BY p.scheduled_at
     LIMIT 100`;
   return rows.map((r) => toPost(r, now));
@@ -350,12 +370,20 @@ export async function savePost(
         "locked",
         "Part of this post has already gone out, so it can't be changed.",
       );
-    if (v.mediaIds.length) {
-      const [{ n }] = await sql`
-        SELECT count(*)::int AS n FROM sales.social_media
-        WHERE id = ANY(${v.mediaIds}::uuid[])`;
-      if (n !== v.mediaIds.length)
-        throw new SocialError("invalid", "unknown_image");
+    const media = v.mediaIds.length
+      ? await sql`
+          SELECT mime FROM sales.social_media
+          WHERE id = ANY(${v.mediaIds}::uuid[])`
+      : [];
+    if (media.length !== v.mediaIds.length)
+      throw new SocialError("invalid", "unknown_image");
+    if (input.intent === "schedule" && v.channels.includes("instagram")) {
+      const why = instagramProblem(
+        v.body,
+        v.link,
+        media.map((m) => m.mime as string),
+      );
+      if (why) throw new SocialError("invalid", why);
     }
     await sql`
       UPDATE sales.social_post
@@ -416,7 +444,7 @@ export async function deletePost(actor: Actor, id: string): Promise<void> {
   });
 }
 
-// A person posted it on a channel by hand (or posted a failed Facebook post
+// A person posted it on a channel by hand (or posted a failed automatic post
 // by hand). Only once the post is scheduled.
 export async function markPosted(
   actor: Actor,
@@ -456,7 +484,7 @@ export async function markPosted(
 // it says ("class starts tomorrow") may no longer be true.
 const LATE_LIMIT_MS = 12 * 60 * 60 * 1000;
 
-// Sends a failed Facebook post back to the job. A post whose time is long
+// Sends a failed automatic post back to the job. A post whose time is long
 // past is moved to now, so the job's lateness check lets it through: the
 // person pressing Retry has decided it should still go out.
 export async function retryChannel(
@@ -498,7 +526,7 @@ const MAX_ATTEMPTS = 3;
 const STUCK_AFTER = "15 minutes";
 
 export async function processSocialQueue(
-  cfg: FacebookConfig,
+  accounts: SocialAccounts,
   maxPosts = 10,
 ): Promise<{
   posted: number;
@@ -508,13 +536,17 @@ export async function processSocialQueue(
   late: number;
 }> {
   const sql = db();
+  // A channel with no account connected is left waiting, for a person.
+  const channels: Channel[] = accounts.instagram
+    ? ["facebook", "instagram"]
+    : ["facebook"];
   const out = { posted: 0, failed: 0, retrying: 0, stuck: 0, late: 0 };
 
   const stuck = await sql`
     UPDATE sales.social_post_channel
     SET status = 'failed',
-        error = 'Stopped while posting. Check the Page before retrying: it may already be live.'
-    WHERE channel = 'facebook' AND status = 'publishing'
+        error = 'Stopped while posting. Check the channel before retrying: it may already be live.'
+    WHERE channel = ANY(${channels}::text[]) AND status = 'publishing'
       AND started_at < now() - ${STUCK_AFTER}::interval
     RETURNING post_id`;
   out.stuck = stuck.length;
@@ -524,14 +556,15 @@ export async function processSocialQueue(
     SET status = 'failed',
         error = 'Not posted: more than 12 hours late. Press Retry to post it now.'
     FROM sales.social_post p
-    WHERE p.id = c.post_id AND c.channel = 'facebook' AND c.status = 'pending'
+    WHERE p.id = c.post_id AND c.channel = ANY(${channels}::text[])
+      AND c.status = 'pending'
       AND p.status = 'scheduled'
       AND p.scheduled_at < now() - ${`${LATE_LIMIT_MS / 1000} seconds`}::interval
     RETURNING c.post_id`;
   out.late = late.length;
 
   for (let i = 0; i < maxPosts; i++) {
-    // Claim one due post. Committed before Facebook is called, so a second
+    // Claim one due post. Committed before Meta is called, so a second
     // job running at the same time can't post it too.
     const [c] = await sql`
       UPDATE sales.social_post_channel c
@@ -540,12 +573,12 @@ export async function processSocialQueue(
         SELECT c2.post_id, c2.channel
         FROM sales.social_post_channel c2
         JOIN sales.social_post p ON p.id = c2.post_id
-        WHERE c2.channel = 'facebook' AND c2.status = 'pending'
+        WHERE c2.channel = ANY(${channels}::text[]) AND c2.status = 'pending'
           AND p.status = 'scheduled' AND p.scheduled_at <= now()
-        ORDER BY p.scheduled_at
+        ORDER BY p.scheduled_at, c2.channel
         LIMIT 1
         FOR UPDATE OF c2 SKIP LOCKED)
-      RETURNING c.post_id, c.attempts`;
+      RETURNING c.post_id, c.channel, c.attempts`;
     if (!c) break;
 
     const [p] = await sql`
@@ -554,33 +587,57 @@ export async function processSocialQueue(
                   FROM sales.social_media m WHERE m.id = ANY(p.media_ids)),
                  '{}') AS urls
       FROM sales.social_post p WHERE p.id = ${c.post_id}`;
-    const r = await publishToFacebook(cfg, {
-      body: p.body,
-      link: p.link,
-      imageUrls: p.urls,
-    });
+    const content = {
+      body: p.body as string,
+      link: p.link as string | null,
+      imageUrls: p.urls as string[],
+    };
+    const r =
+      c.channel === "instagram"
+        ? await publishToInstagram(accounts.instagram!, content)
+        : await publishToFacebook(accounts.facebook, content);
     if (r.ok) {
       await sql`
         UPDATE sales.social_post_channel
         SET status = 'posted', posted_at = now(), error = NULL,
             external_id = ${r.id}, external_url = ${r.url}
-        WHERE post_id = ${c.post_id} AND channel = 'facebook'`;
+        WHERE post_id = ${c.post_id} AND channel = ${c.channel}`;
       out.posted++;
     } else if (r.retry && c.attempts < MAX_ATTEMPTS) {
       await sql`
         UPDATE sales.social_post_channel
         SET status = 'pending', error = ${r.error}
-        WHERE post_id = ${c.post_id} AND channel = 'facebook'`;
+        WHERE post_id = ${c.post_id} AND channel = ${c.channel}`;
       out.retrying++;
-      // Facebook is struggling: stop here, the next run carries on.
+      // Meta is struggling: stop here, the next run carries on.
       break;
     } else {
       await sql`
         UPDATE sales.social_post_channel
         SET status = 'failed', error = ${r.error}
-        WHERE post_id = ${c.post_id} AND channel = 'facebook'`;
+        WHERE post_id = ${c.post_id} AND channel = ${c.channel}`;
       out.failed++;
     }
   }
   return out;
+}
+
+// When the next post on these channels is due, if that is before `until`: the
+// job waits for it instead of leaving it to a later run. A post waiting for
+// another attempt answers a time in the past.
+export async function nextDue(
+  accounts: SocialAccounts,
+  until: Date,
+): Promise<Date | null> {
+  const channels: Channel[] = accounts.instagram
+    ? ["facebook", "instagram"]
+    : ["facebook"];
+  const [r] = await db()`
+    SELECT min(p.scheduled_at) AS at
+    FROM sales.social_post p
+    JOIN sales.social_post_channel c ON c.post_id = p.id
+    WHERE p.status = 'scheduled' AND c.status = 'pending'
+      AND c.channel = ANY(${channels}::text[])
+      AND p.scheduled_at <= ${until}`;
+  return (r.at as Date | null) ?? null;
 }

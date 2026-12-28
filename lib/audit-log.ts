@@ -68,6 +68,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   settings: "Settings",
   social_media: "Social media account",
   social_post: "Social post",
+  social_reply_rule: "Comment auto-reply",
   tag: "Tag",
   task: "Task",
   team_member: "Team member",

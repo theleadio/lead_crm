@@ -43,6 +43,30 @@ function useDismiss(
   }, [ref, open, close]);
 }
 
+// Width divided by height of each picked image, once the browser has it.
+function useRatios(images: PickerImage[]): Record<string, number> {
+  const [ratios, setRatios] = useState<Record<string, number>>({});
+  const urls = images.map((i) => i.url).join("\n");
+  useEffect(() => {
+    let live = true;
+    for (const url of urls ? urls.split("\n") : []) {
+      const el = new Image();
+      el.onload = () => {
+        if (live && el.naturalHeight)
+          setRatios((r) => ({
+            ...r,
+            [url]: el.naturalWidth / el.naturalHeight,
+          }));
+      };
+      el.src = url;
+    }
+    return () => {
+      live = false;
+    };
+  }, [urls]);
+  return ratios;
+}
+
 type Chan = { id: string; label: string; auto: boolean };
 
 // Rough public limits. They are guides, not checks: the planner never
@@ -436,6 +460,13 @@ export function Composer({
   const images = media
     .map((id) => items.find((x) => x.id === id))
     .filter((x): x is PickerImage => !!x);
+  const ratios = useRatios(images);
+  // Instagram takes images from 4:5 (tall) to 1.91:1 (wide). A hair of slack:
+  // 1080 x 1350 and 1200 x 628 are the usual sizes at each end.
+  const badShape = images.flatMap((img, i) => {
+    const r = ratios[img.url];
+    return r && (r < 0.795 || r > 1.915) ? [i + 1] : [];
+  });
   const text = [body, link && !body.includes(link) ? link : ""]
     .filter(Boolean)
     .join("\n\n");
@@ -723,7 +754,7 @@ export function Composer({
               })}
             </div>
             <p className="text-ink-subtle mt-1.5 text-xs">
-              Facebook can post by itself once it is set up. For the others the
+              Facebook and Instagram post by themselves. For the others the
               planner reminds you to post by hand.
             </p>
           </fieldset>
@@ -756,7 +787,7 @@ export function Composer({
                       <span
                         className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-medium ${c.auto ? "bg-success-soft text-success" : "bg-yellow-soft text-yellow-ink"}`}
                       >
-                        {c.auto ? "Automatic when set up" : "Post by hand"}
+                        {c.auto ? "Automatic" : "Post by hand"}
                       </span>
                     </div>
                     <Preview
@@ -783,6 +814,13 @@ export function Composer({
                           {over ? " too long" : ""}
                         </span>
                       </div>
+                    )}
+                    {c.id === "instagram" && badShape.length > 0 && (
+                      <p className="text-danger mt-1.5 text-xs">
+                        Instagram will probably refuse image{" "}
+                        {badShape.join(", ")}: it takes shapes from 4:5 (tall,
+                        such as 1080 x 1350) to 1.91:1 (wide).
+                      </p>
                     )}
                     {c.id === "instagram" && link && (
                       <p className="text-ink-subtle mt-1.5 text-xs">

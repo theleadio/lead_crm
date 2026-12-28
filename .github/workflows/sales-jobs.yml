@@ -1,5 +1,5 @@
 # The sales background jobs (from lead_sales): lms, meta, automations, capi,
-# email, social. They are the same jobs lead_sales runs today.
+# email. Social posting has its own workflow (social.yml). They are the same jobs lead_sales runs today.
 #
 # SWITCHED ON at the cutover (9 Dec 2026). lead_sales' own `schedule` workflow
 # must be OFF first: running both would send every email and notice twice.
@@ -146,7 +146,7 @@ jobs:
         run: node --import=./scripts/ci-errors.mjs scripts/sales/capi-run.ts
 
   email:
-    # After capi (see social).
+    # After capi, so fewer jobs hold a database connection at once.
     needs: [capi]
     if: ${{ !cancelled() }}
     concurrency: { group: email, cancel-in-progress: false }
@@ -179,40 +179,6 @@ jobs:
         run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
         run: node --import=./scripts/ci-errors.mjs scripts/sales/email-run.ts
-
-  social:
-    # After meta, so at most four lanes (lms, meta+social, automations,
-    # capi+email) hold connections at once: 1 + 1 + 2 + 1 = 5.
-    needs: [meta]
-    if: ${{ !cancelled() }}
-    concurrency: { group: social, cancel-in-progress: false }
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      # One connection per job: the session pooler has 15 for everything.
-      DB_POOL_MAX: "1"
-      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
-      FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
-      META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
-    steps:
-      - name: Skip until configured
-        id: ready
-        run: |
-          if [ -n "$DATABASE_URL" ] && [ -n "$FACEBOOK_PAGE_ID" ] && [ -n "$FACEBOOK_PAGE_TOKEN" ]; then
-            echo "go=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Facebook Page secrets not set: skipped."
-          fi
-      - if: steps.ready.outputs.go == 'true'
-        uses: actions/checkout@v4
-      - if: steps.ready.outputs.go == 'true'
-        uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - if: steps.ready.outputs.go == 'true'
-        run: npm ci --omit=dev --ignore-scripts
-      - if: steps.ready.outputs.go == 'true'
-        run: node --import=./scripts/ci-errors.mjs scripts/sales/social-run.ts
 
   bukku:
     # Records each new paid payment in Bukku as one cash invoice
