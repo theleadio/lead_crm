@@ -70,6 +70,17 @@ export async function recordResendEvent(
       ? event.data.click.link.slice(0, 2000)
       : null;
   const sql = db();
+  // A class onboarding email that bounced, so the class page can show it.
+  if (type === "bounced") {
+    const own = await sql`
+      UPDATE onboarding_email SET status = 'bounced'
+      WHERE resend_id = ${emailId} AND status = 'sent'
+      RETURNING id`.catch((err: { code?: string }) => {
+      if (err.code === "42P01") return []; // 048 not run yet
+      throw err;
+    });
+    if (own.length) return "recorded";
+  }
   const rows = await sql`
     INSERT INTO sales.email_event (svix_id, send_id, type, occurred_at, link)
     SELECT ${svixId}, s.id, ${type}, ${at}, ${link}

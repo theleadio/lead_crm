@@ -19,6 +19,7 @@ import {
 import { brochureKey } from "@/lib/classes/brochure";
 import { canLinkCampaigns, classCampaigns } from "@/lib/classes/campaigns";
 import { listClassNotices } from "@/lib/classes/notices";
+import { loadOnboarding } from "@/lib/classes/onboarding";
 import { listRoster } from "@/lib/classes/roster";
 import { getCourse, listCourses } from "@/lib/courses/service";
 import { courseListQuerySchema } from "@/lib/validation/course";
@@ -31,13 +32,14 @@ import { ClassLandingPage, ClassProfitPanel } from "./class-money";
 import { ClassControls } from "./class-controls";
 import { DetailsTab } from "./details-tab";
 import { NoticesTab } from "./notices-tab";
+import { OnboardingTab } from "./onboarding-tab";
 import { RosterTab } from "./roster-tab";
 
 // Spec §9.10 Class detail. Server-rendered, like the 9.9 edit form: the tab in
 // the URL decides which panel is built, so a part-timer's page never carries
 // roster rows it isn't allowed to read (§6 enrolment row, design 10).
 
-type Tab = "details" | "roster" | "notices";
+type Tab = "details" | "roster" | "notices" | "onboarding";
 
 function tabsFor(viewer: Viewer): { id: Tab; label: string }[] {
   const tabs: { id: Tab; label: string }[] = [
@@ -47,6 +49,8 @@ function tabsFor(viewer: Viewer): { id: Tab; label: string }[] {
   if (permissionFor(viewer, "enrolment", "read").allowed)
     tabs.push({ id: "roster", label: "Roster" });
   tabs.push({ id: "notices", label: "Notices" });
+  if (canWriteClass(viewer))
+    tabs.push({ id: "onboarding", label: "Onboarding email" });
   return tabs;
 }
 
@@ -152,6 +156,17 @@ export default async function ClassDetailPage(
         <NoticesTab
           notices={await listClassNotices(id, user)}
           canWrite={canWrite}
+        />
+      )}
+      {tab === "onboarding" && (
+        <OnboardingTab
+          classId={id}
+          // Before migration 048 has run there are no tables to read.
+          data={await loadOnboarding(id, user).catch((e: unknown) => {
+            if ((e as { code?: string }).code === "42P01") return null;
+            throw e;
+          })}
+          canSwitch={user.role === "super_admin"}
         />
       )}
     </div>

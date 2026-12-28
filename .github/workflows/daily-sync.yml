@@ -72,6 +72,9 @@ jobs:
     env:
       SALESPROCESS_API_TOKEN: ${{ secrets.SALESPROCESS_API_TOKEN }}
       SALESPROCESS_LOCATION_ID: ${{ secrets.SALESPROCESS_LOCATION_ID }}
+      # Paid orders a person has settled by hand (order id starts), the same list
+      # as salesprocess-orders.yml, so this job does not turn red for them every night.
+      SALESPROCESS_KNOWN_ORDERS: ${{ vars.SALESPROCESS_KNOWN_ORDERS || '6b1ad321,6b21e4a9,6b21f3a9,6b247783' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
