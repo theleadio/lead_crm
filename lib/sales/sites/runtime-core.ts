@@ -267,6 +267,12 @@ export type Extra = {
 
 // The most people one order can hold, as the server's MAX_PAX (model.ts).
 export const MAX_PAX = 50;
+// The number of people a link asks for (?pax=2); anything else is 1. The picker
+// still caps it at what the intake offers.
+export function askedPax(search: string): number {
+  const n = Number(new URLSearchParams(search).get("pax"));
+  return Number.isInteger(n) && n > 1 && n <= MAX_PAX ? n : 1;
+}
 // How many people the picker offers for an intake: 2 where only a 2-pax price
 // is offered; on a many-people block the seats left (when the feed says),
 // never more than MAX_PAX; otherwise 1.

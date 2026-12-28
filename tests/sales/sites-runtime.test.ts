@@ -11,6 +11,7 @@ import {
   formSuccess,
   pairFor,
   parseSettings,
+  askedPax,
   paxChoices,
   seatsFor,
   ticketLine,
@@ -625,4 +626,19 @@ test("participant copy names the person's number in both languages", () => {
       "participantNPhone",
     ])
       assert.ok(t(lang, k).includes("{n}"), `${lang} ${k}`);
+});
+
+test("a payment link can ask for a number of people", () => {
+  assert.equal(askedPax("?utm_source=x&pax=2"), 2);
+  for (const q of [
+    "",
+    "?pax=",
+    "?pax=1",
+    "?pax=0",
+    "?pax=-2",
+    "?pax=2.5",
+    "?pax=abc",
+    "?pax=51",
+  ])
+    assert.equal(askedPax(q), 1, q);
 });

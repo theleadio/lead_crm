@@ -322,6 +322,10 @@ custom,
 };
 }
 const MAX_PAX = 50;
+function askedPax(search) {
+const n = Number(new URLSearchParams(search).get("pax"));
+return Number.isInteger(n) && n > 1 && n <= MAX_PAX ? n : 1;
+}
 function paxChoices(s, classCode, seatsLeft) {
 var _a;
 const i = s.classCodes.indexOf(classCode);
@@ -761,11 +765,12 @@ pickedClass = (_f = open === null || open === void 0 ? void 0 : open.value) !== 
 };
 let pickedClass = (_b = s.classCodes.find((c) => c)) !== null && _b !== void 0 ? _b : "";
 let pax = 1;
+const asked = askedPax(location.search);
 const seatsLeft = {};
 const fillPax = (sel, code) => {
 var _a;
 const max = paxChoices(s, code, (_a = seatsLeft[code]) !== null && _a !== void 0 ? _a : null);
-const was = Number(sel.value) || 1;
+const was = Number(sel.value) || (code === pickedClass ? asked : 1);
 sel.replaceChildren();
 for (let n = 1; n <= max; n++)
 sel.append(el("option", { value: String(n) }, String(n)));
@@ -959,6 +964,8 @@ var _a;
 if (r.code && paxChoices(s, r.code, null) > 1) {
 const sel = paxSelect(r.code);
 r.qty = sel;
+if (pickedClass === r.code)
+pax = Number(sel.value);
 sel.addEventListener("change", () => {
 if (!r.radio.disabled) {
 r.radio.checked = true;

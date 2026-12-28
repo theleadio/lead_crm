@@ -16,6 +16,7 @@ import {
   parseSettings,
   popupShouldOpen,
   pairFor,
+  askedPax,
   paxChoices,
   seatsFor,
   ticketLine,
@@ -342,12 +343,14 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   // People on the order: 2 where the picked intake offers a 2-pax price; any
   // number up to the seats left on a many-people block (Shawn, 25 Dec).
   let pax = 1;
+  // A landing page's "2 Pax" button links here with ?pax=2, so 2 is already picked.
+  const asked = askedPax(location.search);
   // Seats left per class, from the class feed once it answers.
   const seatsLeft: Record<string, number> = {};
   // Plain 1 / 2 / ...: the 2-pax price shows only once 2 is picked (Shawn, 23 Dec).
   const fillPax = (sel: HTMLSelectElement, code: string) => {
     const max = paxChoices(s, code, seatsLeft[code] ?? null);
-    const was = Number(sel.value) || 1;
+    const was = Number(sel.value) || (code === pickedClass ? asked : 1);
     sel.replaceChildren();
     for (let n = 1; n <= max; n++)
       sel.append(el("option", { value: String(n) }, String(n)));
@@ -612,6 +615,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       if (r.code && paxChoices(s, r.code, null) > 1) {
         const sel = paxSelect(r.code);
         r.qty = sel;
+        if (pickedClass === r.code) pax = Number(sel.value);
         sel.addEventListener("change", () => {
           // Choosing the number of people picks that intake too.
           if (!r.radio.disabled) {
