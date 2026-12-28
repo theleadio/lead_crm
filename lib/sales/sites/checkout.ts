@@ -52,7 +52,7 @@ export type OrderResult =
       kind: "embedded";
       clientSecret: string;
       publishableKey: string;
-      uiMode: "embedded_page" | "embedded";
+      uiMode: "embedded_page" | "embedded" | "elements";
       valueMyr?: number;
     }
   | { kind: "full" }
@@ -147,6 +147,8 @@ export async function submitOrder(
     couponCode:
       o.coupon && raw.couponCode?.trim() ? raw.couponCode.trim() : undefined,
     returnUrl: `${ctx.returnOrigin ?? `https://${ctx.host ?? PUBLIC_HOST}`}${ctx.returnOrigin ? websitePath(thanks.path) : thanks.path}`,
+    // Stripe's page sends a cancelled payment back to this order form.
+    cancelUrl: `${ctx.returnOrigin ?? `https://${ctx.host ?? PUBLIC_HOST}`}${ctx.returnOrigin ? websitePath(page.path) : page.path}`,
     embedded: true,
     ...(companions.people.length === 1
       ? { companion: companions.people[0] }

@@ -360,8 +360,41 @@ test("the thank-you page confirms and creates nothing", () => {
 
 test("a thelead.io thank-you address is believed, a lookalike is not", () => {
   const env = { APP_BASE_URL: "https://lead.test" };
-  const ok = returnUrls(env, "en", "X", "https://thelead.io/certifications/thanks");
-  assert.equal(ok?.successUrl, "https://thelead.io/certifications/thanks?session_id={CHECKOUT_SESSION_ID}");
+  const ok = returnUrls(
+    env,
+    "en",
+    "X",
+    "https://thelead.io/certifications/thanks",
+  );
+  assert.equal(
+    ok?.successUrl,
+    "https://thelead.io/certifications/thanks?session_id={CHECKOUT_SESSION_ID}",
+  );
   const bad = returnUrls(env, "en", "X", "https://thelead.io.evil.test/thanks");
   assert.match(bad?.successUrl ?? "", /^https:\/\/lead\.test\//);
+});
+
+test("a cancelled Stripe payment goes back to the order form on our own host (28 Dec)", () => {
+  const env = { APP_BASE_URL: "https://crm.thelead.io" };
+  const u = returnUrls(
+    env,
+    "en",
+    "X-1",
+    "https://thelead.io/a-thank-you",
+    "https://thelead.io/a-payment",
+  );
+  assert.equal(u?.cancelUrl, "https://thelead.io/a-payment");
+  assert.match(
+    u?.successUrl ?? "",
+    /^https:\/\/thelead\.io\/a-thank-you\?session_id=/,
+  );
+  // Someone else's address is never used; the return page stands in.
+  const v = returnUrls(
+    env,
+    "en",
+    "X-1",
+    "https://thelead.io/a-thank-you",
+    "https://evil.example/x",
+  );
+  assert.equal(v?.cancelUrl, "https://thelead.io/a-thank-you");
 });

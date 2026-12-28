@@ -485,6 +485,15 @@ test("embedded card form: only a well-formed client secret and publishable key a
     },
   });
   assert.equal(ok.kind, "embed");
+  // The Payment Element inside the order form (28 Dec, SalesProcess look).
+  const pe = checkoutSuccess("en", {
+    embedded: {
+      clientSecret: "cs_test_abc_secret_def",
+      publishableKey: "pk_test_abc123",
+      uiMode: "elements",
+    },
+  });
+  assert.equal(pe.kind === "embed" && pe.uiMode, "elements");
   for (const embedded of [
     {
       clientSecret: "cs_test_abc",
@@ -517,6 +526,11 @@ test("runtime copy has the new strings in both languages", () => {
     "companionPhone",
     "cardLoading",
     "cardFailed",
+    "payNow",
+    "country",
+    "ph_pName",
+    "ph_pEmail",
+    "ph_pPhone",
   ]) {
     assert.ok(COPY.en[k] && COPY.zh[k], k);
   }

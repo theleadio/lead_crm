@@ -301,7 +301,17 @@ export function renderDocument(
   const turnstile = /^[0-9A-Za-z_-]{10,100}$/.test(key)
     ? ` data-turnstile="${esc(key)}"`
     : "";
-  return `<!doctype html><html lang="${site.language}"${turnstile}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site, opts.alternates)}<link rel="stylesheet" href="${FONTS_URL}"><link rel="stylesheet" href="/site/runtime.css"><style>${page.css.replace(/<\/style/gi, "<\\/style")}</style>${pixels(px, nonce)}</head><body>${sub(page.html)}<script src="/site/runtime.js" defer></script></body></html>`;
+  // Checkout steps: a WhatsApp button in the corner, as SalesProcess's
+  // payment form had (Shawn, 28 Dec). The number is the funnel's Chat widget
+  // setting; digits only, so nothing else reaches the link.
+  const wa =
+    page.pageKind === "checkout"
+      ? (site.settings.chatWidget?.whatsapp ?? "").replace(/\D/g, "")
+      : "";
+  const waBtn = wa
+    ? `<a class="lead-wa" href="https://wa.me/${wa}" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" fill="#fff"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.7c-2 0-4-.5-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7Zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.7 5 .8.4 1.4.6 1.9.7.8.3 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.6-.4Z"/></svg></a>`
+    : "";
+  return `<!doctype html><html lang="${site.language}"${turnstile}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site, opts.alternates)}<link rel="stylesheet" href="${FONTS_URL}"><link rel="stylesheet" href="/site/runtime.css"><style>${page.css.replace(/<\/style/gi, "<\\/style")}</style>${pixels(px, nonce)}</head><body>${sub(page.html)}${waBtn}<script src="/site/runtime.js" defer></script></body></html>`;
 }
 
 // Draft preview inlines HTML blocks as srcdoc, which inherits this policy.
