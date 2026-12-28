@@ -282,7 +282,7 @@ export function ClassesList({
               Related facts share a column on two lines, so the table fits
               1280px with the sidebar open; Class takes what is left, never
               under 180px (the min-width): narrower, the table scrolls. */}
-          <Table className="min-w-[836px] table-fixed">
+          <Table className="min-w-[900px] table-fixed">
             <TableHeader>
               <TableRow>
                 <ClassHead sort={sort} onSort={onSort} />
@@ -305,14 +305,14 @@ export function ClassesList({
                   column="venue"
                   sort={sort}
                   onSort={onSort}
-                  className="w-36"
+                  className="w-40"
                 />
                 <SortableHead
                   label="Seats sold"
                   column="sold"
                   sort={sort}
                   onSort={onSort}
-                  className="w-32"
+                  className="w-44"
                 />
                 <SortableHead
                   label="Status"
@@ -417,8 +417,12 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
           {MODE_LABELS[cls.mode] ?? cls.mode}
         </span>
       </TableCell>
-      <TableCell className="text-ink-muted truncate" title={venue || undefined}>
-        {venue || "—"}
+      {/* Two lines at most: a long venue wraps instead of being cut. */}
+      <TableCell
+        className="text-ink-muted whitespace-normal"
+        title={venue || undefined}
+      >
+        <span className="line-clamp-2 break-words">{venue || "—"}</span>
       </TableCell>
       <TableCell>
         {/* The numbers are written out beside the bar: the bar alone would
@@ -437,7 +441,7 @@ function ClassRow({ cls }: { cls: ClassListItem }) {
             </span>
           </span>
           {held > cls.soldCount && (
-            <span className="text-ink-muted text-xs">
+            <span className="text-ink-muted text-xs whitespace-normal">
               {seatSummary(cls.soldCount, cls.hrdcCount, cls.pendingCount)}
             </span>
           )}
@@ -488,7 +492,10 @@ function ClassHead({
       className="focus-visible:outline-focus-ring inline-flex cursor-pointer items-center gap-1 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       {label}
-      <span aria-hidden="true" className="w-3 text-xs">
+      <span
+        aria-hidden="true"
+        className={state === "none" ? "hidden" : "w-3 text-xs"}
+      >
         {state === "ascending" ? "▲" : state === "descending" ? "▼" : ""}
       </span>
     </button>
