@@ -29,16 +29,23 @@ const rows = await sql`
          e.booker_person_id IS NOT NULL AS companion,
          p.full_name, p.email_norm AS email, p.phone, p.phone_e164,
          p.whatsapp_e164, p.notes, e.payer_type, e.funding_type, e.remark,
+         e.cancelled_reason, e.created_at::text AS created_at, e.signup_source,
+         p.merged_into_id IS NOT NULL AS merged_away,
          (SELECT coalesce(sum(pay.amount_myr), 0)::text FROM payment pay
           WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded') AS paid_myr,
          (SELECT count(*)::int FROM payment pay
-          WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded') AS paid_n
+          WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded') AS paid_n,
+         (SELECT coalesce(jsonb_agg(jsonb_build_object('m', pay.method, 'a', pay.amount_myr::text, 'at', pay.paid_at::text, 'note', pay.notes, 'by', pay.recorded_by IS NOT NULL) ORDER BY pay.paid_at), '[]'::jsonb) FROM payment pay
+          WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded') AS pays,
+         (SELECT coalesce(jsonb_agg(jsonb_build_object('from', h.from_status, 'to', h.to_status, 'why', h.reason, 'at', h.changed_at::text, 'by', coalesce(u.full_name, h.changed_by::text)) ORDER BY h.changed_at), '[]'::jsonb) FROM enrolment_status_history h LEFT JOIN app_user u ON u.id = h.changed_by
+          WHERE h.enrolment_id = e.id) AS hist,
+         (SELECT coalesce(jsonb_agg(jsonb_build_object('act', a.action, 'by', a.after->>'by', 'uid', a.user_id IS NOT NULL, 'at', a.at::text) ORDER BY a.at), '[]'::jsonb) FROM audit_log a
+          WHERE a.entity = 'enrolment' AND a.entity_id = e.id) AS audit
   FROM enrolment e
   JOIN class cl ON cl.id = e.class_id
   JOIN person p ON p.id = e.person_id
-  WHERE e.status <> 'cancelled'
-    AND cl.end_date >= (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - 1
-  ORDER BY cl.start_date, cl.code, e.created_at`;
+  WHERE cl.start_date = date '2026-12-29'
+  ORDER BY cl.code, e.created_at`;
 
 const dump = JSON.stringify({
   at: new Date().toISOString(),
