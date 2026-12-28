@@ -813,6 +813,36 @@
   min-height: 420px;
   border-radius: 6px;
 }
+/* a whole-page design: the frame scrolls on its own, like the live page */
+.ev2 .frame.whole {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - 44px);
+  min-height: 480px;
+}
+.ev2 .frame.whole iframe {
+  flex: 1;
+  min-height: 0;
+}
+.ev2 .wholebar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 12.5px;
+}
+.ev2 .wholebar button {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: #0f172a;
+  color: #fff;
+  font-weight: 600;
+}
 .ev2 .ov {
   position: absolute;
   inset: 0;
