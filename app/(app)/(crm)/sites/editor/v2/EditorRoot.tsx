@@ -64,6 +64,7 @@ import InsertMenu, { type MenuState } from "./InsertMenu";
 import { PREBUILT, type Prebuilt } from "./prebuilt";
 import RightPanel from "./RightPanel";
 import TopBar from "./TopBar";
+import WholePage, { wholePageBlock } from "./WholePage";
 import type { ChromeActions } from "./SelectionChrome";
 import type {
   Dev,
@@ -806,6 +807,7 @@ export default function EditorRoot(props: EditorProps) {
     [values],
   );
   const current = steps.find((s) => s.id === pageId);
+  const whole = popupId ? null : wholePageBlock(state.page);
   const dirty = state.page !== saved;
   const status =
     phase === "conflict"
@@ -948,50 +950,65 @@ export default function EditorRoot(props: EditorProps) {
               </b>
             </span>
           </div>
-          <Canvas
-            page={state.page}
-            popupId={popupId}
-            sel={state.sel}
-            dev={dev}
-            pageId={pageId}
-            steps={steps}
-            settings={settings}
-            values={valueMap}
-            valueList={values}
-            onText={(id, text) => {
-              const f = findPath(pageRef.current, id);
-              if (f?.node.kind !== "el") return;
-              // Same schema as the server: an empty or over-long text is refused here, the old text stays.
-              const props = {
-                ...(f.node.props as Record<string, unknown>),
-                text,
-              };
-              const r = elementPropsSchema(f.node.type)?.safeParse(props);
-              if (!r?.success)
-                return toast(
-                  text.trim() === ""
-                    ? "This text can't be empty, so it was kept as it was."
-                    : `Text not saved: ${r?.error.issues[0]?.message ?? "invalid"}`,
-                );
-              dispatch({ type: "update", id, patch: { props } });
-            }}
-            note={toast}
-            readOnly={readOnly}
-            empty={(popup ? popup.sections : state.page.sections).length === 0}
-            onEmptyAdd={(a) => {
-              const r = a.getBoundingClientRect();
-              setMenu({
-                id: "",
-                kind: "sec",
-                x: r.left + r.width / 2,
-                y: r.bottom,
-              });
-            }}
-            scrollTo={scrollTo}
-            onSelect={(id) => select(id)}
-            onKey={onKey}
-            chrome={chrome}
-          />
+          {whole ? (
+            <WholePage
+              pageId={pageId}
+              savedHtml={wholePageBlock(saved)?.html ?? ""}
+              dev={dev}
+              readOnly={readOnly}
+              onEditCode={() => {
+                select(whole.id);
+                setPanelOpen(true);
+              }}
+            />
+          ) : (
+            <Canvas
+              page={state.page}
+              popupId={popupId}
+              sel={state.sel}
+              dev={dev}
+              pageId={pageId}
+              steps={steps}
+              settings={settings}
+              values={valueMap}
+              valueList={values}
+              onText={(id, text) => {
+                const f = findPath(pageRef.current, id);
+                if (f?.node.kind !== "el") return;
+                // Same schema as the server: an empty or over-long text is refused here, the old text stays.
+                const props = {
+                  ...(f.node.props as Record<string, unknown>),
+                  text,
+                };
+                const r = elementPropsSchema(f.node.type)?.safeParse(props);
+                if (!r?.success)
+                  return toast(
+                    text.trim() === ""
+                      ? "This text can't be empty, so it was kept as it was."
+                      : `Text not saved: ${r?.error.issues[0]?.message ?? "invalid"}`,
+                  );
+                dispatch({ type: "update", id, patch: { props } });
+              }}
+              note={toast}
+              readOnly={readOnly}
+              empty={
+                (popup ? popup.sections : state.page.sections).length === 0
+              }
+              onEmptyAdd={(a) => {
+                const r = a.getBoundingClientRect();
+                setMenu({
+                  id: "",
+                  kind: "sec",
+                  x: r.left + r.width / 2,
+                  y: r.bottom,
+                });
+              }}
+              scrollTo={scrollTo}
+              onSelect={(id) => select(id)}
+              onKey={onKey}
+              chrome={chrome}
+            />
+          )}
         </main>
         <RightPanel
           state={state}
