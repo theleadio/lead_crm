@@ -23,13 +23,19 @@ const pub = Buffer.from(pubArg, "base64").toString();
 
 const sql = db();
 const rows = await sql`
-  SELECT e.id, e.status, e.lms_enrollment_id, e.cancelled_reason,
-         e.person_id, e.class_id,
-         (SELECT coalesce(jsonb_agg(jsonb_build_object('kind', n.kind, 'at', n.created_at::text, 'sent', n.sent_at::text, 'skipped', n.skipped_reason, 'dead', n.dead_at::text, 'err', left(coalesce(n.last_error, ''), 200), 'tries', n.attempts) ORDER BY n.created_at), '[]'::jsonb)
-            FROM sales.lms_notice n WHERE n.ref_id = e.id) AS notices,
-         (SELECT count(*)::int FROM enrolment o WHERE o.lms_enrollment_id IS NOT NULL AND o.lms_enrollment_id = e.lms_enrollment_id) AS same_lms_id_seats
+  SELECT e.id, e.person_id, e.status, cl.code AS class_code, cl.start_date::text AS start_date,
+         e.price_paid_myr::text AS price, e.sheet_payment, e.payer_type, e.funding_type,
+         left(coalesce(e.remark, ''), 120) AS remark, e.signup_source,
+         p.full_name, p.email_norm AS email, p.phone_e164,
+         (SELECT coalesce(sum(pay.amount_myr), 0)::text FROM payment pay
+          WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded') AS paid_myr,
+         (SELECT count(*)::int FROM payment pay
+          WHERE pay.enrolment_id = e.id AND pay.status = 'succeeded') AS paid_n
   FROM enrolment e
-  WHERE e.id::text LIKE 'd19128b7%' OR e.id::text LIKE '2809fd2b%'`;
+  JOIN class cl ON cl.id = e.class_id
+  JOIN person p ON p.id = e.person_id
+  WHERE cl.start_date < date '2026-12-29'
+  ORDER BY cl.start_date, cl.code, e.created_at`;
 
 const dump = JSON.stringify({
   at: new Date().toISOString(),
@@ -50,7 +56,7 @@ const blob = Buffer.concat([
   cipher.getAuthTag(),
   body,
 ]).toString("base64");
-const classes = new Set(rows.map((r) => r.class_id as string));
+const classes = new Set(rows.map((r) => r.class_code as string));
 console.log(`${rows.length} open sign-ups in ${classes.size} classes`);
 for (let i = 0; i * 4000 < blob.length; i++)
   console.log(`ENC ${i} ${blob.slice(i * 4000, (i + 1) * 4000)}`);
