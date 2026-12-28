@@ -45,3 +45,16 @@ CREATE TABLE IF NOT EXISTS sales.social_reply (
 );
 CREATE INDEX IF NOT EXISTS social_reply_recent
   ON sales.social_reply (created_at DESC);
+
+-- Close the 3 new tables to Supabase's public API, the same rule migration 033
+-- applied to the other tables. The CRM owns the tables and is not affected.
+ALTER TABLE sales.social_reply_rule ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sales.social_reply_tester ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sales.social_reply ENABLE ROW LEVEL SECURITY;
+DO $r$ DECLARE x text; BEGIN
+  FOREACH x IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = x) THEN
+      EXECUTE format('REVOKE ALL ON sales.social_reply_rule, sales.social_reply_tester, sales.social_reply FROM %I', x);
+    END IF;
+  END LOOP;
+END $r$;
