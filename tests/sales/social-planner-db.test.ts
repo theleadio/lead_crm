@@ -241,7 +241,7 @@ it("a passing Facebook error is retried up to three times, then fails; Retry sen
   const a = await marketer();
   const id = await scheduled(a, ["facebook"]);
   await due(id);
-  const busy = () => new Response(JSON.stringify({ error: { message: "busy", code: 2 } }), { status: 500 });
+  const busy = () => new Response(JSON.stringify({ error: { message: "busy", code: 4 } }), { status: 400 });
   const fb = fakeFacebook([busy(), busy(), busy()]);
   for (let i = 0; i < 2; i++) {
     const r = await processSocialQueue(fb.cfg);
@@ -253,7 +253,7 @@ it("a passing Facebook error is retried up to three times, then fails; Retry sen
   const row = await channelRow(id);
   assert.equal(row.status, "failed");
   assert.equal(row.attempts, 3);
-  assert.match(row.error, /Facebook answered 500/);
+  assert.match(row.error, /Facebook answered 400/);
   assert.equal((await getPost(id))?.state, "failed");
 
   await retryChannel(a, id, "facebook");

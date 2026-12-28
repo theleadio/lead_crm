@@ -754,7 +754,8 @@ export function Composer({
               })}
             </div>
             <p className="text-ink-subtle mt-1.5 text-xs">
-              Facebook and Instagram post by themselves. For the others the planner reminds you to post by hand.
+              Facebook and Instagram post by themselves. For the others the
+              planner reminds you to post by hand.
             </p>
           </fieldset>
         </div>

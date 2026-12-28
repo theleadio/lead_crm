@@ -1,4 +1,4 @@
-import { graph, GraphError } from "./graph.ts";
+import { graph, GraphError, publishFailed } from "./graph.ts";
 import { postText } from "./planner.ts";
 
 // Posting to LEAD's Facebook Page with the Graph API. No database here.
@@ -82,8 +82,15 @@ export async function publishToFacebook(
     }
     const media: string[] = [];
     for (const url of post.imageUrls) {
-      const r = await call(cfg, "photos", { url, published: "false" });
-      media.push(r.id as string);
+      try {
+        const r = await call(cfg, "photos", { url, published: "false" });
+        media.push(r.id as string);
+      } catch (e) {
+        // Nothing is public yet, so trying again can't post twice.
+        if (e instanceof GraphError)
+          return { ok: false, error: e.message, retry: e.retry };
+        throw e;
+      }
     }
     const r = await call(cfg, "feed", {
       message: text,
@@ -91,8 +98,7 @@ export async function publishToFacebook(
     });
     return { ok: true, id: r.id as string, url: postUrl(r.id as string) };
   } catch (e) {
-    if (e instanceof GraphError)
-      return { ok: false, error: e.message, retry: e.retry };
+    if (e instanceof GraphError) return publishFailed(e, "the Page");
     throw e;
   }
 }

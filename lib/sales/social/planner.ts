@@ -228,6 +228,9 @@ export const REASONS = {
     "Instagram takes JPG images only, and one of these is an older PNG. Upload it again (new uploads are turned into JPG) and pick the new copy.",
   ig_too_long: `Instagram captions can have at most ${IG_MAX_CAPTION} characters, with the link.`,
   ig_hashtags: `Instagram allows at most ${IG_MAX_HASHTAGS} hashtags.`,
+  reply_keywords: "Add 1 to 10 keywords of at most 40 characters each.",
+  reply_message: "Write a message of at most 1,000 characters.",
+  reply_testers: "At most 50 testers, with names of at most 100 characters.",
   cant_mark: "That channel can't be marked posted. Is the post scheduled?",
 } as const;
 export type Reason = keyof typeof REASONS;

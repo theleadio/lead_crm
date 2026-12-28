@@ -1,5 +1,5 @@
 import type { FacebookResult } from "./facebook.ts";
-import { graph, GraphError, type GraphConfig } from "./graph.ts";
+import { graph, GraphError, publishFailed, type GraphConfig } from "./graph.ts";
 import { postText } from "./planner.ts";
 
 // Posting to LEAD's Instagram account with the Graph API (Instagram API with
@@ -94,15 +94,7 @@ export async function publishToInstagram(
     ).id as string;
   } catch (e) {
     if (!(e instanceof GraphError)) throw e;
-    // A cut-off or busy answer here may still have published, so a person
-    // looks first: it is never retried on its own.
-    return {
-      ok: false,
-      error: e.retry
-        ? `${e.message}. Check Instagram before retrying: it may already be live.`
-        : e.message,
-      retry: false,
-    };
+    return publishFailed(e, "Instagram");
   }
   // The post is live whatever happens to this last question.
   try {

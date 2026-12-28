@@ -11,9 +11,13 @@ export type GraphConfig = {
 export class GraphError extends Error {
   // Worth another attempt later (Meta busy or unreachable, or a rate limit).
   readonly retry: boolean;
-  constructor(message: string, retry: boolean) {
+  // No clear refusal (cut off, or a server error): what was asked for may have
+  // happened, so a call that publishes must not be repeated.
+  readonly unsure: boolean;
+  constructor(message: string, retry: boolean, unsure = false) {
     super(message);
     this.retry = retry;
+    this.unsure = unsure;
   }
 }
 
@@ -30,6 +34,8 @@ export async function graph(
   method: "GET" | "POST",
   path: string,
   fields: Record<string, string>,
+  // The field a good answer carries.
+  expect = "id",
 ): Promise<Record<string, unknown>> {
   const fetchImpl = cfg.fetchImpl ?? fetch;
   const params = new URLSearchParams({ ...fields, access_token: cfg.token });
@@ -40,7 +46,7 @@ export async function graph(
       ? fetchImpl(url, { method, body: params })
       : fetchImpl(`${url}?${params}`, { method }));
   } catch {
-    throw new GraphError(`${who} unreachable`, true);
+    throw new GraphError(`${who} unreachable`, true, true);
   }
   let json: Record<string, unknown> = {};
   try {
@@ -48,9 +54,8 @@ export async function graph(
   } catch {
     // Not JSON: the status says enough.
   }
-  // Every object this module creates or reads answers with an id; a list
-  // answers with data.
-  if (res.ok && (typeof json.id === "string" || Array.isArray(json.data)))
+  // A list answers with data instead.
+  if (res.ok && (typeof json[expect] === "string" || Array.isArray(json.data)))
     return json;
   const err = (json.error ?? {}) as {
     message?: unknown;
@@ -71,5 +76,16 @@ export async function graph(
   throw new GraphError(
     `${who} answered ${res.status}${code !== null ? ` (code ${code})` : ""}${msg ? `: ${msg}` : ""}`,
     retry,
+    res.ok || res.status >= 500 || code === 1 || code === 2,
   );
 }
+
+// The result of a call that makes something public. After an unsure answer a
+// person looks first.
+export const publishFailed = (e: GraphError, where: string) => ({
+  ok: false as const,
+  error: e.unsure
+    ? `${e.message}. Check ${where} before retrying: it may already be live.`
+    : e.message,
+  retry: e.retry && !e.unsure,
+});

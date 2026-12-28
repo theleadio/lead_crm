@@ -37,7 +37,10 @@ export const RESULTS: Record<string, { text: string; ok: boolean }> = {
     text: "Image removed from the library. Posts that already use it keep it.",
     ok: true,
   },
-  gone: { text: "That post or image is gone.", ok: false },
+  reply_saved: { text: "Rule saved.", ok: true },
+  reply_deleted: { text: "Rule deleted.", ok: true },
+  testers_saved: { text: "Testers saved.", ok: true },
+  gone: { text: "That is gone. Someone may have deleted it.", ok: false },
   locked: {
     text: "Part of this post has already gone out, so it can't be changed or deleted.",
     ok: false,

@@ -168,9 +168,15 @@ test("Facebook refusals: passing ones are retried, others are not, and no token 
 
   g = fakeGraph([new TypeError("network")]);
   r = await publishToFacebook(g.cfg, { body: "x", link: null, imageUrls: [] });
-  assert.deepEqual(r, { ok: false, error: "Facebook unreachable", retry: true });
+  // Cut off while publishing: it may be live, so it is never repeated.
+  assert.ok(!r.ok && !r.retry && /unreachable.*may already be live/.test(r.error));
 
   g = fakeGraph([new Response("oops", { status: 502 })]);
   r = await publishToFacebook(g.cfg, { body: "x", link: null, imageUrls: [] });
-  assert.deepEqual(r, { ok: false, error: "Facebook answered 502", retry: true });
+  assert.ok(!r.ok && !r.retry && /502.*may already be live/.test(r.error));
+
+  // Uploading the images of a multi-photo post is not public yet: retried.
+  g = fakeGraph([new TypeError("network")]);
+  r = await publishToFacebook(g.cfg, { body: "x", link: null, imageUrls: ["https://i.test/1.jpg", "https://i.test/2.jpg"] });
+  assert.deepEqual(r, { ok: false, error: "Facebook unreachable", retry: true });
 });

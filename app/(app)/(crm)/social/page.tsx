@@ -129,6 +129,9 @@ export default async function SocialPage({
         lede="Posts on a calendar, in Malaysia time. Facebook and Instagram posts go out on their own. The other channels show under Needs you when it's time, to post by hand and mark posted."
         action={
           <>
+            <Link href="/social/replies" className={ghostButton}>
+              Auto-replies
+            </Link>
             <Link href="/social/library" className={ghostButton}>
               Image library
             </Link>
@@ -250,7 +253,7 @@ function Month({
             >
               <div className="flex items-center justify-between">
                 <span
-                  className={`text-xs ${dd === today ? "bg-lead-yellow rounded-full px-1.5 font-semibold text-on-yellow" : "text-ink-muted"}`}
+                  className={`text-xs ${dd === today ? "bg-lead-yellow text-on-yellow rounded-full px-1.5 font-semibold" : "text-ink-muted"}`}
                 >
                   {Number(dd.slice(8))}
                 </span>
@@ -288,7 +291,7 @@ function Week({
           >
             <div className="flex items-center justify-between">
               <span
-                className={`text-sm ${dd === today ? "bg-lead-yellow rounded-full px-2 font-semibold text-on-yellow" : "font-medium"}`}
+                className={`text-sm ${dd === today ? "bg-lead-yellow text-on-yellow rounded-full px-2 font-semibold" : "font-medium"}`}
               >
                 {dayLabel(dd)}
               </span>
