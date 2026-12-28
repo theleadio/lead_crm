@@ -273,6 +273,31 @@ export function askedPax(search: string): number {
   const n = Number(new URLSearchParams(search).get("pax"));
   return Number.isInteger(n) && n > 1 && n <= MAX_PAX ? n : 1;
 }
+// The class a website class card asks for (?class=<code>), or "" when there is none.
+export function askedClass(search: string): string {
+  const c = new URLSearchParams(search).get("class") ?? "";
+  return /^[A-Za-z0-9-]{1,60}$/.test(c) ? c : "";
+}
+// A landing page's link to a payment page or the HRDC form, with that class
+// added; null for any other link. The rest of the link's query is kept.
+export function classLink(
+  href: string,
+  base: string,
+  code: string,
+): string | null {
+  if (href.startsWith("#")) return null; // a jump within this page
+  let u: URL;
+  try {
+    u = new URL(href, base);
+  } catch {
+    return null;
+  }
+  const ours =
+    u.host === new URL(base).host || /(^|\.)thelead\.io$/.test(u.hostname);
+  if (!code || !ours || !/(-payment|^\/hrdc)\/?$/.test(u.pathname)) return null;
+  u.searchParams.set("class", code);
+  return u.href;
+}
 // How many people the picker offers for an intake: 2 where only a 2-pax price
 // is offered; on a many-people block the seats left (when the feed says),
 // never more than MAX_PAX; otherwise 1.

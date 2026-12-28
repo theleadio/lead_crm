@@ -16,7 +16,9 @@ import {
   parseSettings,
   popupShouldOpen,
   pairFor,
+  askedClass,
   askedPax,
+  classLink,
   paxChoices,
   seatsFor,
   ticketLine,
@@ -339,7 +341,13 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       })
       .catch(() => {});
   };
-  let pickedClass = s.classCodes.find((c) => c) ?? ""; // first intake that has a class
+  // The class the visitor's link asks for when this form offers it, else the
+  // first intake that has a class.
+  const wanted = askedClass(location.search);
+  let pickedClass =
+    s.classCodes.find((c) => c && c === wanted) ??
+    s.classCodes.find((c) => c) ??
+    "";
   // People on the order: 2 where the picked intake offers a 2-pax price; any
   // number up to the seats left on a many-people block (Shawn, 25 Dec).
   let pax = 1;
@@ -665,6 +673,9 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
             r.radio.disabled = true;
             if (r.radio.checked) {
               r.radio.checked = false;
+              // The date the visitor came for is gone: say so, as the tick moves.
+              if (r.code === wanted)
+                err.textContent = `${r.name}: ${t(lang, "full")}`;
               const open = rows.find((x) => !x.radio.disabled);
               if (open) {
                 open.radio.checked = true;
@@ -1305,7 +1316,19 @@ function keepHashInView() {
   setTimeout(stop, 5000);
 }
 
+// Someone who picked a date on the website keeps it on the way to payment or
+// the HRDC form.
+function carryClass() {
+  const code = askedClass(location.search);
+  if (!code) return;
+  for (const a of $$("a[href]")) {
+    const to = classLink(a.getAttribute("href") ?? "", location.href, code);
+    if (to) a.setAttribute("href", to);
+  }
+}
+
 function init() {
+  carryClass();
   autoFrames();
   attribution();
   beacon();
