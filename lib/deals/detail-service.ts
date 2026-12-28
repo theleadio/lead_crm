@@ -13,6 +13,7 @@ import { classFullName } from "../classes/types.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealCreateBody } from "../validation/deal.ts";
+import { adColumnsSql, adJoinSql, toDealAd } from "./ad-info.ts";
 import { linkParticipants } from "./company-link.ts";
 import { NO_QUOTATION } from "./hrdc-files.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
@@ -134,7 +135,8 @@ function dealSql(sql: postgres.Sql) {
     cl.language::text AS class_language, cl.start_date::text AS class_start,
     cl.end_date::text AS class_end,
     u.id AS owner_id, u.full_name AS owner_name,
-    lr.id AS lost_reason_id, lr.code AS lost_reason_code, lr.label_en AS lost_reason_label
+    lr.id AS lost_reason_id, lr.code AS lost_reason_code, lr.label_en AS lost_reason_label,
+    ${adColumnsSql(sql)}
   FROM deal d
   JOIN person p ON p.id = d.person_id
   LEFT JOIN company comp ON comp.id = d.company_id
@@ -145,7 +147,8 @@ function dealSql(sql: postgres.Sql) {
   LEFT JOIN app_user u ON u.id = d.owner_user_id
   LEFT JOIN app_user jd ON jd.id = d.hrdc_jd14_by
   LEFT JOIN app_user cb ON cb.id = d.hrdc_claimed_by
-  LEFT JOIN lost_reason lr ON lr.id = d.lost_reason_id`;
+  LEFT JOIN lost_reason lr ON lr.id = d.lost_reason_id
+  ${adJoinSql(sql)}`;
 }
 
 function toDetail(
@@ -247,6 +250,7 @@ function toDetail(
           firstMessageAt: iso(enquiry.first_message_at),
         } satisfies LinkedEnquiry)
       : null,
+    ad: toDealAd(r),
     enrolments: enrolments.map((e): DealEnrolment => ({
       id: e.id,
       className: e.class_code

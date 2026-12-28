@@ -6,6 +6,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Viewer } from "../lib/auth/permissions.ts";
 import { getDealDetail, updateDeal } from "../lib/deals/detail-service.ts";
+import { listDeals } from "../lib/deals/service.ts";
 import { moveDealStage } from "../lib/deals/stage-service.ts";
 import type { DealUpdate } from "../lib/deals/types.ts";
 import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
@@ -668,4 +669,46 @@ it("edit: editing a field is not contact activity (§12.9)", async () => {
   const [p] =
     await db()`SELECT last_activity_at FROM person WHERE id = ${person}`;
   assert.equal(p.last_activity_at, null);
+});
+
+it("the board and the deal show the ad the deal came from", async () => {
+  const sql = db();
+  const adId = "990000000000001";
+  const [p] = await sql`
+    INSERT INTO person (full_name) VALUES ('Ad Card Test') RETURNING id`;
+  const [t] = await sql`
+    INSERT INTO touchpoint (person_id, channel, utm_source, utm_ad_id,
+                            landing_url, is_first_touch)
+    VALUES (${p.id}, 'ctwa', 'facebook', ${adId}, 'https://fb.me/x1', true)
+    RETURNING id`;
+  // Two days of one ad: the newer name wins, and the deal is not doubled.
+  for (const [day, name] of [
+    ["2026-12-01", "Old name"],
+    ["2026-12-02", "New name"],
+  ])
+    await sql`
+      INSERT INTO meta_ad_insight (ad_id, day, account_id, campaign_id,
+        campaign_name, adset_id, adset_name, ad_name, currency, spend,
+        impressions, clicks)
+      VALUES (${adId}, ${day}, 'act_t', 'c1', 'Camp', 's1', 'Set', ${name},
+              'MYR', 1, 1, 1)`;
+  const course = await newCourse();
+  const [d] = await sql`
+    INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id, course_id)
+    VALUES ('individual', 'new', ${p.id}, ${t.id}, ${course}) RETURNING id`;
+
+  const board = await listDeals(
+    { pipeline: "individual", course, page: 1, limit: 50 },
+    admin,
+  );
+  assert.equal(board.data.length, 1);
+  assert.equal(board.data[0].ad?.ad, "New name");
+  assert.equal(board.data[0].ad?.campaign, "Camp");
+
+  const res = await getDealDetail(d.id, admin);
+  assert.equal(res.kind === "ok" && res.deal.ad?.link, "https://fb.me/x1");
+
+  await sql`UPDATE deal SET source_touchpoint_id = NULL WHERE id = ${d.id}`;
+  const plain = await getDealDetail(d.id, admin);
+  assert.equal(plain.kind === "ok" && plain.deal.ad, null);
 });

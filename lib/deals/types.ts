@@ -52,6 +52,18 @@ export function stageLabel(pipeline: Pipeline, stage: string): string {
 export const FUNDING_TYPES = ["self", "company", "hrdc", "other"] as const;
 export type FundingType = (typeof FUNDING_TYPES)[number];
 
+// The ad a lead came from (lib/deals/ad-info.ts). Anything Meta did not tell
+// us is null.
+export type DealAd = {
+  source: string;
+  campaign: string | null;
+  adSet: string | null;
+  ad: string | null;
+  adId: string | null;
+  form: string | null;
+  link: string | null;
+};
+
 export type DealCard = {
   id: string;
   pipeline: Pipeline;
@@ -68,6 +80,7 @@ export type DealCard = {
   // individual deals and for any corporate deal outside INCOMPLETE_STAGES.
   missingFields: string[];
   version: number;
+  ad: DealAd | null;
 };
 
 export type StageTotal = { stage: Stage; count: number; totalMyr: string };
@@ -203,6 +216,7 @@ export type DealDetail = {
   stageHistory: StageHistoryEntry[];
   tasks: DealTask[];
   enquiry: LinkedEnquiry | null;
+  ad: DealAd | null;
   enrolments: DealEnrolment[];
 };
 
