@@ -486,3 +486,17 @@ html.lead-anim [data-anim].in {
 :where(.lead-order) button[type="submit"][hidden] {
   display: none;
 }
+/* Checkout steps: WhatsApp in the corner (SalesProcess look). */
+.lead-wa {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #25d366;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
