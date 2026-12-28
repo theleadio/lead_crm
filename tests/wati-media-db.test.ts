@@ -149,7 +149,7 @@ it("only staff who may see the chat get the message's file", async () => {
   const id = await chat(person, "[image]");
   const support = await newUser("support");
   const sales = await newUser("sales");
-  const outsider = await newUser("operations");
+  const outsider = await newUser("marketing");
   assert.equal((await visibleMessage(support, id))?.body, "[image]");
   assert.equal((await visibleMessage(sales, id))?.body, "[image]");
   assert.equal(await visibleMessage(outsider, id), null, "not in the inbox");

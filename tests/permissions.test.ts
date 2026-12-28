@@ -358,6 +358,19 @@ test("nav: Reports opens for person read that is not assigned-only", () => {
   assert.equal(admin[admin.indexOf("Reports") - 1], "Automations");
 });
 
+test("nav: Inbox shows to the roles that see every conversation", () => {
+  const withInbox: Role[] = [
+    "super_admin",
+    "management",
+    "support",
+    "sales",
+    "operations",
+    "finance",
+  ];
+  for (const role of ROLES)
+    assert.equal(nav(role).includes("Inbox"), withInbox.includes(role), role);
+});
+
 // Payments (back in the menu 22 Dec 2026): the canSeePayments roles, after
 // Enrolments in the Programmes menu.
 test("nav: Payments shows to the roles that see payments", () => {

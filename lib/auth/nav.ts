@@ -7,7 +7,8 @@ import {
 } from "./permissions.ts";
 
 // The inbox has no §6 row (migration 019): these roles see every
-// conversation, as decided for the ticket inbox on 4 Nov. Mirrors
+// conversation, as decided for the ticket inbox on 4 Nov (operations and
+// finance added 28 Dec 2026). Mirrors
 // seesWholeInbox in lib/inbox/service.ts, kept here so the nav stays free of
 // database imports.
 const INBOX_ROLES: readonly Role[] = [
@@ -15,6 +16,8 @@ const INBOX_ROLES: readonly Role[] = [
   "management",
   "support",
   "sales",
+  "operations",
+  "finance",
 ];
 
 // Spec §9 Shell: the sidebar shows only areas the role can read (§6). Hiding a

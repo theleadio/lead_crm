@@ -14,8 +14,9 @@ import { announceInboxChange } from "../realtime/inbox.ts";
 // feeds it; WhatsApp (WATI), Messenger, Instagram and email join the same
 // tables (`conversation`, `conversation_message`) as each is connected.
 //
-// Who sees conversations (decided 4 Nov): support and sales, super_admin and
-// management see all of them; anyone else sees only conversations with an
+// Who sees conversations (decided 4 Nov; operations and finance added 28 Dec
+// 2026): support, sales, operations, finance, super_admin and management see
+// and answer all of them; anyone else sees only conversations with an
 // enquiry of one of their teams.
 
 export const CONVERSATION_CHANNELS = [
@@ -34,6 +35,8 @@ const SEE_ALL: readonly Role[] = [
   "management",
   "support",
   "sales",
+  "operations",
+  "finance",
 ];
 export const seesWholeInbox = (role: Role) => SEE_ALL.includes(role);
 
@@ -499,7 +502,7 @@ export async function assignConversation(
         return {
           kind: "invalid",
           message:
-            "Assign to an active support, sales, management or super admin user.",
+            "Assign to an active support, sales, operations, finance, management or super admin user.",
         };
     }
     if (c.assigned_user_id === userId) return { kind: "ok" };
@@ -577,7 +580,7 @@ export async function enquiryFromConversation(
 export async function inboxAgents(): Promise<{ id: string; name: string }[]> {
   const rows = await db()`
     SELECT id, full_name FROM app_user
-    WHERE is_active AND role_code IN ('super_admin','management','support','sales')
+    WHERE is_active AND role_code = ANY(${[...SEE_ALL]})
     ORDER BY full_name`;
   return rows.map((r) => ({ id: r.id as string, name: r.full_name as string }));
 }
