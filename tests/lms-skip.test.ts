@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   SKIPPED_LMS_COURSES,
+  isEmptyPastClass,
   withoutSkippedCourses,
 } from "../lib/import/lms-adopt.ts";
 
@@ -43,4 +44,11 @@ test("a skipped course drops its classes and seats, never its people", () => {
 
 test("an empty skip list keeps everything", () => {
   assert.deepEqual(withoutSkippedCourses(src, []), src);
+});
+
+test("only a new LMS class that ended with no students is left out", () => {
+  assert.equal(isEmptyPastClass(false, true, 0), true);
+  assert.equal(isEmptyPastClass(false, false, 0), false); // still to come
+  assert.equal(isEmptyPastClass(false, true, 1), false); // it ran
+  assert.equal(isEmptyPastClass(true, true, 0), false); // CRM already has it
 });

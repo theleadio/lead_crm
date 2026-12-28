@@ -269,6 +269,31 @@ export async function cancelCutOver(
   return rows.map((r) => r.entity_id as string);
 }
 
+// Seats whose class has ended: confirmed becomes completed, dated the class's
+// last day, as for a seat first seen after its class. The insert alone missed
+// every seat synced before its class ran. Only confirmed moves: a status staff
+// or the LMS set stays. One audit row each; returns the ids that moved.
+export async function completeSeats(
+  tx: Sql | TransactionSql,
+  ids: string[],
+): Promise<string[]> {
+  if (!ids.length) return [];
+  const rows = await tx`
+    WITH done AS (
+      UPDATE enrolment e SET status = 'completed', completed_at = c.end_date::timestamp AT TIME ZONE 'UTC'
+      FROM class c
+      WHERE c.id = e.class_id AND e.id = ANY(${ids}) AND e.status = 'confirmed'
+        AND c.end_date < (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+      RETURNING e.id
+    )
+    INSERT INTO audit_log (user_id, action, entity, entity_id, before, after)
+    SELECT NULL, 'update', 'enrolment', id,
+           jsonb_build_object('status', 'confirmed'),
+           jsonb_build_object('status', 'completed', 'by', 'sync-lms')
+    FROM done RETURNING entity_id`;
+  return rows.map((r) => r.entity_id as string);
+}
+
 // Seats the LMS has removed (Jaman's point 9, Shawn's answer 3, 16 Nov 2026).
 // Only a seat the LMS confirmed (it has an lms_enrollment_id, 028), still
 // cancellable, in a class the LMS still has: a whole cohort gone from the LMS
@@ -329,6 +354,16 @@ export function syncClassStatus(
   if (current === null) return ended ? "completed" : "open";
   return ended && PUBLISHED.includes(current) ? "completed" : null;
 }
+
+// An LMS class the CRM does not have, already ended with no students, is a
+// mistake in the LMS, not a class that ran. Adding it would also bring back one
+// staff deleted from the CRM (two on 18 Dec 2026). An empty class still to come
+// is added as usual, so it can be sold.
+export const isEmptyPastClass = (
+  inCrm: boolean,
+  ended: boolean,
+  students: number,
+): boolean => !inCrm && ended && students === 0;
 
 // Free LMS courses the sync leaves out (Shawn, 20 Nov 2026): every LMS class
 // has no price, so the CRM can't tell a free one from a paid one. A free class
