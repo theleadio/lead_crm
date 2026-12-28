@@ -37,7 +37,10 @@ export type Onboarding = {
   lang: Lang;
   facts: ClassFacts;
   wording: Wording;
+  // Saved for this class. Only saved wording can be sent.
   saved: boolean;
+  // The start date of the class this unsaved wording was copied from.
+  copiedFrom: string | null;
   // Why nobody can be sent anything for this class (past, cancelled).
   closed: string | null;
   recipients: Recipient[];
@@ -93,9 +96,17 @@ export async function loadOnboarding(
     venueAddress: c.venue_address,
     onlineUrl: c.online_url,
   };
-  const [t] = await sql`
-    SELECT subject, body FROM onboarding_template
-    WHERE course_id = ${c.course_id} AND language = ${lang}`;
+  const [own] = await sql`
+    SELECT subject, body FROM onboarding_template WHERE class_id = ${classId}`;
+  // Else start from the newest wording of the same course and language.
+  const [copy] = own
+    ? []
+    : await sql`
+        SELECT t.subject, t.body, k.start_date::text AS start_date
+        FROM onboarding_template t JOIN class k ON k.id = t.class_id
+        WHERE k.course_id = ${c.course_id} AND k.language = ${c.language}
+        ORDER BY t.updated_at DESC LIMIT 1`;
+  const t = own ?? copy;
 
   // Confirmed seats, and HRDC seats whose grant is approved (they attend and
   // never turn "paid").
@@ -158,7 +169,8 @@ export async function loadOnboarding(
     wording: t
       ? { subject: t.subject as string, body: t.body as string }
       : starter(lang, facts.mode),
-    saved: Boolean(t),
+    saved: Boolean(own),
+    copiedFrom: (copy?.start_date as string | undefined) ?? null,
     closed:
       c.status === "cancelled"
         ? "This class is cancelled, so nothing can be sent."
@@ -208,14 +220,13 @@ export async function saveWording(
   if (!canWriteClass(viewer))
     return no(403, "Only operations can change this email.");
   const [c] = isUuid(classId)
-    ? await db()`SELECT course_id, language FROM class WHERE id = ${classId}`
+    ? await db()`SELECT id FROM class WHERE id = ${classId}`
     : [];
   if (!c) return no(404, "This class doesn't exist.");
-  const lang = c.language === "zh" ? "zh" : "en";
   await db()`
-    INSERT INTO onboarding_template (course_id, language, subject, body, updated_by)
-    VALUES (${c.course_id}, ${lang}, ${w.subject}, ${w.body}, ${viewer.id})
-    ON CONFLICT (course_id, language) DO UPDATE
+    INSERT INTO onboarding_template (class_id, subject, body, updated_by)
+    VALUES (${classId}, ${w.subject}, ${w.body}, ${viewer.id})
+    ON CONFLICT (class_id) DO UPDATE
     SET subject = excluded.subject, body = excluded.body,
         updated_by = excluded.updated_by, updated_at = now()`;
   return { ok: true };
@@ -258,7 +269,13 @@ export async function sendTest(
   if (!mail) return no(503, NOT_CONNECTED);
   const [u] = await db()`
     SELECT email, full_name FROM app_user WHERE id = ${viewer.id}`;
-  const m = render(w, data.facts, data.lang, u.full_name as string);
+  const m = render(
+    w,
+    data.facts,
+    data.lang,
+    u.full_name as string,
+    u.email as string,
+  );
   const res = await mail
     .post("emails", `onboarding-test-${randomUUID()}`, {
       from: mail.from,
@@ -291,6 +308,13 @@ export async function sendOnboarding(
   if (data.closed) return no(409, data.closed);
   const wrong = problems(w, data.facts, data.lang)[0];
   if (wrong) return no(400, wrong);
+  // Wording copied from an earlier class may still name its date or group.
+  if (
+    !data.saved ||
+    w.subject !== data.wording.subject.trim() ||
+    w.body !== data.wording.body
+  )
+    return no(409, "Save the wording for this class first.");
   const mail = resend(deps);
   if (!mail) return no(503, NOT_CONNECTED);
   const asked = new Set(enrolmentIds);
@@ -338,7 +362,7 @@ export async function sendOnboarding(
         "emails/batch",
         `onboarding-${ids[0]}-${ids.length}`,
         batch.map(({ r }) => {
-          const m = render(w, data.facts, data.lang, r.name);
+          const m = render(w, data.facts, data.lang, r.name, r.email);
           return {
             from: mail.from,
             to: [r.email],

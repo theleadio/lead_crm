@@ -99,6 +99,7 @@ async function send(
   viewer: Viewer,
   m: ReturnType<typeof mail>,
 ) {
+  await saveWording(classId, WORDING, viewer);
   const data = await loadOnboarding(classId, viewer);
   return sendOnboarding(
     classId,
@@ -227,8 +228,9 @@ it("sends nothing for a past, cancelled or completed class", async () => {
   }
 });
 
-it("keeps one wording per course and language, for operations only", async () => {
+it("keeps wording per class, copies it to the next one, and only for operations", async () => {
   const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
   const id = await newClass();
   for (const role of ROLES.filter(
     (r) => r !== "super_admin" && r !== "operations",
@@ -241,6 +243,58 @@ it("keeps one wording per course and language, for operations only", async () =>
   const data = await loadOnboarding(id, viewer);
   assert.equal(data!.saved, true);
   assert.deepEqual(data!.wording, WORDING);
+
+  // Another class of the same course starts from it, but can't send it as is.
+  const [next] = await db()`
+    INSERT INTO class (course_id, code, start_date, end_date, language, mode,
+                       venue_name, venue_address, city, capacity, status,
+                       is_public)
+    SELECT course_id, ${`C-${crypto.randomUUID()}`}, start_date + 7,
+           end_date + 7, language, mode, venue_name, venue_address, city,
+           capacity, status, is_public
+    FROM class WHERE id = ${id} RETURNING id`;
+  const s = await seat(next.id as string, address());
+  const copy = await loadOnboarding(next.id as string, viewer);
+  assert.equal(copy!.saved, false);
+  assert.ok(copy!.copiedFrom);
+  assert.deepEqual(copy!.wording, WORDING);
+  const m = mail();
+  const r = await sendOnboarding(
+    next.id as string,
+    WORDING,
+    [s],
+    viewer,
+    m.deps,
+  );
+  assert.equal(r.ok, false);
+  assert.equal(m.calls.length, 0);
+});
+
+test("a designed email keeps its design and gets each student's address", () => {
+  const facts = {
+    course: "Claude AI Mastery",
+    startDate: "2027-01-09",
+    endDate: "2027-01-09",
+    startTime: "09:00",
+    endTime: "17:00",
+    mode: "in_person",
+    venueName: "AI365 Hub",
+    venueAddress: null,
+    onlineUrl: null,
+  };
+  const body =
+    '<!DOCTYPE html><html><head><style>p{}</style></head><body><p>Hi {{name}} &amp; co</p><a href="https://class.thelead.io/x?email={{email}}">Join</a></body></html>';
+  const w = { subject: "Before class", body };
+  assert.deepEqual(problems(w, facts, "en"), []);
+  const m = render(w, facts, "en", "<b>A</b>", "a+b@example.com");
+  assert.ok(m.html.startsWith("<!DOCTYPE html>"));
+  assert.match(m.html, /\?email=a%2Bb%40example\.com"/);
+  assert.ok(!m.html.includes("<b>A</b>"));
+  assert.match(m.text, /Join \(https:\/\/class\.thelead\.io\/x\?email=/);
+  assert.ok(!m.text.includes("p{}"));
+  // Another system's field is refused, not sent as it stands.
+  const old = { ...w, body: body.replace("{{email}}", "{{contact.email}}") };
+  assert.match(problems(old, facts, "en").join(" "), /contact\.email/);
 });
 
 test("unfinished wording is refused; names and links are escaped", () => {

@@ -75,7 +75,13 @@ function Editor({
     data.facts,
     data.lang,
     data.recipients[0]?.name ?? null,
+    data.recipients[0]?.email ?? null,
   );
+  // The server trims the subject; the textarea and it must match what's saved.
+  const unsaved =
+    !data.saved ||
+    subject.trim() !== data.wording.subject.trim() ||
+    body !== data.wording.body;
 
   async function post(payload: object): Promise<Record<string, unknown>> {
     const res = await fetch(
@@ -135,7 +141,12 @@ function Editor({
     }
   }
 
-  const blocked = data.closed ?? (data.on ? wrong[0] : null);
+  const blocked =
+    data.closed ??
+    (data.on
+      ? (wrong[0] ??
+        (unsaved ? "Save the wording for this class first." : null))
+      : null);
   const input =
     "border-line bg-surface mt-1 w-full rounded-md border px-3 py-2 text-sm";
 
@@ -177,8 +188,9 @@ function Editor({
         <Panel title={data.lang === "zh" ? "Wording (Chinese)" : "Wording"}>
           {!data.saved && (
             <p className="text-ink-muted mb-3 text-sm">
-              Starting wording. Fill in the parts in [[ ]], then save. It is
-              kept for every class of this course in this language.
+              {data.copiedFrom
+                ? `Copied from the class of ${data.copiedFrom}. Check the date, links and WhatsApp group, then save.`
+                : "Starting wording. Fill in the parts in [[ ]], or paste a designed email (HTML) over the message, then save."}
             </p>
           )}
           <label className="block text-sm font-medium">
@@ -198,9 +210,11 @@ function Editor({
             />
           </label>
           <p className="text-ink-muted mt-2 text-xs">
-            {"{{name}} {{course}} {{date}} {{time}} {{venue}} {{link}}"} are
-            filled in from the class. Start a line with # for a heading or - for
-            a bullet.
+            {
+              "{{name}} {{email}} {{course}} {{date}} {{time}} {{venue}} {{link}}"
+            }{" "}
+            are filled in for each student. In plain writing, start a line with
+            # for a heading or - for a bullet. Pasted HTML is sent as designed.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button

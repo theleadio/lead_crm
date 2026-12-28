@@ -2,7 +2,7 @@
 -- 048_class_onboarding.sql (28 Dec 2026)
 -- Class onboarding emails, sent by staff from the class page
 -- (lib/classes/onboarding.ts).
---   onboarding_template  the wording, one per course and language
+--   onboarding_template  the wording, one per class
 --   onboarding_send      one press of Send: the wording that went out
 --   onboarding_email     one student in one send. No address or name is kept
 --                        here (PDPA erase stays complete): only a hash of the
@@ -13,13 +13,11 @@
 -- Rollback: DROP TABLE onboarding_email, onboarding_send, onboarding_template;
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS onboarding_template (
-  course_id   uuid NOT NULL REFERENCES course(id),
-  language    text NOT NULL CHECK (language IN ('en', 'zh')),
+  class_id    uuid PRIMARY KEY REFERENCES class(id),
   subject     text NOT NULL,
   body        text NOT NULL,
   updated_at  timestamptz NOT NULL DEFAULT now(),
-  updated_by  uuid REFERENCES app_user(id),
-  PRIMARY KEY (course_id, language)
+  updated_by  uuid REFERENCES app_user(id)
 );
 CREATE TABLE IF NOT EXISTS onboarding_send (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),

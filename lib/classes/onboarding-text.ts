@@ -65,9 +65,29 @@ const FIELD_NAME: Record<string, string> = {
   link: "joining link",
 };
 
-export function fill(text: string, values: Record<string, string>): string {
-  return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (all, k) => values[k] ?? all);
+// A field, dotted ones too, so another system's {{contact.email}} is caught.
+const FIELD = /\{\{\s*([\w.]+)\s*\}\}/g;
+
+// `esc` makes a value safe for where it lands. In a link's query
+// ("?email={{email}}") the value is URL-encoded.
+export function fill(
+  text: string,
+  values: Record<string, string>,
+  esc: (v: string) => string = (v) => v,
+): string {
+  return text
+    .replace(/([?&][\w-]+=)\{\{\s*email\s*\}\}/g, (_all, query: string) =>
+      values.email === undefined
+        ? `${query}{{email}}`
+        : `${query}${encodeURIComponent(values.email)}`,
+    )
+    .replace(FIELD, (all, k) =>
+      values[k] === undefined ? all : esc(values[k]),
+    );
 }
+
+// A designed email pasted in as HTML, not plain writing.
+export const isHtml = (body: string) => body.trimStart().startsWith("<");
 
 // Why this wording can't go out for this class; empty = it can.
 export function problems(w: Wording, c: ClassFacts, lang: Lang): string[] {
@@ -78,11 +98,10 @@ export function problems(w: Wording, c: ClassFacts, lang: Lang): string[] {
   if (both.includes(TO_FILL))
     out.push("Replace the parts in [[double brackets]].");
   const values = fields(c, lang);
-  const used = new Set(
-    [...both.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]),
-  );
+  const used = new Set([...both.matchAll(FIELD)].map((m) => m[1]));
   for (const k of used) {
-    if (k === "name") continue;
+    // Filled in per student.
+    if (k === "name" || k === "email") continue;
     if (!(k in values)) out.push(`{{${k}}} isn't a field the CRM knows.`);
     else if (!values[k])
       out.push(
@@ -142,19 +161,49 @@ function htmlBody(text: string): string {
     .join("");
 }
 
+// The text version of a designed email: links keep their address.
+function htmlToText(html: string): string {
+  return html
+    .replace(/<(head|style|script)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, "")
+    .replace(
+      /<a\b[^>]*\bhref="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi,
+      "$2 ($1) ",
+    )
+    .replace(/<li\b[^>]*>/gi, "- ")
+    .replace(/<br\s*\/?>|<\/(p|div|h[1-6]|li|tr|ul)>|<hr\b[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export function render(
   w: Wording,
   c: ClassFacts,
   lang: Lang,
   name: string | null,
+  email: string | null = null,
 ): { subject: string; html: string; text: string } {
   const values = {
     ...fields(c, lang),
     name: name?.trim() || (lang === "zh" ? "同学" : "there"),
+    email: email?.trim() || "student@example.com",
   };
+  const subject = fill(w.subject, values).replace(/\s+/g, " ").trim();
+  if (isHtml(w.body)) {
+    const html = fill(w.body, values, escape);
+    return { subject, html, text: htmlToText(html) };
+  }
   const text = fill(w.body, values).trim();
   return {
-    subject: fill(w.subject, values).replace(/\s+/g, " ").trim(),
+    subject,
     text,
     html: `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body style="margin:0;background:#f4f4f5"><table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f4f5"><tr><td align="center" style="padding:24px 8px"><table width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px"><tr><td bgcolor="#1c1c1e" style="padding:20px 24px"><img src="https://crm.thelead.io/brand/lead-mark.png" width="40" height="40" alt="LEAD" style="display:block"></td></tr><tr><td style="padding:24px 24px 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#333333">${htmlBody(text)}</td></tr></table></td></tr></table></body></html>`,
   };

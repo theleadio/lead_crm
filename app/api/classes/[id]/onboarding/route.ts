@@ -12,7 +12,7 @@ import {
 
 const wording = {
   subject: z.string().trim().max(200),
-  body: z.string().max(20_000),
+  body: z.string().max(100_000),
 };
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), ...wording }),
