@@ -11,6 +11,7 @@ import {
   setOnboardingOn,
   type Deps,
 } from "../lib/classes/onboarding.ts";
+import { recordResendEvent } from "../lib/sales/email/events.ts";
 import { problems, render, starter } from "../lib/classes/onboarding-text.ts";
 import { ROLES, type Role, type Viewer } from "../lib/auth/permissions.ts";
 import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
@@ -74,7 +75,7 @@ async function newClass(days = 7, status = "open"): Promise<string> {
             (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + ${days}::int,
             (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date + ${days}::int,
             'en', 'in_person', 'LEAD Training Centre', '1 Jalan Test',
-            'Kuala Lumpur', 20, ${status}, false)
+            'Kuala Lumpur', 200, ${status}, false)
     RETURNING id`;
   return c.id as string;
 }
@@ -131,7 +132,7 @@ it("is off until a super admin switches it on; a test goes only to yourself", as
   assert.equal((await loadOnboarding(id, viewer))!.on, true);
 });
 
-it("sends to confirmed and HRDC-approved seats once each, and records it", async () => {
+it("sends to confirmed seats only, once each, and records it", async () => {
   const viewer = await newUser();
   await setOnboardingOn(true, viewer);
   const id = await newClass();
@@ -139,13 +140,14 @@ it("sends to confirmed and HRDC-approved seats once each, and records it", async
   const hrdc = address();
   const first = await seat(id, a);
   await seat(id, address());
+  await seat(id, address());
   await seat(id, hrdc, "payment_pending", "hrdc_approved");
   await seat(id, address(), "payment_pending");
   await seat(id, address(), "cancelled");
   await seat(id, null);
 
   const before = await loadOnboarding(id, viewer);
-  assert.equal(before!.unconfirmed, 1);
+  assert.equal(before!.unconfirmed, 2);
   assert.deepEqual(before!.recipients.map((r) => r.state).sort(), [
     "no_email",
     "ready",
@@ -161,7 +163,7 @@ it("sends to confirmed and HRDC-approved seats once each, and records it", async
     unsure: 0,
   });
   assert.equal(m.to().length, 3);
-  assert.ok(m.to().includes(a) && m.to().includes(hrdc));
+  assert.ok(m.to().includes(a) && !m.to().includes(hrdc));
 
   // Again: nobody is left.
   assert.equal((await send(id, viewer, m)).ok, false);
@@ -210,6 +212,102 @@ it("a refusal can be sent again; no answer is never sent again", async () => {
   const m = mail();
   assert.equal((await send(id, viewer, m)).ok, false);
   assert.equal(m.calls.length, 0);
+});
+
+it("one bad address fails alone, and a new student gets only their own", async () => {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass();
+  const bad = address();
+  await seat(id, address());
+  await seat(id, bad);
+  await seat(id, address());
+  // As Resend does: any batch, or the one email, with the bad address is 422.
+  const m = mail();
+  const real = m.deps.fetchImpl!;
+  m.deps.fetchImpl = (async (url: string, init: RequestInit) =>
+    String(init.body).includes(bad)
+      ? new Response("{}", { status: 422 })
+      : real(url, init)) as typeof fetch;
+  assert.deepEqual(await send(id, viewer, m), {
+    ok: true,
+    sent: 2,
+    failed: 1,
+    unsure: 0,
+  });
+  const late = address();
+  await seat(id, late);
+  const next = mail();
+  await send(id, viewer, next);
+  assert.deepEqual(next.to().sort(), [bad, late].sort());
+});
+
+it("a bounce shows on the class, and only a corrected address is sent again", async () => {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass();
+  await seat(id, address());
+  await send(id, viewer, mail());
+  const [row] = await db()`
+    UPDATE onboarding_email SET resend_id = ${crypto.randomUUID()}
+    WHERE class_id = ${id} RETURNING resend_id, person_id`;
+  const event = { type: "email.bounced", data: { email_id: row.resend_id } };
+  assert.equal(await recordResendEvent("evt-1", event), "recorded");
+  const data = await loadOnboarding(id, viewer);
+  assert.equal(data!.recipients[0].state, "bounced");
+  const m = mail();
+  assert.equal((await send(id, viewer, m)).ok, false);
+  const fixed = address();
+  await db()`UPDATE person SET email = ${fixed} WHERE id = ${row.person_id}`;
+  assert.equal((await send(id, viewer, m)).ok, true);
+  assert.deepEqual(m.to(), [fixed]);
+});
+
+it("a class over 100 goes in batches", async () => {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass();
+  for (let i = 0; i < 101; i++) await seat(id, address());
+  const m = mail();
+  const r = await send(id, viewer, m);
+  assert.deepEqual(r, { ok: true, sent: 101, failed: 0, unsure: 0 });
+  assert.deepEqual(
+    m.calls.map((c) => (c.body as unknown[]).length),
+    [100, 1],
+  );
+});
+
+it("operations can test and send; the test is theirs; other roles can't", async () => {
+  const admin = await newUser();
+  await setOnboardingOn(true, admin);
+  const ops = await newUser("operations");
+  const id = await newClass();
+  const s = await seat(id, address());
+  const [u] = await db()`SELECT email FROM app_user WHERE id = ${ops.id}`;
+  const w = {
+    subject: "Before {{course}}",
+    body: '<p><a href="https://x.test/c?email={{email}}">Join</a></p>',
+  };
+  const m = mail();
+  assert.equal((await sendTest(id, w, ops, m.deps)).ok, true);
+  assert.deepEqual(m.to(), [u.email]);
+  const sent = m.calls[0].body as { html: string };
+  assert.ok(sent.html.includes(`?email=${encodeURIComponent(u.email)}`));
+  for (const role of ROLES.filter(
+    (r) => r !== "super_admin" && r !== "operations",
+  )) {
+    const other = await newUser(role);
+    assert.equal((await sendTest(id, w, other, m.deps)).ok, false, role);
+    assert.equal(
+      (await sendOnboarding(id, w, [s], other, m.deps)).ok,
+      false,
+      role,
+    );
+  }
+  assert.equal(m.calls.length, 1);
+  await saveWording(id, w, ops);
+  assert.equal((await sendOnboarding(id, w, [s], ops, m.deps)).ok, true);
+  assert.equal(m.calls.length, 2);
 });
 
 it("sends nothing for a past, cancelled or completed class", async () => {
