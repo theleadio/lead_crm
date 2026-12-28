@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   assignConversation,
   conversationDetail,
+  inboxAgents,
   listConversations,
   needsReplyCount,
   replyWindow,
@@ -68,7 +69,7 @@ it("support sees every conversation, with a preview and 'needs reply'", async ()
 it("other roles see only conversations tied to their team's enquiries; refusals audited", async () => {
   await db()`DELETE FROM team_member`;
   await db()`DELETE FROM enquiry_rule`;
-  const ops = await newUser("operations");
+  const ops = await newUser("marketing");
   const [team] = await db()`SELECT id FROM team WHERE code = 'operations'`;
   await db()`INSERT INTO team_member (team_id, user_id) VALUES (${team.id}, ${ops.id})`;
   const agent = await newUser("support");
@@ -105,16 +106,43 @@ it("other roles see only conversations tied to their team's enquiries; refusals 
   assert.ok(denied, "kept after the rollback");
 });
 
+it("operations and finance see and work every conversation, without a team", async () => {
+  await db()`DELETE FROM team_member`;
+  const agent = await newUser("support");
+  for (const role of ["operations", "finance"] as const) {
+    const viewer = await newUser(role);
+    const c = await conversation(`For ${role}`);
+    assert.ok(await conversationDetail(viewer, c.id), role);
+    assert.equal(
+      (await assignConversation(agent, c.id, viewer.id)).kind,
+      "ok",
+      role,
+    );
+    assert.ok(
+      (await inboxAgents()).some((a) => a.id === viewer.id),
+      role,
+    );
+    assert.equal(
+      (await setConversationStatus(viewer, c.id, "closed")).kind,
+      "ok",
+      role,
+    );
+  }
+});
+
 it("assign and close; filters by assignee, status and channel", async () => {
   const agent = await newUser("support");
   const sales = await newUser("sales");
-  const finance = await newUser("operations");
+  const marketer = await newUser("marketing");
   const c = await conversation("Hello", "whatsapp");
   assert.equal((await assignConversation(agent, c.id, sales.id)).kind, "ok");
-  const refused = await assignConversation(agent, c.id, finance.id);
+  const refused = await assignConversation(agent, c.id, marketer.id);
   assert.equal(refused.kind, "invalid");
   if (refused.kind === "invalid")
-    assert.match(refused.message, /support, sales, management or super admin/);
+    assert.match(
+      refused.message,
+      /support, sales, operations, finance, management or super admin/,
+    );
   let mine = await listConversations(sales, { who: "mine", status: "all" });
   assert.ok(mine.some((i) => i.id === c.id));
   const unassigned = await listConversations(agent, {
@@ -210,13 +238,13 @@ it("person WhatsApp: their latest thread the viewer may open", async () => {
 it("person WhatsApp: no thread → whole-inbox roles may start one, if there is a usable phone", async () => {
   await db()`DELETE FROM team_member`;
   const sales = await newUser("sales");
-  const ops = await newUser("operations");
+  const marketer = await newUser("marketing");
   const withPhone = await personWithPhone("Lead With Phone", unique());
   assert.deepEqual(await personWhatsapp(sales, withPhone), { threadId: null });
   assert.equal(
-    await personWhatsapp(ops, withPhone),
+    await personWhatsapp(marketer, withPhone),
     null,
-    "operations can't start a chat",
+    "marketing can't start a chat",
   );
   // A possible duplicate phone has phone_e164 empty (§12.2): no button.
   const flagged = await personWithPhone("Flagged Phone", null);
@@ -254,7 +282,7 @@ it("start WhatsApp: creates the thread keyed by the number, once, and audits it"
 it("start WhatsApp: refusals", async () => {
   await db()`DELETE FROM team_member`;
   const sales = await newUser("sales");
-  const ops = await newUser("operations");
+  const marketer = await newUser("marketing");
   const e164 = unique();
   const owner = await personWithPhone("Number Owner", e164);
   // The number's chat already sits under another record (their old number):
@@ -267,7 +295,7 @@ it("start WhatsApp: refusals", async () => {
     kind: "number_taken",
     otherPersonId: oldRecord,
   });
-  assert.equal((await openPersonWhatsapp(ops, owner)).kind, "forbidden");
+  assert.equal((await openPersonWhatsapp(marketer, owner)).kind, "forbidden");
   assert.equal(
     (await openPersonWhatsapp(sales, await personWithPhone("No Phone", null)))
       .kind,

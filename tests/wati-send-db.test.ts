@@ -218,7 +218,7 @@ it("the first reply stops the reply deadline of the conversation's open enquiry"
 });
 
 it("someone who may not see the conversation gets not_found, and WATI is not called", async () => {
-  const outsider = await newUser("operations");
+  const outsider = await newUser("marketing");
   const { conv } = await chat("1 hour");
   const { calls, o } = fake();
   assert.equal(
