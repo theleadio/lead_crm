@@ -218,6 +218,33 @@ it("sends only to the ticked seats; the others can be sent later", async () => {
   assert.deepEqual(m.to(), [a, b]);
 });
 
+it("shows delivered, opened and clicked from Resend's webhook", async () => {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass();
+  await seat(id, address());
+  assert.ok((await send(id, viewer, mail())).ok);
+  const [row] = await db()`
+    SELECT resend_id FROM onboarding_email WHERE class_id = ${id}`;
+  const seen = async () =>
+    (await loadOnboarding(id, viewer))!.recipients[0].seen;
+  assert.equal(await seen(), null);
+  const event = (type: string) =>
+    recordResendEvent(`msg_${crypto.randomUUID()}`, {
+      type,
+      data: { email_id: row.resend_id },
+    });
+  for (const [type, want] of [
+    ["email.delivered", "delivered"],
+    ["email.clicked", "clicked"],
+    // A later open never takes "clicked" away.
+    ["email.opened", "clicked"],
+  ]) {
+    assert.equal(await event(type), "recorded");
+    assert.equal(await seen(), want);
+  }
+});
+
 it("a refusal can be sent again; no answer is never sent again", async () => {
   const viewer = await newUser();
   await setOnboardingOn(true, viewer);

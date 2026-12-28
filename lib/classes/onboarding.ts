@@ -38,6 +38,8 @@ export type Recipient = {
     | "same_email";
   at: string | null;
   error: string | null;
+  // The furthest Resend has reported for a sent email, if it has.
+  seen: "delivered" | "opened" | "clicked" | null;
 };
 
 export type Onboarding = {
@@ -131,8 +133,13 @@ export async function loadOnboarding(
 
   const emails = await sql`
     SELECT enrolment_id, email_hash, status, error,
-           coalesce(sent_at, created_at) AS at
-    FROM onboarding_email WHERE class_id = ${classId}
+           coalesce(sent_at, created_at) AS at,
+           -- Read through jsonb so the tab still loads before 049 is run.
+           CASE WHEN to_jsonb(o) ->> 'clicked_at' IS NOT NULL THEN 'clicked'
+                WHEN to_jsonb(o) ->> 'opened_at' IS NOT NULL THEN 'opened'
+                WHEN to_jsonb(o) ->> 'delivered_at' IS NOT NULL THEN 'delivered'
+           END AS seen
+    FROM onboarding_email o WHERE class_id = ${classId}
     ORDER BY created_at`;
   const bySeat = new Map(emails.map((e) => [e.enrolment_id as string, e]));
   const taken = new Set(
@@ -164,6 +171,7 @@ export async function loadOnboarding(
       state,
       at: row ? new Date(row.at as string).toISOString() : null,
       error: (row?.error as string | null) ?? null,
+      seen: state === "sent" ? (row!.seen as Recipient["seen"]) : null,
     });
   }
 

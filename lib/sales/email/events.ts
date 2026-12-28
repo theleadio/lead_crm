@@ -81,6 +81,20 @@ export async function recordResendEvent(
     });
     if (own.length) return "recorded";
   }
+  // A class onboarding email: when it was delivered, opened and clicked. The
+  // first time of each is kept, so a repeat changes nothing.
+  if (type === "delivered" || type === "opened" || type === "clicked") {
+    const column = sql(`${type}_at`);
+    const own = await sql`
+      UPDATE onboarding_email SET ${column} = COALESCE(${column}, ${at})
+      WHERE resend_id = ${emailId}
+      RETURNING id`.catch((err: { code?: string }) => {
+      // 048 or 049 not run yet.
+      if (err.code === "42P01" || err.code === "42703") return [];
+      throw err;
+    });
+    if (own.length) return "recorded";
+  }
   const rows = await sql`
     INSERT INTO sales.email_event (svix_id, send_id, type, occurred_at, link)
     SELECT ${svixId}, s.id, ${type}, ${at}, ${link}

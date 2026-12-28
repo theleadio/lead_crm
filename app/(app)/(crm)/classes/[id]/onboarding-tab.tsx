@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -22,6 +23,13 @@ const STATE: Record<
   no_email: { label: "No email address", variant: "warning" },
   same_email: { label: "Already emailed for this class", variant: "secondary" },
 };
+
+// What Resend has reported since, for a sent email.
+const SEEN = {
+  delivered: "Delivered",
+  opened: "Opened",
+  clicked: "Clicked",
+} as const;
 
 const people = (n: number) => `${n} ${n === 1 ? "student" : "students"}`;
 
@@ -301,37 +309,61 @@ function Editor({
             </Button>
           </div>
         )}
+        <p className="text-ink-muted mb-2 text-xs">
+          Names open the person&apos;s page in a new tab. Reload this page after
+          changing an email. &ldquo;Opened&rdquo; isn&apos;t exact: some mail
+          apps hide or fake it.
+        </p>
         <ul className="divide-line divide-y text-sm">
           {data.recipients.map((r) => {
-            const who = (
-              <span className="min-w-0 break-words">
-                <span className="font-medium">{r.name}</span>{" "}
-                <span className="text-ink-muted">{r.email}</span>
-              </span>
-            );
+            const needsAddress =
+              r.state === "no_email" || r.state === "bounced";
             return (
               <li
                 key={r.enrolmentId}
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
-                {canTick.has(r.enrolmentId) ? (
-                  <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3">
-                    <input
-                      type="checkbox"
-                      className="size-4 shrink-0"
-                      checked={!unticked.has(r.enrolmentId)}
-                      disabled={busy}
-                      onChange={(e) => tick(r.enrolmentId, e.target.checked)}
-                    />
-                    {who}
-                  </label>
-                ) : (
-                  // Lined up with the names that have a box.
-                  <span className="flex min-h-11 min-w-0 items-center pl-7">
-                    {who}
+                <span className="flex min-h-11 min-w-0 items-center">
+                  {canTick.has(r.enrolmentId) ? (
+                    <label className="flex size-11 shrink-0 cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        aria-label={`Send to ${r.name}`}
+                        checked={!unticked.has(r.enrolmentId)}
+                        disabled={busy}
+                        onChange={(e) => tick(r.enrolmentId, e.target.checked)}
+                      />
+                    </label>
+                  ) : (
+                    // Lined up with the names that have a box.
+                    <span className="w-11 shrink-0" />
+                  )}
+                  <span className="min-w-0 break-words">
+                    {/* A new tab, so the ticks and unsaved wording stay. */}
+                    <Link
+                      href={`/people/${r.personId}`}
+                      target="_blank"
+                      className="font-medium underline-offset-4 hover:underline"
+                    >
+                      {r.name}
+                    </Link>{" "}
+                    <span className="text-ink-muted">{r.email}</span>
+                    {needsAddress && (
+                      <>
+                        {" "}
+                        <Link
+                          href={`/people/${r.personId}`}
+                          target="_blank"
+                          className="underline underline-offset-4"
+                        >
+                          {r.email ? "Fix email" : "Add email"}
+                        </Link>
+                      </>
+                    )}
                   </span>
-                )}
-                <span className="flex items-center gap-2 pl-7 sm:pl-0">
+                </span>
+                <span className="flex items-center gap-2 pl-11 sm:pl-0">
                   {r.at && r.state !== "ready" && (
                     <span className="text-ink-muted">
                       {formatDateTime(r.at)}
@@ -341,7 +373,7 @@ function Editor({
                     <span className="text-danger">{r.error}</span>
                   )}
                   <Badge variant={STATE[r.state].variant}>
-                    {STATE[r.state].label}
+                    {r.seen ? SEEN[r.seen] : STATE[r.state].label}
                   </Badge>
                 </span>
               </li>
