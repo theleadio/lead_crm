@@ -35,7 +35,9 @@ const form = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 // Each test uses its own IP so the per-IP limit of another test can't apply.
-const ip = () => `198.51.100.${Math.floor(Math.random() * 250) + 1}`;
+// Counted, not random: a random pick could repeat one and share its limit.
+let lastIp = 0;
+const ip = () => `198.51.100.${++lastIp}`;
 
 test("the form needs a name, an email or phone, a topic and a message", () => {
   assert.equal(
