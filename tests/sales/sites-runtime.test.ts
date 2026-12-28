@@ -11,7 +11,9 @@ import {
   formSuccess,
   pairFor,
   parseSettings,
+  askedClass,
   askedPax,
+  classLink,
   paxChoices,
   seatsFor,
   ticketLine,
@@ -641,4 +643,45 @@ test("a payment link can ask for a number of people", () => {
     "?pax=51",
   ])
     assert.equal(askedPax(q), 1, q);
+});
+
+test("a link can ask for a class, and only a plain code counts", () => {
+  assert.equal(
+    askedClass("?utm_source=x&class=claude-2027-01-31-zh"),
+    "claude-2027-01-31-zh",
+  );
+  for (const q of [
+    "",
+    "?class=",
+    "?class=a%20b",
+    "?class=%3Cb%3E",
+    `?class=${"a".repeat(61)}`,
+  ])
+    assert.equal(askedClass(q), "", q);
+});
+
+test("the class goes on payment and HRDC links only, and keeps their query", () => {
+  const base = "https://thelead.io/programmes-events/claude-cn/?class=c-31";
+  assert.equal(
+    classLink(
+      "/programmes-events/claude-cn-payment?utm_source=ad",
+      base,
+      "c-31",
+    ),
+    "https://thelead.io/programmes-events/claude-cn-payment?utm_source=ad&class=c-31",
+  );
+  assert.equal(
+    classLink("https://thelead.io/hrdc/", base, "c-31"),
+    "https://thelead.io/hrdc/?class=c-31",
+  );
+  for (const h of [
+    "#fees",
+    "/programmes-events/other/",
+    "https://evil.test/hrdc/",
+    "mailto:hi@thelead.io",
+    "https://wa.me/60174508388",
+    "http://[",
+  ])
+    assert.equal(classLink(h, base, "c-31"), null, h);
+  assert.equal(classLink("/hrdc/", base, ""), null);
 });

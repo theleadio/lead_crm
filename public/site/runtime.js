@@ -326,6 +326,25 @@ function askedPax(search) {
 const n = Number(new URLSearchParams(search).get("pax"));
 return Number.isInteger(n) && n > 1 && n <= MAX_PAX ? n : 1;
 }
+function askedClass(search) {
+var _a;
+const c = (_a = new URLSearchParams(search).get("class")) !== null && _a !== void 0 ? _a : "";
+return /^[A-Za-z0-9-]{1,60}$/.test(c) ? c : "";
+}
+function classLink(href, base, code) {
+let u;
+try {
+u = new URL(href, base);
+}
+catch {
+return null;
+}
+const ours = u.host === new URL(base).host || /(^|\.)thelead\.io$/.test(u.hostname);
+if (!code || !ours || !/(-payment|^\/hrdc)\/?$/.test(u.pathname))
+return null;
+u.searchParams.set("class", code);
+return u.href;
+}
 function paxChoices(s, classCode, seatsLeft) {
 var _a;
 const i = s.classCodes.indexOf(classCode);
@@ -710,7 +729,7 @@ return { wrap, value };
 }
 const CART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM1 2h3.3l.9 2H22l-3.6 8.1a2 2 0 0 1-1.8 1.2H8.1l-1 1.7h12.4v2H5.4a1 1 0 0 1-.9-1.5l1.6-2.9L3 4H1V2Z"/></svg>';
 function mountForm(host, kind) {
-var _a, _b, _c, _d, _e;
+var _a, _b, _c, _d, _e, _f;
 const s = parseSettings(host.dataset.settings, kind);
 if (!s)
 return;
@@ -763,7 +782,8 @@ pickedClass = (_f = open === null || open === void 0 ? void 0 : open.value) !== 
 })
 .catch(() => { });
 };
-let pickedClass = (_b = s.classCodes.find((c) => c)) !== null && _b !== void 0 ? _b : "";
+const wanted = askedClass(location.search);
+let pickedClass = (_c = (_b = s.classCodes.find((c) => c && c === wanted)) !== null && _b !== void 0 ? _b : s.classCodes.find((c) => c)) !== null && _c !== void 0 ? _c : "";
 let pax = 1;
 const asked = askedPax(location.search);
 const seatsLeft = {};
@@ -958,7 +978,7 @@ line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p))
 ]
 : []), line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true));
 };
-const box = el("div", { className: "lead-tickets" }, head((_c = s.ticketLabel) !== null && _c !== void 0 ? _c : t(lang, "ticket"), t(lang, "qty"), (_d = s.feeLabel) !== null && _d !== void 0 ? _d : t(lang, "fee")));
+const box = el("div", { className: "lead-tickets" }, head((_d = s.ticketLabel) !== null && _d !== void 0 ? _d : t(lang, "ticket"), t(lang, "qty"), (_e = s.feeLabel) !== null && _e !== void 0 ? _e : t(lang, "fee")));
 rows.forEach((r) => {
 var _a;
 if (r.code && paxChoices(s, r.code, null) > 1) {
@@ -1075,7 +1095,7 @@ form.append(el("div", { className: "lead-coupon" }, code, apply), msg);
 renderSum();
 }
 const others = [];
-if (kind === "order" && (((_e = s.seats) === null || _e === void 0 ? void 0 : _e.includes(2)) || s.pair || s.many)) {
+if (kind === "order" && (((_f = s.seats) === null || _f === void 0 ? void 0 : _f.includes(2)) || s.pair || s.many)) {
 const list = el("div", { className: "lead-companions" });
 const boxes = [];
 const nameOf = (base, n) => n === 2 ? base : `${base}_${n}`;
@@ -1560,7 +1580,19 @@ window.addEventListener(t, stop, { once: true, passive: true });
 window.addEventListener("hashchange", stop, { once: true });
 setTimeout(stop, 5000);
 }
+function carryClass() {
+var _a;
+const code = askedClass(location.search);
+if (!code)
+return;
+for (const a of $$("a[href]")) {
+const to = classLink((_a = a.getAttribute("href")) !== null && _a !== void 0 ? _a : "", location.href, code);
+if (to)
+a.setAttribute("href", to);
+}
+}
 function init() {
+carryClass();
 autoFrames();
 attribution();
 beacon();
