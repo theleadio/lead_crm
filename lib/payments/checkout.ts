@@ -68,11 +68,19 @@ export function paxIdsFrom(metadata: Record<string, unknown>): string[] {
   return [...new Set(ids)];
 }
 
-export type EmbeddedMode = "embedded_page" | "embedded";
-export const embeddedMode = (env: Env): EmbeddedMode =>
-  (env.STRIPE_EMBEDDED_UI_MODE ?? "").trim() === "embedded"
-    ? "embedded"
-    : "embedded_page";
+export type EmbeddedMode = "embedded_page" | "embedded" | "elements";
+// How the payment step opens. Default (28 Dec, Shawn: "is ok, can redirect
+// to Stripe"): null, Stripe's own hosted page, which offers every payment
+// method the account has turned on (Card, FPX, GrabPay). A cancelled payment
+// comes back to the order form, a paid one to the thank-you page. Setting
+// STRIPE_EMBEDDED_UI_MODE to embedded_page, embedded or elements draws the
+// card form inside our page instead, without new code.
+export const embeddedMode = (env: Env): EmbeddedMode | null => {
+  const v = (env.STRIPE_EMBEDDED_UI_MODE ?? "").trim();
+  return v === "embedded" || v === "embedded_page" || v === "elements"
+    ? v
+    : null;
+};
 // The publishable key (pk_test_ / pk_live_) is public by design; it is what
 // lets the browser show Stripe's card form. Without it the page redirects.
 export function publishableKey(env: Env): string | null {

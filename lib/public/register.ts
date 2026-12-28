@@ -92,6 +92,7 @@ export function returnUrls(
   locale: "en" | "zh",
   classCode: string,
   returnUrl?: string | null,
+  cancelUrl?: string | null,
 ): { successUrl: string; cancelUrl: string } | null {
   const base = appBase(env);
   if (!base) return null;
@@ -99,7 +100,12 @@ export function returnUrls(
   if (returnUrl && OWN_RETURN_PREFIXES.some((x) => returnUrl.startsWith(x)))
     return {
       successUrl: `${returnUrl}${returnUrl.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`,
-      cancelUrl: returnUrl,
+      // A cancelled payment goes back to the order form when the page says
+      // where it is (CRM site checkouts); otherwise to the return page.
+      cancelUrl:
+        cancelUrl && OWN_RETURN_PREFIXES.some((x) => cancelUrl.startsWith(x))
+          ? cancelUrl
+          : returnUrl,
     };
   const prefix = locale === "zh" ? "/zh" : "";
   return {
@@ -156,6 +162,7 @@ export async function register(
     input.locale,
     cls.code as string,
     input.returnUrl,
+    input.cancelUrl,
   );
   if (!urls) return { kind: "not_configured" };
 
@@ -250,7 +257,8 @@ export async function register(
   if (held.kind === "companion_enrolled")
     return { kind: "companion_unavailable" };
   if (held.kind !== "ok") return held;
-  const embeddedKey = input.embedded ? publishableKey(deps.env) : null;
+  const mode = embeddedMode(deps.env);
+  const embeddedKey = input.embedded && mode ? publishableKey(deps.env) : null;
 
   const session = await deps.checkout({
     dealId: lead.dealId,
@@ -264,7 +272,7 @@ export async function register(
       : {}),
     ...(quantity > 1 ? { quantity } : {}),
     ...(promotionCodeId ? { promotionCodeId } : {}),
-    ...(embeddedKey ? { embedded: embeddedMode(deps.env) } : {}),
+    ...(embeddedKey && mode ? { embedded: mode } : {}),
     ...urls,
   });
   if (session.kind === "not_configured") return { kind: "not_configured" };
@@ -294,7 +302,7 @@ export async function register(
       dealId: lead.dealId,
       clientSecret: session.clientSecret,
       publishableKey: embeddedKey,
-      uiMode: embeddedMode(deps.env),
+      uiMode: mode ?? "embedded_page",
       amountMyr,
     };
   }

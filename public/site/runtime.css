@@ -398,3 +398,105 @@ html.lead-anim [data-anim].in {
   padding: 0 16px;
   cursor: pointer;
 }
+/* SalesProcess order form look (Shawn, 28 Dec: "follow Salesprocess"). */
+:where(.lead-ocard) {
+  width: 100%;
+  padding: 16px;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.1),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+  box-sizing: border-box;
+}
+:where(.lead-order) .lead-tel {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: #fff;
+}
+:where(.lead-order) .lead-tel select.lead-cc:not([multiple]) {
+  flex: none;
+  width: auto;
+  min-height: 40px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: 5px 0 0 5px;
+  background: transparent;
+  font-size: 14px;
+}
+:where(.lead-order) .lead-tel input:not([type="checkbox"]):not([type="radio"]) {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 0 5px 5px 0;
+}
+:where(.lead-order) .lead-sh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  text-align: center;
+}
+:where(.lead-order) .lead-sh::before,
+:where(.lead-order) .lead-sh::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #e5e7eb;
+}
+:where(.lead-order) .lead-companion {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:where(.lead-order) .lead-companion legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: #626262;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+:where(.lead-order) .lead-companions {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+:where(.lead-order) button[type="submit"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+:where(.lead-order) button[type="submit"] svg {
+  flex: none;
+}
+:where(.lead-order) .lead-note {
+  color: #8c8c8c;
+  font-size: 12px;
+  text-align: center;
+}
+:where(.lead-order) .lead-card {
+  min-height: 60px;
+}
+:where(.lead-order) button[type="submit"][hidden] {
+  display: none;
+}
+/* Checkout steps: WhatsApp in the corner (SalesProcess look). */
+.lead-wa {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #25d366;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}

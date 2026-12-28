@@ -50,6 +50,7 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   classCode: string;
   locale?: "en" | "zh" | null;
   returnUrl?: string | null;
+  cancelUrl?: string | null;
   couponCode?: string | null;
   // Ask for the card form inside the page (the CRM may still answer with a URL).
   embedded?: boolean | null;
@@ -80,7 +81,7 @@ export type CrmRegisterResult =
       kind: "embedded";
       clientSecret: string;
       publishableKey: string;
-      uiMode: "embedded_page" | "embedded";
+      uiMode: "embedded_page" | "embedded" | "elements";
       valueMyr?: number;
     }
   | { kind: "full" }
@@ -208,7 +209,9 @@ export async function crmRegister(
     r.body?.next === "embedded" &&
     typeof r.body.clientSecret === "string" &&
     typeof r.body.publishableKey === "string" &&
-    (r.body.uiMode === "embedded_page" || r.body.uiMode === "embedded")
+    (r.body.uiMode === "embedded_page" ||
+      r.body.uiMode === "embedded" ||
+      r.body.uiMode === "elements")
   )
     return {
       kind: "embedded",
