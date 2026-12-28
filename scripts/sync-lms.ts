@@ -30,6 +30,7 @@ import {
   completeSeats,
   cutOverCancels,
   goneSeatCancels,
+  isEmptyPastClass,
   MAX_GONE_CANCELS,
   GONE_REASON,
   GONE_TASK_REASON,
@@ -281,6 +282,10 @@ async function once() {
       const seen = haveClass.get(classId);
       // [code, start, end, language, status]; status is the CRM's own (§12.1).
       const was = seen ? (JSON.parse(seen) as string[]) : null;
+      if (isEmptyPastClass(!!seen, completed, seats.get(k.id) ?? 0)) {
+        bump("class: ended with no students, left out", "same");
+        continue;
+      }
       const status = syncClassStatus(was?.[4] ?? null, completed);
       if (was && status) toComplete.push(classId);
       // A class the CRM made keeps its code: lead_sales pages and /register

@@ -355,6 +355,16 @@ export function syncClassStatus(
   return ended && PUBLISHED.includes(current) ? "completed" : null;
 }
 
+// An LMS class the CRM does not have, already ended with no students, is a
+// mistake in the LMS, not a class that ran. Adding it would also bring back one
+// staff deleted from the CRM (two on 18 Dec 2026). An empty class still to come
+// is added as usual, so it can be sold.
+export const isEmptyPastClass = (
+  inCrm: boolean,
+  ended: boolean,
+  students: number,
+): boolean => !inCrm && ended && students === 0;
+
 // Free LMS courses the sync leaves out (Shawn, 20 Nov 2026): every LMS class
 // has no price, so the CRM can't tell a free one from a paid one. A free class
 // would add its whole bulk import to Weekly and make every attendee a Student.
