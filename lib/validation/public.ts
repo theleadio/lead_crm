@@ -195,6 +195,9 @@ export const registerSchema = leadSchema.safeExtend({
   // Where Stripe sends the payer back (lead_sales pages). Anything off
   // https://ai.thelead.io/ is ignored in returnUrls, not rejected.
   returnUrl: text(2000),
+  // Where a cancelled payment goes back to (the CRM site's own order form).
+  // Off our own hosts it is ignored in returnUrls, like returnUrl.
+  cancelUrl: text(2000),
   // A Stripe promotion code typed on a lead_sales page; checked in register().
   couponCode: text(40),
   // The page can show Stripe's card form inside itself. Only honoured when the

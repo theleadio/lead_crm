@@ -50,6 +50,7 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   classCode: string;
   locale?: "en" | "zh" | null;
   returnUrl?: string | null;
+  cancelUrl?: string | null;
   couponCode?: string | null;
   // Ask for the card form inside the page (the CRM may still answer with a URL).
   embedded?: boolean | null;

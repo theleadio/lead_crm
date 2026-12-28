@@ -443,7 +443,9 @@ if (typeof e.clientSecret === "string" &&
 /^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
 typeof e.publishableKey === "string" &&
 /^pk_(test|live)_[A-Za-z0-9]+$/.test(e.publishableKey) &&
-(e.uiMode === "embedded_page" || e.uiMode === "embedded" || e.uiMode === "elements"))
+(e.uiMode === "embedded_page" ||
+e.uiMode === "embedded" ||
+e.uiMode === "elements"))
 return {
 kind: "embed",
 clientSecret: e.clientSecret,
