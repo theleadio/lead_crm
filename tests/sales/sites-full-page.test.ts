@@ -266,6 +266,8 @@ test("a custom design passes ?class= on by the same rule as the page script", as
     "/certifications/x-payment",
     "/certifications/x-payment/?utm_source=ad",
     "https://thelead.io/hrdc/?course=x-20-jan",
+    "/certifications/x-payment?class=c-20-zh",
+    "https://thelead.io.evil.test/hrdc/",
     "#fees",
     "/certifications/other/",
     "https://evil.test/hrdc/",

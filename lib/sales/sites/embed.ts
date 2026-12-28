@@ -42,7 +42,7 @@ export const TOP_LINKS = `document.addEventListener("click",function(e){var a=e.
 // A custom design does not run runtime.js, so it carries the class asked for by
 // ?class=<code> to its payment and HRDC links itself. Same rule as askedClass
 // and classLink in runtime-core.ts: change them together.
-export const CARRY_CLASS = `(function(){var c=new URLSearchParams(location.search).get("class")||"";if(!/^[A-Za-z0-9-]{1,60}$/.test(c))return;document.querySelectorAll("a[href]").forEach(function(a){var h=a.getAttribute("href")||"",u;if(h.charAt(0)==="#")return;try{u=new URL(h,location.href)}catch(e){return}if(u.host!==location.host&&!/(^|\\.)thelead\\.io$/.test(u.hostname))return;if(!/(-payment|^\\/hrdc)\\/?$/.test(u.pathname))return;u.searchParams.set("class",c);a.setAttribute("href",u.href)})})()`;
+export const CARRY_CLASS = `(function(){var c=new URLSearchParams(location.search).get("class")||"";if(!/^[A-Za-z0-9-]{1,60}$/.test(c))return;document.querySelectorAll("a[href]").forEach(function(a){var h=a.getAttribute("href")||"",u;if(h.charAt(0)==="#")return;try{u=new URL(h,location.href)}catch(e){return}if(u.host!==location.host&&!/(^|\\.)thelead\\.io$/.test(u.hostname))return;if(!/(-payment|^\\/hrdc)\\/?$/.test(u.pathname))return;if(u.searchParams.get("class"))return;u.searchParams.set("class",c);a.setAttribute("href",u.href)})})()`;
 
 export const withTopLinks = (html: string) =>
   `${html}<script>${CARRY_CLASS};${TOP_LINKS}</script>`;
