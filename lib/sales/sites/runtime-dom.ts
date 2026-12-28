@@ -673,6 +673,9 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
             r.radio.disabled = true;
             if (r.radio.checked) {
               r.radio.checked = false;
+              // The date the visitor came for is gone: say so, as the tick moves.
+              if (r.code === wanted)
+                err.textContent = `${r.name}: ${t(lang, "full")}`;
               const open = rows.find((x) => !x.radio.disabled);
               if (open) {
                 open.radio.checked = true;

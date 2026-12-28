@@ -285,6 +285,7 @@ export function classLink(
   base: string,
   code: string,
 ): string | null {
+  if (href.startsWith("#")) return null; // a jump within this page
   let u: URL;
   try {
     u = new URL(href, base);

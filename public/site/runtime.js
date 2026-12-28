@@ -332,6 +332,8 @@ const c = (_a = new URLSearchParams(search).get("class")) !== null && _a !== voi
 return /^[A-Za-z0-9-]{1,60}$/.test(c) ? c : "";
 }
 function classLink(href, base, code) {
+if (href.startsWith("#"))
+return null;
 let u;
 try {
 u = new URL(href, base);
@@ -1024,6 +1026,8 @@ if (c.status === "full") {
 r.radio.disabled = true;
 if (r.radio.checked) {
 r.radio.checked = false;
+if (r.code === wanted)
+err.textContent = `${r.name}: ${t(lang, "full")}`;
 const open = rows.find((x) => !x.radio.disabled);
 if (open) {
 open.radio.checked = true;

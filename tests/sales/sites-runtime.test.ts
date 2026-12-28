@@ -684,4 +684,13 @@ test("the class goes on payment and HRDC links only, and keeps their query", () 
   ])
     assert.equal(classLink(h, base, "c-31"), null, h);
   assert.equal(classLink("/hrdc/", base, ""), null);
+  // A jump within a payment page stays a jump (a full link would reload the form).
+  assert.equal(
+    classLink(
+      "#fees",
+      "https://thelead.io/x-payment/?utm_campaign=a%20b",
+      "c-31",
+    ),
+    null,
+  );
 });
