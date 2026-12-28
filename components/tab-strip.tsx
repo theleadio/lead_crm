@@ -52,7 +52,7 @@ export function TabStrip<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="border-line bg-surface-raised flex w-fit gap-1 rounded-full border p-1"
+      className="border-line bg-surface-raised flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full border p-1 sm:gap-1"
     >
       {tabs.map((tab, index) => (
         <button
@@ -68,7 +68,7 @@ export function TabStrip<T extends string>({
           tabIndex={tab.id === active ? 0 : -1}
           onClick={() => tab.id !== active && go(tab.id)}
           onKeyDown={(e) => onKeyDown(e, index)}
-          className={`focus-visible:outline-focus-ring rounded-full px-5 py-2 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${
+          className={`focus-visible:outline-focus-ring shrink-0 rounded-full px-3 py-2 text-[13px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-5 ${
             tab.id === active
               ? "bg-primary text-primary-foreground"
               : "text-ink-muted hover:text-ink"
