@@ -18,6 +18,7 @@ import {
 import {
   enumLabel,
   levelMix,
+  isGoneSeat,
   sortRoster,
   type RosterRow,
   type RosterSortColumn,
@@ -66,7 +67,11 @@ export function RosterTab({
   const [sort, setSort] = useState<string>();
   // For the attendance sheet of an HRDC class: company, name and IC.
   const [hrdcOnly, setHrdcOnly] = useState(false);
+  const [showGone, setShowGone] = useState(false);
   const all = rows;
+  // Cancelled, refunded and moved seats stay out of the list until opened.
+  const gone = rows.filter(isGoneSeat).length;
+  if (!showGone && !pendingOnly) rows = rows.filter((r) => !isGoneSeat(r));
   if (pendingOnly) rows = rows.filter(isPending);
   const hrdc = rows.filter(isHrdc);
   if (hrdcOnly) rows = hrdc;
@@ -109,7 +114,9 @@ export function RosterTab({
                 {rows.length} {rows.length === 1 ? "enrolment" : "enrolments"}
                 {hrdcOnly
                   ? " by HRDC, without the cancelled ones."
-                  : ", every status included."}
+                  : showGone
+                    ? ", cancelled and moved ones shown."
+                    : ", live seats."}
               </>
             )}
           </p>
@@ -264,6 +271,15 @@ export function RosterTab({
           </TableBody>
         </Table>
       </TableCard>
+      {!hrdcOnly && !pendingOnly && gone > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowGone(!showGone)}
+          className="text-blue-ink text-sm font-semibold"
+        >
+          {showGone ? "Hide" : "Show"} {gone} cancelled or moved
+        </button>
+      )}
     </div>
   );
 }

@@ -195,6 +195,12 @@ export type RosterSortColumn = keyof typeof ROSTER_SORT;
 
 // `column` ascending, `-column` descending (§7). Blank cells stay last both
 // ways, and equal rows keep the order they came in.
+// Seats that no longer count (cancelled, refunded, moved to another class).
+// The roster hides them until staff open them; counts and exports keep them.
+export const GONE_STATUSES = ["cancelled", "refunded", "transferred"];
+export const isGoneSeat = (r: Pick<RosterRow, "status">): boolean =>
+  GONE_STATUSES.includes(r.status);
+
 export function sortRoster(
   rows: RosterRow[],
   sort: string | undefined,

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sortRoster, type RosterRow } from "../lib/classes/types.ts";
+import {
+  isGoneSeat,
+  sortRoster,
+  type RosterRow,
+} from "../lib/classes/types.ts";
 
 const row = (id: string, over: Partial<RosterRow>) =>
   ({ id, personName: id, pricePaidMyr: null, ...over }) as RosterRow;
@@ -24,4 +28,17 @@ test("roster sort: money by amount, blanks last both ways, ties keep order", () 
 test("roster sort: names ignore case", () => {
   const rows = ["Bob", "adam", "Ahmad"].map((n) => row(n, {}));
   assert.equal(ids(rows, "name"), "adamAhmadBob");
+});
+
+test("roster: cancelled, refunded and transferred seats are the hidden ones", () => {
+  for (const status of ["cancelled", "refunded", "transferred"])
+    assert.equal(isGoneSeat({ status } as RosterRow), true);
+  for (const status of [
+    "confirmed",
+    "payment_pending",
+    "reserved",
+    "waitlisted",
+    "completed",
+  ])
+    assert.equal(isGoneSeat({ status } as RosterRow), false);
 });
