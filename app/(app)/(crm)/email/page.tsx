@@ -24,6 +24,7 @@ import {
   tiles,
   Toolbar,
 } from "../ui";
+import { SortTh, sortRows } from "../sort-th";
 import { duplicateAction, newCampaignAction } from "./actions";
 import { ResultNote, StatusBadge } from "./shared";
 
@@ -37,6 +38,9 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "drafts", label: "Drafts" },
   { key: "sent", label: "Sent" },
 ];
+const EMAIL_SORTS = ["name", "status", "recipients", "sent", "created"].flatMap(
+  (c) => [c, `-${c}`],
+);
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function EmailPage({ searchParams }: PageProps<"/email">) {
@@ -57,7 +61,9 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
     consentSummary(),
     listUserTemplates().catch(() => []),
   ]);
-  const campaigns = all.filter(
+  const rawSort = one(q.sort);
+  const sort = rawSort && EMAIL_SORTS.includes(rawSort) ? rawSort : undefined;
+  const filtered = all.filter(
     (c) =>
       (show === "all" ||
         (show === "drafts"
@@ -66,10 +72,26 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
       (!search ||
         `${c.name} ${c.subject}`.toLowerCase().includes(search.toLowerCase())),
   );
+  // The whole filtered list is loaded, so sorting it here covers every row.
+  const campaigns = sortRows(filtered, sort, {
+    name: (c) => c.name.toLowerCase(),
+    status: (c) => c.status,
+    recipients: (c) => c.recipientCount,
+    sent: (c) => c.counts.sent,
+    created: (c) => c.createdAt.getTime(),
+  });
+  const sortHref = (next: string) => {
+    const p = new URLSearchParams();
+    if (show !== "all") p.set("show", show);
+    if (search) p.set("q", search);
+    p.set("sort", next);
+    return `/email?${p}`;
+  };
   const hrefFor = (f: Filter) => {
     const p = new URLSearchParams();
     if (f !== "all") p.set("show", f);
     if (search) p.set("q", search);
+    if (sort) p.set("sort", sort);
     const s = p.toString();
     return s ? `/email?${s}` : "/email";
   };
@@ -139,6 +161,7 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
         />
         <form action="/email" className="contents">
           {show !== "all" && <input type="hidden" name="show" value={show} />}
+          {sort && <input type="hidden" name="sort" value={sort} />}
           <input
             type="search"
             name="q"
@@ -170,11 +193,41 @@ export default async function EmailPage({ searchParams }: PageProps<"/email">) {
           <table className={t.table}>
             <thead>
               <tr>
-                <th className={t.th}>Name</th>
-                <th className={t.th}>Status</th>
-                <th className={`${t.th} text-right`}>Recipients</th>
-                <th className={`${t.th} text-right`}>Sent</th>
-                <th className={t.th}>Created</th>
+                <SortTh
+                  label="Name"
+                  column="name"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={t.th}
+                />
+                <SortTh
+                  label="Status"
+                  column="status"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={t.th}
+                />
+                <SortTh
+                  label="Recipients"
+                  column="recipients"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={`${t.th} text-right`}
+                />
+                <SortTh
+                  label="Sent"
+                  column="sent"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={`${t.th} text-right`}
+                />
+                <SortTh
+                  label="Created"
+                  column="created"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={t.th}
+                />
                 <th className={`${t.th} w-px`}>
                   <span className="sr-only">Duplicate</span>
                 </th>

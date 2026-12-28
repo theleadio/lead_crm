@@ -43,6 +43,18 @@ export function orderSql(sql: postgres.Sql, sort: EnquiryListQuery["sort"]) {
       return sql`${waitingSince(sql)} ${dir}, e.id`;
     case "lastMessage":
       return sql`${lastActivity(sql)} ${dir}, e.id`;
+    case "person":
+      return sql`lower(coalesce(nullif(p.full_name, ''), p.phone, '')) ${dir}, e.id`;
+    case "channel":
+      return sql`e.channel ${dir}, ${lastActivity(sql)} DESC, e.id`;
+    case "category":
+      return sql`lower(c.label_en) ${dir} NULLS LAST, ${lastActivity(sql)} DESC, e.id`;
+    case "team":
+      return sql`lower(t.name) ${dir}, ${lastActivity(sql)} DESC, e.id`;
+    case "assigned":
+      return sql`lower(u.full_name) ${dir} NULLS LAST, ${lastActivity(sql)} DESC, e.id`;
+    case "firstResponse":
+      return sql`e.first_response_at ${dir} NULLS LAST, e.id`;
     default:
       return sql`${lastActivity(sql)} DESC, e.id`;
   }

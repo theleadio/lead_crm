@@ -19,6 +19,14 @@ export const CLASS_SORTS = [
   "-code",
   "course",
   "-course",
+  "format",
+  "-format",
+  "venue",
+  "-venue",
+  "sold",
+  "-sold",
+  "status",
+  "-status",
 ] as const;
 
 // §9.8: upcoming only by default, toggle for past. "Upcoming" is decided by

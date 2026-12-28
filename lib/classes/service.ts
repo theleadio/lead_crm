@@ -66,6 +66,14 @@ function orderSql(sql: postgres.Sql, q: ClassListQuery) {
       return sql`lower(co.name_en) ${dir}, c.start_date ${dir}, c.code ${dir}, c.id`;
     case "course":
       return sql`lower(co.name_en) ${dir}, c.start_date, c.id`;
+    case "format":
+      return sql`c.mode ${dir}, c.language ${dir}, c.start_date, c.id`;
+    case "venue":
+      return sql`lower(coalesce(c.city, c.venue_name, '')) ${dir}, c.start_date, c.id`;
+    case "sold":
+      return sql`${seatPartSql(sql, "sold")} ${dir}, c.start_date, c.id`;
+    case "status":
+      return sql`c.status ${dir}, c.start_date, c.id`;
     default:
       return sql`c.start_date ${dir}, c.code, c.id`;
   }

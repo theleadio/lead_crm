@@ -35,7 +35,20 @@ export type PersonListItem = {
 };
 
 export type PeopleSort =
-  "name" | "-name" | "created" | "-created" | "lastActivity" | "-lastActivity";
+  | "name"
+  | "-name"
+  | "created"
+  | "-created"
+  | "lastActivity"
+  | "-lastActivity"
+  | "language"
+  | "-language"
+  | "stage"
+  | "-stage"
+  | "owner"
+  | "-owner"
+  | "tags"
+  | "-tags";
 
 export type PeopleFilters = {
   q?: string;
@@ -117,7 +130,7 @@ export type DealSummary = {
   pipeline: Pipeline;
   stage: string;
   courseName: string;
-  amountMyr: string;
+  amountMyr: string | null;
   owner: string | null;
 };
 

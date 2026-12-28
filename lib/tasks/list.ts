@@ -145,6 +145,29 @@ export function toTaskRow(r: postgres.Row, viewer: Viewer): TaskRow {
 }
 
 // §6 task row: F R E E E E A. Every role reads; part_time only their own.
+// Spec §7 sort=. A fixed allow-list of SQL, never the caller's text. Ties
+// break on due date then id, so paging is stable. "about" sorts by the
+// person's name only for roles that see names; the label is the same one the
+// row shows.
+function taskOrderSql(sql: postgres.Sql, sort: TaskListQuery["sort"]) {
+  const dir = sort?.startsWith("-") ? sql`DESC` : sql`ASC`;
+  const tie = sql`t.due_at ASC NULLS LAST, t.id`;
+  switch (sort?.replace("-", "")) {
+    case "title":
+      return sql`lower(t.title) ${dir}, ${tie}`;
+    case "type":
+      return sql`t.type ${dir}, ${tie}`;
+    case "about":
+      return sql`lower(coalesce(p.full_name, dp.full_name, ep.full_name)) ${dir} NULLS LAST, ${tie}`;
+    case "due":
+      return sql`t.due_at ${dir} NULLS LAST, t.id`;
+    case "assigned":
+      return sql`lower(u.full_name) ${dir} NULLS LAST, ${tie}`;
+    default:
+      return sql`t.due_at ASC NULLS LAST, t.id`;
+  }
+}
+
 export async function listTasks(
   q: TaskListQuery,
   viewer: Viewer,
@@ -157,7 +180,7 @@ export async function listTasks(
     selectRows(
       sql,
       where,
-      sql`ORDER BY t.due_at ASC NULLS LAST, t.id
+      sql`ORDER BY ${taskOrderSql(sql, q.sort)}
           LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`,
     ),
   ]);

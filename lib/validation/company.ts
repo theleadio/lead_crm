@@ -51,7 +51,18 @@ export const companyListQuerySchema = z.object({
   similarTo: z.string().trim().max(500).optional(),
   registrationNo: z.string().trim().max(500).optional(),
   excludeId: z.string().max(100).optional(),
-  sort: z.enum(["name", "-name"]).optional(),
+  sort: z
+    .enum([
+      "name",
+      "-name",
+      "hrdc",
+      "-hrdc",
+      "people",
+      "-people",
+      "openDeals",
+      "-openDeals",
+    ])
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });

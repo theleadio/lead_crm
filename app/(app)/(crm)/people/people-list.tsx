@@ -393,9 +393,24 @@ export function PeopleList({
                   sort={sort}
                   onSort={changeSort}
                 />
-                <TableHead>Language</TableHead>
-                <TableHead>Stage</TableHead>
-                <TableHead>Owner</TableHead>
+                <SortableHead
+                  label="Language"
+                  column="language"
+                  sort={sort}
+                  onSort={changeSort}
+                />
+                <SortableHead
+                  label="Stage"
+                  column="stage"
+                  sort={sort}
+                  onSort={changeSort}
+                />
+                <SortableHead
+                  label="Owner"
+                  column="owner"
+                  sort={sort}
+                  onSort={changeSort}
+                />
                 <SortableHead
                   label="Last activity"
                   column="lastActivity"
@@ -408,7 +423,12 @@ export function PeopleList({
                   sort={sort}
                   onSort={changeSort}
                 />
-                <TableHead>Tags</TableHead>
+                <SortableHead
+                  label="Tags"
+                  column="tags"
+                  sort={sort}
+                  onSort={changeSort}
+                />
               </TableRow>
             </TableHeader>
             <TableBody>

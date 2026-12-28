@@ -293,10 +293,34 @@ export function ClassesList({
                   onSort={onSort}
                   className="w-36"
                 />
-                <TableHead className="w-28">Format</TableHead>
-                <TableHead className="w-36">City / venue</TableHead>
-                <TableHead className="w-32">Seats sold</TableHead>
-                <TableHead className="w-32">Status</TableHead>
+                <SortableHead
+                  label="Format"
+                  column="format"
+                  sort={sort}
+                  onSort={onSort}
+                  className="w-28"
+                />
+                <SortableHead
+                  label="City / venue"
+                  column="venue"
+                  sort={sort}
+                  onSort={onSort}
+                  className="w-36"
+                />
+                <SortableHead
+                  label="Seats sold"
+                  column="sold"
+                  sort={sort}
+                  onSort={onSort}
+                  className="w-32"
+                />
+                <SortableHead
+                  label="Status"
+                  column="status"
+                  sort={sort}
+                  onSort={onSort}
+                  className="w-32"
+                />
               </TableRow>
             </TableHeader>
             <TableBody>

@@ -47,6 +47,22 @@ const hrdcDealSql = (sql: postgres.Sql) => sql`EXISTS (
   SELECT 1 FROM deal hd WHERE hd.company_id = c.id AND hd.deleted_at IS NULL
     AND hd.pipeline = 'corporate' AND hd.funding_type = 'hrdc')`;
 
+// Spec §7 sort=, a fixed allow-list. The counts are the select's own output
+// columns, so the order is of the numbers the list shows.
+function companyOrderSql(sql: postgres.Sql, sort: CompanyListQuery["sort"]) {
+  const dir = sort?.startsWith("-") ? sql`DESC` : sql`ASC`;
+  switch (sort?.replace("-", "")) {
+    case "hrdc":
+      return sql`hrdc_deal ${dir}, lower(c.legal_name), c.id`;
+    case "people":
+      return sql`people_count ${dir}, lower(c.legal_name), c.id`;
+    case "openDeals":
+      return sql`open_deals ${dir}, lower(c.legal_name), c.id`;
+    default:
+      return sql`lower(c.legal_name) ${dir}, c.id`;
+  }
+}
+
 export async function listCompanies(
   query: CompanyListQuery,
   viewer: Viewer,
@@ -96,7 +112,7 @@ export async function listCompanies(
                AND d.stage NOT IN ('won', 'lost')) AS open_deals
     FROM company c
     WHERE ${where}
-    ORDER BY lower(c.legal_name) ${query.sort === "-name" ? sql`DESC` : sql`ASC`}, c.id
+    ORDER BY ${companyOrderSql(sql, query.sort)}
     LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}`;
   return {
     data: rows.map((r) => ({

@@ -20,7 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDate, formatLastActivity, formatTime } from "@/lib/format/date";
-import { formatMoneyMyr } from "@/lib/format/money";
+import { dealValueLabel, formatMoneyMyr } from "@/lib/format/money";
+import { enrolmentTotal } from "@/lib/people/enrolment-total";
 import { displayName } from "@/lib/people/types";
 import { NewDeal } from "../../deals/new-deal";
 import { AddTask } from "../../tasks/task-dialog";
@@ -49,6 +50,36 @@ type Form = {
 };
 
 const LANGUAGE = { en: "English", zh: "Chinese" } as const;
+// The total under Enrolments, with its rule in words so it can't mislead:
+// what is counted, what waits, what is left out.
+function EnrolmentTotalNote({
+  rows,
+}: {
+  rows: { status: string; pricePaidMyr: string | null }[];
+}) {
+  const t = enrolmentTotal(rows);
+  if (rows.length === 0) return null;
+  return (
+    <div className="border-line mt-1 space-y-1 border-t pt-2 text-sm">
+      <p className="flex justify-between font-semibold">
+        <span>Total</span>
+        <span>{formatMoneyMyr(t.total)}</span>
+      </p>
+      <p className="text-ink-muted text-xs">
+        Adds the price of {t.counted} confirmed, attended or completed{" "}
+        {t.counted === 1 ? "seat" : "seats"}. It is the seat price, not money
+        received.
+        {t.noPrice > 0 &&
+          ` ${t.noPrice} ${t.noPrice === 1 ? "seat has" : "seats have"} no price yet and add nothing.`}
+        {t.pending > 0 &&
+          ` Not counted yet: ${t.pending} reserved or waiting for payment (${formatMoneyMyr(t.pendingTotal)}).`}
+        {t.leftOut > 0 &&
+          ` Left out: ${t.leftOut} cancelled, refunded, transferred or waitlisted.`}
+      </p>
+    </div>
+  );
+}
+
 const label = (s: string) => s.replace(/_/g, " ");
 const sentence = (s: string) => {
   const t = s.replace(/_/g, " ");
@@ -355,7 +386,7 @@ export function PersonDetailView({
                   <span className="capitalize">
                     {stageLabel(d.pipeline, d.stage)}
                   </span>
-                  <span>{formatMoneyMyr(d.amountMyr)}</span>
+                  <span>{dealValueLabel(d.amountMyr)}</span>
                   <span>{d.owner ?? "Unassigned"}</span>
                 </Row>
               ))}
@@ -393,6 +424,7 @@ export function PersonDetailView({
                   </span>
                 </Row>
               ))}
+              <EnrolmentTotalNote rows={detail.enrolments} />
             </Panel>
           )}
 

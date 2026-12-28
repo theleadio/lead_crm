@@ -100,6 +100,12 @@ export const COURSE_SORTS = [
   "-name",
   "created",
   "-created",
+  "track",
+  "-track",
+  "price",
+  "-price",
+  "status",
+  "-status",
 ] as const;
 
 export const courseListQuerySchema = z.object({

@@ -23,7 +23,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -356,7 +355,15 @@ export function EnrolmentsList({
                   setPage(1);
                 }}
               />
-              <TableHead>Dates</TableHead>
+              <SortableHead
+                label="Dates"
+                column="dates"
+                sort={sort}
+                onSort={(s) => {
+                  setSort(s);
+                  setPage(1);
+                }}
+              />
               <SortableHead
                 label="Status"
                 column="status"
@@ -366,10 +373,42 @@ export function EnrolmentsList({
                   setPage(1);
                 }}
               />
-              <TableHead>Seat</TableHead>
-              <TableHead>Payer</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Payment</TableHead>
+              <SortableHead
+                label="Seat"
+                column="seat"
+                sort={sort}
+                onSort={(s) => {
+                  setSort(s);
+                  setPage(1);
+                }}
+              />
+              <SortableHead
+                label="Payer"
+                column="payer"
+                sort={sort}
+                onSort={(s) => {
+                  setSort(s);
+                  setPage(1);
+                }}
+              />
+              <SortableHead
+                label="Price"
+                column="price"
+                sort={sort}
+                onSort={(s) => {
+                  setSort(s);
+                  setPage(1);
+                }}
+              />
+              <SortableHead
+                label="Payment"
+                column="payment"
+                sort={sort}
+                onSort={(s) => {
+                  setSort(s);
+                  setPage(1);
+                }}
+              />
               <SortableHead
                 label="Enrolled"
                 column="enrolled"

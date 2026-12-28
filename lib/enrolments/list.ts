@@ -33,6 +33,7 @@ function orderSql(
   sql: postgres.Sql,
   sort: EnrolmentListQuery["sort"],
   needsAction: boolean | undefined,
+  showPayment = true,
 ) {
   // The work queue's default: the hold that runs out first is the one to chase.
   if (!sort && needsAction)
@@ -48,6 +49,20 @@ function orderSql(
       return sql`e.status ${dir}, e.id`;
     case "enrolled":
       return sql`coalesce(e.signed_up_at, e.created_at) ${dir}, e.id`;
+    case "dates":
+      return sql`c.start_date ${dir}, c.code, e.id`;
+    case "seat":
+      return sql`${seatTakenSql(sql)} ${dir}, e.id`;
+    case "payer":
+      return sql`e.payer_type ${dir}, e.id`;
+    case "price":
+      return sql`e.price_paid_myr ${dir} NULLS LAST, e.id`;
+    case "payment":
+      // Roles that can't see payment status get the default order, so the
+      // sort can't be used to learn it.
+      return showPayment
+        ? sql`${paymentStatusSql(sql)} ${dir}, e.id`
+        : sql`coalesce(e.signed_up_at, e.created_at) DESC, e.id`;
     default:
       return sql`coalesce(e.signed_up_at, e.created_at) DESC, e.id`;
   }
@@ -139,7 +154,7 @@ export async function listEnrolments(
         JOIN class c ON c.id = e.class_id
         JOIN course co ON co.id = c.course_id
         WHERE ${where}
-        ORDER BY ${orderSql(sql, q.sort, q.needsAction)}
+        ORDER BY ${orderSql(sql, q.sort, q.needsAction, showPayment)}
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`,
   ]);
 

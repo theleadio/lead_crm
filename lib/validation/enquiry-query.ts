@@ -27,6 +27,18 @@ export const ENQUIRY_SORTS = [
   "-firstMessage",
   "status",
   "-status",
+  "person",
+  "-person",
+  "channel",
+  "-channel",
+  "category",
+  "-category",
+  "team",
+  "-team",
+  "assigned",
+  "-assigned",
+  "firstResponse",
+  "-firstResponse",
 ] as const;
 
 export const enquiryListQuerySchema = z.object({

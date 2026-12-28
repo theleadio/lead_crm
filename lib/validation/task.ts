@@ -92,8 +92,23 @@ export const TASK_TYPES = Object.keys(TASK_TYPE_LABELS) as [
 // The Tasks screen's page size; the API default too.
 export const TASKS_PAGE_SIZE = 25;
 
+// Spec §7 sort=: an allow-list; `-` is descending. No sort = due date first.
+export const TASK_SORTS = [
+  "title",
+  "-title",
+  "type",
+  "-type",
+  "about",
+  "-about",
+  "due",
+  "-due",
+  "assigned",
+  "-assigned",
+] as const;
+
 export const taskListQuerySchema = z
   .object({
+    sort: z.enum(TASK_SORTS).optional(),
     // §7: filter[mine]=true is the default view. A part-timer gets their own
     // tasks whatever this says (the WHERE clause, lib/tasks/list.ts).
     mine: z
@@ -117,6 +132,7 @@ export function readTaskParams(sp: URLSearchParams) {
     mine: sp.get("filter[mine]") ?? undefined,
     assignee: sp.get("filter[assignee]") ?? undefined,
     type: sp.get("filter[type]") ?? undefined,
+    sort: sp.get("sort") ?? undefined,
     page: sp.get("page") ?? undefined,
     limit: sp.get("limit") ?? undefined,
   };

@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/format/date";
 import { classFullName } from "@/lib/classes/types";
-import { formatMoneyMyr } from "@/lib/format/money";
+import { dealValueLabel, formatMoneyMyr } from "@/lib/format/money";
 import {
   agingTone,
   daysInStage,
@@ -218,9 +218,7 @@ export function DealDetailView({
             >
               {stageLabel(d.pipeline, d.stage)}
             </Badge>
-            <span>
-              {d.amountMyr ? formatMoneyMyr(d.amountMyr) : "No value"}
-            </span>
+            <span>{dealValueLabel(d.amountMyr)}</span>
             <span>Owner: {d.owner?.name ?? "Unassigned"}</span>
             <span
               className={
@@ -1178,7 +1176,7 @@ function ReadOnlyDetails({ deal }: { deal: DealDetail }) {
     ["Course", deal.course?.name ?? null],
     ["Class", deal.class?.name ?? null],
     ["Headcount", deal.headcount == null ? null : String(deal.headcount)],
-    ["Value", deal.amountMyr ? formatMoneyMyr(deal.amountMyr) : null],
+    ["Value", deal.amountMyr ? dealValueLabel(deal.amountMyr) : null],
     [
       "Funding type",
       deal.fundingType ? FUNDING_LABELS[deal.fundingType] : null,
