@@ -35,8 +35,10 @@ CREATE TABLE IF NOT EXISTS onboarding_email (
   person_id     uuid NOT NULL REFERENCES person(id),
   email_hash    text NOT NULL,
   -- sending: asked Resend, no answer yet (or none ever came). sent. failed:
-  -- Resend refused, so it may be sent again.
-  status        text NOT NULL CHECK (status IN ('sending', 'sent', 'failed')),
+  -- Resend refused, so it may be sent again. bounced: the address didn't take
+  -- it (Resend's webhook), so only a corrected address can be sent to.
+  status        text NOT NULL
+                CHECK (status IN ('sending', 'sent', 'failed', 'bounced')),
   error         text,
   resend_id     text,
   created_at    timestamptz NOT NULL DEFAULT now(),
@@ -44,7 +46,9 @@ CREATE TABLE IF NOT EXISTS onboarding_email (
 );
 -- Never twice: per seat, and per address in one class.
 CREATE UNIQUE INDEX IF NOT EXISTS onboarding_email_once_per_seat
-  ON onboarding_email (enrolment_id) WHERE status <> 'failed';
+  ON onboarding_email (enrolment_id) WHERE status NOT IN ('failed', 'bounced');
+CREATE INDEX IF NOT EXISTS onboarding_email_resend_id
+  ON onboarding_email (resend_id);
 CREATE UNIQUE INDEX IF NOT EXISTS onboarding_email_once_per_address
   ON onboarding_email (class_id, email_hash) WHERE status <> 'failed';
 ALTER TABLE onboarding_template ENABLE ROW LEVEL SECURITY;

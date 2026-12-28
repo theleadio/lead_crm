@@ -18,6 +18,7 @@ const STATE: Record<
   sent: { label: "Sent", variant: "success" },
   unsure: { label: "Not confirmed, check Resend", variant: "warning" },
   failed: { label: "Failed", variant: "warning" },
+  bounced: { label: "Bounced: check the address", variant: "warning" },
   no_email: { label: "No email address", variant: "warning" },
   same_email: { label: "Already emailed for this class", variant: "secondary" },
 };

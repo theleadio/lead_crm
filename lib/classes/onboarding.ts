@@ -27,7 +27,15 @@ export type Recipient = {
   email: string | null;
   // ready: will get it. sent / unsure: already asked for. no_email: can't.
   // same_email: this address already has it (e.g. the seat was booked again).
-  state: "ready" | "sent" | "unsure" | "failed" | "no_email" | "same_email";
+  // bounced: the address didn't take it; correct it to send again.
+  state:
+    | "ready"
+    | "sent"
+    | "unsure"
+    | "failed"
+    | "bounced"
+    | "no_email"
+    | "same_email";
   at: string | null;
   error: string | null;
 };
@@ -55,6 +63,8 @@ export type Deps = {
 
 export type Result<T = object> =
   ({ ok: true } & T) | { ok: false; status: number; message: string };
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const no = (status: number, message: string) =>
   ({ ok: false, status, message }) as const;
@@ -108,19 +118,12 @@ export async function loadOnboarding(
         ORDER BY t.updated_at DESC LIMIT 1`;
   const t = own ?? copy;
 
-  // Confirmed seats, and HRDC seats whose grant is approved (they attend and
-  // never turn "paid").
+  // Confirmed seats only. A pending or reserved seat gets nothing, HRDC ones
+  // too, until staff confirm it (Shawn, 28 Dec).
   const seats = await sql`
     SELECT e.id, e.person_id, p.email,
            coalesce(p.preferred_name, p.full_name) AS name,
-           (e.status IN ('confirmed', 'onboarded')
-             OR (e.status IN ('reserved', 'payment_pending')
-                 AND (e.sheet_payment = 'hrdc_approved'
-                      OR (e.funding_type = 'hrdc' AND EXISTS (
-                            SELECT 1 FROM deal d
-                            WHERE d.id = e.deal_id AND d.pipeline = 'corporate'
-                              AND d.stage IN ('approved', 'claim', 'won')))))
-           ) IS TRUE AS eligible,
+           e.status IN ('confirmed', 'onboarded') AS eligible,
            e.status IN ('reserved', 'payment_pending') AS waiting
     FROM enrolment e JOIN person p ON p.id = e.person_id
     WHERE e.class_id = ${classId} AND p.deleted_at IS NULL
@@ -145,9 +148,11 @@ export async function loadOnboarding(
     if (row?.status === "sent") state = "sent";
     else if (row?.status === "sending") state = "unsure";
     else if (!email) state = "no_email";
+    else if (row?.status === "bounced" && row.email_hash === hash(email))
+      state = "bounced";
     else if (taken.has(hash(email))) state = "same_email";
     else {
-      state = row ? "failed" : "ready";
+      state = row?.status === "failed" ? "failed" : "ready";
       // The next seat with this address is covered by this one.
       taken.add(hash(email));
     }
@@ -178,7 +183,7 @@ export async function loadOnboarding(
           ? "This class has started or ended, so nothing can be sent."
           : null,
     recipients,
-    unconfirmed: seats.filter((s) => s.waiting && !s.eligible).length,
+    unconfirmed: seats.filter((s) => s.waiting).length,
   };
 }
 
@@ -354,29 +359,32 @@ export async function sendOnboarding(
 
   const sql = db();
   const count = { sent: 0, failed: 0, unsure: 0 };
-  for (let i = 0; i < claimed.length; i += BATCH) {
-    const batch = claimed.slice(i, i + BATCH);
+  type Claimed = (typeof claimed)[number];
+  const message = ({ r }: Claimed) => {
+    const m = render(w, data.facts, data.lang, r.name, r.email);
+    return {
+      from: mail.from,
+      to: [r.email],
+      subject: m.subject,
+      html: m.html,
+      text: m.text,
+    };
+  };
+  // One request to Resend; a "too fast" answer is tried once more.
+  const post = async (path: string, key: string, body: unknown) => {
+    const ask = () => mail.post(path, key, body).catch(() => null);
+    const res = await ask();
+    if (res?.status !== 429) return res;
+    await wait(1100);
+    return ask();
+  };
+  const settle = async (batch: Claimed[], res: Response | null) => {
     const ids = batch.map((b) => b.id);
-    const res = await mail
-      .post(
-        "emails/batch",
-        `onboarding-${ids[0]}-${ids.length}`,
-        batch.map(({ r }) => {
-          const m = render(w, data.facts, data.lang, r.name, r.email);
-          return {
-            from: mail.from,
-            to: [r.email],
-            subject: m.subject,
-            html: m.html,
-            text: m.text,
-          };
-        }),
-      )
-      .catch(() => null);
     // No answer: Resend may have them. Left as "sending", never sent again.
-    if (!res) {
+    // A server error may come after the emails were taken, too.
+    if (!res || res.status >= 500) {
       count.unsure += ids.length;
-      continue;
+      return;
     }
     if (!res.ok) {
       // Status only: Resend's error body can echo an address.
@@ -384,26 +392,42 @@ export async function sendOnboarding(
         res.status === 429
           ? "Resend's sending limit was reached"
           : `Resend answered ${res.status}`;
-      // A server error may come after the emails were taken.
-      if (res.status >= 500) count.unsure += ids.length;
-      else {
-        await sql`
-          UPDATE onboarding_email SET status = 'failed', error = ${why}
-          WHERE id = ANY(${ids}::uuid[])`;
-        count.failed += ids.length;
-      }
-      continue;
+      await sql`
+        UPDATE onboarding_email SET status = 'failed', error = ${why}
+        WHERE id = ANY(${ids}::uuid[])`;
+      count.failed += ids.length;
+      return;
     }
     const body = (await res.json().catch(() => null)) as {
+      id?: string;
       data?: { id?: string }[];
     } | null;
-    for (const [n, id] of ids.entries())
-      await sql`
-        UPDATE onboarding_email
-        SET status = 'sent', sent_at = now(),
-            resend_id = ${body?.data?.[n]?.id ?? null}
-        WHERE id = ${id}`;
+    const sentAs = ids.map((_, n) => body?.data?.[n]?.id ?? body?.id ?? "");
+    await sql`
+      UPDATE onboarding_email e
+      SET status = 'sent', sent_at = now(), resend_id = nullif(v.rid, '')
+      FROM unnest(${ids}::uuid[], ${sentAs}::text[]) AS v(id, rid)
+      WHERE e.id = v.id`;
     count.sent += ids.length;
+  };
+  for (let i = 0; i < claimed.length; i += BATCH) {
+    const batch = claimed.slice(i, i + BATCH);
+    const res = await post(
+      "emails/batch",
+      `onboarding-${batch[0].id}-${batch.length}`,
+      batch.map(message),
+    );
+    // Resend refuses a whole batch for one bad address: send one by one, so
+    // only that one fails. 10 requests a second is the account's limit.
+    if (res?.status === 400 || res?.status === 422)
+      for (const one of batch) {
+        await settle(
+          [one],
+          await post("emails", `onboarding-${one.id}`, message(one)),
+        );
+        await wait(120);
+      }
+    else await settle(batch, res);
   }
   return { ok: true, ...count };
 }
