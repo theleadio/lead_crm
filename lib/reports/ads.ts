@@ -4,6 +4,7 @@ import {
   requirePermission,
   type Viewer,
 } from "../auth/permissions.ts";
+import { socialPostTouchSql } from "../attribution/social-post.ts";
 import { seatTakenSql } from "../classes/seats.ts";
 import { lmsHrdcEnrollmentIds } from "../lms/read.ts";
 import { db } from "../sql.ts";
@@ -64,10 +65,13 @@ export function metaTouchpointSql(sql: postgres.Sql, alias = "t") {
   const fbclid = sql(`${alias}.fbclid`);
   const ctwaClid = sql(`${alias}.ctwa_clid`);
   const source = sql(`${alias}.utm_source`);
+  // A normal post from the Social page carries both marks of an ad click and
+  // is not one (lib/attribution/social-post.ts).
   return sql`(${channel} IN ${sql(META_CHANNELS)}
-              OR ${fbclid} IS NOT NULL
               OR ${ctwaClid} IS NOT NULL
-              OR lower(btrim(${source})) IN ${sql(META_SOURCES)})`;
+              OR ((${fbclid} IS NOT NULL
+                   OR lower(btrim(${source})) IN ${sql(META_SOURCES)})
+                  AND NOT ${socialPostTouchSql(sql, alias)}))`;
 }
 
 // O63 for the campaign id. SalesProcess does not always fill

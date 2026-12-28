@@ -56,6 +56,7 @@ type TouchFields = {
   content?: string | null;
   term?: string | null;
   source?: string | null;
+  medium?: string | null;
   fbclid?: string | null;
   ctwaClid?: string | null;
   gclid?: string | null;
@@ -78,12 +79,12 @@ async function newTouchpoint(f: TouchFields): Promise<void> {
     INSERT INTO touchpoint (person_id, channel, occurred_at, utm_campaign,
                             utm_campaign_id, utm_ad_id, utm_content, utm_term,
                             utm_source, fbclid, ctwa_clid, gclid,
-                            is_first_touch)
+                            is_first_touch, utm_medium)
     VALUES (${f.person}, ${f.channel ?? "web_form"},
             ${f.at ?? "2031-03-10T04:00:00Z"}, ${f.campaign ?? null}, ${id},
             ${f.adId ?? null}, ${f.content ?? null}, ${f.term ?? null},
             ${f.source ?? null}, ${f.fbclid ?? null}, ${f.ctwaClid ?? null},
-            ${f.gclid ?? null}, ${f.firstTouch ?? false})`;
+            ${f.gclid ?? null}, ${f.firstTouch ?? false}, ${f.medium ?? null})`;
 }
 
 // The account the report reads (`campaignMapSql`). Taken from the same
@@ -394,7 +395,12 @@ it("a campaign named by its id is shown under Meta's name", async () => {
   const u = crypto.randomUUID().slice(0, 8);
   const id = await newMetaAd(`Meta name ${u}`, `ad_${u}`, `adset_${u}`);
   const person = await newPerson();
-  await newTouchpoint({ person, channel: "ctwa", campaign: id, campaignId: id });
+  await newTouchpoint({
+    person,
+    channel: "ctwa",
+    campaign: id,
+    campaignId: id,
+  });
 
   const row = (await campaignRows(viewer, RANGE)).rows.find(
     (r) => r.campaignId === id,
@@ -619,4 +625,38 @@ it("signups per campaign: part_time is refused", async () => {
     () => signupsPerCampaign(partTime, RANGE),
     PermissionError,
   );
+});
+
+// Shawn, 28 Dec 2026: sign-ups from normal posts stay out of the ad numbers.
+// They carry utm_source=facebook and an fbclid, exactly as a paid click does.
+it("a normal Social page post is not an ad lead; a real ad with the same marks is", async () => {
+  const viewer = await newUser("management");
+  const post = {
+    source: "facebook",
+    fbclid: "fb.1.post",
+    medium: "social",
+    campaign: "social-30mar-claude-1a2b3c",
+    campaignId: null,
+  };
+  await newTouchpoint({ person: await newPerson(), ...post });
+  await newTouchpoint({
+    person: await newPerson(),
+    ...post,
+    source: "instagram",
+  });
+  assert.equal((await campaignRows(viewer, RANGE)).total, 0);
+  assert.equal((await sourceRows(viewer, RANGE)).total, 0);
+
+  // Paid, untagged, tagged by hand another way, a Meta id, and an ad chat.
+  await newTouchpoint({ person: await newPerson(), ...post, medium: "paid" });
+  await newTouchpoint({ person: await newPerson(), fbclid: "fb.1.ad" });
+  await newTouchpoint({
+    person: await newPerson(),
+    ...post,
+    campaign: "January",
+  });
+  await newTouchpoint({ person: await newPerson(), ...post, campaignId: "77" });
+  await newTouchpoint({ person: await newPerson(), ...post, channel: "ctwa" });
+  assert.equal((await campaignRows(viewer, RANGE)).total, 5);
+  assert.equal((await sourceRows(viewer, RANGE)).total, 5);
 });

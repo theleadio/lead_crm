@@ -722,6 +722,9 @@ export function Composer({
             </div>
             <p className="text-ink-subtle mt-1 text-xs">
               On a post with images, Facebook shows the link inside the text.
+              Links to thelead.io get a tracking tag by themselves when the post
+              goes out, so its sign-ups are counted here. A link you tagged
+              yourself stays as it is.
             </p>
           </div>
 

@@ -22,6 +22,7 @@ import {
   listUntimedDrafts,
   type Post,
 } from "@/lib/sales/social/social";
+import { signupsForPosts, type PostSignups } from "@/lib/sales/social/signups";
 import { RowLink } from "../row-link";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import {
@@ -43,6 +44,7 @@ import {
   HandKit,
   LateNote,
   ResultNote,
+  signupsText,
   statsText,
   StateBadge,
 } from "./shared";
@@ -116,6 +118,11 @@ export default async function SocialPage({
     listUntimedDrafts(),
     listNeedsAction(),
   ]);
+  // Only the list shows them.
+  const signups =
+    view === "list"
+      ? await signupsForPosts(posts)
+      : new Map<string, PostSignups>();
   const byDay = new Map<string, Post[]>();
   for (const p of posts) {
     const k = mytDay(p.scheduledAt!);
@@ -187,7 +194,7 @@ export default async function SocialPage({
 
       {view === "month" && <Month day={day} today={today} byDay={byDay} />}
       {view === "week" && <Week first={first} today={today} byDay={byDay} />}
-      {view === "list" && <List posts={posts} />}
+      {view === "list" && <List posts={posts} signups={signups} />}
 
       {drafts.length > 0 && (
         <div className="mt-8">
@@ -309,7 +316,13 @@ function Week({
   );
 }
 
-function List({ posts }: { posts: Post[] }) {
+function List({
+  posts,
+  signups,
+}: {
+  posts: Post[];
+  signups: Map<string, PostSignups>;
+}) {
   if (posts.length === 0)
     return (
       <EmptyState title="Nothing planned for these 30 days">
@@ -326,6 +339,7 @@ function List({ posts }: { posts: Post[] }) {
             <th className={t.th}>Channels</th>
             <th className={t.th}>State</th>
             <th className={t.th}>Likes and comments</th>
+            <th className={t.th}>Sign-ups</th>
           </tr>
         </thead>
         <tbody>
@@ -359,6 +373,9 @@ function List({ posts }: { posts: Post[] }) {
                     </span>
                   ))}
               </td>
+              <td className={`${t.td} text-ink-muted text-xs`}>
+                {signupsCell(signups.get(p.id))}
+              </td>
             </RowLink>
           ))}
         </tbody>
@@ -366,6 +383,9 @@ function List({ posts }: { posts: Post[] }) {
     </div>
   );
 }
+
+const signupsCell = (s: PostSignups | undefined) =>
+  s && (s.optIns > 0 || s.paid > 0) ? signupsText(s) : "";
 
 // Posts waiting for a person: a manual channel whose time has come, or a
 // Facebook or Instagram post that failed or is late.

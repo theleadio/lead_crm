@@ -11,6 +11,8 @@ import {
   postText,
   type PostState,
 } from "@/lib/sales/social/planner";
+import { bioLink, sourceLabel, taggedFor } from "@/lib/sales/social/links";
+import type { PostSignups } from "@/lib/sales/social/signups";
 import { CopyButton } from "./copy-button";
 import { Badge, type Tone } from "../ui";
 import type { Post, PostChannel } from "@/lib/sales/social/social";
@@ -196,13 +198,59 @@ export function LateNote({ p, now }: { p: Post; now: Date }) {
 const downloadUrl = (url: string, n: number) =>
   `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(`lead-post-${n}${url.match(/\.(jpe?g|png)$/i)?.[0] ?? ""}`)}`;
 
+// "5 opt-ins (Facebook Page 4, LinkedIn 1), 2 paid sign-ups"
+export function signupsText(s: PostSignups): string {
+  const n = (v: number, one: string) => `${v} ${one}${v === 1 ? "" : "s"}`;
+  const by = s.bySource
+    .map((b) => `${sourceLabel(b.source)} ${b.optIns}`)
+    .join(", ");
+  return `${n(s.optIns, "opt-in")}${by ? ` (${by})` : ""}, ${n(s.paid, "paid sign-up")}`;
+}
+
+// A tagged link for the Instagram bio or a story, where links can be clicked.
+export function BioLink({ p }: { p: Post }) {
+  const url = p.channels.some((c) => c.channel === "instagram")
+    ? bioLink(p)
+    : null;
+  if (!url) return null;
+  return (
+    <div className="text-ink-muted mt-3 flex flex-wrap items-center gap-2 text-sm">
+      Links in Instagram captions can&apos;t be clicked. For your bio or a
+      story:
+      <CopyButton text={url} label="Copy tracked link" />
+    </div>
+  );
+}
+
 // What a person needs to post by hand: the text (with the link) to copy, and
-// the images to download, in order.
+// the images to download, in order. The link is tagged with the channel, so
+// two channels waiting get a button each.
 export function HandKit({ p }: { p: Post }) {
-  const text = postText(p.body, p.link, true);
+  const now = new Date();
+  const waiting = p.channels.filter(
+    (c) =>
+      c.status === "failed" ||
+      (c.status === "pending" &&
+        (!isAuto(c.channel) || needsHand(c, p.scheduledAt, now))),
+  );
+  const texts = (waiting.length ? waiting : p.channels).map((c) => {
+    const t = taggedFor(p, c.channel);
+    return { channel: c.channel, text: postText(t.body, t.link, true) };
+  });
+  const same = texts.every((t) => t.text === texts[0].text);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {text && <CopyButton text={text} />}
+      {(same ? texts.slice(0, 1) : texts)
+        .filter((t) => t.text)
+        .map((t) => (
+          <CopyButton
+            key={t.channel}
+            text={t.text}
+            label={
+              same ? "Copy text" : `Copy text for ${CHANNEL_LABEL[t.channel]}`
+            }
+          />
+        ))}
       {p.media.map((m, i) => (
         <a
           key={m.id}

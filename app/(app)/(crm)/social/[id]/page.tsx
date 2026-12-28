@@ -22,6 +22,8 @@ import {
   type Post,
   type PostChannel,
 } from "@/lib/sales/social/social";
+import { hasOwnLink } from "@/lib/sales/social/links";
+import { signupsForPosts, type PostSignups } from "@/lib/sales/social/signups";
 import { field, myt } from "../../ui";
 import {
   deletePostAction,
@@ -32,9 +34,11 @@ import {
 } from "../actions";
 import { Composer } from "../composer";
 import {
+  BioLink,
   HandKit,
   LateNote,
   ResultNote,
+  signupsText,
   StateBadge,
   statsText,
 } from "../shared";
@@ -76,6 +80,10 @@ export default async function PostPage({
       : await getPost(id);
   if (!p) notFound();
   const editable = isEditable(p.channels);
+  const signups =
+    p.status === "scheduled"
+      ? ((await signupsForPosts([p])).get(p.id) ?? null)
+      : null;
   const back = p.scheduledAt
     ? `/social?view=month&d=${mytDay(p.scheduledAt)}`
     : "/social";
@@ -105,7 +113,7 @@ export default async function PostPage({
       </div>
       <ResultNote code={one(q.result)} why={one(q.why)} />
 
-      {p.status === "scheduled" && <Channels p={p} />}
+      {p.status === "scheduled" && <Channels p={p} signups={signups} />}
       {editable ? <Editor p={p} /> : <ReadOnly p={p} />}
     </section>
   );
@@ -220,7 +228,7 @@ const CHANNEL_STATUS: Record<PostChannel["status"], string> = {
   failed: "Failed",
 };
 
-function Channels({ p }: { p: Post }) {
+function Channels({ p, signups }: { p: Post; signups: PostSignups | null }) {
   const now = new Date();
   const reached = p.scheduledAt !== null && p.scheduledAt <= now;
   const anyHand = p.channels.some(
@@ -314,6 +322,18 @@ function Channels({ p }: { p: Post }) {
           </li>
         ))}
       </ul>
+      {signups &&
+        (signups.optIns > 0 ||
+          signups.paid > 0 ||
+          p.channels.some((c) => c.status === "posted")) && (
+          <p className="border-line mt-3 border-t pt-3 text-sm">
+            <span className="font-medium">From this post: </span>
+            {signups.optIns > 0 || signups.paid > 0 || hasOwnLink(p)
+              ? signupsText(signups)
+              : "sign-ups can't be counted, because it has no link to thelead.io."}
+          </p>
+        )}
+      <BioLink p={p} />
     </div>
   );
 }

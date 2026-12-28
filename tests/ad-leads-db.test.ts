@@ -280,3 +280,79 @@ it("an ad chat whose customer has not replied to the bot yet opens no deal; once
   await sweepAdLeads(new Date(), SINCE);
   assert.equal((await dealOf(personId)).stage, "new");
 });
+
+// Website form touches: a normal post from the Social page and a real ad look
+// alike (facebook + fbclid); only the post's own tag tells them apart.
+async function webTouch(
+  personId: string | null,
+  t: Record<string, string | null>,
+  ago = 1,
+) {
+  const sql = db();
+  const id =
+    personId ??
+    (
+      await sql`INSERT INTO person (full_name) VALUES ('Web Lead') RETURNING id`
+    )[0].id;
+  await sql`
+    INSERT INTO touchpoint (person_id, channel, occurred_at, utm_source,
+                            utm_medium, utm_campaign, utm_content,
+                            utm_campaign_id, fbclid, form_name)
+    VALUES (${id}, 'web_form', ${new Date(Date.now() - ago * HOUR)},
+            ${t.source ?? "facebook"}, ${t.medium ?? null},
+            ${t.campaign ?? null}, ${t.content ?? null},
+            ${t.campaignId ?? null}, ${t.fbclid ?? "fb.1.x"}, 'register')`;
+  return id as string;
+}
+const POST = { medium: "social", campaign: "social-30dec-claude-1a2b3c" };
+
+it("a sign-up from a normal Social page post opens no ad-lead deal or task", async () => {
+  const fb = await webTouch(null, POST);
+  const ig = await webTouch(null, { ...POST, source: "instagram" });
+  await sweepAdLeads(new Date(), SINCE);
+  for (const id of [fb, ig]) {
+    assert.equal(await dealOf(id), undefined);
+    assert.equal(
+      (await db()`SELECT 1 FROM task WHERE person_id = ${id}`).length,
+      0,
+    );
+  }
+});
+
+it("real ads on website forms still open one, whatever their tag looks like", async () => {
+  const ads = [
+    { medium: "paid", campaign: "January" },
+    { medium: "Klang Valley", campaign: "social-proof video" },
+    { medium: "social", campaign: "January" },
+    { medium: null, campaign: null },
+    { ...POST, campaignId: "120200000000009" },
+    { ...POST, content: "120200000000001" },
+  ];
+  for (const t of ads) {
+    const id = await webTouch(null, t);
+    await sweepAdLeads(new Date(), SINCE);
+    assert.equal((await dealOf(id))?.stage, "new", JSON.stringify(t));
+  }
+});
+
+it("someone who came by an ad and later by a post is still an ad lead", async () => {
+  const id = await webTouch(null, { medium: "paid", campaign: "January" }, 5);
+  await webTouch(id, POST, 1);
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(id)).stage, "new");
+});
+
+it("the 24 h and 48 h clock leaves a post's website deal alone", async () => {
+  const id = await webTouch(null, POST);
+  const [d] = await db()`
+    INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id)
+    SELECT 'individual', 'new', person_id, id FROM touchpoint
+    WHERE person_id = ${id} RETURNING id`;
+  await age(d.id, 49);
+  await sweepAdLeads(new Date(), SINCE);
+  assert.equal((await dealOf(id)).stage, "new");
+  assert.equal(
+    (await db()`SELECT 1 FROM task WHERE deal_id = ${d.id}`).length,
+    0,
+  );
+});
