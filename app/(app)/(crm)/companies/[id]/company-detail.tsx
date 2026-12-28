@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import type { CompanyDetail } from "@/lib/companies/types";
 import { stageLabel } from "@/lib/deals/types";
 import { formatDate } from "@/lib/format/date";
-import { formatMoneyMyr } from "@/lib/format/money";
+import { dealValueLabel, formatMoneyMyr } from "@/lib/format/money";
 import { displayName } from "@/lib/people/types";
 import type { ListResponse, PersonListItem } from "@/lib/people/types";
 import {
@@ -242,7 +242,7 @@ export function CompanyDetailView({
                   <span className="capitalize">
                     {stageLabel(d.pipeline, d.stage)}
                   </span>
-                  <span>{d.amountMyr ? formatMoneyMyr(d.amountMyr) : "—"}</span>
+                  <span>{dealValueLabel(d.amountMyr)}</span>
                   <span>{d.owner ?? "Unassigned"}</span>
                 </Row>
               ))}

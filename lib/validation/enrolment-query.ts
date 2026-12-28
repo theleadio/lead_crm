@@ -26,6 +26,16 @@ export const ENROLMENT_SORTS = [
   "-class",
   "status",
   "-status",
+  "dates",
+  "-dates",
+  "seat",
+  "-seat",
+  "payer",
+  "-payer",
+  "price",
+  "-price",
+  "payment",
+  "-payment",
 ] as const;
 
 // Upcoming by default, toggle for past — the §9.8 split, decided by the

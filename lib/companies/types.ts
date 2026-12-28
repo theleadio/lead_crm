@@ -19,7 +19,15 @@ export type CompanyListQuery = {
   similarTo?: string;
   registrationNo?: string;
   excludeId?: string;
-  sort?: "name" | "-name";
+  sort?:
+    | "name"
+    | "-name"
+    | "hrdc"
+    | "-hrdc"
+    | "people"
+    | "-people"
+    | "openDeals"
+    | "-openDeals";
   page: number;
   limit: number;
 };

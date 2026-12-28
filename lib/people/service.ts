@@ -63,6 +63,15 @@ function orderSql(sql: postgres.Sql, sort: PeopleFilters["sort"]) {
       return sql`p.created_at ${dir}, p.id`;
     case "lastActivity":
       return sql`p.last_activity_at ${dir} NULLS LAST, p.id`;
+    case "language":
+      return sql`p.preferred_language ${dir} NULLS LAST, lower(p.full_name), p.id`;
+    case "stage":
+      return sql`(${stageSql(sql)}) ${dir}, lower(p.full_name), p.id`;
+    case "owner":
+      return sql`lower(u.full_name) ${dir} NULLS LAST, lower(p.full_name), p.id`;
+    case "tags":
+      // How many tags they have, then the first tag's name.
+      return sql`(SELECT count(*) FROM person_tag pt WHERE pt.person_id = p.id) ${dir}, lower(p.full_name), p.id`;
     default:
       return sql`p.created_at DESC, p.id`;
   }

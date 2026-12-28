@@ -18,6 +18,14 @@ export const PEOPLE_SORTS = [
   "-created",
   "lastActivity",
   "-lastActivity",
+  "language",
+  "-language",
+  "stage",
+  "-stage",
+  "owner",
+  "-owner",
+  "tags",
+  "-tags",
 ] as const;
 
 // Spec §7 list conventions: ?q=&page=&limit=&filter[...]. Default limit 25, max 100.

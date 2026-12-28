@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { agingTone, daysInStage, initials } from "@/lib/deals/format";
 import { stageLabel, STAGES, type DealCard as Deal } from "@/lib/deals/types";
-import { formatMoneyMyr } from "@/lib/format/money";
+import { dealValueLabel } from "@/lib/format/money";
 
 // design.pen DealCard: the days-in-stage pill, tinted by aging tone.
 const TONE = {
@@ -89,7 +89,7 @@ export function DealCard({
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[13px] font-bold">
-          {deal.amountMyr ? formatMoneyMyr(deal.amountMyr) : "—"}
+          {dealValueLabel(deal.amountMyr)}
         </span>
         <span className="flex items-center gap-2">
           <span

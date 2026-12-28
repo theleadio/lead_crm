@@ -1,4 +1,5 @@
 import { NoAccess } from "../ui";
+import { SortTh, sortRows } from "../sort-th";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
@@ -17,6 +18,12 @@ import { ResultNote } from "./shared";
 // Automations (spec §1): the rules that run by themselves. New ones start
 // switched off. Only management, super_admin and sales may see and change
 // them (decided 4 Nov).
+const AUTOMATION_SORTS = [
+  ...["name", "when", "steps", "inProgress", "failed", "status"].flatMap(
+    (c) => [c, `-${c}`],
+  ),
+];
+
 export default async function AutomationsPage({
   searchParams,
 }: PageProps<"/automations">) {
@@ -25,7 +32,19 @@ export default async function AutomationsPage({
   if (!canEditAutomations(user.role)) return <NoAccess />;
   const q = await searchParams;
   const result = Array.isArray(q.result) ? q.result[0] : q.result;
-  const automations = await listAutomations();
+  const rawSort = Array.isArray(q.sort) ? q.sort[0] : q.sort;
+  const sort =
+    rawSort && AUTOMATION_SORTS.includes(rawSort) ? rawSort : undefined;
+  // The whole list is loaded (it is short), so sorting it here covers every row.
+  const automations = sortRows(await listAutomations(), sort, {
+    name: (a) => a.name.toLowerCase(),
+    when: (a) => TRIGGER_LABEL[a.trigger] ?? a.trigger,
+    steps: (a) => a.steps,
+    inProgress: (a) => a.inProgress,
+    failed: (a) => a.failed,
+    status: (a) => (a.active ? 0 : 1),
+  });
+  const sortHref = (next: string) => `/automations?sort=${next}`;
 
   return (
     <section className={page}>
@@ -55,12 +74,48 @@ export default async function AutomationsPage({
           <table className={t.table}>
             <thead>
               <tr>
-                <th className={t.th}>Name</th>
-                <th className={t.th}>When</th>
-                <th className={`${t.th} text-right`}>Steps</th>
-                <th className={`${t.th} text-right`}>In progress</th>
-                <th className={`${t.th} text-right`}>Failed</th>
-                <th className={t.th}>Status</th>
+                <SortTh
+                  label="Name"
+                  column="name"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={t.th}
+                />
+                <SortTh
+                  label="When"
+                  column="when"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={t.th}
+                />
+                <SortTh
+                  label="Steps"
+                  column="steps"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={`${t.th} text-right`}
+                />
+                <SortTh
+                  label="In progress"
+                  column="inProgress"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={`${t.th} text-right`}
+                />
+                <SortTh
+                  label="Failed"
+                  column="failed"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={`${t.th} text-right`}
+                />
+                <SortTh
+                  label="Status"
+                  column="status"
+                  sort={sort}
+                  hrefFor={sortHref}
+                  className={t.th}
+                />
               </tr>
             </thead>
             <tbody>

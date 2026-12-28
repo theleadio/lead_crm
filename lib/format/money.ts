@@ -37,3 +37,12 @@ export function formatMoneyMyr(amountMyr: number | string): string {
     maximumFractionDigits: 2,
   })}`;
 }
+
+// A deal's value on a screen. No value, or a value of 0, reads "No value set":
+// RM0.00 looks like a real price of nothing and made staff ask what it meant.
+export function dealValueLabel(amountMyr: string | number | null | undefined) {
+  if (amountMyr === null || amountMyr === undefined || amountMyr === "")
+    return "No value set";
+  const n = typeof amountMyr === "string" ? Number(amountMyr) : amountMyr;
+  return Number.isFinite(n) && n !== 0 ? formatMoneyMyr(n) : "No value set";
+}

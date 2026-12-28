@@ -52,6 +52,7 @@ export default async function TasksPage(props: PageProps<"/tasks">) {
         mine: query.mine,
         assignee: query.assignee ?? "",
         type: query.type ?? "",
+        sort: query.sort ?? "",
         page: query.page,
       }}
       access={{

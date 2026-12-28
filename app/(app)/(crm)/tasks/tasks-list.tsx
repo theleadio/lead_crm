@@ -12,6 +12,7 @@ import {
   ListHeader,
   Pagination,
   SkeletonRows,
+  SortableHead,
   TableCard,
 } from "@/components/list-kit";
 import { Toast } from "@/components/toast";
@@ -39,7 +40,13 @@ import { versionHeaders } from "@/lib/api/version-headers";
 
 const LIMIT = TASKS_PAGE_SIZE;
 
-type View = { mine: boolean; assignee: string; type: string; page: number };
+type View = {
+  mine: boolean;
+  assignee: string;
+  type: string;
+  sort: string;
+  page: number;
+};
 
 type Access = {
   viewerId: string;
@@ -58,6 +65,7 @@ function viewParams(v: View): URLSearchParams {
   if (!v.mine) p.set("filter[mine]", "false");
   if (!v.mine && v.assignee) p.set("filter[assignee]", v.assignee);
   if (v.type) p.set("filter[type]", v.type);
+  if (v.sort) p.set("sort", v.sort);
   if (v.page > 1) p.set("page", String(v.page));
   return p;
 }
@@ -152,6 +160,7 @@ export function TasksList({
   const reload = () => setReloadKey((k) => k + 1);
   const change = (next: Partial<View>) =>
     setView((v) => ({ ...v, page: 1, ...next }));
+  const changeSort = (sort: string) => change({ sort });
 
   async function patch(
     task: Pick<TaskRow, "id" | "version">,
@@ -303,11 +312,38 @@ export function TasksList({
                     <span className="sr-only">Done</span>
                   </TableHead>
                 )}
-                <TableHead>Task</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>About</TableHead>
-                <TableHead>Due</TableHead>
-                {everyone && <TableHead>Assigned</TableHead>}
+                <SortableHead
+                  label="Task"
+                  column="title"
+                  sort={view.sort}
+                  onSort={changeSort}
+                />
+                <SortableHead
+                  label="Type"
+                  column="type"
+                  sort={view.sort}
+                  onSort={changeSort}
+                />
+                <SortableHead
+                  label="About"
+                  column="about"
+                  sort={view.sort}
+                  onSort={changeSort}
+                />
+                <SortableHead
+                  label="Due"
+                  column="due"
+                  sort={view.sort}
+                  onSort={changeSort}
+                />
+                {everyone && (
+                  <SortableHead
+                    label="Assigned"
+                    column="assigned"
+                    sort={view.sort}
+                    onSort={changeSort}
+                  />
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>

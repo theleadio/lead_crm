@@ -214,7 +214,7 @@ export async function getPersonDetail(
         pipeline: d.pipeline,
         stage: d.stage,
         courseName: d.course_name ?? "No course",
-        amountMyr: d.amount_myr ?? "0.00",
+        amountMyr: d.amount_myr ?? null,
         owner: d.owner_name,
       }))
     : null;

@@ -21,7 +21,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -185,9 +184,27 @@ export function CoursesList({
                   onSort={onSort}
                   className="w-[46%]"
                 />
-                <TableHead className="w-[18%]">Track</TableHead>
-                <TableHead className="w-[20%]">List price</TableHead>
-                <TableHead className="w-[16%]">Status</TableHead>
+                <SortableHead
+                  label="Track"
+                  column="track"
+                  sort={sort}
+                  onSort={onSort}
+                  className="w-[18%]"
+                />
+                <SortableHead
+                  label="List price"
+                  column="price"
+                  sort={sort}
+                  onSort={onSort}
+                  className="w-[20%]"
+                />
+                <SortableHead
+                  label="Status"
+                  column="status"
+                  sort={sort}
+                  onSort={onSort}
+                  className="w-[16%]"
+                />
               </TableRow>
             </TableHeader>
             <TableBody>

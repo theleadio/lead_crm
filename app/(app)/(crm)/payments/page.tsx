@@ -1,3 +1,4 @@
+import { SortTh } from "../sort-th";
 import { NoAccess } from "../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -7,6 +8,7 @@ import { getCurrentUser } from "@/lib/sales/auth/current-user";
 import {
   auditViews,
   canSeePayments,
+  isPaymentSort,
   isPaymentView,
   listPayments,
   PAGE_SIZE,
@@ -133,7 +135,11 @@ function PaymentTable({
   rows,
   newSince,
   recordedFirst,
+  sort,
+  sortHref,
 }: {
+  sort?: string;
+  sortHref?: (sort: string) => string;
   rows: PaymentRow[];
   // Rows recorded after this get a "New" badge.
   newSince: Date | null;
@@ -145,12 +151,48 @@ function PaymentTable({
       <table className={t.table}>
         <thead>
           <tr>
-            <th className={`${t.th} w-[172px]`}>Paid</th>
-            <th className={t.th}>Who</th>
-            <th className={t.th}>For</th>
-            <th className={`${t.th} w-[120px]`}>Method</th>
-            <th className={`${t.th} w-[96px]`}>Status</th>
-            <th className={`${t.th} w-[110px] text-right`}>Amount</th>
+            <SortTh
+              label="Paid"
+              column="paid"
+              sort={sort}
+              hrefFor={sortHref!}
+              className={`${t.th} w-[172px]`}
+            />
+            <SortTh
+              label="Who"
+              column="who"
+              sort={sort}
+              hrefFor={sortHref!}
+              className={t.th}
+            />
+            <SortTh
+              label="For"
+              column="for"
+              sort={sort}
+              hrefFor={sortHref!}
+              className={t.th}
+            />
+            <SortTh
+              label="Method"
+              column="method"
+              sort={sort}
+              hrefFor={sortHref!}
+              className={`${t.th} w-[120px]`}
+            />
+            <SortTh
+              label="Status"
+              column="status"
+              sort={sort}
+              hrefFor={sortHref!}
+              className={`${t.th} w-[96px]`}
+            />
+            <SortTh
+              label="Amount"
+              column="amount"
+              sort={sort}
+              hrefFor={sortHref!}
+              className={`${t.th} w-[110px] text-right`}
+            />
           </tr>
         </thead>
         <tbody>
@@ -340,6 +382,8 @@ export default async function PaymentsPage({
   const rawView = one(q.view);
   const view: PaymentView = isPaymentView(rawView) ? rawView : "all";
   const search = (one(q.q) ?? "").slice(0, 200);
+  const rawSort = one(q.sort);
+  const sort = isPaymentSort(rawSort) ? rawSort : undefined;
   const page = Math.max(1, Number.parseInt(one(q.page) ?? "1", 10) || 1);
   // The top boxes show on the first page of the plain list only.
   const front = view === "all" && !search && page === 1;
@@ -371,6 +415,7 @@ export default async function PaymentsPage({
     view,
     q: search,
     page,
+    sort,
     audit: false,
   });
   await auditViews(user, [
@@ -388,11 +433,17 @@ export default async function PaymentsPage({
         : await gapFromCharges(got);
   }
 
-  const hrefFor = (over: { view?: PaymentView; page?: number }) => {
+  const hrefFor = (over: {
+    view?: PaymentView;
+    page?: number;
+    sort?: string;
+  }) => {
     const p = new URLSearchParams();
     const v = over.view ?? view;
     if (v !== "all") p.set("view", v);
     if (search) p.set("q", search);
+    const so = over.sort ?? sort;
+    if (so) p.set("sort", so);
     const pg = over.page ?? 1;
     if (pg > 1) p.set("page", String(pg));
     const s = p.toString();
@@ -545,6 +596,7 @@ export default async function PaymentsPage({
         />
         <form action="/payments" className="contents">
           {view !== "all" && <input type="hidden" name="view" value={view} />}
+          {sort && <input type="hidden" name="sort" value={sort} />}
           <input
             type="search"
             name="q"
@@ -569,7 +621,12 @@ export default async function PaymentsPage({
           }
         />
       ) : (
-        <PaymentTable rows={rows} newSince={since} />
+        <PaymentTable
+          rows={rows}
+          newSince={since}
+          sort={sort}
+          sortHref={(next) => hrefFor({ sort: next })}
+        />
       )}
 
       {(page > 1 || hasMore) && (

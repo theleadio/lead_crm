@@ -22,7 +22,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -209,9 +208,33 @@ export function CompaniesList({
                     setPage(1);
                   }}
                 />
-                <TableHead>HRDC deal</TableHead>
-                <TableHead>People</TableHead>
-                <TableHead>Open deals</TableHead>
+                <SortableHead
+                  label="HRDC deal"
+                  column="hrdc"
+                  sort={sort}
+                  onSort={(s) => {
+                    setSort(s);
+                    setPage(1);
+                  }}
+                />
+                <SortableHead
+                  label="People"
+                  column="people"
+                  sort={sort}
+                  onSort={(s) => {
+                    setSort(s);
+                    setPage(1);
+                  }}
+                />
+                <SortableHead
+                  label="Open deals"
+                  column="openDeals"
+                  sort={sort}
+                  onSort={(s) => {
+                    setSort(s);
+                    setPage(1);
+                  }}
+                />
               </TableRow>
             </TableHeader>
             <TableBody>

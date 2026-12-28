@@ -393,15 +393,15 @@ export function EnquiriesQueue({
             <Table className="[&_td]:px-2 [&_th]:px-2">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Person</TableHead>
-                  <TableHead>Channel</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Team</TableHead>
+                  {sortHead("Person", "person")}
+                  {sortHead("Channel", "channel")}
+                  {sortHead("Category", "category")}
+                  {sortHead("Team", "team")}
                   {showStatus && sortHead("Status", "status")}
-                  <TableHead>Assigned</TableHead>
+                  {sortHead("Assigned", "assigned")}
                   {sortHead("First message", "firstMessage")}
                   {sortHead("Last message", "lastMessage")}
-                  <TableHead>First response</TableHead>
+                  {sortHead("First response", "firstResponse")}
                   {sortHead("Age", "age")}
                   {showActions && <TableHead>Actions</TableHead>}
                 </TableRow>

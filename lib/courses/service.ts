@@ -53,6 +53,12 @@ function orderSql(sql: postgres.Sql, sort: CourseListQuery["sort"]) {
       return sql`code ${dir}, id`;
     case "created":
       return sql`created_at ${dir}, id`;
+    case "track":
+      return sql`track ${dir}, lower(name_en), id`;
+    case "price":
+      return sql`list_price_myr ${dir} NULLS LAST, lower(name_en), id`;
+    case "status":
+      return sql`is_active ${dir}, lower(name_en), id`;
     default:
       return sql`lower(name_en) ${dir}, id`;
   }

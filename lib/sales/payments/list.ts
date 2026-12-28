@@ -98,12 +98,59 @@ function searchFilter(q: string) {
               OR p.stripe_checkout_session_id ILIKE ${like})`;
 }
 
+// Spec §7 sort=: an allow-list; `-` is descending. Default is newest paid
+// first. Ties break on id, so paging is stable.
+export const PAYMENT_SORTS = [
+  "paid",
+  "-paid",
+  "who",
+  "-who",
+  "for",
+  "-for",
+  "method",
+  "-method",
+  "status",
+  "-status",
+  "amount",
+  "-amount",
+] as const;
+export type PaymentSort = (typeof PAYMENT_SORTS)[number];
+
+export function isPaymentSort(v: unknown): v is PaymentSort {
+  return (
+    typeof v === "string" && (PAYMENT_SORTS as readonly string[]).includes(v)
+  );
+}
+
+function paymentOrderSql(sort: PaymentSort | undefined) {
+  const sql = db();
+  const dir = sort?.startsWith("-") ? sql`DESC` : sql`ASC`;
+  const tie = sql`coalesce(p.paid_at, p.created_at) DESC, p.id`;
+  switch (sort?.replace("-", "")) {
+    case "paid":
+      return sql`ORDER BY coalesce(p.paid_at, p.created_at) ${dir}, p.id`;
+    case "who":
+      return sql`ORDER BY lower(per.full_name) ${dir} NULLS LAST, ${tie}`;
+    case "for":
+      return sql`ORDER BY c.code ${dir} NULLS LAST, ${tie}`;
+    case "method":
+      return sql`ORDER BY p.method ${dir}, ${tie}`;
+    case "status":
+      return sql`ORDER BY p.status ${dir}, ${tie}`;
+    case "amount":
+      return sql`ORDER BY p.amount_myr ${dir}, ${tie}`;
+    default:
+      return sql`ORDER BY coalesce(p.paid_at, p.created_at) DESC, p.id`;
+  }
+}
+
 export async function listPayments(
   viewer: Viewer,
   opts: {
     view: PaymentView;
     q?: string;
     page?: number;
+    sort?: PaymentSort;
     // Only payments the CRM recorded after this time, newest recorded first
     // (the "New since your last visit" box). Not paged: at most PAGE_SIZE.
     recordedAfter?: Date;
@@ -120,7 +167,7 @@ export async function listPayments(
     : sql``;
   const order = opts.recordedAfter
     ? sql`ORDER BY p.created_at DESC, p.id`
-    : sql`ORDER BY coalesce(p.paid_at, p.created_at) DESC, p.id`;
+    : paymentOrderSql(opts.sort);
   const rows = await sql`
     SELECT p.id, p.paid_at, p.created_at, p.amount_myr::text AS amount_myr,
            p.refunded_amount_myr::text AS refunded_myr, p.method, p.status,
