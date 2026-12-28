@@ -226,7 +226,12 @@ it("embedded: with a publishable key the answer carries the client secret, not a
   });
   const res = await post(form(await classCode(classId), { embedded: true }), {
     checkout: stripe.port,
-    env: { ...ENV, STRIPE_PUBLISHABLE_KEY: "pk_test_abc123" },
+    env: {
+      ...ENV,
+      STRIPE_PUBLISHABLE_KEY: "pk_test_abc123",
+      // The card-in-our-page mode is opt-in since 28 Dec (hosted page is the default).
+      STRIPE_EMBEDDED_UI_MODE: "embedded_page",
+    },
   });
   assert.equal(res.status, 201, await res.clone().text());
   const out = (await res.json()) as Record<string, unknown>;
