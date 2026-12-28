@@ -23,10 +23,10 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
 
 // Channels the background job posts to. Every other channel is posted by a
 // person, who then marks it posted.
-export const AUTO_CHANNELS: readonly Channel[] = ["facebook"];
+export const AUTO_CHANNELS: readonly Channel[] = ["facebook", "instagram"];
 export const isAuto = (c: Channel) => AUTO_CHANNELS.includes(c);
 // An automatic channel still waiting this long after its time was not posted
-// by the job (Facebook isn't set up yet, or the job is behind), so it is
+// by the job (Meta isn't set up yet, or the job is behind), so it is
 // handed to a person like any other channel.
 export const AUTO_GRACE_MS = 15 * 60 * 1000;
 
@@ -47,6 +47,27 @@ export const isChannel = (c: string): c is Channel =>
 
 export const MAX_BODY = 5000;
 export const MAX_IMAGES = 10;
+
+// Instagram's own limits for a caption (Meta's content publishing docs, read
+// Dec 2026). It refuses a post over them, so scheduling checks them first.
+export const IG_MAX_CAPTION = 2200;
+export const IG_MAX_HASHTAGS = 30;
+
+// Why Instagram would refuse this post, or null. JPEG only: the uploader turns
+// new images into JPEG, but older library images may still be PNG.
+export function instagramProblem(
+  body: string,
+  link: string | null,
+  imageMimes: string[],
+): "ig_needs_image" | "ig_png" | "ig_too_long" | "ig_hashtags" | null {
+  if (imageMimes.length === 0) return "ig_needs_image";
+  if (imageMimes.some((m) => m !== "image/jpeg")) return "ig_png";
+  const text = postText(body, link, true);
+  if (text.length > IG_MAX_CAPTION) return "ig_too_long";
+  if ((text.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > IG_MAX_HASHTAGS)
+    return "ig_hashtags";
+  return null;
+}
 
 // ---- Malaysia time ----------------------------------------------------------
 // The office is in Malaysia (UTC+8, no daylight saving), so every time a
@@ -202,6 +223,11 @@ export const REASONS = {
   image_type: "Use a JPG or PNG image.",
   too_many_images: `At most ${MAX_IMAGES} images.`,
   text_too_long: `The text is longer than ${MAX_BODY} characters.`,
+  ig_needs_image: "Instagram needs at least one image.",
+  ig_png:
+    "Instagram takes JPG images only, and one of these is an older PNG. Upload it again (new uploads are turned into JPG) and pick the new copy.",
+  ig_too_long: `Instagram captions can have at most ${IG_MAX_CAPTION} characters, with the link.`,
+  ig_hashtags: `Instagram allows at most ${IG_MAX_HASHTAGS} hashtags.`,
   cant_mark: "That channel can't be marked posted. Is the post scheduled?",
 } as const;
 export type Reason = keyof typeof REASONS;

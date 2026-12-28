@@ -31,7 +31,13 @@ import {
   savePostAction,
 } from "../actions";
 import { Composer } from "../composer";
-import { HandKit, ResultNote, StateBadge } from "../shared";
+import {
+  HandKit,
+  LateNote,
+  ResultNote,
+  StateBadge,
+  statsText,
+} from "../shared";
 import { SubmitButton } from "../submit-button";
 
 // One post: while nothing of it has gone out, its words, images, channels
@@ -226,6 +232,7 @@ function Channels({ p }: { p: Post }) {
       {(anyHand || reached) && (
         <div className="mt-2">
           <HandKit p={p} />
+          <LateNote p={p} now={now} />
         </div>
       )}
       <ul className="mt-2 space-y-3 text-sm">
@@ -244,7 +251,7 @@ function Channels({ p }: { p: Post }) {
               {c.status === "pending" &&
                 isAuto(c.channel) &&
                 needsHand(c, p.scheduledAt, now) &&
-                " (not posted automatically: post it by hand)"}
+                " (late: not posted automatically yet)"}
               {c.status === "pending" &&
                 !isAuto(c.channel) &&
                 !reached &&
@@ -260,6 +267,12 @@ function Channels({ p }: { p: Post }) {
               >
                 View post
               </a>
+            )}
+            {statsText(c) && (
+              <span className="text-ink-muted">
+                {statsText(c)}
+                {c.statsAt && ` (checked ${myt(c.statsAt)})`}
+              </span>
             )}
             {c.status === "failed" && c.error && (
               <span className="text-danger w-full">{c.error}</span>

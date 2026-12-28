@@ -30,7 +30,6 @@ import {
   field,
   ghostButton,
   myt,
-  page,
   PageHeader,
   Segmented,
   table as t,
@@ -42,13 +41,15 @@ import {
   PostChip,
   preview,
   HandKit,
+  LateNote,
   ResultNote,
+  statsText,
   StateBadge,
 } from "./shared";
 import { SubmitButton } from "./submit-button";
 
 // The social planner (build plan phase 3): posts on a calendar. Facebook Page
-// posts go out on their own; every other channel shows under "Needs you" when
+// and Instagram posts go out on their own; every other channel shows under "Needs you" when
 // its time comes, for someone to post by hand and mark posted.
 
 type View = "month" | "week" | "list";
@@ -122,10 +123,10 @@ export default async function SocialPage({
   }
   const href = (v: View, dd: string) => `/social?view=${v}&d=${dd}`;
   return (
-    <section className={page}>
+    <section className="w-full max-w-[1680px]">
       <PageHeader
         title="Social planner"
-        lede="Posts on a calendar, in Malaysia time. When a post's time comes it shows under Needs you, to post by hand and mark posted. Facebook Page posts will go out on their own once auto-posting is set up."
+        lede="Posts on a calendar, in Malaysia time. Facebook and Instagram posts go out on their own. The other channels show under Needs you when it's time, to post by hand and mark posted."
         action={
           <>
             <Link href="/social/library" className={ghostButton}>
@@ -245,11 +246,11 @@ function Month({
           .map((dd) => (
             <div
               key={dd}
-              className={`border-line flex min-h-[108px] flex-col gap-1 rounded-[10px] border p-1.5 ${dd.slice(0, 7) === month ? "" : "bg-surface-muted"}`}
+              className={`border-line flex min-h-[108px] flex-col gap-1 rounded-[10px] border p-1.5 xl:min-h-[132px] ${dd.slice(0, 7) === month ? "" : "bg-surface-muted"}`}
             >
               <div className="flex items-center justify-between">
                 <span
-                  className={`text-xs ${dd === today ? "bg-lead-yellow text-ink rounded-full px-1.5 font-semibold" : "text-ink-muted"}`}
+                  className={`text-xs ${dd === today ? "bg-lead-yellow rounded-full px-1.5 font-semibold text-on-yellow" : "text-ink-muted"}`}
                 >
                   {Number(dd.slice(8))}
                 </span>
@@ -287,7 +288,7 @@ function Week({
           >
             <div className="flex items-center justify-between">
               <span
-                className={`text-sm ${dd === today ? "bg-lead-yellow rounded-full px-2 font-semibold" : "font-medium"}`}
+                className={`text-sm ${dd === today ? "bg-lead-yellow rounded-full px-2 font-semibold text-on-yellow" : "font-medium"}`}
               >
                 {dayLabel(dd)}
               </span>
@@ -321,6 +322,7 @@ function List({ posts }: { posts: Post[] }) {
             <th className={t.th}>Post</th>
             <th className={t.th}>Channels</th>
             <th className={t.th}>State</th>
+            <th className={t.th}>Likes and comments</th>
           </tr>
         </thead>
         <tbody>
@@ -345,6 +347,15 @@ function List({ posts }: { posts: Post[] }) {
               <td className={t.td}>
                 <StateBadge state={p.state} />
               </td>
+              <td className={`${t.td} text-ink-muted text-xs`}>
+                {p.channels
+                  .filter((c) => statsText(c))
+                  .map((c) => (
+                    <span key={c.channel} className="block">
+                      {CHANNEL_LABEL[c.channel]}: {statsText(c)}
+                    </span>
+                  ))}
+              </td>
             </RowLink>
           ))}
         </tbody>
@@ -354,7 +365,7 @@ function List({ posts }: { posts: Post[] }) {
 }
 
 // Posts waiting for a person: a manual channel whose time has come, or a
-// Facebook post that failed.
+// Facebook or Instagram post that failed or is late.
 function NeedsYou({ posts }: { posts: Post[] }) {
   const now = new Date();
   return (
@@ -379,6 +390,7 @@ function NeedsYou({ posts }: { posts: Post[] }) {
             </p>
             <div className="mt-1">
               <HandKit p={p} />
+              <LateNote p={p} now={now} />
             </div>
             <ul className="mt-2 space-y-1">
               {p.channels

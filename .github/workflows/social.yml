@@ -1,0 +1,57 @@
+# Posts the social planner's Facebook Page and Instagram posts, and reads their
+# likes and comments. Its own workflow, not part of sales-jobs, because a run
+# WAITS for a post that is due within 5 hours: GitHub starts schedules hours
+# late, so a run that only looked once would post late. With nothing due, a
+# run ends in under a minute. While it waits it holds no database connection.
+#
+# The CRM also starts it when someone schedules a post for the next 5 hours,
+# once JOB_TICK_GITHUB_TOKEN is set in Netlify (lib/jobs/tick.ts).
+#
+# Secrets: DATABASE_URL and META_SYSTEM_USER_TOKEN. FACEBOOK_PAGE_ID only if
+# the token sees more than one Page. Skipped, not failed, until they are set.
+name: social
+
+on:
+  schedule:
+    - cron: "23,53 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time; the next one queues and takes over when it ends.
+concurrency:
+  group: social
+  cancel-in-progress: false
+
+jobs:
+  social:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # One connection per job: the session pooler has 15 for everything.
+      DB_POOL_MAX: "1"
+      META_SYSTEM_USER_TOKEN: ${{ secrets.META_SYSTEM_USER_TOKEN }}
+      FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+      FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
+      META_GRAPH_VERSION: ${{ secrets.META_GRAPH_VERSION }}
+    steps:
+      - name: Skip until configured
+        id: ready
+        run: |
+          if [ -n "$DATABASE_URL" ] && { [ -n "$META_SYSTEM_USER_TOKEN" ] \
+             || { [ -n "$FACEBOOK_PAGE_ID" ] && [ -n "$FACEBOOK_PAGE_TOKEN" ]; }; }; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Social posting secrets not set: skipped."
+          fi
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.go == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.ready.outputs.go == 'true'
+        run: npm ci --omit=dev --ignore-scripts
+      - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/sales/social-run.ts

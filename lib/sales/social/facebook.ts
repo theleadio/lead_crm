@@ -1,3 +1,4 @@
+import { graph, GraphError } from "./graph.ts";
 import { postText } from "./planner.ts";
 
 // Posting to LEAD's Facebook Page with the Graph API. No database here.
@@ -20,8 +21,8 @@ export type FacebookConfig = {
   fetchImpl?: typeof fetch;
 };
 
-// The config from env, or null while any part is missing: the job then
-// leaves Facebook posts waiting instead of failing them.
+// The Page token set directly in env, or null while any part is missing.
+// connect.ts prefers META_SYSTEM_USER_TOKEN and falls back to this.
 export function facebookConfigFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): FacebookConfig | null {
@@ -43,67 +44,16 @@ export type FacebookPost = {
 };
 
 export type FacebookResult =
-  | { ok: true; id: string; url: string }
+  | { ok: true; id: string; url: string | null }
   // `retry`: worth another attempt later (Facebook busy or unreachable, or a
   // rate limit). The error is a short reason, never the token.
   | { ok: false; error: string; retry: boolean };
 
-class GraphError extends Error {
-  readonly retry: boolean;
-  constructor(message: string, retry: boolean) {
-    super(message);
-    this.retry = retry;
-  }
-}
-
-// Graph error codes Meta documents as passing: unknown/service errors and
-// the rate limits.
-const TRANSIENT = new Set([1, 2, 4, 17, 32, 341, 368]);
-
-async function call(
+const call = (
   cfg: FacebookConfig,
   path: string,
   fields: Record<string, string>,
-): Promise<Record<string, unknown>> {
-  const fetchImpl = cfg.fetchImpl ?? fetch;
-  const body = new URLSearchParams({ ...fields, access_token: cfg.token });
-  let res: Response;
-  try {
-    res = await fetchImpl(
-      `https://graph.facebook.com/${cfg.graphVersion}/${cfg.pageId}/${path}`,
-      { method: "POST", body },
-    );
-  } catch {
-    throw new GraphError("Facebook unreachable", true);
-  }
-  let json: Record<string, unknown> = {};
-  try {
-    json = (await res.json()) as Record<string, unknown>;
-  } catch {
-    // Not JSON: the status says enough.
-  }
-  if (res.ok && typeof json.id === "string") return json;
-  const err = (json.error ?? {}) as {
-    message?: unknown;
-    code?: unknown;
-    is_transient?: unknown;
-  };
-  const code = typeof err.code === "number" ? err.code : null;
-  // Meta's message, cut short, with anything token-shaped removed.
-  const msg =
-    typeof err.message === "string"
-      ? err.message.replace(/EAA[A-Za-z0-9]+/g, "[token]").slice(0, 160)
-      : "";
-  const retry =
-    res.status === 429 ||
-    res.status >= 500 ||
-    err.is_transient === true ||
-    (code !== null && TRANSIENT.has(code));
-  throw new GraphError(
-    `Facebook answered ${res.status}${code !== null ? ` (code ${code})` : ""}${msg ? `: ${msg}` : ""}`,
-    retry,
-  );
-}
+) => graph(cfg, "Facebook", "POST", `${cfg.pageId}/${path}`, fields);
 
 const postUrl = (id: string) => `https://www.facebook.com/${id}`;
 

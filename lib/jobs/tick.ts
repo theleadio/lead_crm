@@ -17,6 +17,9 @@ export const JOB_WORKFLOWS = {
 } as const;
 export type JobName = keyof typeof JOB_WORKFLOWS;
 
+// Started when a person schedules a post (startSocialJob), never by the tick.
+const SOCIAL_WORKFLOW = "social.yml";
+
 // A job counts as overdue after this long. The workflows' own concurrency
 // group keeps a slow run from being overlapped by the next one.
 export const GAP_MINUTES = 5;
@@ -62,13 +65,13 @@ export type FetchLike = (
 ) => Promise<{ status: number }>;
 
 export async function dispatchWorkflow(
-  name: JobName,
+  name: JobName | "social",
   token: string,
   repo: string,
   fetchFn: FetchLike,
 ): Promise<boolean> {
   const res = await fetchFn(
-    `https://api.github.com/repos/${repo}/actions/workflows/${JOB_WORKFLOWS[name]}/dispatches`,
+    `https://api.github.com/repos/${repo}/actions/workflows/${name === "social" ? SOCIAL_WORKFLOW : JOB_WORKFLOWS[name]}/dispatches`,
     {
       method: "POST",
       headers: {
@@ -114,6 +117,24 @@ export async function runTick(
     }
   }
   return out;
+}
+
+// Starts the social posting job after a person schedules or retries a post, so
+// one due soon doesn't wait for GitHub's late schedule. Without the token, or
+// if GitHub refuses, nothing is lost: the schedule still picks the post up.
+export async function startSocialJob(
+  env: TickEnv,
+  fetchFn: FetchLike = (u, i) =>
+    fetch(u, { ...i, signal: AbortSignal.timeout(5000) }),
+): Promise<boolean> {
+  const token = tokenOf(env);
+  if (!token) return false;
+  const repo = env.JOB_TICK_REPO?.trim() || "theleadio/lead_crm";
+  try {
+    return await dispatchWorkflow("social", token, repo, fetchFn);
+  } catch {
+    return false;
+  }
 }
 
 // A POST from another site must not start anything: when the browser sends an
