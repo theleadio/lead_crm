@@ -44,7 +44,7 @@ const rows = await sql`
   FROM enrolment e
   JOIN class cl ON cl.id = e.class_id
   JOIN person p ON p.id = e.person_id
-  WHERE cl.start_date = date '2026-12-29'
+  WHERE cl.start_date > date '2026-12-29'
   ORDER BY cl.code, e.created_at`;
 
 const dump = JSON.stringify({
