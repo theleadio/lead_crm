@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  CARRY_CLASS,
   fullPageBlock,
   fullPageCode,
   WHOLE_SANDBOX,
@@ -20,6 +21,7 @@ import {
   type SiteRow,
   WHOLE_JS,
 } from "../../lib/sales/sites/serve.ts";
+import { askedClass, classLink } from "../../lib/sales/sites/runtime-core.ts";
 import { parsePage } from "../../lib/sales/sites/tree-server.ts";
 import { el, pageOf } from "./sites-fixtures.ts";
 
@@ -257,4 +259,43 @@ test("whole page wrapper: the frame gets the query and #part, and follows a late
     frame.src,
     "/api/site/embed/p/e_full?utm_source=fb&utm_campaign=jan",
   );
+});
+
+test("a custom design passes ?class= on by the same rule as the page script", async () => {
+  const hrefs = [
+    "/certifications/x-payment",
+    "/certifications/x-payment/?utm_source=ad",
+    "https://thelead.io/hrdc/?course=x-20-jan",
+    "/certifications/x-payment?class=c-20-zh",
+    "https://thelead.io.evil.test/hrdc/",
+    "#fees",
+    "/certifications/other/",
+    "https://evil.test/hrdc/",
+    "https://wa.me/60174508388",
+    "mailto:hi@thelead.io",
+    "http://[",
+  ];
+  for (const search of ["?utm_source=ad&class=c-25-en", "", "?class=%3Cb%3E"]) {
+    const base = `https://thelead.io/api/site/embed/p/e${search}`;
+    const out = [...hrefs];
+    const links = hrefs.map((_, i) => ({
+      getAttribute: () => out[i],
+      setAttribute: (_n: string, v: string) => (out[i] = v),
+    }));
+    runInNewContext(CARRY_CLASS, {
+      URL,
+      URLSearchParams,
+      location: new URL(base),
+      document: { querySelectorAll: () => links },
+    });
+    const code = askedClass(search);
+    assert.deepEqual(
+      out,
+      hrefs.map((h) => (code && classLink(h, base, code)) || h),
+      search,
+    );
+  }
+  // Framed, or the document itself: both carry it.
+  assert.ok(withTopLinks("x").includes(CARRY_CLASS));
+  assert.ok((await whole({}, true).text()).includes(CARRY_CLASS));
 });

@@ -344,6 +344,8 @@ return null;
 const ours = u.host === new URL(base).host || /(^|\.)thelead\.io$/.test(u.hostname);
 if (!code || !ours || !/(-payment|^\/hrdc)\/?$/.test(u.pathname))
 return null;
+if (u.searchParams.get("class"))
+return null;
 u.searchParams.set("class", code);
 return u.href;
 }
