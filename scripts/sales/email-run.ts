@@ -20,7 +20,19 @@ try {
     // Only while sending is set up: a campaign queued with no way to send it
     // would sit in "sending" with its audience frozen.
     const due = await queueDueCampaigns();
-    const sent = await processEmailQueue(cfg);
+    // ONE-OFF for the 29 Dec newsletter (run by hand from this branch): send
+    // the whole queue in one run, one batch at a time. Stops at the first
+    // refused batch, when nothing moves, or before the job's 10-minute limit.
+    const sent = { sent: 0, skipped: 0, failed: 0, finished: 0 };
+    const stopAt = Date.now() + 7 * 60 * 1000;
+    while (Date.now() < stopAt) {
+      const r = await processEmailQueue(cfg, 1);
+      sent.sent += r.sent;
+      sent.skipped += r.skipped;
+      sent.failed += r.failed;
+      sent.finished += r.finished;
+      if (r.failed || (!r.sent && !r.skipped)) break;
+    }
     console.log(`email: ${JSON.stringify({ scheduled: due, ...sent })}`);
   }
 } catch (e) {
