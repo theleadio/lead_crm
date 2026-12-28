@@ -52,7 +52,7 @@ export type OrderResult =
       kind: "embedded";
       clientSecret: string;
       publishableKey: string;
-      uiMode: "embedded_page" | "embedded";
+      uiMode: "embedded_page" | "embedded" | "elements";
       valueMyr?: number;
     }
   | { kind: "full" }

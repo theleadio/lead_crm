@@ -42,10 +42,15 @@ price: "Fee",
 dates: "Dates",
 choose: "Please choose an option.",
 intake: "Choose your intake",
-payment: "Payment",
+payment: "PAYMENT",
 ph_fullName: "Full Name...",
 ph_email: "Email Address...",
 ph_phone: "Phone Number...",
+ph_pName: "Participant {n} Full Name...",
+ph_pEmail: "Participant {n} Email Address...",
+ph_pPhone: "Participant {n} Phone Number...",
+country: "Country code",
+payNow: "Pay now",
 ph_companyName: "Company...",
 ticket: "Ticket",
 qty: "Quantity",
@@ -102,10 +107,15 @@ price: "费用",
 dates: "日期",
 choose: "请选择一个选项。",
 intake: "请选择梯次",
-payment: "Payment",
+payment: "PAYMENT",
 ph_fullName: "姓名...",
 ph_email: "电子邮箱...",
 ph_phone: "手机号码...",
+ph_pName: "第{n}位参加者姓名...",
+ph_pEmail: "第{n}位参加者电子邮箱...",
+ph_pPhone: "第{n}位参加者手机号码...",
+country: "国家代码",
+payNow: "立即付款",
 ph_companyName: "公司...",
 ticket: "Ticket 票种",
 qty: "Quantity",
@@ -293,6 +303,7 @@ classCodes: codes,
 ...(labels.length === codes.length ? { labels } : {}),
 ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
 ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
+...(isStr(o.note, 200) ? { note: o.note } : {}),
 ...(o.coupon === true ? { coupon: true } : {}),
 ...((seats === null || seats === void 0 ? void 0 : seats.includes(2)) ? { seats } : {}),
 ...(pair.some((x) => x !== null) ? { pair } : {}),
@@ -432,7 +443,7 @@ if (typeof e.clientSecret === "string" &&
 /^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
 typeof e.publishableKey === "string" &&
 /^pk_(test|live)_[A-Za-z0-9]+$/.test(e.publishableKey) &&
-(e.uiMode === "embedded_page" || e.uiMode === "embedded"))
+(e.uiMode === "embedded_page" || e.uiMode === "embedded" || e.uiMode === "elements"))
 return {
 kind: "embed",
 clientSecret: e.clientSecret,
@@ -607,6 +618,91 @@ catch {
 holder.replaceChildren(el("div", { role: "alert" }, t(lang, "cardFailed")));
 }
 }
+async function mountElements(holder, payBtn, o, email) {
+var _a;
+const msg = el("div", { role: "alert" });
+msg.style.color = "#b42318";
+const area = el("div", { className: "lead-pe" });
+holder.replaceChildren(el("div", { role: "status" }, t(lang, "cardLoading")), area, msg);
+try {
+await loadScript("https://js.stripe.com/endive/stripe.js");
+const make = window.Stripe;
+const init = make === null || make === void 0 ? void 0 : make(o.publishableKey).initCheckoutElementsSdk;
+if (!make || !init)
+throw new Error("no elements");
+const stripe = make(o.publishableKey);
+const checkout = init.call(stripe, {
+clientSecret: Promise.resolve(o.clientSecret),
+elementsOptions: {
+appearance: {
+theme: "stripe",
+variables: {
+colorPrimary: "#1571a8",
+fontFamily: "Inter, system-ui, sans-serif",
+borderRadius: "5px",
+},
+},
+},
+});
+checkout.createPaymentElement().mount(area);
+(_a = holder.firstElementChild) === null || _a === void 0 ? void 0 : _a.remove();
+const loaded = await checkout.loadActions();
+if (loaded.type !== "success")
+throw new Error("actions");
+payBtn.hidden = false;
+payBtn.disabled = false;
+payBtn.addEventListener("click", async (e) => {
+var _a;
+e.preventDefault();
+payBtn.disabled = true;
+msg.textContent = "";
+const r = await loaded.actions.confirm({ email }).catch(() => ({
+type: "error",
+error: { message: t(lang, "cardFailed") },
+}));
+if (r.type === "error") {
+msg.textContent = ((_a = r.error) === null || _a === void 0 ? void 0 : _a.message) || t(lang, "cardFailed");
+payBtn.disabled = false;
+}
+});
+}
+catch {
+holder.replaceChildren(el("div", { role: "alert" }, t(lang, "cardFailed")));
+}
+}
+const COUNTRIES = [
+["MY", "🇲🇾", "60"],
+["SG", "🇸🇬", "65"],
+["ID", "🇮🇩", "62"],
+["TH", "🇹🇭", "66"],
+["BN", "🇧🇳", "673"],
+["PH", "🇵🇭", "63"],
+["VN", "🇻🇳", "84"],
+["CN", "🇨🇳", "86"],
+["HK", "🇭🇰", "852"],
+["TW", "🇹🇼", "886"],
+["IN", "🇮🇳", "91"],
+["AU", "🇦🇺", "61"],
+["GB", "🇬🇧", "44"],
+["US", "🇺🇸", "1"],
+];
+function phoneBox(input) {
+const sel = el("select", { className: "lead-cc" });
+sel.setAttribute("aria-label", t(lang, "country"));
+for (const [, flag, dial] of COUNTRIES)
+sel.append(el("option", { value: dial }, `${flag} +${dial}`));
+sel.value = "60";
+const wrap = el("div", { className: "lead-tel" }, sel, input);
+const value = () => {
+const raw = input.value.trim();
+if (!raw || raw.startsWith("+"))
+return raw;
+const digits = raw.replace(/\D/g, "").replace(/^0+/, "");
+return digits ? `+${sel.value}${digits}` : raw;
+};
+return { wrap, value };
+}
+const CART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM1 2h3.3l.9 2H22l-3.6 8.1a2 2 0 0 1-1.8 1.2H8.1l-1 1.7h12.4v2H5.4a1 1 0 0 1-.9-1.5l1.6-2.9L3 4H1V2Z"/></svg>';
 function mountForm(host, kind) {
 var _a, _b, _c, _d, _e;
 const s = parseSettings(host.dataset.settings, kind);
@@ -617,6 +713,7 @@ const pageId = meta("lead-page");
 const formId = (_a = host.dataset.id) !== null && _a !== void 0 ? _a : "";
 const siteKey = host.dataset.turnstile || document.documentElement.dataset.turnstile || "";
 const inputs = {};
+const phones = {};
 const errs = {};
 const table = kind === "order" && !!s.table;
 const form = el("div", {
@@ -777,7 +874,12 @@ err.style.color = "#b42318";
 errs[name] = err;
 if (table) {
 input.placeholder = t(lang, "ph_" + name);
-form.append(el("label", {}, el("span", { className: "lead-sr" }, t(lang, name)), input), err);
+const box = type === "tel" && input instanceof HTMLInputElement
+? phoneBox(input)
+: null;
+if (box)
+phones[name] = box.value;
+form.append(el("label", {}, el("span", { className: "lead-sr" }, t(lang, name)), box ? box.wrap : input), err);
 }
 else
 form.append(el("label", {}, t(lang, name), input), err);
@@ -974,7 +1076,9 @@ const copyOf = (k, n) => n === 2
 .split("{n}")
 .join(String(n));
 const addBox = (n) => {
-const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, copyOf("companionTitle", n)));
+const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, table
+? t(lang, "participantN").split("{n}").join(String(n))
+: copyOf("companionTitle", n)));
 const keys = [
 ["companionFullName", "text", "companionName"],
 ["companionEmail", "email", "companionEmail"],
@@ -988,6 +1092,16 @@ inputs[name] = input;
 const err = el("div", { role: "alert" });
 err.style.color = "#b42318";
 errs[name] = err;
+if (table) {
+input.placeholder = t(lang, "ph_" + copy.replace("companion", "p"))
+.split("{n}")
+.join(String(n));
+const tel = type === "tel" ? phoneBox(input) : null;
+if (tel)
+phones[name] = tel.value;
+box.append(el("label", {}, el("span", { className: "lead-sr" }, copyOf(copy, n)), tel ? tel.wrap : input), err);
+}
+else
 box.append(el("label", {}, copyOf(copy, n), input), err);
 }
 others.push({
@@ -1030,10 +1144,27 @@ callback: (x) => (token = x),
 });
 }
 const btn = el("button", { type: "submit" }, host.dataset.button || t(lang, kind === "order" ? "pay" : "submit"));
+if (kind === "order")
+btn.insertAdjacentHTML("afterbegin", CART);
 const status = el("div", { role: "status" });
 form.append(btn, status);
+if (kind === "order" && s.note)
+form.append(el("div", { className: "lead-note" }, s.note));
 const show = (o) => {
-var _a, _b, _c;
+var _a, _b, _c, _d, _e;
+if (o.kind === "embed" && o.uiMode === "elements") {
+form
+.querySelectorAll("input, select, textarea")
+.forEach((i) => (i.disabled = true));
+btn.hidden = true;
+status.textContent = "";
+const holder = el("div", { className: "lead-card" });
+const payBtn = el("button", { type: "submit", className: "lead-paybtn", hidden: true }, t(lang, "payNow"));
+payBtn.insertAdjacentHTML("afterbegin", CART);
+btn.after(holder, payBtn);
+void mountElements(holder, payBtn, o, (_b = (_a = inputs.email) === null || _a === void 0 ? void 0 : _a.value.trim()) !== null && _b !== void 0 ? _b : "");
+return;
+}
 if (o.kind === "embed") {
 void mountCard(host, lang, o);
 return;
@@ -1047,8 +1178,8 @@ status.style.color = o.ok ? "" : "#b42318";
 if (o.whatsapp)
 status.append(" ", el("a", { href: o.whatsapp, target: "_blank", rel: "noopener" }, t(lang, "whatsapp")));
 for (const [k, e] of Object.entries(errs)) {
-e.textContent = o.kind === "text" ? ((_b = (_a = o.fields) === null || _a === void 0 ? void 0 : _a[k]) !== null && _b !== void 0 ? _b : "") : "";
-(_c = inputs[k]) === null || _c === void 0 ? void 0 : _c.setAttribute("aria-invalid", e.textContent ? "true" : "false");
+e.textContent = o.kind === "text" ? ((_d = (_c = o.fields) === null || _c === void 0 ? void 0 : _c[k]) !== null && _d !== void 0 ? _d : "") : "";
+(_e = inputs[k]) === null || _e === void 0 ? void 0 : _e.setAttribute("aria-invalid", e.textContent ? "true" : "false");
 }
 };
 const submit = async () => {
@@ -1062,6 +1193,8 @@ status.textContent = t(lang, "sending");
 const v = {};
 for (const [k, i] of Object.entries(inputs))
 v[k] = i.value.trim();
+for (const [k, read] of Object.entries(phones))
+v[k] = read();
 const answers = {};
 for (const [k, read] of Object.entries(readers))
 answers[k] = read();
@@ -1158,7 +1291,7 @@ if (missing)
 return;
 void submit();
 });
-host.replaceChildren(form);
+host.replaceChildren(table ? el("div", { className: "lead-ocard" }, form) : form);
 }
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function anims() {

@@ -159,6 +159,128 @@ async function mountCard(
   }
 }
 
+// Stripe's Payment Element inside our own order form (Checkout Sessions in
+// "elements" mode): the Card / FPX / GrabPay tabs as SalesProcess showed them,
+// above an orange pay button. The session is the one the server just made for
+// the held seats, so the webhook and the return page work as before.
+type ElementsCheckout = {
+  createPaymentElement: () => { mount: (n: HTMLElement) => void };
+  loadActions: () => Promise<
+    | {
+        type: "success";
+        actions: {
+          confirm: (o?: { email?: string }) => Promise<{
+            type: string;
+            error?: { message?: string };
+          }>;
+        };
+      }
+    | { type: "error"; error?: { message?: string } }
+  >;
+};
+async function mountElements(
+  holder: HTMLElement,
+  payBtn: HTMLButtonElement,
+  o: Extract<Outcome, { kind: "embed" }>,
+  email: string,
+) {
+  const msg = el("div", { role: "alert" });
+  msg.style.color = "#b42318";
+  const area = el("div", { className: "lead-pe" });
+  holder.replaceChildren(
+    el("div", { role: "status" }, t(lang, "cardLoading")),
+    area,
+    msg,
+  );
+  try {
+    await loadScript("https://js.stripe.com/endive/stripe.js");
+    const make = (
+      window as unknown as {
+        Stripe?: (k: string) => {
+          initCheckoutElementsSdk?: (x: object) => ElementsCheckout;
+        };
+      }
+    ).Stripe;
+    const init = make?.(o.publishableKey).initCheckoutElementsSdk;
+    if (!make || !init) throw new Error("no elements");
+    const stripe = make(o.publishableKey);
+    const checkout = init.call(stripe, {
+      clientSecret: Promise.resolve(o.clientSecret),
+      elementsOptions: {
+        appearance: {
+          theme: "stripe",
+          variables: {
+            colorPrimary: "#1571a8",
+            fontFamily: "Inter, system-ui, sans-serif",
+            borderRadius: "5px",
+          },
+        },
+      },
+    });
+    checkout.createPaymentElement().mount(area);
+    holder.firstElementChild?.remove();
+    const loaded = await checkout.loadActions();
+    if (loaded.type !== "success") throw new Error("actions");
+    payBtn.hidden = false;
+    payBtn.disabled = false;
+    payBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      payBtn.disabled = true;
+      msg.textContent = "";
+      // Only an immediate error comes back here; otherwise Stripe sends the
+      // payer on to the bank or the thank-you page (the session's return_url).
+      const r = await loaded.actions.confirm({ email }).catch(() => ({
+        type: "error",
+        error: { message: t(lang, "cardFailed") },
+      }));
+      if (r.type === "error") {
+        msg.textContent = r.error?.message || t(lang, "cardFailed");
+        payBtn.disabled = false;
+      }
+    });
+  } catch {
+    holder.replaceChildren(el("div", { role: "alert" }, t(lang, "cardFailed")));
+  }
+}
+
+// Phone with a country picker, Malaysia first (as SalesProcess's form). The
+// number goes to the server as +<code><number>; a number typed with its own
+// "+" is sent as typed.
+const COUNTRIES: [string, string, string][] = [
+  ["MY", "🇲🇾", "60"],
+  ["SG", "🇸🇬", "65"],
+  ["ID", "🇮🇩", "62"],
+  ["TH", "🇹🇭", "66"],
+  ["BN", "🇧🇳", "673"],
+  ["PH", "🇵🇭", "63"],
+  ["VN", "🇻🇳", "84"],
+  ["CN", "🇨🇳", "86"],
+  ["HK", "🇭🇰", "852"],
+  ["TW", "🇹🇼", "886"],
+  ["IN", "🇮🇳", "91"],
+  ["AU", "🇦🇺", "61"],
+  ["GB", "🇬🇧", "44"],
+  ["US", "🇺🇸", "1"],
+];
+function phoneBox(input: HTMLInputElement) {
+  const sel = el("select", { className: "lead-cc" });
+  sel.setAttribute("aria-label", t(lang, "country"));
+  for (const [, flag, dial] of COUNTRIES)
+    sel.append(el("option", { value: dial }, `${flag} +${dial}`));
+  sel.value = "60";
+  const wrap = el("div", { className: "lead-tel" }, sel, input);
+  const value = () => {
+    const raw = input.value.trim();
+    if (!raw || raw.startsWith("+")) return raw;
+    const digits = raw.replace(/\D/g, "").replace(/^0+/, "");
+    return digits ? `+${sel.value}${digits}` : raw;
+  };
+  return { wrap, value };
+}
+
+const CART =
+  '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM1 2h3.3l.9 2H22l-3.6 8.1a2 2 0 0 1-1.8 1.2H8.1l-1 1.7h12.4v2H5.4a1 1 0 0 1-.9-1.5l1.6-2.9L3 4H1V2Z"/></svg>';
+
 function mountForm(host: HTMLElement, kind: "form" | "order") {
   const s: FormSettings | null = parseSettings(host.dataset.settings, kind);
   if (!s) return;
@@ -168,6 +290,8 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
   const siteKey =
     host.dataset.turnstile || document.documentElement.dataset.turnstile || "";
   const inputs: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
+  // Phone fields with a country picker: what each one sends.
+  const phones: Record<string, () => string> = {};
   const errs: Record<string, HTMLElement> = {};
   const table = kind === "order" && !!s.table;
   const form = el("div", {
@@ -349,12 +473,17 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     errs[name] = err;
     if (table) {
       input.placeholder = t(lang, "ph_" + name);
+      const box =
+        type === "tel" && input instanceof HTMLInputElement
+          ? phoneBox(input)
+          : null;
+      if (box) phones[name] = box.value;
       form.append(
         el(
           "label",
           {},
           el("span", { className: "lead-sr" }, t(lang, name)),
-          input,
+          box ? box.wrap : input,
         ),
         err,
       );
@@ -628,7 +757,13 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
       const box = el(
         "fieldset",
         { className: "lead-companion" },
-        el("legend", {}, copyOf("companionTitle", n)),
+        el(
+          "legend",
+          {},
+          table
+            ? t(lang, "participantN").split("{n}").join(String(n))
+            : copyOf("companionTitle", n),
+        ),
       );
       const keys: [string, string, string][] = [
         ["companionFullName", "text", "companionName"],
@@ -643,7 +778,23 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
         const err = el("div", { role: "alert" });
         err.style.color = "#b42318";
         errs[name] = err;
-        box.append(el("label", {}, copyOf(copy, n), input), err);
+        if (table) {
+          // Same look as the buyer's own fields: placeholder, flag picker.
+          input.placeholder = t(lang, "ph_" + copy.replace("companion", "p"))
+            .split("{n}")
+            .join(String(n));
+          const tel = type === "tel" ? phoneBox(input) : null;
+          if (tel) phones[name] = tel.value;
+          box.append(
+            el(
+              "label",
+              {},
+              el("span", { className: "lead-sr" }, copyOf(copy, n)),
+              tel ? tel.wrap : input,
+            ),
+            err,
+          );
+        } else box.append(el("label", {}, copyOf(copy, n), input), err);
       }
       others.push({
         name: nameOf("companionFullName", n),
@@ -697,10 +848,36 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     { type: "submit" },
     host.dataset.button || t(lang, kind === "order" ? "pay" : "submit"),
   );
+  if (kind === "order") btn.insertAdjacentHTML("afterbegin", CART);
   const status = el("div", { role: "status" });
   form.append(btn, status);
+  // The order's own note under the button (SalesProcess: "Payments are
+  // non-refundable but transferable"), inside the form's card.
+  if (kind === "order" && s.note)
+    form.append(el("div", { className: "lead-note" }, s.note));
 
   const show = (o: Outcome) => {
+    if (o.kind === "embed" && o.uiMode === "elements") {
+      // The seats are held for these details now: lock them, then show the
+      // payment tabs where the button was, and a pay button under them.
+      form
+        .querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+          "input, select, textarea",
+        )
+        .forEach((i) => (i.disabled = true));
+      btn.hidden = true;
+      status.textContent = "";
+      const holder = el("div", { className: "lead-card" });
+      const payBtn = el(
+        "button",
+        { type: "submit", className: "lead-paybtn", hidden: true },
+        t(lang, "payNow"),
+      );
+      payBtn.insertAdjacentHTML("afterbegin", CART);
+      btn.after(holder, payBtn);
+      void mountElements(holder, payBtn, o, inputs.email?.value.trim() ?? "");
+      return;
+    }
     if (o.kind === "embed") {
       void mountCard(host, lang, o);
       return;
@@ -735,6 +912,7 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     status.textContent = t(lang, "sending");
     const v: Record<string, string> = {};
     for (const [k, i] of Object.entries(inputs)) v[k] = i.value.trim();
+    for (const [k, read] of Object.entries(phones)) v[k] = read();
     const answers: Record<string, string | string[]> = {};
     for (const [k, read] of Object.entries(readers)) answers[k] = read();
     const payload = buildPayload(
@@ -852,7 +1030,9 @@ function mountForm(host: HTMLElement, kind: "form" | "order") {
     if (missing) return;
     void submit();
   });
-  host.replaceChildren(form);
+  host.replaceChildren(
+    table ? el("div", { className: "lead-ocard" }, form) : form,
+  );
 }
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

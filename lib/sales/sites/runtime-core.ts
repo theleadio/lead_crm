@@ -145,6 +145,7 @@ export type FormSettings = {
   labels?: string[];
   ticketLabel?: string;
   feeLabel?: string;
+  note?: string;
   custom: CustomField[];
 };
 const OPTIONAL = ["company", "jobTitle", "message"];
@@ -232,6 +233,7 @@ export function parseSettings(
       ...(labels.length === codes.length ? { labels } : {}),
       ...(isStr(o.ticketLabel, 40) ? { ticketLabel: o.ticketLabel } : {}),
       ...(isStr(o.feeLabel, 40) ? { feeLabel: o.feeLabel } : {}),
+      ...(isStr(o.note, 200) ? { note: o.note } : {}),
       ...(o.coupon === true ? { coupon: true } : {}),
       ...(seats?.includes(2) ? { seats } : {}),
       ...(pair.some((x) => x !== null) ? { pair } : {}),
@@ -399,7 +401,7 @@ export type Outcome =
       kind: "embed";
       clientSecret: string;
       publishableKey: string;
-      uiMode: "embedded_page" | "embedded";
+      uiMode: "embedded_page" | "embedded" | "elements";
       value?: number;
     };
 
@@ -448,7 +450,9 @@ export function checkoutSuccess(lang: Lang, body: unknown): Outcome {
     /^cs_(test|live)_[A-Za-z0-9_]+$/.test(e.clientSecret) &&
     typeof e.publishableKey === "string" &&
     /^pk_(test|live)_[A-Za-z0-9]+$/.test(e.publishableKey) &&
-    (e.uiMode === "embedded_page" || e.uiMode === "embedded")
+    (e.uiMode === "embedded_page" ||
+      e.uiMode === "embedded" ||
+      e.uiMode === "elements")
   )
     return {
       kind: "embed",

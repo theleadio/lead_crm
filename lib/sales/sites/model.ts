@@ -200,6 +200,9 @@ export const orderFormSettingsSchema = z.object({
   // Heading of the first column of the table (default "Ticket").
   ticketLabel: z.string().trim().min(1).max(40).optional(),
   feeLabel: z.string().trim().min(1).max(40).optional(),
+  // A short line under the pay button, inside the form (SalesProcess:
+  // "* Payments are non-refundable but transferable *").
+  note: z.string().trim().min(1).max(200).optional(),
   // Show an "Enter coupon code" box (Stripe promotion codes).
   coupon: z.boolean().optional(),
   // People each intake covers, same order as classCodes (default 1). An intake

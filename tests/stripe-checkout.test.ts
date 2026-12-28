@@ -348,7 +348,7 @@ test("when Stripe refuses the embedded form the visitor still gets a hosted page
   assert.equal(calls[1].get("success_url"), input().successUrl);
 });
 
-test("the publishable key must look like one, and ui_mode defaults to embedded_page", () => {
+test("the publishable key must look like one, and ui_mode defaults to elements (28 Dec)", () => {
   assert.equal(
     publishableKey({ STRIPE_PUBLISHABLE_KEY: "pk_test_abc123" }),
     "pk_test_abc123",
@@ -358,15 +358,16 @@ test("the publishable key must look like one, and ui_mode defaults to embedded_p
     null,
   );
   assert.equal(publishableKey({}), null);
-  assert.equal(embeddedMode({}), "embedded_page");
+  assert.equal(embeddedMode({}), "elements");
+  assert.equal(
+    embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "embedded_page" }),
+    "embedded_page",
+  );
   assert.equal(
     embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "embedded" }),
     "embedded",
   );
-  assert.equal(
-    embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "junk" }),
-    "embedded_page",
-  );
+  assert.equal(embeddedMode({ STRIPE_EMBEDDED_UI_MODE: "junk" }), "elements");
 });
 
 test("a two-person ticket puts the second seat on the session for the webhook", () => {
