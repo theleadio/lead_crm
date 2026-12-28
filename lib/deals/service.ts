@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import type { Viewer } from "../auth/permissions.ts";
 import { db } from "../sql.ts";
+import { adColumnsSql, adJoinSql, toDealAd } from "./ad-info.ts";
 import { INCOMPLETE_STAGES, missingCorporateFields } from "./stage-rules.ts";
 import {
   STAGES,
@@ -23,11 +24,13 @@ export function cardSql(sql: postgres.Sql) {
     d.version::int AS version,
     p.id AS person_id, p.full_name AS person_name,
     co.id AS course_id, co.name_en AS course_name,
-    u.id AS owner_id, u.full_name AS owner_name
+    u.id AS owner_id, u.full_name AS owner_name,
+    ${adColumnsSql(sql)}
   FROM deal d
   JOIN person p ON p.id = d.person_id
   LEFT JOIN course co ON co.id = d.course_id
-  LEFT JOIN app_user u ON u.id = d.owner_user_id`;
+  LEFT JOIN app_user u ON u.id = d.owner_user_id
+  ${adJoinSql(sql)}`;
 }
 
 export function toCard(r: postgres.Row): DealCard {
@@ -52,6 +55,7 @@ export function toCard(r: postgres.Row): DealCard {
         })
       : [],
     version: r.version,
+    ad: toDealAd(r),
   };
 }
 

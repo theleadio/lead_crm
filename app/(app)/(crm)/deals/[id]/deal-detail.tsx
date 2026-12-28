@@ -3,7 +3,7 @@
 import { noPriceLabel } from "@/lib/enrolments/payment-status-label";
 import { DateField } from "@/components/date-field";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { LostReasonDialog } from "../lost-reason-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CompanySelect } from "./company-select";
@@ -37,6 +37,7 @@ import {
   STAGES,
   pipelineLabel,
   stageLabel,
+  type DealAd,
   type DealDetail,
   type FundingType,
   type Ref,
@@ -420,6 +421,8 @@ export function DealDetailView({
             ))}
           </Panel>
 
+          {d.ad && <AdPanel ad={d.ad} />}
+
           <Panel title="Linked enquiry" empty={!d.enquiry}>
             {d.enquiry && (
               <Row>
@@ -441,6 +444,41 @@ export function DealDetailView({
 
       <Toast message={toast} onDismiss={dismissToast} />
     </div>
+  );
+}
+
+// Where this lead came from. A line Meta told us nothing about is left out.
+function AdPanel({ ad }: { ad: DealAd }) {
+  const lines = [
+    ["Came from", ad.source],
+    ["Campaign", ad.campaign],
+    ["Ad set", ad.adSet],
+    ["Ad", ad.ad],
+    ["Ad ID", ad.adId],
+    ["Form", ad.form],
+  ].filter((l): l is [string, string] => !!l[1]);
+  return (
+    <section className="border-line bg-surface-raised rounded-md border p-4 text-sm">
+      <h2 className="mb-3 font-semibold">Ad details</h2>
+      <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5">
+        {lines.map(([name, value]) => (
+          <Fragment key={name}>
+            <dt className="text-ink-muted">{name}</dt>
+            <dd className="break-words">{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {ad.link && (
+        <a
+          href={ad.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-ink mt-3 inline-block font-semibold underline"
+        >
+          See the ad
+        </a>
+      )}
+    </section>
   );
 }
 

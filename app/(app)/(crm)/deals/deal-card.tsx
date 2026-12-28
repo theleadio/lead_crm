@@ -73,6 +73,18 @@ export function DealCard({
       <p className="text-ink-muted truncate text-xs">
         {deal.course?.name ?? "No course"}
       </p>
+      {deal.ad && (
+        <p
+          title={[deal.ad.campaign, deal.ad.ad].filter(Boolean).join(" · ")}
+          className="bg-surface-sunken text-ink-muted rounded-sm px-1.5 py-1 text-[11px]"
+        >
+          <span className="text-ink block font-semibold">{deal.ad.source}</span>
+          {deal.ad.campaign && (
+            <span className="block truncate">{deal.ad.campaign}</span>
+          )}
+          {deal.ad.ad && <span className="block truncate">{deal.ad.ad}</span>}
+        </p>
+      )}
       {/* §12.5: this corporate deal cannot leave New yet. Muted, not
           amber or red — those mean stage aging, and this deal is not late. */}
       {deal.missingFields.length > 0 && (
