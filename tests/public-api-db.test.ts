@@ -345,9 +345,9 @@ it("rate limit: no RATE_LIMIT_SECRET (unset, empty, short) closes the lead route
   assert.equal(sched.status, 200);
 });
 
-it("rate limit: 3 per phone per hour, counted on accepted submissions, the 4th is 429", async () => {
+it("rate limit: 6 per phone per hour, counted on accepted submissions, the 7th is 429", async () => {
   const phone = uniquePhone();
-  for (let i = 0; i < 3; i++) await ok(await lead(form({ phone })));
+  for (let i = 0; i < 6; i++) await ok(await lead(form({ phone })));
   const over = await lead(form({ phone: `+6${phone}` }));
   assert.equal(over.status, 429);
   assert.equal(over.headers.get("retry-after"), "3600");
@@ -1320,7 +1320,7 @@ it("attribution: a first visit carrying only a click id, utm_id or utm_ad_id is 
   assert.equal(n.n, 1);
 });
 
-it("attribution: the cookie's touch is never later than the submission and does not count toward 3 per phone per hour", async () => {
+it("attribution: the cookie's touch is never later than the submission and does not count toward 6 per phone per hour", async () => {
   const phone = uniquePhone();
   const withCookie = (at: Date) =>
     form({
@@ -1344,11 +1344,10 @@ it("attribution: the cookie's touch is never later than the submission and does 
   assert.equal(rows.length, 2);
   assert.equal(rows[0].utm_source, "youtube");
   assert.ok(rows[0].occurred_at <= rows[1].occurred_at);
-  // Two more submissions inside the hour are still the 2nd and 3rd; only the
-  // 4th is refused. (The cookie's visit, 10 minutes ago, is not a submission.)
+  // Five more submissions inside the hour are still the 2nd to 6th; only the
+  // 7th is refused. (The cookie's visit, 10 minutes ago, is not a submission.)
   const recent = new Date(Date.now() - 10 * 60_000);
-  await ok(await lead(withCookie(recent)));
-  await ok(await lead(withCookie(recent)));
+  for (let i = 0; i < 5; i++) await ok(await lead(withCookie(recent)));
   assert.equal((await lead(withCookie(recent))).status, 429);
 });
 

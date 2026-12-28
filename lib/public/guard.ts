@@ -115,9 +115,11 @@ export async function ipLimited(env: Env, ip: string | null): Promise<boolean> {
   return r.hits > 10;
 }
 
-// 3/phone/hour (§8.2): accepted web-form submissions of the person who owns
+// 6/phone/hour (§8.2; was 3, raised 28 Dec so a buyer who goes back from the card page and tries again, or an office entering several orders with one phone number, is not locked out): accepted web-form submissions of the person who owns
 // this number in the last hour (touchpoint_person_time_idx). No table. The
 // synthetic first touch made from a cookie is a visit, not a submission.
+export const PHONE_LIMIT_PER_HOUR = 6;
+
 export async function phoneLimited(phoneE164: string | null): Promise<boolean> {
   if (!phoneE164) return false;
   const [r] = await db()`
@@ -127,7 +129,7 @@ export async function phoneLimited(phoneE164: string | null): Promise<boolean> {
     WHERE p.phone_e164 = ${phoneE164} AND t.channel = 'web_form'
       AND t.occurred_at > now() - interval '1 hour'
       AND (t.external_ref IS NULL OR t.external_ref NOT LIKE ${COOKIE_TOUCH_REF + "%"})`;
-  return r.n >= 3;
+  return r.n >= PHONE_LIMIT_PER_HOUR;
 }
 
 export const rateLimited = () =>

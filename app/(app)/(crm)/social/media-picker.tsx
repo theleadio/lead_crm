@@ -8,9 +8,39 @@ import { useRouter } from "next/navigation";
 
 export type PickerImage = { id: string; url: string; name: string };
 
+const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_SIDE = 2160;
+
+// Instagram takes JPEG only and the library 4 MB, so a PNG or a bigger photo
+// is redrawn as a JPEG here, in the browser, before it is sent. A JPEG that
+// already fits goes up untouched.
+async function asJpeg(file: File): Promise<File> {
+  if (file.type === "image/jpeg" && file.size <= MAX_BYTES) return file;
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) throw new Error(`${file.name} could not be read as an image.`);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("This browser could not prepare the image.");
+  // See-through parts would turn black in a JPEG.
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((r) =>
+    canvas.toBlob(r, "image/jpeg", 0.92),
+  );
+  if (!blob) throw new Error("This browser could not prepare the image.");
+  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", {
+    type: "image/jpeg",
+  });
+}
+
 export async function upload(file: File): Promise<PickerImage> {
   const body = new FormData();
-  body.append("file", file);
+  body.append("file", await asJpeg(file));
   const res = await fetch("/api/social/image", { method: "POST", body });
   const json = await res.json().catch(() => null);
   if (!res.ok)
@@ -65,9 +95,7 @@ export function UploadButton({
       >
         {busy ? "Uploading…" : label}
       </label>
-      <span className="text-ink-muted ml-2 text-xs">
-        JPG or PNG, up to 4 MB
-      </span>
+      <span className="text-ink-muted ml-2 text-xs">JPG or PNG</span>
       {error && (
         <p role="alert" className="text-danger mt-1 text-sm">
           {error}

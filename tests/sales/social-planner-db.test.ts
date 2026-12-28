@@ -5,13 +5,15 @@
 import { after } from "node:test";
 import assert from "node:assert/strict";
 import { closeDb, db } from "../../lib/sales/sql.ts";
-import type { FacebookConfig } from "../../lib/sales/social/facebook.ts";
+import type { SocialAccounts } from "../../lib/sales/social/connect.ts";
+import { refreshStats } from "../../lib/sales/social/stats.ts";
 import {
   createPost,
   deletePost,
   getPost,
   listNeedsAction,
   markPosted,
+  nextDue,
   processSocialQueue,
   retryChannel,
   savePost,
@@ -30,6 +32,15 @@ async function marketer(): Promise<Actor> {
   return newUser("marketing");
 }
 
+// A library image without going through storage.
+async function image(mime = "image/jpeg"): Promise<string> {
+  const key = `social/${crypto.randomUUID()}`;
+  const [r] = await db()`
+    INSERT INTO sales.social_media (url, storage_key, mime, bytes)
+    VALUES (${`https://cdn.test/${key}`}, ${key}, ${mime}, 10) RETURNING id`;
+  return r.id;
+}
+
 async function scheduled(
   a: Actor,
   channels: string[],
@@ -40,7 +51,8 @@ async function scheduled(
     id,
     body: opts.body ?? "Hello from LEAD",
     link: "",
-    mediaIds: opts.mediaIds ?? [],
+    mediaIds:
+      opts.mediaIds ?? (channels.includes("instagram") ? [await image()] : []),
     channels,
     scheduledAt: inHours(1),
     intent: "schedule",
@@ -62,7 +74,10 @@ function fakeFacebook(answers: Response[]) {
     calls.push(url);
     return answers.shift() ?? new Response(JSON.stringify({ id: "111_1" }));
   }) as typeof fetch;
-  const cfg: FacebookConfig = { pageId: "111", token: "t", graphVersion: "v25.0", fetchImpl };
+  const cfg: SocialAccounts = {
+    facebook: { pageId: "111", token: "t", graphVersion: "v25.0", fetchImpl },
+    instagram: null,
+  };
   return { calls, cfg };
 }
 
@@ -177,10 +192,10 @@ it("a draft can't be marked posted, and an untouched post can be deleted", async
   assert.equal(await getPost(id), null);
 });
 
-it("'Needs you' lists due manual channels, failures, and Facebook the job hasn't posted in 15 minutes", async () => {
+it("'Needs you' lists due manual channels, failures, and automatic ones the job hasn't posted in 15 minutes", async () => {
   const a = await marketer();
   const fbOnly = await scheduled(a, ["facebook"]);
-  const ig = await scheduled(a, ["instagram"]);
+  const ig = await scheduled(a, ["tiktok"]);
   const later = await scheduled(a, ["linkedin"]);
   await due(fbOnly);
   await due(ig);
@@ -226,7 +241,7 @@ it("a passing Facebook error is retried up to three times, then fails; Retry sen
   const a = await marketer();
   const id = await scheduled(a, ["facebook"]);
   await due(id);
-  const busy = () => new Response(JSON.stringify({ error: { message: "busy", code: 2 } }), { status: 500 });
+  const busy = () => new Response(JSON.stringify({ error: { message: "busy", code: 4 } }), { status: 400 });
   const fb = fakeFacebook([busy(), busy(), busy()]);
   for (let i = 0; i < 2; i++) {
     const r = await processSocialQueue(fb.cfg);
@@ -238,7 +253,7 @@ it("a passing Facebook error is retried up to three times, then fails; Retry sen
   const row = await channelRow(id);
   assert.equal(row.status, "failed");
   assert.equal(row.attempts, 3);
-  assert.match(row.error, /Facebook answered 500/);
+  assert.match(row.error, /Facebook answered 400/);
   assert.equal((await getPost(id))?.state, "failed");
 
   await retryChannel(a, id, "facebook");
@@ -290,4 +305,96 @@ it("a post left mid-publish by a crash is failed, not posted again", async () =>
   const row = await channelRow(id);
   assert.equal(row.status, "failed");
   assert.match(row.error, /may already be live/);
+});
+
+const json = (o: object, status = 200) => new Response(JSON.stringify(o), { status });
+const bothAccounts = (answers: Response[]) => {
+  const fb = fakeFacebook(answers);
+  const accounts: SocialAccounts = {
+    facebook: fb.cfg.facebook,
+    instagram: { ...fb.cfg.facebook, igUserId: "999", pollMs: 0 },
+  };
+  return { calls: fb.calls, accounts };
+};
+
+it("Instagram refuses to be scheduled without a JPG, but a draft or another channel is fine", async () => {
+  const a = await marketer();
+  const reason = (r: string) => (e: SocialError) => e.reason === r;
+  await assert.rejects(scheduled(a, ["instagram"], { mediaIds: [] }), reason("ig_needs_image"));
+  await assert.rejects(scheduled(a, ["instagram"], { mediaIds: [await image("image/png")] }), reason("ig_png"));
+  await assert.rejects(scheduled(a, ["instagram"], { body: "x".repeat(2201) }), reason("ig_too_long"));
+  await scheduled(a, ["facebook"], { mediaIds: [await image("image/png")] });
+});
+
+it("the job posts one post to Facebook and Instagram, each once", async () => {
+  const a = await marketer();
+  const id = await scheduled(a, ["facebook", "instagram"]);
+  await due(id);
+  const m = bothAccounts([
+    json({ id: "5", post_id: "111_5" }),
+    json({ id: "c1" }),
+    json({ id: "c1", status_code: "FINISHED" }),
+    json({ id: "ig7" }),
+    json({ id: "ig7", permalink: "https://www.instagram.com/p/x/" }),
+  ]);
+  assert.equal((await processSocialQueue(m.accounts)).posted, 2);
+  const ig = await channelRow(id, "instagram");
+  assert.equal(ig.status, "posted");
+  assert.equal(ig.external_id, "ig7");
+  assert.equal(ig.external_url, "https://www.instagram.com/p/x/");
+  assert.equal((await channelRow(id)).external_id, "111_5");
+  assert.equal((await processSocialQueue(m.accounts)).posted, 0);
+  assert.equal(m.calls.length, 5);
+});
+
+it("nextDue finds what to wait for, only on connected channels and only before the limit", async () => {
+  const a = await marketer();
+  const m = bothAccounts([]);
+  assert.equal(await nextDue(m.accounts, inHours(5)), null);
+  const ig = await scheduled(a, ["instagram"]);
+  const at = (await getPost(ig))!.scheduledAt!.getTime();
+  assert.equal((await nextDue(m.accounts, inHours(5)))?.getTime(), at);
+  assert.equal(await nextDue(m.accounts, inHours(0.5)), null);
+  assert.equal(await nextDue({ ...m.accounts, instagram: null }, inHours(5)), null);
+});
+
+it("reads likes, comments and shares once in 6 hours, and a post Meta won't answer for doesn't stop the rest", async () => {
+  const a = await marketer();
+  const gone = await scheduled(a, ["facebook"]);
+  const live = await scheduled(a, ["facebook", "instagram"]);
+  await db()`
+    UPDATE sales.social_post_channel
+    SET status = 'posted', posted_at = now() - CASE WHEN post_id = ${gone} THEN interval '0' ELSE interval '1 hour' END,
+        external_id = channel || post_id::text
+    WHERE post_id = ANY(${[gone, live]}::uuid[])`;
+  const answer = (async (url: string) => {
+    if (url.includes(gone)) return json({ error: { message: "gone", code: 100 } }, 400);
+    if (url.includes("instagram")) return json({ id: "i", like_count: 7, comments_count: 0 });
+    return json({ id: "f", reactions: { summary: { total_count: 12 } }, comments: { summary: { total_count: 3 } } });
+  }) as typeof fetch;
+  const m = bothAccounts([]).accounts;
+  const accounts = {
+    facebook: { ...m.facebook, fetchImpl: answer },
+    instagram: { ...m.instagram!, fetchImpl: answer },
+  };
+  assert.deepEqual(await refreshStats(accounts), { read: 2, failed: 1 });
+  const p = await getPost(live);
+  const of = (c: string) => p!.channels.find((x) => x.channel === c)!;
+  assert.deepEqual([of("facebook").likes, of("facebook").comments, of("facebook").shares], [12, 3, 0]);
+  assert.deepEqual([of("instagram").likes, of("instagram").comments, of("instagram").shares], [7, 0, null]);
+  assert.ok(of("instagram").statsAt);
+  assert.deepEqual(await refreshStats(accounts), { read: 0, failed: 0 });
+});
+
+it("the pages and the job work before migration 014 has run", async () => {
+  const a = await marketer();
+  const id = await scheduled(a, ["facebook"]);
+  await db()`
+    ALTER TABLE sales.social_post_channel
+      DROP COLUMN likes, DROP COLUMN comments, DROP COLUMN shares, DROP COLUMN stats_at`;
+  assert.equal((await getPost(id))!.channels[0].likes, null);
+  await due(id);
+  const m = bothAccounts([]);
+  assert.equal((await processSocialQueue(m.accounts)).posted, 1);
+  assert.deepEqual(await refreshStats(m.accounts), { read: 0, failed: 0 });
 });

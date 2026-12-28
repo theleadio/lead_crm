@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
-import { isDay, parseMyt } from "@/lib/sales/social/planner";
+import { startSocialJob } from "@/lib/jobs/tick";
+import { isAuto, isChannel, isDay, parseMyt } from "@/lib/sales/social/planner";
 import {
   createPost,
   deletePost,
@@ -141,6 +142,14 @@ export async function savePostAction(form: FormData) {
         await savePost(a, { ...input, intent: "draft" }).catch(() => {});
       throw e;
     }
+    // The job waits for posts due within 5 hours; later ones are found by its
+    // own schedule.
+    if (
+      input.intent === "schedule" &&
+      input.channels.some((c) => isChannel(c) && isAuto(c)) &&
+      scheduledAt!.getTime() < Date.now() + 5 * 60 * 60 * 1000
+    )
+      await startSocialJob(process.env);
   } catch (e) {
     if (!(e instanceof SocialError)) throw e;
     result = code(e);
@@ -200,6 +209,7 @@ export async function retryAction(form: FormData) {
   let why = "";
   try {
     await retryChannel(a, p.data.id, p.data.channel);
+    await startSocialJob(process.env);
   } catch (e) {
     if (!(e instanceof SocialError)) throw e;
     result = code(e);

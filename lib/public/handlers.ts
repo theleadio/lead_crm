@@ -348,7 +348,7 @@ async function intakeFlow<T extends IntakeInput>(
   const input = parsed.data;
 
   const proceed = async () => {
-    // Step 1: CAPTCHA, then 3 per phone per hour.
+    // Step 1: CAPTCHA, then 6 per phone per hour.
     const captcha = d.captcha ?? defaultCaptcha(d.env);
     if (!(await captcha(input.captchaToken, ip)))
       return fail(d, origin, 403, "captcha_failed", "Check failed. Try again.");
