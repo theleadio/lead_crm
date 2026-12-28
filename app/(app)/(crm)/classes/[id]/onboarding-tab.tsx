@@ -65,12 +65,24 @@ function Editor({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Everyone still to be sent to is ticked until staff untick them. Kept on
+  // this screen only: an unticked student is not marked, and stays on the list.
+  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
 
   const wording = { subject, body };
   const wrong = problems(wording, data.facts, data.lang);
   const waiting = data.recipients.filter(
     (r) => r.state === "ready" || r.state === "failed",
   );
+  const canTick = new Set(waiting.map((w) => w.enrolmentId));
+  const chosen = waiting.filter((w) => !unticked.has(w.enrolmentId));
+  const left = waiting.length - chosen.length;
+  function tick(id: string, on: boolean) {
+    const next = new Set(unticked);
+    if (on) next.delete(id);
+    else next.add(id);
+    setUnticked(next);
+  }
   const preview = render(
     wording,
     data.facts,
@@ -121,7 +133,7 @@ function Editor({
       const r = await post({
         action: "send",
         ...wording,
-        enrolmentIds: waiting.map((w) => w.enrolmentId),
+        enrolmentIds: chosen.map((w) => w.enrolmentId),
       });
       setConfirming(false);
       setError(null);
@@ -266,36 +278,82 @@ function Editor({
               : `${data.unconfirmed} seats aren't confirmed yet and are left out.`}
           </p>
         )}
-        <ul className="divide-line divide-y text-sm">
-          {data.recipients.map((r) => (
-            <li
-              key={r.enrolmentId}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
+        {waiting.length > 0 && (
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-ink-muted" aria-live="polite">
+              {chosen.length} of {waiting.length} ticked
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || !left}
+              onClick={() => setUnticked(new Set())}
             >
-              <span>
+              Select all
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || !chosen.length}
+              onClick={() => setUnticked(new Set(canTick))}
+            >
+              Select none
+            </Button>
+          </div>
+        )}
+        <ul className="divide-line divide-y text-sm">
+          {data.recipients.map((r) => {
+            const who = (
+              <span className="min-w-0 break-words">
                 <span className="font-medium">{r.name}</span>{" "}
                 <span className="text-ink-muted">{r.email}</span>
               </span>
-              <span className="flex items-center gap-2">
-                {r.at && r.state !== "ready" && (
-                  <span className="text-ink-muted">{formatDateTime(r.at)}</span>
+            );
+            return (
+              <li
+                key={r.enrolmentId}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                {canTick.has(r.enrolmentId) ? (
+                  <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0"
+                      checked={!unticked.has(r.enrolmentId)}
+                      disabled={busy}
+                      onChange={(e) => tick(r.enrolmentId, e.target.checked)}
+                    />
+                    {who}
+                  </label>
+                ) : (
+                  // Lined up with the names that have a box.
+                  <span className="flex min-h-11 min-w-0 items-center pl-7">
+                    {who}
+                  </span>
                 )}
-                {r.state === "failed" && r.error && (
-                  <span className="text-danger">{r.error}</span>
-                )}
-                <Badge variant={STATE[r.state].variant}>
-                  {STATE[r.state].label}
-                </Badge>
-              </span>
-            </li>
-          ))}
+                <span className="flex items-center gap-2 pl-7 sm:pl-0">
+                  {r.at && r.state !== "ready" && (
+                    <span className="text-ink-muted">
+                      {formatDateTime(r.at)}
+                    </span>
+                  )}
+                  {r.state === "failed" && r.error && (
+                    <span className="text-danger">{r.error}</span>
+                  )}
+                  <Badge variant={STATE[r.state].variant}>
+                    {STATE[r.state].label}
+                  </Badge>
+                </span>
+              </li>
+            );
+          })}
         </ul>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Button
-            disabled={busy || !data.on || Boolean(blocked) || !waiting.length}
+            disabled={busy || !data.on || Boolean(blocked) || !chosen.length}
             onClick={() => setConfirming(true)}
           >
-            Send to {people(waiting.length)}
+            Send to {people(chosen.length)}
           </Button>
           {blocked && <span className="text-ink-muted text-sm">{blocked}</span>}
         </div>
@@ -314,11 +372,13 @@ function Editor({
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`Email ${people(waiting.length)}?`}
+        title={`Email ${people(chosen.length)}?`}
         body={
           <p>
-            &ldquo;{preview.subject}&rdquo; goes to everyone marked Not sent or
-            Failed. It can&apos;t be called back.
+            &ldquo;{preview.subject}&rdquo; goes to the ticked students. It
+            can&apos;t be called back.
+            {left > 0 &&
+              ` ${people(left)} not ticked: they stay on the list and can be sent to later.`}
           </p>
         }
         confirmLabel="Send"
