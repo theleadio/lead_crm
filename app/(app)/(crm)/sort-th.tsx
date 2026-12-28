@@ -14,9 +14,14 @@ export function SortTh({
   label: string;
   column: string;
   sort: string | undefined;
-  hrefFor: (sort: string) => string;
+  // No link builder = a list that is not sortable (the "New since your last
+  // visit" box on Payments): a plain heading, never a call on undefined.
+  hrefFor?: (sort: string) => string;
   className?: string;
 }) {
+  if (!hrefFor) {
+    return <th className={className}>{label}</th>;
+  }
   const state =
     sort === column
       ? "ascending"

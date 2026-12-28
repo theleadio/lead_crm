@@ -353,7 +353,13 @@ export function DealDetailView({
                 </Row>
               ) : (
                 <Row key={e.id}>
-                  <span>{e.className ?? "—"}</span>
+                  {/* The seat itself: where staff record the payment. */}
+                  <Link
+                    href={`/enrolments/${e.id}`}
+                    className="text-blue-ink hover:underline"
+                  >
+                    {e.className ?? "—"}
+                  </Link>
                   <span className="capitalize">{label(e.status)}</span>
                   <span>
                     {e.pricePaidMyr

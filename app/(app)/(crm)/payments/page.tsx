@@ -155,42 +155,42 @@ function PaymentTable({
               label="Paid"
               column="paid"
               sort={sort}
-              hrefFor={sortHref!}
+              hrefFor={sortHref}
               className={`${t.th} w-[172px]`}
             />
             <SortTh
               label="Who"
               column="who"
               sort={sort}
-              hrefFor={sortHref!}
+              hrefFor={sortHref}
               className={t.th}
             />
             <SortTh
               label="For"
               column="for"
               sort={sort}
-              hrefFor={sortHref!}
+              hrefFor={sortHref}
               className={t.th}
             />
             <SortTh
               label="Method"
               column="method"
               sort={sort}
-              hrefFor={sortHref!}
+              hrefFor={sortHref}
               className={`${t.th} w-[120px]`}
             />
             <SortTh
               label="Status"
               column="status"
               sort={sort}
-              hrefFor={sortHref!}
+              hrefFor={sortHref}
               className={`${t.th} w-[96px]`}
             />
             <SortTh
               label="Amount"
               column="amount"
               sort={sort}
-              hrefFor={sortHref!}
+              hrefFor={sortHref}
               className={`${t.th} w-[110px] text-right`}
             />
           </tr>

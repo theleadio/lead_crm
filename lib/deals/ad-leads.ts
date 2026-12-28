@@ -1,3 +1,4 @@
+import { socialPostTouchSql } from "../attribution/social-post.ts";
 import { writeAudit } from "../audit.ts";
 import { raiseEvent } from "../events/raise.ts";
 import { nextInTeam, noteAssigned } from "../enquiries/routing.ts";
@@ -9,7 +10,8 @@ import { db, withTransaction } from "../sql.ts";
 //
 // An ad lead is a person whose newest touchpoint is a Meta lead form, a
 // click-to-WhatsApp chat, or a website form carrying an ad tag (fbclid or a
-// Facebook/Instagram utm_source). Each one without an open deal gets a `new`
+// Facebook/Instagram utm_source, unless the tag says it is a normal post from
+// the Social page: lib/attribution/social-post.ts). Each one without an open deal gets a `new`
 // deal and a first follow-up task.
 //
 // A click-to-WhatsApp chat is a lead only once the customer writes again after
@@ -76,7 +78,9 @@ const adTouch = (sql: ReturnType<typeof db>) => sql`(
   OR (t.channel = 'web_form'
       AND (t.fbclid IS NOT NULL
            OR lower(coalesce(t.utm_source, '')) IN
-              ('facebook', 'fb', 'instagram', 'ig', 'meta'))))`;
+              ('facebook', 'fb', 'instagram', 'ig', 'meta'))
+      -- A normal post from the Social page is not an ad.
+      AND NOT ${socialPostTouchSql(sql)}))`;
 
 export type SweepResult = {
   opened: number;

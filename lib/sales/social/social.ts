@@ -7,6 +7,7 @@ import { db, withTransaction } from "../sql.ts";
 import type { SocialAccounts } from "./connect.ts";
 import { publishToFacebook } from "./facebook.ts";
 import { publishToInstagram } from "./instagram.ts";
+import { taggedFor } from "./links.ts";
 import {
   AUTO_CHANNELS,
   AUTO_GRACE_MS,
@@ -582,14 +583,21 @@ export async function processSocialQueue(
     if (!c) break;
 
     const [p] = await sql`
-      SELECT p.body, p.link,
+      SELECT p.id, p.body, p.link, p.scheduled_at,
         coalesce((SELECT array_agg(m.url ORDER BY array_position(p.media_ids, m.id))
                   FROM sales.social_media m WHERE m.id = ANY(p.media_ids)),
                  '{}') AS urls
       FROM sales.social_post p WHERE p.id = ${c.post_id}`;
     const content = {
-      body: p.body as string,
-      link: p.link as string | null,
+      ...taggedFor(
+        {
+          id: p.id as string,
+          body: p.body as string,
+          link: p.link as string | null,
+          scheduledAt: p.scheduled_at as Date | null,
+        },
+        c.channel as Channel,
+      ),
       imageUrls: p.urls as string[],
     };
     const r =

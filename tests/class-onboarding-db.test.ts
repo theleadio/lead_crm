@@ -187,6 +187,37 @@ it("sends to confirmed seats only, once each, and records it", async () => {
   assert.equal(n.n, 3);
 });
 
+it("sends only to the ticked seats; the others can be sent later", async () => {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass();
+  const a = address();
+  const b = address();
+  const first = await seat(id, a);
+  const second = await seat(id, b);
+  const pending = await seat(id, address(), "payment_pending");
+  await saveWording(id, WORDING, viewer);
+
+  // A seat that isn't confirmed is refused even when asked for.
+  const m = mail();
+  assert.deepEqual(
+    await sendOnboarding(id, WORDING, [first, pending], viewer, m.deps),
+    { ok: true, sent: 1, failed: 0, unsure: 0 },
+  );
+  assert.deepEqual(m.to(), [a]);
+  const state = async () =>
+    Object.fromEntries(
+      (await loadOnboarding(id, viewer))!.recipients.map((r) => [
+        r.enrolmentId,
+        r.state,
+      ]),
+    );
+  assert.deepEqual(await state(), { [first]: "sent", [second]: "ready" });
+
+  assert.ok((await sendOnboarding(id, WORDING, [second], viewer, m.deps)).ok);
+  assert.deepEqual(m.to(), [a, b]);
+});
+
 it("a refusal can be sent again; no answer is never sent again", async () => {
   const viewer = await newUser();
   await setOnboardingOn(true, viewer);

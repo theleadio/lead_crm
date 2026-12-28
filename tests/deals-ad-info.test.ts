@@ -62,3 +62,17 @@ test("a website form needs a Meta tag and a campaign or ad", () => {
     "Website form · Facebook",
   );
 });
+
+test("a normal post from the Social page is not shown as an ad; a real ad still is", () => {
+  const web = {
+    ad_channel: "web_form",
+    ad_source: "facebook",
+    ad_fbclid: true,
+    ad_utm_medium: "social",
+    ad_utm_campaign: "social-30dec-claude-ai-mastery-1a2b3c",
+  };
+  assert.equal(toDealAd(web), null);
+  assert.ok(toDealAd({ ...web, ad_utm_medium: "paid" }));
+  assert.ok(toDealAd({ ...web, ad_campaign_id: "120200000000009" }));
+  assert.ok(toDealAd({ ...web, ad_ref: "120200000000001" }));
+});

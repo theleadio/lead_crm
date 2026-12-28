@@ -4,6 +4,7 @@
 // person's other visits. Names come from meta_ad_insight (the daily Meta
 // sync), so reading the board calls no outside API.
 import type postgres from "postgres";
+import { isSocialPostTouch } from "../attribution/social-post.ts";
 import type { DealAd } from "./types.ts";
 
 // Joined onto a query whose deal is aliased `d`. Adds `ast` (the source
@@ -24,6 +25,7 @@ export function adColumnsSql(sql: postgres.Sql) {
   return sql`
     ast.channel AS ad_channel, ast.utm_source AS ad_source,
     ast.fbclid IS NOT NULL AS ad_fbclid, ast.utm_campaign AS ad_utm_campaign,
+    ast.utm_medium AS ad_utm_medium,
     ast.utm_campaign_id AS ad_campaign_id,
     coalesce(ast.utm_ad_id, ast.utm_content) AS ad_ref,
     ast.landing_url AS ad_url, ast.form_name AS ad_form,
@@ -64,6 +66,16 @@ export function toDealAd(r: Record<string, unknown>): DealAd | null {
     (utmCampaign && !digits(utmCampaign) ? utmCampaign : null);
 
   if (channel === "web_form") {
+    // A normal post from the Social page is not an ad.
+    if (
+      isSocialPostTouch({
+        utmMedium: s("ad_utm_medium"),
+        utmCampaign,
+        utmCampaignId: s("ad_campaign_id"),
+        utmAdId: adId,
+      })
+    )
+      return null;
     const fromMeta = !!r.ad_fbclid || META_SOURCES.includes(source);
     // Any shared Facebook link adds fbclid, so it takes a campaign or an ad
     // to call a website sign-up one of ours.

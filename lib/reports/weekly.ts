@@ -561,7 +561,7 @@ function between(sql: postgres.Sql, name: string, from: string, to: string) {
 // The statuses that mean a seat is paid for. `reserved` is a Stripe checkout
 // hold and `payment_pending` is waiting on money (§12.1, §12.4), so both are
 // pending, not signed up (Zhixuan's review, 18 Nov).
-const PAID_SEAT = ["confirmed", "onboarded", "attended", "completed"];
+export const PAID_SEAT = ["confirmed", "onboarded", "attended", "completed"];
 // Any status that holds a seat or a pending one: a person with such an
 // enrolment in a class is already counted there (as a signup or as pending),
 // so the sheet's row for the same class adds nobody.

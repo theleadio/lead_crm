@@ -480,7 +480,7 @@ export function DealsBoard({
           <p className="text-ink-muted text-xs md:hidden">
             Swipe sideways to see the other stages.
           </p>
-          <div className="grid auto-cols-fr grid-flow-col gap-3 overflow-x-auto pb-2 max-md:snap-x max-md:auto-cols-[minmax(16rem,85%)]">
+          <div className="relative grid auto-cols-fr grid-flow-col gap-3 overflow-x-auto pb-2 max-md:snap-x max-md:auto-cols-[minmax(16rem,85%)]">
             {stages.map((stage) => {
               const total = ready?.totals.find((t) => t.stage === stage);
               const cards = ready?.columns[stage] ?? [];
