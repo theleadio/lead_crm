@@ -2,7 +2,12 @@ import { randomBytes } from "node:crypto";
 import { db } from "../sql.ts";
 import { applyValues, loadValues } from "./custom-values.ts";
 import { createHash } from "node:crypto";
-import { fullPageBlock, SANDBOX_CSP, WHOLE_SANDBOX } from "./embed.ts";
+import {
+  CARRY_CLASS,
+  fullPageBlock,
+  SANDBOX_CSP,
+  WHOLE_SANDBOX,
+} from "./embed.ts";
 import { AUTO_HEIGHT } from "./render/auto-height.ts";
 import { FONTS_URL } from "./fonts.ts";
 import { holdingHtml } from "./holding.ts";
@@ -224,7 +229,7 @@ export function codeResponse(
   site: Pick<SiteRow, "language" | "settings">,
   headers: Record<string, string>,
 ): Response {
-  const html = `<!doctype html><html lang="${site.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site)}<style>html,body{margin:0}</style></head><body>${page.code}</body></html>`;
+  const html = `<!doctype html><html lang="${site.language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${headTags(page, site)}<style>html,body{margin:0}</style></head><body>${page.code}<script>${CARRY_CLASS}</script></body></html>`;
   return new Response(html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",

@@ -684,6 +684,8 @@ test("the class goes on payment and HRDC links only, and keeps their query", () 
   ])
     assert.equal(classLink(h, base, "c-31"), null, h);
   assert.equal(classLink("/hrdc/", base, ""), null);
+  // A button for one date keeps its own class.
+  assert.equal(classLink("/x-payment?class=c-09", base, "c-31"), null);
   // A jump within a payment page stays a jump (a full link would reload the form).
   assert.equal(
     classLink(
