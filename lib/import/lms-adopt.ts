@@ -294,6 +294,104 @@ export async function completeSeats(
   return rows.map((r) => r.entity_id as string);
 }
 
+// Attendance (Shawn and Jaman, 29 Dec 2026). The LMS records the Day 1
+// check-in in enrollments.checked_in_at. Once a class has ended, and only if
+// someone in it checked in, a seat with no check-in is a no-show. Some people
+// check in under a second email, so another row of the same name in the class
+// counts for them too.
+export function attendanceOf(
+  enrols: {
+    id: string;
+    cohort_id: string;
+    participant_id: string;
+    checked_in_at?: unknown;
+  }[],
+  nameOf: ReadonlyMap<string, string>,
+): { present: string[]; absent: string[] } {
+  const keys = (e: (typeof enrols)[number]) => {
+    const name = (nameOf.get(e.participant_id) ?? "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toLowerCase();
+    return [
+      `${e.cohort_id}|id|${e.participant_id}`,
+      ...(name ? [`${e.cohort_id}|name|${name}`] : []),
+    ];
+  };
+  const here = new Set<string>();
+  const marked = new Set<string>();
+  for (const e of enrols)
+    if (e.checked_in_at) {
+      marked.add(e.cohort_id);
+      for (const k of keys(e)) here.add(k);
+    }
+  const present: string[] = [];
+  const absent: string[] = [];
+  for (const e of enrols) {
+    if (keys(e).some((k) => here.has(k))) present.push(e.id);
+    else if (marked.has(e.cohort_id)) absent.push(e.id);
+  }
+  return { present, absent };
+}
+
+// The first class end date attendance applies to; older seats stay as they are.
+export const ABSENT_FROM = "2027-01-01";
+
+// Seats are named by their LMS seat id. A seat someone set to attended is
+// left alone. A check-in that turns up later (an admin can tick a person
+// present on any day) undoes only a no-show this sync made itself.
+export async function markAttendance(
+  tx: Sql | TransactionSql,
+  { present, absent }: { present: string[]; absent: string[] },
+  from: string = ABSENT_FROM,
+): Promise<{ absent: string[]; present: string[] }> {
+  const gone = absent.length
+    ? await tx`
+        WITH seat AS (
+          SELECT e.id, e.status FROM enrolment e JOIN class c ON c.id = e.class_id
+          WHERE e.lms_enrollment_id = ANY(${absent})
+            AND e.status IN ('confirmed','onboarded','completed')
+            AND c.end_date >= ${from}
+            AND c.end_date < (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+            AND NOT EXISTS (SELECT 1 FROM enrolment_status_history h
+              WHERE h.enrolment_id = e.id AND h.to_status = 'attended')
+          FOR UPDATE OF e
+        ), moved AS (
+          UPDATE enrolment e SET status = 'no_show', completed_at = NULL
+          FROM seat WHERE e.id = seat.id
+          RETURNING e.id, seat.status AS was
+        )
+        INSERT INTO audit_log (user_id, action, entity, entity_id, before, after)
+        SELECT NULL, 'update', 'enrolment', id,
+               jsonb_build_object('status', was),
+               jsonb_build_object('status', 'no_show', 'by', 'sync-lms')
+        FROM moved RETURNING entity_id`
+    : [];
+  const back = present.length
+    ? await tx`
+        WITH moved AS (
+          UPDATE enrolment e SET status = 'completed',
+            completed_at = c.end_date::timestamp AT TIME ZONE 'UTC'
+          FROM class c
+          WHERE c.id = e.class_id AND e.lms_enrollment_id = ANY(${present})
+            AND e.status = 'no_show'
+            AND EXISTS (SELECT 1 FROM audit_log a WHERE a.entity = 'enrolment'
+              AND a.entity_id = e.id AND a.after->>'status' = 'no_show'
+              AND a.after->>'by' = 'sync-lms')
+          RETURNING e.id
+        )
+        INSERT INTO audit_log (user_id, action, entity, entity_id, before, after)
+        SELECT NULL, 'update', 'enrolment', id,
+               jsonb_build_object('status', 'no_show'),
+               jsonb_build_object('status', 'completed', 'by', 'sync-lms')
+        FROM moved RETURNING entity_id`
+    : [];
+  return {
+    absent: gone.map((r) => r.entity_id as string),
+    present: back.map((r) => r.entity_id as string),
+  };
+}
+
 // Seats the LMS has removed (Jaman's point 9, Shawn's answer 3, 16 Nov 2026).
 // Only a seat the LMS confirmed (it has an lms_enrollment_id, 028), still
 // cancellable, in a class the LMS still has: a whole cohort gone from the LMS
