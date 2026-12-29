@@ -1,14 +1,14 @@
 -- =============================================================================
 -- 052_drop_one_chat_per_customer.sql (29 Dec 2026)
--- Drops the old "one chat per customer" rule, replaced by 051's "one chat per
+-- Drops the old "one chat per customer" rule, replaced by 053's "one chat per
 -- customer and number of ours".
 --
--- Run it only AFTER the code that came with 051 is live. Earlier code saves
+-- Run it only AFTER the code that came with 053 is live. Earlier code saves
 -- WhatsApp messages against the old rule: without it, every new WATI message
 -- fails to save. Turn the WhatChimp webhook on only after this.
 -- Before running it: no "wati" or "sales-jobs" run on GitHub from before the
 -- deploy is still going, and nobody starts one from an older branch.
--- Stops with an error if 051 has not run. Safe to run again.
+-- Stops with an error if 053 has not run. Safe to run again.
 --
 -- ROLLBACK. Never press Rollback in Netlify on its own after this has run: the
 -- older code can't save WATI messages without the old rule. In this order:
@@ -28,8 +28,8 @@
 --   3. Put the older code live AND on main (a revert merged to main): GitHub's
 --      jobs run main, which a rollback in Netlify does not change.
 --   4. Run step 2's UPDATE once more, then enable the "wati" workflow.
---   5. Only then, if wanted, 051's rollback.
--- To go forward again: 051 (if it was rolled back), new code live, this file,
+--   5. Only then, if wanted, 053's rollback.
+-- To go forward again: 053 (if it was rolled back), new code live, this file,
 -- then this, which also gives the chats their number back, and the webhook on:
 --   UPDATE conversation
 --     SET business_phone = '601125536054',
@@ -41,7 +41,7 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
   IF to_regclass('conversation_thread_number_uq') IS NULL THEN
-    RAISE EXCEPTION '052: run 051 first';
+    RAISE EXCEPTION '054: run 053 first';
   END IF;
 END $$;
 ALTER TABLE conversation

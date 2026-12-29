@@ -7,7 +7,7 @@ export type WhatsAppApp = "wati" | "whatchimp";
 
 // The number customers use. Only its chats make enquiries, touchpoints and
 // deals, and start automations; the others stay in the Inbox. Also the
-// column's default (migration 051).
+// column's default (migration 053).
 export const MAIN_NUMBER = "60174508388";
 
 const APPS: Record<string, WhatsAppApp> = {

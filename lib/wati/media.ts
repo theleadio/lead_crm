@@ -104,7 +104,7 @@ export async function fetchWatiMedia(
   );
 }
 
-// WhatChimp's id for a message's file, from its saved event (index: 051).
+// WhatChimp's id for a message's file, from its saved event (index: 053).
 export async function whatChimpMediaId(
   externalId: string | null,
 ): Promise<string | null> {

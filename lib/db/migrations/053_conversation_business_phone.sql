@@ -8,12 +8,12 @@
 --     and code that does not name a number means 8388, so that is the default.
 --     It is read for WhatsApp chats only; other channels carry it unused.
 --   new unique rule               one chat per customer AND number of ours. The
---     old rule (one per customer) stays until 052: the code now live needs it.
+--     old rule (one per customer) stays until 054: the code now live needs it.
 --   an index for finding a WhatChimp message's file by its WhatsApp id.
 --
 -- Run it BEFORE the code goes live; the code now live works with it unchanged.
 -- Safe to run again.
--- Rollback: only after 052's rollback (steps 1 to 4 there) and with the older
+-- Rollback: only after 054's rollback (steps 1 to 4 there) and with the older
 -- code live. The code that came with this file needs the column.
 --   DROP INDEX conversation_thread_number_uq, integration_event_whatchimp_msg;
 --   ALTER TABLE conversation DROP COLUMN business_phone;

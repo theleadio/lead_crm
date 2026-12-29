@@ -1,5 +1,5 @@
-// Our second WhatsApp number, on WhatChimp (lib/whatchimp, migrations 051 and
-// 052): the webhook's signature, its events saved beside WATI's, one chat per
+// Our second WhatsApp number, on WhatChimp (lib/whatchimp, migrations 053 and
+// 054): the webhook's signature, its events saved beside WATI's, one chat per
 // number of ours, and replies going out from the number the customer wrote to.
 // Payloads follow api.whatchimp.com/v1/openapi.json (29 Dec 2026); all data is
 // fake. Each DB test is rolled back.
