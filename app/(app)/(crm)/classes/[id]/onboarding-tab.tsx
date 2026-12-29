@@ -270,9 +270,9 @@ function Editor({
       {whatsapp.length > 0 && (
         <Panel title={`To WhatsApp (${whatsapp.length})`}>
           <p className="text-ink-muted mb-2 text-sm">
-            Email can&apos;t reach them, or neither email shows as opened (which
-            doesn&apos;t prove they didn&apos;t read it). Nothing is sent to
-            them by WhatsApp.
+            Email may not have reached them, or neither email shows as opened
+            (which doesn&apos;t prove they didn&apos;t read it). Nothing is sent
+            to them by WhatsApp.
           </p>
           <ul className="divide-line divide-y text-sm">
             {whatsapp.map((r) => (

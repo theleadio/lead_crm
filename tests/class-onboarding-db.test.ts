@@ -13,12 +13,19 @@ import {
   setReminder,
   sendAutomatic,
   setAutomatic,
+  emailConfirmedSeat,
   type Deps,
 } from "../lib/classes/onboarding.ts";
 import { recordResendEvent } from "../lib/sales/email/events.ts";
 import { problems, render, starter } from "../lib/classes/onboarding-text.ts";
 import { ROLES, type Role, type Viewer } from "../lib/auth/permissions.ts";
-import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
+import {
+  afterCommit,
+  closeDb,
+  db,
+  rollbackAfter,
+  withTransaction,
+} from "../lib/sql.ts";
 
 after(closeDb);
 
@@ -703,3 +710,35 @@ it("lists for WhatsApp those email can't reach", async () => {
   const data = await loadOnboarding(id, viewer);
   assert.equal(data!.recipients.filter((r) => r.whatsapp).length, 1);
 });
+
+it("sends nothing from inside a transaction that isn't saved yet", async () => {
+  const { viewer, id } = await autoClass(10);
+  const a = await seat(id, address());
+  await setAutomatic(id, true, viewer);
+  await event("EnrolmentConfirmed", a, {}, null);
+  const m = mail();
+  await emailConfirmedSeat(a, m.deps);
+  assert.equal(m.calls.length, 0);
+});
+
+test(
+  "work queued after a commit runs then, and not after a rollback",
+  { skip: !process.env.DATABASE_URL && "no DATABASE_URL" },
+  async () => {
+    const ran: string[] = [];
+    const queue = (name: string) =>
+      afterCommit(async () => void ran.push(name));
+    await withTransaction(async () => {
+      assert.equal(queue("saved"), true);
+      assert.deepEqual(ran, []);
+    });
+    await assert.rejects(
+      withTransaction(async () => {
+        queue("lost");
+        throw new Error("undo");
+      }),
+    );
+    assert.equal(queue("outside"), false);
+    assert.deepEqual(ran, ["saved"]);
+  },
+);

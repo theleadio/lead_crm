@@ -101,6 +101,17 @@ export function outsideTransaction<T>(fn: () => Promise<T>): Promise<T> {
   return txStore.exit(fn);
 }
 
+const commitStore = new AsyncLocalStorage<(() => Promise<unknown>)[]>();
+
+// For work that must not happen for a change that isn't saved, such as an
+// email. Inside a transaction: holds fn until it commits (dropped on rollback)
+// and returns true. Outside one: returns false, and the caller just goes on.
+export function afterCommit(fn: () => Promise<unknown>): boolean {
+  const queue = txStore.getStore() && commitStore.getStore();
+  queue?.push(fn);
+  return Boolean(txStore.getStore());
+}
+
 // Spec §7 Transactions: check + write in one transaction. A nested call joins
 // the open transaction through a SAVEPOINT rather than running inside it bare:
 // Postgres aborts a whole transaction on any failed statement, so a service
@@ -112,7 +123,12 @@ export function outsideTransaction<T>(fn: () => Promise<T>): Promise<T> {
 export async function withTransaction<T>(fn: () => Promise<T>): Promise<T> {
   const open = txStore.getStore();
   if (open) return (await open.savepoint((sp) => txStore.run(sp, fn))) as T;
-  return (await root().begin((tx) => txStore.run(tx, fn))) as T;
+  const queue: (() => Promise<unknown>)[] = [];
+  const result = (await root().begin((tx) =>
+    txStore.run(tx, () => commitStore.run(queue, fn)),
+  )) as T;
+  for (const later of queue) await later();
+  return result;
 }
 
 class Rollback extends Error {}

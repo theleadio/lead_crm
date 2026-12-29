@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { writeAudit } from "../audit.ts";
 import { canWriteClass, type Viewer } from "../auth/permissions.ts";
 import { isUuid } from "../people/service.ts";
-import { db, withTransaction } from "../sql.ts";
+import { afterCommit, db, withTransaction } from "../sql.ts";
 import {
   problems,
   render,
@@ -244,6 +244,7 @@ async function load(classId: string): Promise<Onboarding | null> {
         Boolean(since) &&
         (state === "no_email" ||
           state === "bounced" ||
+          state === "unsure" ||
           (unopened && Boolean(c.almost))),
       // One email only: a second one sent by hand is reminder enough.
       remindable:
@@ -719,7 +720,7 @@ async function confirmedSince(classId: string, since: string) {
 // The automatic emails. Run right after a seat is confirmed (one class) and by
 // .github/workflows/sales-jobs.yml (all), which also catches anything missed.
 export async function sendAutomatic(
-  deps: Deps & { now?: Date; classId?: string } = {},
+  deps: Deps & { now?: Date; classId?: string; firstOnly?: boolean } = {},
 ): Promise<Count & { classes: number; held: number }> {
   const total = { classes: 0, held: 0, sent: 0, failed: 0, unsure: 0 };
   const mail = resend(deps);
@@ -777,7 +778,7 @@ export async function sendAutomatic(
     );
 
     const from = new Date(c.second_from as string);
-    if (now >= from && now < new Date(c.starts as string)) {
+    if (!deps.firstOnly && now >= from && now < new Date(c.starts as string)) {
       data = (await load(id))!;
       // Only those who had part 1 before that day: a late sign-up gets no
       // second email.
@@ -805,12 +806,15 @@ export async function sendAutomatic(
   return total;
 }
 
-// Called after a seat is confirmed has been saved, so part 1 goes at once. It
-// can never undo or block that change; the scheduled job retries what's missed.
+// Called once a seat is confirmed, so part 1 goes at once from the request that
+// confirmed it. Inside a transaction it waits for the commit. It can never undo
+// or block the change; the scheduled job retries what's missed or refused, and
+// alone sends the second email.
 export async function emailConfirmedSeat(
   enrolmentId?: string,
   deps: Deps = {},
 ): Promise<void> {
+  if (afterCommit(() => emailConfirmedSeat(enrolmentId, deps))) return;
   try {
     let classId: string | undefined;
     if (enrolmentId) {
@@ -819,7 +823,12 @@ export async function emailConfirmedSeat(
       if (!row) return;
       classId = row.class_id as string;
     }
-    await sendAutomatic({ timeoutMs: 8_000, ...deps, classId });
+    await sendAutomatic({
+      timeoutMs: 8_000,
+      ...deps,
+      classId,
+      firstOnly: true,
+    });
   } catch (e) {
     console.error(
       `onboarding automatic: ${e instanceof Error ? e.message : String(e)}`,
