@@ -14,6 +14,8 @@ const NOW = Math.floor(Date.now() / 1000);
 const since = new Date((NOW - 10 * 86400) * 1000);
 const uid = (p: string) => `${p}_${crypto.randomUUID().replaceAll("-", "")}`;
 
+const DATE = "2027-03-13";
+
 function charge(email: string, over: Partial<Charge> = {}): Charge {
   return {
     id: uid("ch"),
@@ -29,9 +31,21 @@ function charge(email: string, over: Partial<Charge> = {}): Charge {
     receipt_url: "https://pay.stripe.com/receipts/x",
     payment_method_details: { type: "card" },
     billing_details: { name: "Test Payer", email, phone: null },
+    metadata: {
+      source: "store",
+      order_id: "1001",
+      class_name: courseName,
+      class_date: DATE,
+      class_language: "en",
+      ticket_count: "1",
+      ticket1_email: email,
+    },
     ...over,
   };
 }
+
+// The class of the last seat made, under the name the store would use.
+let courseName = "No Such Class";
 
 const run = (charges: Charge[], apply = true) =>
   pullAi365({
@@ -44,16 +58,20 @@ const run = (charges: Charge[], apply = true) =>
 
 // One person with one reserved RM680 seat.
 async function seat(status = "reserved") {
-  const classId = await newClass({
-    courseId: await newCourse(),
-    priceMyr: "680.00",
-  });
+  const courseId = await newCourse();
+  const name = `Claude AI Mastery ${crypto.randomUUID().slice(0, 8)}`;
+  await db()`UPDATE course SET name_en = ${`${name} Certification`} WHERE id = ${courseId}`;
+  const classId = await newClass({ courseId, priceMyr: "680.00" });
+  await db()`
+    UPDATE class SET start_date = ${DATE}, end_date = ${DATE}, language = 'en'
+    WHERE id = ${classId}`;
+  courseName = name;
   const enrolmentId = await enrol(classId, status);
   const email = `${crypto.randomUUID()}@lead.test`;
   await db()`
     UPDATE person SET email = ${email}
     WHERE id = (SELECT person_id FROM enrolment WHERE id = ${enrolmentId})`;
-  return { enrolmentId, email };
+  return { enrolmentId, email, name };
 }
 
 const payments = (intent: string | null) =>
@@ -99,11 +117,41 @@ it("waits a day, then stores an unknown payer unmatched with a task", async () =
   assert.match(t.notes, /Claude AI Mastery/);
 });
 
-it("does not link a different amount", async () => {
+it("links by class and ticket holder, whatever the amount", async () => {
   const { enrolmentId, email } = await seat();
-  const c = charge(email, { amount: 24000, created: NOW - 2 * 86400 });
-  assert.equal((await run([c])).unmatched, 1);
+  const c = charge(email, { amount: 24000 });
+  assert.equal((await run([c])).matched, 1);
+  assert.equal(await statusOf(enrolmentId), "confirmed");
+});
+
+it("does not link another date, and ignores charges not from the store", async () => {
+  const { enrolmentId, email } = await seat();
+  const c = charge(email, { created: NOW - 2 * 86400 });
+  const other = { ...c, metadata: { ...c.metadata, class_date: "2027-04-10" } };
+  const member = charge(email, { metadata: { source: "membership" } });
+  const s = await run([other, member]);
+  assert.equal(s.unmatched, 1);
+  assert.equal(s.notStore, 1);
   assert.equal(await statusOf(enrolmentId), "reserved");
+  assert.equal((await payments(member.payment_intent)).length, 0);
+});
+
+it("finds a ticket holder's seat when someone else paid, by the ticket's own class", async () => {
+  const { enrolmentId, email, name } = await seat();
+  const c = charge("boss@lead.test", {
+    metadata: {
+      source: "store",
+      class_name: "Another Class",
+      class_date: "2027-04-10",
+      class_language: "en",
+      ticket_count: "2",
+      ticket1_email: "nobody@lead.test",
+      ticket2_email: email,
+      ticket2_class: `${name} | ${DATE} | en`,
+    },
+  });
+  assert.equal((await run([c])).matched, 1);
+  assert.equal(await statusOf(enrolmentId), "confirmed");
 });
 
 it("adds nothing when the seat already has the same hand-entered money", async () => {

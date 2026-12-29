@@ -1,7 +1,7 @@
 # Every hour (and by hand): records payments made on AI365's own Stripe account
 # (scripts/ai365-payments.ts). Skipped, not failed, until the secret
-# STRIPE_AI365_SECRET_KEY (restricted key, Charges: Read) and the variable
-# AI365_PULL_SINCE (ISO time) exist.
+# STRIPE_AI365_SECRET_KEY (restricted key, Charges: Read) exists. The variable
+# AI365_PULL_SINCE (ISO time) overrides the start, 7 Dec 2026.
 #
 # Writes nothing until it is switched on: a run by hand is a preview unless
 # "apply" is ticked, and the hourly run is a preview until the variable
@@ -34,7 +34,7 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       STRIPE_AI365_SECRET_KEY: ${{ secrets.STRIPE_AI365_SECRET_KEY }}
-      AI365_PULL_SINCE: ${{ vars.AI365_PULL_SINCE }}
+      AI365_PULL_SINCE: ${{ vars.AI365_PULL_SINCE || '2026-12-07T00:00:00+08:00' }}
       APPLY: ${{ (inputs.apply || (github.event_name == 'schedule' && vars.AI365_PULL_APPLY == 'true')) && '--apply' || '' }}
       # One connection only: the live pool is small.
       DB_POOL_MAX: "1"
