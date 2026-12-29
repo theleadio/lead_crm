@@ -1,0 +1,130 @@
+// AI365's own Stripe account, fetched into the CRM (scripts/ai365/pull.ts).
+// Stripe is faked; each test is rolled back (`it` in ./seed.ts).
+import { after } from "node:test";
+import assert from "node:assert/strict";
+import { pullAi365, type Charge } from "../../scripts/ai365/pull.ts";
+import { closeDb, db } from "../../lib/sales/sql.ts";
+import { enrol, it, newClass, newCourse } from "./seed.ts";
+
+after(closeDb);
+
+const NOW = Math.floor(Date.now() / 1000);
+const since = new Date((NOW - 10 * 86400) * 1000);
+const uid = (p: string) => `${p}_${crypto.randomUUID().replaceAll("-", "")}`;
+
+function charge(email: string, over: Partial<Charge> = {}): Charge {
+  return {
+    id: uid("ch"),
+    created: NOW - 60,
+    amount: 68000,
+    amount_refunded: 0,
+    currency: "myr",
+    status: "succeeded",
+    paid: true,
+    payment_intent: uid("pi"),
+    description: "Claude AI Mastery",
+    receipt_email: null,
+    receipt_url: "https://pay.stripe.com/receipts/x",
+    payment_method_details: { type: "card" },
+    billing_details: { name: "Test Payer", email, phone: null },
+    ...over,
+  };
+}
+
+const run = (charges: Charge[], apply = true) =>
+  pullAi365({
+    key: "rk_test_fake",
+    since,
+    apply,
+    now: NOW,
+    fetchImpl: async () => Response.json({ data: charges, has_more: false }),
+  });
+
+// One person with one reserved RM680 seat.
+async function seat(status = "reserved") {
+  const classId = await newClass({
+    courseId: await newCourse(),
+    priceMyr: "680.00",
+  });
+  const enrolmentId = await enrol(classId, status);
+  const email = `${crypto.randomUUID()}@lead.test`;
+  await db()`
+    UPDATE person SET email = ${email}
+    WHERE id = (SELECT person_id FROM enrolment WHERE id = ${enrolmentId})`;
+  return { enrolmentId, email };
+}
+
+const payments = (intent: string | null) =>
+  db()`SELECT * FROM payment WHERE stripe_payment_intent_id = ${intent}`;
+const statusOf = async (id: string) =>
+  (await db()`SELECT status FROM enrolment WHERE id = ${id}`)[0].status;
+
+it("records a matching charge once and confirms the seat", async () => {
+  const { enrolmentId, email } = await seat();
+  const c = charge(email.toUpperCase());
+  assert.equal((await run([c])).matched, 1);
+  assert.equal(await statusOf(enrolmentId), "confirmed");
+  const [p] = await payments(c.payment_intent);
+  assert.equal(p.enrolment_id, enrolmentId);
+  assert.equal(p.amount_myr, "680.00");
+  assert.match(p.notes, /^AI365 charge ch_/);
+  assert.equal((await run([c])).alreadyRecorded, 1);
+  assert.equal((await payments(c.payment_intent)).length, 1);
+});
+
+it("a preview writes nothing", async () => {
+  const { enrolmentId, email } = await seat();
+  const c = charge(email);
+  assert.equal((await run([c], false)).matched, 1);
+  assert.equal(await statusOf(enrolmentId), "reserved");
+  assert.equal((await payments(c.payment_intent)).length, 0);
+});
+
+it("waits a day, then stores an unknown payer unmatched with a task", async () => {
+  const fresh = charge("nobody@lead.test");
+  assert.equal((await run([fresh])).waiting, 1);
+  assert.equal((await payments(fresh.payment_intent)).length, 0);
+
+  const old = charge("nobody@lead.test", { created: NOW - 2 * 86400 });
+  assert.equal((await run([old])).unmatched, 1);
+  const [p] = await payments(old.payment_intent);
+  assert.equal(p.match_status, "unmatched");
+  const [t] =
+    await db()`SELECT title, notes FROM task WHERE payment_id = ${p.id}`;
+  assert.match(t.title, /^AI365: /);
+  assert.match(t.notes, /Claude AI Mastery/);
+});
+
+it("does not link a different amount", async () => {
+  const { enrolmentId, email } = await seat();
+  const c = charge(email, { amount: 24000, created: NOW - 2 * 86400 });
+  assert.equal((await run([c])).unmatched, 1);
+  assert.equal(await statusOf(enrolmentId), "reserved");
+});
+
+it("adds nothing when the seat already has the same hand-entered money", async () => {
+  const { enrolmentId, email } = await seat("confirmed");
+  const [u] = await db()`
+    INSERT INTO app_user (email, full_name, role_code)
+    VALUES (${`${crypto.randomUUID()}@lead.test`}, 'Staff', 'operations') RETURNING id`;
+  await db()`
+    INSERT INTO payment (enrolment_id, match_status, method, status, amount_myr,
+                         reference_no, paid_at, recorded_by)
+    VALUES (${enrolmentId}, 'matched', 'bank_transfer', 'succeeded', 680,
+            'sheet', now(), ${u.id})`;
+  const c = charge(email);
+  assert.equal((await run([c])).alreadyTyped, 1);
+  await run([c]);
+  assert.equal((await payments(c.payment_intent)).length, 0);
+  const tasks = await db()`
+    SELECT 1 FROM task WHERE source_key = ${`ai365:${c.id}:typed`}`;
+  assert.equal(tasks.length, 1);
+});
+
+it("records a later refund", async () => {
+  const { email } = await seat();
+  const c = charge(email);
+  await run([c]);
+  assert.equal((await run([{ ...c, amount_refunded: 68000 }])).refunds, 1);
+  assert.equal((await payments(c.payment_intent))[0].status, "refunded");
+});
