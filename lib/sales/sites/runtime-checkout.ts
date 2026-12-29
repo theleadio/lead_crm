@@ -260,6 +260,9 @@ export function buildCheckout(d: CheckoutDeps) {
   );
 
   // ---- who is attending ---------------------------------------------------------
+  // A company's contact person has a box of their own, so that someone who is
+  // not coming never sits under "Who is attending?".
+  const contactBox = box(say("contactPerson"));
   const detailsBox = box(say("yourDetails"));
   const heading = detailsBox.firstElementChild as HTMLElement;
   const buyerCard = el("div", { className: "lead-inner" });
@@ -454,10 +457,18 @@ export function buildCheckout(d: CheckoutDeps) {
     for (const c of required) c.required = company;
 
     heading.textContent = say(company ? "whoAttending" : "yourDetails");
-    buyerTitle.textContent = say(company ? "contactPerson" : "paxYou");
+    buyerTitle.textContent = say("paxYou");
+    buyerTitle.hidden = company;
+    contactBox.hidden = !company;
+    if (company && buyerCard.parentElement !== contactBox)
+      contactBox.append(buyerCard);
+    else if (!company && buyerCard.parentElement !== detailsBox)
+      detailsBox.insertBefore(buyerCard, list);
     attendingRow.hidden = !company;
     for (const c of buyer) c.required = true;
     const shown = attendees();
+    // A contact person who is the only one coming leaves nobody else to list.
+    detailsBox.hidden = company && !shown.length;
     for (const n of shown) card(n);
     for (const [key, c] of cards) {
       const on = shown.includes(Number(key));
