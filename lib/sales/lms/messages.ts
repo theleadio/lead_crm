@@ -230,6 +230,24 @@ export async function buildLmsMessage(
         throw new Error(
           `enrolment ${refId} has no transferred_to_enrolment_id`,
         );
+      // A store buyer whose LMS seat id the CRM doesn't have yet: the LMS may
+      // hold them in the old class, so enrolling the new one could double them.
+      if (!e.lms_enrollment_id && (await paidAtAi365Store(refId))) {
+        const [p] =
+          await sql`SELECT person_id FROM enrolment WHERE id = ${refId}`;
+        return {
+          kind: "skip",
+          reason: "AI365 store seat with no LMS seat id",
+          task: {
+            key: "move",
+            title: "Move this student to the new class in the LMS",
+            notes:
+              "The seat was transferred in the CRM, but the CRM has no LMS seat id to move it by. Change the class in the LMS by hand.",
+            personId: p.person_id as string,
+            enrolmentId: to,
+          },
+        };
+      }
       // The LMS never had the old seat: enrol the student in the new class.
       if (!e.lms_enrollment_id) {
         const m = await enrolMessage(to);

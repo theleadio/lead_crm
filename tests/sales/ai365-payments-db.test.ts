@@ -159,3 +159,15 @@ it("does not send an AI365 buyer to the LMS, and flags a later cancel", async ()
   assert.equal(cancel.kind, "skip");
   assert.ok(cancel.kind === "skip" && cancel.task, "Ops remove them by hand");
 });
+
+it("asks Ops to move a transferred AI365 buyer in the LMS by hand", async () => {
+  const { enrolmentId, email } = await seat();
+  await run([charge(email)]);
+  const { enrolmentId: next } = await seat("confirmed");
+  await db()`
+    UPDATE enrolment SET status = 'transferred', transferred_to_enrolment_id = ${next}
+    WHERE id = ${enrolmentId}`;
+  const m = await buildLmsMessage("enrolment.transferred", enrolmentId, {});
+  assert.equal(m.kind, "skip");
+  assert.ok(m.kind === "skip" && m.task, "Ops move them by hand");
+});
