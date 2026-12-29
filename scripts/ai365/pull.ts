@@ -10,12 +10,13 @@
 // still type sign-ups from the sheet: when such a seat already holds a
 // hand-entered payment of the same amount, nothing is added and staff get a
 // task to check. Anything else is stored unmatched, after a day's wait so the
-// sign-up has time to reach the CRM.
+// sign-up has time to reach the CRM. Unmatched AI365 money stays out of the
+// revenue totals until staff match it, since it may already be typed in.
 //
 // Fields read are those of the Stripe Charge object (GET /v1/charges).
 import { dutySuperAdmin } from "../../lib/sales/crm/people.ts";
 import { processStripeEvent } from "../../lib/sales/payments/stripe-webhook.ts";
-import { db } from "../../lib/sales/sql.ts";
+import { db, withTransaction } from "../../lib/sales/sql.ts";
 
 export type Charge = {
   id: string;
@@ -255,7 +256,9 @@ export async function pullAi365(opts: {
         }
         const id = m.kind === "seat" ? m.enrolmentId : null;
         const outcome = opts.apply
-          ? await record(c, id, opts.key)
+          ? // One transaction: the row is never left without its AI365 mark,
+            // which keeps unmatched money out of the totals.
+            await withTransaction(() => record(c, id, opts.key))
           : id
             ? "matched"
             : "unmatched";

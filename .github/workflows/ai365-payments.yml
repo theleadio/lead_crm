@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ai365-payments
@@ -38,9 +39,14 @@ jobs:
       # One connection only: the live pool is small.
       DB_POOL_MAX: "1"
     steps:
-      - name: Skip until configured
+      - name: Skip until configured, or while another live-CRM job runs
         id: ready
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          busy=$(gh api "repos/${{ github.repository }}/actions/runs?status=in_progress&per_page=50" \
+            --jq '[.workflow_runs[] | select(.path | test("daily-sync|stripe-charges-nightly|salesprocess-orders|sheet-apply|crm-signups-dump|form-import"))] | length')
+          if [ "$busy" != "0" ]; then echo "another live-CRM job is running: skipped"; exit 0; fi
           if [ -n "$DATABASE_URL" ] && [ -n "$STRIPE_AI365_SECRET_KEY" ] && [ -n "$AI365_PULL_SINCE" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
           else

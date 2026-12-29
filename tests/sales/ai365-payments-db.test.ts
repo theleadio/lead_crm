@@ -4,7 +4,8 @@ import { after } from "node:test";
 import assert from "node:assert/strict";
 import { pullAi365, type Charge } from "../../scripts/ai365/pull.ts";
 import { closeDb, db } from "../../lib/sales/sql.ts";
-import { enrol, it, newClass, newCourse } from "./seed.ts";
+import { enrol, it, newClass, newCourse, newUser } from "./seed.ts";
+import { receivedByDay } from "../../lib/sales/payments/list.ts";
 
 after(closeDb);
 
@@ -127,4 +128,18 @@ it("records a later refund", async () => {
   await run([c]);
   assert.equal((await run([{ ...c, amount_refunded: 68000 }])).refunds, 1);
   assert.equal((await payments(c.payment_intent))[0].status, "refunded");
+});
+
+it("keeps unmatched AI365 money out of the received totals", async () => {
+  const viewer = await newUser("super_admin");
+  const total = async () =>
+    (await receivedByDay(viewer, 7)).reduce((n, d) => n + d.count, 0);
+  const before = await total();
+  const c = charge("nobody@lead.test", { created: NOW - 2 * 86400 });
+  assert.equal((await run([c])).unmatched, 1);
+  assert.equal(await total(), before);
+  await db()`
+    UPDATE payment SET match_status = 'matched', enrolment_id = ${(await seat()).enrolmentId}
+    WHERE stripe_payment_intent_id = ${c.payment_intent}`;
+  assert.equal(await total(), before + 1);
 });
