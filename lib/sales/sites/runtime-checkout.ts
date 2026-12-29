@@ -284,7 +284,13 @@ export function buildCheckout(d: CheckoutDeps) {
     say("alsoAttending"),
   );
   buyerCard.append(attendingRow);
-  attendingBox.addEventListener("change", () => draw());
+  // With 1 pax the contact person is usually the one coming, so the box starts
+  // ticked; more pax start unticked. Once touched, it stays as they left it.
+  let attendingSet = false;
+  attendingBox.addEventListener("change", () => {
+    attendingSet = true;
+    draw();
+  });
   const list = el("div", { className: "lead-people" });
   detailsBox.append(buyerCard, list);
 
@@ -465,6 +471,7 @@ export function buildCheckout(d: CheckoutDeps) {
     else if (!company && buyerCard.parentElement !== detailsBox)
       detailsBox.insertBefore(buyerCard, list);
     attendingRow.hidden = !company;
+    if (!attendingSet) attendingBox.checked = count === 1;
     for (const c of buyer) c.required = true;
     const shown = attendees();
     // A contact person who is the only one coming leaves nobody else to list.
