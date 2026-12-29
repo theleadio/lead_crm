@@ -1,4 +1,5 @@
 import { db } from "../sql.ts";
+import type { WhatChimpOpts } from "../whatchimp/client.ts";
 import type { WatiOpts } from "./client.ts";
 
 // Pictures, voice messages and other files of WhatsApp messages. The CRM keeps
@@ -96,22 +97,47 @@ export async function fetchWatiMedia(
   } catch {
     return { kind: "unavailable" };
   }
+  return fetchFile(
+    `${origin}/api/ext/v3/conversations/messages/file/${encodeURIComponent(id)}`,
+    o.token,
+    o.fetchImpl,
+  );
+}
+
+// WhatChimp's id for a message's file, from its saved event (index: 053).
+export async function whatChimpMediaId(
+  externalId: string | null,
+): Promise<string | null> {
+  if (!externalId) return null;
+  const [row] = await db()`
+    SELECT payload->>'mediaId' AS id FROM integration_event
+    WHERE source = 'whatchimp' AND payload->>'whatsappMessageId' = ${externalId}
+      AND payload->>'mediaId' IS NOT NULL
+    LIMIT 1`;
+  const id = row?.id as string | undefined;
+  return id && /^med_[0-9A-Za-z]+$/.test(id) ? id : null;
+}
+
+// GET /v1/media/{id}: needs an API key with Chats and notes (Read).
+export const fetchWhatChimpMedia = (o: WhatChimpOpts, id: string) =>
+  fetchFile(`https://api.whatchimp.com/v1/media/${id}`, o.key, o.fetchImpl);
+
+async function fetchFile(
+  url: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<MediaResult> {
   let res: Response;
   try {
-    res = await (o.fetchImpl ?? fetch)(
-      `${origin}/api/ext/v3/conversations/messages/file/${encodeURIComponent(id)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${o.token.replace(/^Bearer\s+/i, "")}`,
-        },
-        signal: AbortSignal.timeout(20_000),
-      },
-    );
+    res = await fetchImpl(url, {
+      headers: { Authorization: `Bearer ${token.replace(/^Bearer\s+/i, "")}` },
+      signal: AbortSignal.timeout(20_000),
+    });
   } catch {
     return { kind: "unavailable" };
   }
-  // 400/404: WATI no longer has the file (or never had one for this id).
-  if (res.status === 400 || res.status === 404) return { kind: "gone" };
+  // 400/404/410: the file is no longer there (or never was, for this id).
+  if ([400, 404, 410].includes(res.status)) return { kind: "gone" };
   if (!res.ok) return { kind: "unavailable" };
   const declared = Number(res.headers.get("content-length") ?? 0);
   if (declared > MAX_MEDIA_BYTES) return { kind: "too_big" };

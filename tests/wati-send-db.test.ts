@@ -80,9 +80,12 @@ it("a reply inside the window is sent to the number and saved as ours, sent", as
   const u = await newUser("management");
   const { conv, number } = await chat("1 hour");
   const { calls, o } = fake();
-  assert.deepEqual(await sendInboxReply(o, u, conv, "  Yes, seats left.  "), {
-    kind: "sent",
-  });
+  assert.deepEqual(
+    await sendInboxReply({ wati: o }, u, conv, "  Yes, seats left.  "),
+    {
+      kind: "sent",
+    },
+  );
   assert.equal(calls.length, 1);
   assert.equal(
     calls[0].url,
@@ -103,7 +106,7 @@ it("a closed window sends nothing", async () => {
   const u = await newUser("management");
   const { conv } = await chat("30 hours");
   const { calls, o } = fake();
-  const r = await sendInboxReply(o, u, conv, "hi");
+  const r = await sendInboxReply({ wati: o }, u, conv, "hi");
   assert.equal(r.kind, "invalid");
   if (r.kind === "invalid") assert.match(r.message, /window/);
   assert.equal(calls.length, 0);
@@ -113,16 +116,23 @@ it("WATI refusing the message marks it failed and tells the user; no clear answe
   const u = await newUser("management");
   const { conv } = await chat("1 hour");
   assert.equal(
-    (await sendInboxReply(fake(200, { result: false }).o, u, conv, "hi")).kind,
+    (
+      await sendInboxReply(
+        { wati: fake(200, { result: false }).o },
+        u,
+        conv,
+        "hi",
+      )
+    ).kind,
     "send_failed",
   );
   assert.equal(
-    (await sendInboxReply(fake(422).o, u, conv, "hi")).kind,
+    (await sendInboxReply({ wati: fake(422).o }, u, conv, "hi")).kind,
     "send_failed",
   );
   // A 500 may have gone out: unknown, not failed, so no blind resend.
   assert.equal(
-    (await sendInboxReply(fake(500).o, u, conv, "hi")).kind,
+    (await sendInboxReply({ wati: fake(500).o }, u, conv, "hi")).kind,
     "unknown",
   );
   const rows =
@@ -137,13 +147,18 @@ it("WATI refusing the message marks it failed and tells the user; no clear answe
 it("Try again sends a failed message once, even when pressed twice", async () => {
   const u = await newUser("management");
   const { conv, number } = await chat("1 hour");
-  await sendInboxReply(fake(200, { result: false }).o, u, conv, "hello again");
+  await sendInboxReply(
+    { wati: fake(200, { result: false }).o },
+    u,
+    conv,
+    "hello again",
+  );
   const [m] = await db()`
     SELECT id FROM conversation_message WHERE conversation_id = ${conv}`;
   const f = fake();
   const [a, b] = await Promise.all([
-    retryFailedMessage(f.o, u, m.id),
-    retryFailedMessage(f.o, u, m.id),
+    retryFailedMessage({ wati: f.o }, u, m.id),
+    retryFailedMessage({ wati: f.o }, u, m.id),
   ]);
   assert.deepEqual([a.kind, b.kind].sort(), ["invalid", "sent"]);
   assert.equal(f.calls.length, 1);
@@ -156,12 +171,17 @@ it("Try again sends a failed message once, even when pressed twice", async () =>
 it("Try again after the 24-hour window sends nothing and points to templates", async () => {
   const u = await newUser("management");
   const { conv } = await chat("1 hour");
-  await sendInboxReply(fake(200, { result: false }).o, u, conv, "late one");
+  await sendInboxReply(
+    { wati: fake(200, { result: false }).o },
+    u,
+    conv,
+    "late one",
+  );
   await db()`UPDATE conversation SET last_inbound_at = now() - interval '30 hours' WHERE id = ${conv}`;
   const [m] = await db()`
     SELECT id FROM conversation_message WHERE conversation_id = ${conv}`;
   const f = fake();
-  const r = await retryFailedMessage(f.o, u, m.id);
+  const r = await retryFailedMessage({ wati: f.o }, u, m.id);
   assert.equal(r.kind, "invalid");
   if (r.kind === "invalid") assert.match(r.message, /template/i);
   assert.equal(f.calls.length, 0);
@@ -182,7 +202,7 @@ it("a reply the webhook matched to WATI's echo before the send returned keeps WA
       UPDATE conversation_message SET external_message_id = 'wamid.echo', status = 'delivered'
       WHERE conversation_id = ${conv} AND external_message_id LIKE 'app:%'`,
   );
-  await sendInboxReply(o, u, conv, "Yes, seats left.");
+  await sendInboxReply({ wati: o }, u, conv, "Yes, seats left.");
   const rows = await db()`
     SELECT external_message_id, status FROM conversation_message
     WHERE conversation_id = ${conv}`;
@@ -208,7 +228,7 @@ it("the first reply stops the reply deadline of the conversation's open enquiry"
   );
   assert.equal(made.kind, "ok");
   if (made.kind !== "ok") return;
-  await sendInboxReply(fake().o, u, conv, "Yes, seats left.");
+  await sendInboxReply({ wati: fake().o }, u, conv, "Yes, seats left.");
   const [e] = await db()`
     SELECT first_response_at FROM enquiry WHERE id = ${made.enquiry.id}`;
   assert.ok(e.first_response_at, "first response stamped");
@@ -222,7 +242,7 @@ it("someone who may not see the conversation gets not_found, and WATI is not cal
   const { conv } = await chat("1 hour");
   const { calls, o } = fake();
   assert.equal(
-    (await sendInboxReply(o, outsider, conv, "hi")).kind,
+    (await sendInboxReply({ wati: o }, outsider, conv, "hi")).kind,
     "not_found",
   );
   assert.equal(calls.length, 0);
@@ -367,7 +387,7 @@ it("WATI busy (429, 408) is not a wrong name: the row is failed and the user is 
     "busy",
   );
   assert.equal(
-    (await sendInboxReply(fake(408).o, u, conv, "Hello")).kind,
+    (await sendInboxReply({ wati: fake(408).o }, u, conv, "Hello")).kind,
     "busy",
   );
   assert.equal(

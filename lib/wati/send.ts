@@ -1,7 +1,13 @@
 import { announceInboxChange } from "../realtime/inbox.ts";
 import type { Viewer } from "../auth/permissions.ts";
-import { conversationDetail, replyWindow } from "../inbox/service.ts";
+import {
+  canResend,
+  conversationDetail,
+  replyWindow,
+} from "../inbox/service.ts";
 import { db } from "../sql.ts";
+import { sendWhatChimpText, type WhatChimpOpts } from "../whatchimp/client.ts";
+import { APP_NAME, appOf } from "../whatsapp/numbers.ts";
 import {
   failureDetail,
   sendTemplate,
@@ -27,6 +33,16 @@ export { watiFromEnv, type WatiOpts } from "./client.ts";
 // A template's id goes to WATI as local_message_id; an event that finds the
 // row by it stores WATI's id beside ours (provider_message_id, migration
 // 022). A 429 / 408 is "busy": not sent, send again in a minute.
+//
+// A chat on our second number goes out through WhatChimp instead
+// (conversation.business_phone, lib/whatsapp/numbers.ts). Text only so far;
+// templates go through WATI, so only to chats on its number.
+
+// What is connected: either may be missing.
+export type SendOpts = {
+  wati?: WatiOpts;
+  whatchimp?: WhatChimpOpts;
+};
 
 export type ReplyResult =
   | { kind: "sent" }
@@ -49,10 +65,32 @@ export async function sendInboxReply(
   }
 }
 
+type Chat = { external_thread_id: string; business_phone: string };
+
+// How this chat's texts are sent, or why they can't be.
+function textSender(
+  o: SendOpts,
+  c: Chat,
+): ((text: string, ourId: string) => Promise<void>) | string {
+  const app = appOf(c.business_phone);
+  const { wati, whatchimp } = o;
+  if (app === "wati" && wati)
+    return (text) => sendText(wati, c.external_thread_id, text);
+  if (app === "whatchimp" && whatchimp)
+    return (text, ourId) =>
+      sendWhatChimpText(whatchimp, {
+        from: c.business_phone,
+        to: c.external_thread_id,
+        text,
+        ourId,
+      });
+  return `Sending from this WhatsApp number isn't set up${app ? ` (${APP_NAME[app]})` : ""}.`;
+}
+
 // A reply typed in the inbox. Only inside the free-reply window. The first
 // one stops the reply deadline of the conversation's open enquiries.
 async function sendInboxReplyInner(
-  o: WatiOpts,
+  o: SendOpts,
   viewer: Viewer,
   conversationId: string,
   text: string,
@@ -64,7 +102,8 @@ async function sendInboxReplyInner(
   if (!(await conversationDetail(viewer, conversationId)))
     return { kind: "not_found" };
   const [c] = await db()`
-    SELECT person_id, channel, external_thread_id, last_inbound_at
+    SELECT person_id, channel, external_thread_id, business_phone,
+           last_inbound_at
     FROM conversation WHERE id = ${conversationId}`;
   if (!c || c.channel !== "whatsapp") return { kind: "not_found" };
   if (replyWindow("whatsapp", c.last_inbound_at) !== "open")
@@ -73,6 +112,8 @@ async function sendInboxReplyInner(
       message:
         "The free-reply window has closed: WhatsApp needs an approved template to reply.",
     };
+  const send = textSender(o, c as unknown as Chat);
+  if (typeof send === "string") return { kind: "invalid", message: send };
   const ext = `app:${crypto.randomUUID()}`;
   await db()`
     INSERT INTO conversation_message (conversation_id, person_id, channel,
@@ -82,12 +123,12 @@ async function sendInboxReplyInner(
   await db()`
     UPDATE conversation SET last_message_at = now() WHERE id = ${conversationId}`;
   try {
-    await sendText(o, c.external_thread_id, body);
+    await send(body, ext);
   } catch (e) {
     // No clear answer (timeout, 5xx): it may have gone out, so the row stays
     // queued and nobody is offered a blind resend.
     if (!(e instanceof WatiRefused)) {
-      console.error(`wati send unclear: ${failureDetail(e)}`);
+      console.error(`whatsapp send unclear: ${failureDetail(e)}`);
       return { kind: "unknown" };
     }
     await db()`
@@ -95,7 +136,7 @@ async function sendInboxReplyInner(
       WHERE channel = 'whatsapp' AND external_message_id = ${ext}`;
     if (e instanceof WatiBusy) return { kind: "busy" };
     const detail = failureDetail(e);
-    console.error(`wati send failed: ${detail}`);
+    console.error(`whatsapp send failed: ${detail}`);
     return { kind: "send_failed", detail };
   }
   // Only if still queued: an echo that arrived first may have taken WATI's
@@ -123,18 +164,19 @@ export async function retryFailedMessage(
 // that moves it failed -> queued sends, so a double press sends once. Free
 // text only inside the 24-hour window; after that staff send a template.
 async function retryFailedMessageInner(
-  o: WatiOpts,
+  o: SendOpts,
   viewer: Viewer,
   messageId: string,
 ): Promise<ReplyResult> {
   const [m] = await db()`
-    SELECT id, conversation_id, body FROM conversation_message
+    SELECT id, conversation_id, body, external_message_id
+    FROM conversation_message
     WHERE id = ${messageId} AND channel = 'whatsapp' AND direction = 'out'`;
   if (!m) return { kind: "not_found" };
   if (!(await conversationDetail(viewer, m.conversation_id)))
     return { kind: "not_found" };
   const [c] = await db()`
-    SELECT external_thread_id, last_inbound_at
+    SELECT external_thread_id, business_phone, last_inbound_at
     FROM conversation WHERE id = ${m.conversation_id}`;
   if (!c) return { kind: "not_found" };
   if (replyWindow("whatsapp", c.last_inbound_at) !== "open")
@@ -143,8 +185,32 @@ async function retryFailedMessageInner(
       message:
         "The 24-hour window has closed, so WhatsApp only takes an approved template now. Use Send template.",
     };
+  const businessPhone = c.business_phone as string;
+  if (
+    !canResend({
+      body: m.body,
+      externalId: m.external_message_id,
+      businessPhone,
+    })
+  )
+    return {
+      kind: "invalid",
+      message:
+        "Only a text message can be sent again from here. Send this one again from the app it was sent in.",
+    };
+  const send = textSender(o, c as unknown as Chat);
+  if (typeof send === "string") return { kind: "invalid", message: send };
+  // On WhatChimp each try has its own id, so a late event about the last try
+  // can't change this one's status.
+  const ourId =
+    appOf(businessPhone) === "whatchimp"
+      ? `app:${crypto.randomUUID()}`
+      : (m.external_message_id as string | null);
   const [claimed] = await db()`
-    UPDATE conversation_message SET status = 'queued'
+    UPDATE conversation_message
+    SET status = 'queued', external_message_id = ${ourId},
+        provider_message_id = CASE WHEN external_message_id = ${ourId}
+          THEN provider_message_id END
     WHERE id = ${messageId} AND status = 'failed' RETURNING id`;
   if (!claimed)
     return {
@@ -152,7 +218,7 @@ async function retryFailedMessageInner(
       message: "This message is already being sent again, or was not failed.",
     };
   try {
-    await sendText(o, c.external_thread_id, String(m.body ?? ""));
+    await send(String(m.body), String(ourId));
   } catch (e) {
     if (!(e instanceof WatiRefused)) return { kind: "unknown" };
     await db()`
@@ -193,6 +259,7 @@ export async function sendInboxTemplate(
     };
   if (!(await conversationDetail(viewer, conversationId)))
     return { kind: "not_found" };
+  if (!(await onWati(conversationId))) return NOT_ON_WATI;
   // Only a template WATI lists as approved, with every variable filled.
   let list;
   try {
@@ -230,6 +297,18 @@ export async function sendInboxTemplate(
   );
 }
 
+const NOT_ON_WATI: ReplyResult = {
+  kind: "invalid",
+  message:
+    "Templates can't be sent from this WhatsApp number here yet. Send it in WhatChimp.",
+};
+
+async function onWati(conversationId: string): Promise<boolean> {
+  const [c] = await db()`
+    SELECT business_phone FROM conversation WHERE id = ${conversationId}`;
+  return !c || appOf(c.business_phone as string) === "wati";
+}
+
 export async function deliverTemplate(
   ...args: Parameters<typeof deliverTemplateInner>
 ): Promise<ReplyResult> {
@@ -257,6 +336,7 @@ async function deliverTemplateInner(
     SELECT person_id, channel, external_thread_id
     FROM conversation WHERE id = ${conversationId}`;
   if (!c || c.channel !== "whatsapp") return { kind: "not_found" };
+  if (!(await onWati(conversationId))) return NOT_ON_WATI;
   const ext = `app:${crypto.randomUUID()}`;
   await db()`
     INSERT INTO conversation_message (conversation_id, person_id, channel,

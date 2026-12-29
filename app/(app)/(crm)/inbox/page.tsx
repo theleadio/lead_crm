@@ -23,6 +23,8 @@ import {
   type InboxItem,
 } from "@/lib/inbox/service";
 import { watiFromEnv } from "@/lib/wati/send";
+import { whatChimpFromEnv } from "@/lib/whatchimp/client";
+import { APP_NAME, appOf, OUR_NUMBERS } from "@/lib/whatsapp/numbers";
 import { enquiryLabel } from "../enquiries/queue-view";
 import { InboxLive } from "./live";
 import { inboxRealtime } from "@/lib/realtime/inbox";
@@ -47,6 +49,15 @@ const CHANNEL_LABEL: Record<ConversationChannel, string> = {
   web_form: "Help form",
 };
 
+// "WhatsApp 6054": which of our numbers the chat is on.
+const channelText = (c: {
+  channel: ConversationChannel;
+  businessPhone: string;
+}) =>
+  c.channel === "whatsapp"
+    ? `WhatsApp ${c.businessPhone.slice(-4)}`
+    : CHANNEL_LABEL[c.channel];
+
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function InboxPage(props: PageProps<"/inbox">) {
@@ -57,6 +68,10 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
 
   const channel =
     CONVERSATION_CHANNELS.find((c) => c === one(q.channel)) ?? "all";
+  const number =
+    channel === "whatsapp"
+      ? (OUR_NUMBERS.find((n) => n === one(q.number)) ?? null)
+      : null;
   const who =
     (["mine", "unassigned", "all"] as const).find((w) => w === one(q.who)) ??
     "all";
@@ -64,18 +79,25 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
     (["open", "closed", "all"] as const).find((s) => s === one(q.status)) ??
     "open";
   const needsReply = one(q.reply) === "1";
-  const filter: InboxFilter = { channel, who, status, needsReply };
+  const filter: InboxFilter = {
+    channel,
+    businessPhone: number,
+    who,
+    status,
+    needsReply,
+  };
 
   const selectedId = one(q.c);
   const [items, selected, waiting] = await Promise.all([
     listConversations(user, filter),
     selectedId ? conversationDetail(user, selectedId) : Promise.resolve(null),
-    needsReplyCount(user, { channel, who, status }),
+    needsReplyCount(user, filter),
   ]);
 
   const params = (over: Record<string, string>) => {
     const p = new URLSearchParams({
       channel,
+      number: number ?? "",
       who,
       status,
       ...(needsReply ? { reply: "1" } : {}),
@@ -128,13 +150,25 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
           </Chip>
         ))}
         <span className="border-line mx-1 border-l" />
-        <Chip href={params({ channel: "all", c: "" })} on={channel === "all"}>
+        <Chip
+          href={params({ channel: "all", number: "", c: "" })}
+          on={channel === "all"}
+        >
           All channels
         </Chip>
-        {CONVERSATION_CHANNELS.map((ch) => (
+        {OUR_NUMBERS.map((n) => (
+          <Chip
+            key={n}
+            href={params({ channel: "whatsapp", number: n, c: "" })}
+            on={number === n}
+          >
+            {channelText({ channel: "whatsapp", businessPhone: n })}
+          </Chip>
+        ))}
+        {CONVERSATION_CHANNELS.filter((ch) => ch !== "whatsapp").map((ch) => (
           <Chip
             key={ch}
-            href={params({ channel: ch, c: "" })}
+            href={params({ channel: ch, number: "", c: "" })}
             on={channel === ch}
           >
             {CHANNEL_LABEL[ch]}
@@ -221,7 +255,7 @@ function ConversationList({
             </span>
             {/* One line: the labels never wrap, the assignee gives way. */}
             <span className="text-ink-muted mt-1 flex items-center gap-2 text-xs whitespace-nowrap">
-              <span className="shrink-0">{CHANNEL_LABEL[i.channel]}</span>
+              <span className="shrink-0">{channelText(i)}</span>
               {i.lastDirection === "in" && (
                 <span className="bg-yellow-soft text-yellow-ink shrink-0 rounded-full px-2 py-0.5 leading-none font-medium">
                   Needs reply
@@ -253,7 +287,10 @@ const captionOf = (body: string | null) =>
   (body ?? "").replace(/^\[\w+\]\s*/, "").trim();
 
 async function Thread({ c }: { c: ConversationDetail }) {
-  const wati = c.channel === "whatsapp" && Boolean(watiFromEnv());
+  const app = c.channel === "whatsapp" ? appOf(c.businessPhone) : null;
+  const wati = app === "wati" && Boolean(watiFromEnv());
+  // Text replies work on both services; templates only through WATI so far.
+  const canReply = wati || (app === "whatchimp" && Boolean(whatChimpFromEnv()));
   const [categories, agents] = await Promise.all([
     listCategories(),
     inboxAgents(),
@@ -279,7 +316,7 @@ async function Thread({ c }: { c: ConversationDetail }) {
             {c.person.fullName}
           </Link>
           <p className="text-ink-muted truncate text-xs">
-            {[CHANNEL_LABEL[c.channel], c.person.email, c.person.phone]
+            {[channelText(c), c.person.email, c.person.phone]
               .filter(Boolean)
               .join(" · ")}
             {c.person.needsReview && " · flagged as a possible duplicate"}
@@ -372,12 +409,13 @@ async function Thread({ c }: { c: ConversationDetail }) {
               />
             )}
             {m.direction === "out" && m.status === "failed" && (
-              <NotSent messageId={m.id} />
+              <NotSent messageId={m.id} canResend={m.canResend} />
             )}
             {m.maybeSent && (
               <p className="text-warning mt-1 text-xs">
-                WATI did not answer clearly, so this may have been sent. Check
-                the chat in WATI before sending it again.
+                No clear answer came back, so this may have been sent. Check the
+                chat in {app ? APP_NAME[app] : "WhatsApp"} before sending it
+                again.
               </p>
             )}
             <p className="text-ink-muted mt-1 text-xs">
@@ -395,7 +433,9 @@ async function Thread({ c }: { c: ConversationDetail }) {
       </ol>
 
       <div className="border-line max-h-[40%] shrink-0 space-y-3 overflow-y-auto border-t p-4">
-        {wati && c.replyWindow === "open" && <ReplyBox conversationId={c.id} />}
+        {canReply && c.replyWindow === "open" && (
+          <ReplyBox conversationId={c.id} />
+        )}
         {/* Any time on WhatsApp; the way to reply once the window has
             closed. A name that is only the number greets as "there". */}
         {wati && (
@@ -421,13 +461,15 @@ async function Thread({ c }: { c: ConversationDetail }) {
             ? "Help-form messages can't be answered inside the CRM yet: use Reply by email (opens your own email app)."
             : c.channel === "whatsapp" && c.messages.length === 0
               ? "No messages yet: WhatsApp needs an approved template to start the chat."
-              : c.replyWindow === "closed"
-                ? wati
-                  ? "The free-reply window has closed: reply with an approved WATI template."
-                  : "The free-reply window has closed: WhatsApp needs an approved template to reply."
-                : c.channel === "whatsapp" && watiFromEnv()
-                  ? "Replies go out on WhatsApp from here."
-                  : "Replies are sent from here once this channel is connected."}
+              : app === "whatchimp" && c.replyWindow === "closed"
+                ? "The free-reply window has closed: send an approved template from WhatChimp."
+                : c.replyWindow === "closed"
+                  ? wati
+                    ? "The free-reply window has closed: reply with an approved WATI template."
+                    : "The free-reply window has closed: WhatsApp needs an approved template to reply."
+                  : canReply
+                    ? "Replies go out on WhatsApp from here."
+                    : "Replies are sent from here once this channel is connected."}
         </p>
       </div>
     </div>

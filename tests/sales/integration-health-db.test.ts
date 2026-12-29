@@ -67,6 +67,7 @@ it("an empty system: queues ok, daily syncs down (never synced)", async () => {
       ["stripe_webhook", "ok"],
       ["meta_leads", "ok"],
       ["wati_inbound", "ok"],
+      ["whatchimp_inbound", "ok"],
       ["meta_ads_sync", "down"],
       ["salesprocess_sync", "down"],
     ],

@@ -29,6 +29,6 @@ test("failureDetail gives the status, never a body", async () => {
   );
   assert.equal(
     failureDetail(new TypeError("fetch failed 6011")),
-    "no answer from WATI",
+    "no answer from WhatsApp's service",
   );
 });

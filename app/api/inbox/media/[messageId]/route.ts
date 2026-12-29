@@ -3,11 +3,21 @@ import { apiError, forbidden } from "@/lib/api/errors";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { mayUseInbox, visibleMessage } from "@/lib/inbox/service";
 import { watiFromEnv } from "@/lib/wati/client";
-import { fetchWatiMedia, mediaKindOf, watiMessageId } from "@/lib/wati/media";
+import {
+  fetchWatiMedia,
+  fetchWhatChimpMedia,
+  mediaKindOf,
+  type MediaResult,
+  watiMessageId,
+  whatChimpMediaId,
+} from "@/lib/wati/media";
+import { whatChimpFromEnv } from "@/lib/whatchimp/client";
+import { appOf } from "@/lib/whatsapp/numbers";
 
 // GET /api/inbox/media/:messageId — the picture, voice message or file of one
 // WhatsApp message, for signed-in staff who may see that chat. The file comes
-// from WATI through the CRM: the WATI access never reaches the browser, and
+// from WATI (or WhatChimp, for a chat on its number) through the CRM: the
+// access never reaches the browser, and
 // only a saved message's own file is ever fetched. ?download=1 forces a
 // download (Safari can't play every voice format).
 // A message this young may not have its file ready yet.
@@ -26,13 +36,22 @@ export async function GET(
   const message = await visibleMessage(viewer, messageId);
   if (!message || !mediaKindOf(message.body))
     return apiError(404, "not_found", "That file isn't available.");
-  const wati = watiFromEnv();
-  if (!wati)
-    return apiError(503, "unavailable", "WhatsApp isn't connected here.");
-  const watiId = await watiMessageId(message.externalId);
-  if (!watiId) return apiError(404, "not_found", "That file isn't available.");
-
-  const file = await fetchWatiMedia(wati, watiId);
+  let file: MediaResult;
+  if (appOf(message.businessPhone) === "whatchimp") {
+    const whatchimp = whatChimpFromEnv();
+    if (!whatchimp)
+      return apiError(503, "unavailable", "WhatsApp isn't connected here.");
+    const id = await whatChimpMediaId(message.externalId);
+    file = id ? await fetchWhatChimpMedia(whatchimp, id) : { kind: "gone" };
+  } else {
+    const wati = watiFromEnv();
+    if (!wati)
+      return apiError(503, "unavailable", "WhatsApp isn't connected here.");
+    const watiId = await watiMessageId(message.externalId);
+    if (!watiId)
+      return apiError(404, "not_found", "That file isn't available.");
+    file = await fetchWatiMedia(wati, watiId);
+  }
   if (file.kind === "gone") {
     // A file that has only just arrived may not be at WATI (or its event not
     // saved here) yet: say "try again" instead of "gone".

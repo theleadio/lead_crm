@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 
 // A WhatsApp message WATI refused: said plainly, with one Try again. One press
 // sends once (the server moves it failed -> queued before it sends).
-export function NotSent({ messageId }: { messageId: string }) {
+export function NotSent({
+  messageId,
+  canResend,
+}: {
+  messageId: string;
+  canResend: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const pressed = useRef(false);
@@ -40,14 +46,16 @@ export function NotSent({ messageId }: { messageId: string }) {
   return (
     <p role="alert" className="text-danger mt-1 text-xs">
       <strong>Not sent.</strong> The customer did not get this.{" "}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={tryAgain}
-        className="underline disabled:opacity-60"
-      >
-        {busy ? "Sending…" : "Try again"}
-      </button>
+      {canResend && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={tryAgain}
+          className="underline disabled:opacity-60"
+        >
+          {busy ? "Sending…" : "Try again"}
+        </button>
+      )}
       {note && <span className="block">{note}</span>}
     </p>
   );

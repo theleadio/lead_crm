@@ -125,7 +125,7 @@ async function claim(
         INSERT INTO conversation (person_id, channel, external_thread_id,
                                   last_message_at)
         VALUES (${personId}, 'whatsapp', ${e164.slice(1)}, clock_timestamp())
-        ON CONFLICT (channel, external_thread_id) DO UPDATE
+        ON CONFLICT (channel, external_thread_id, business_phone) DO UPDATE
           SET last_message_at = greatest(conversation.last_message_at,
                                          EXCLUDED.last_message_at)
         RETURNING id, person_id`;

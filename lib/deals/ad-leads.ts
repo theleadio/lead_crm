@@ -4,6 +4,7 @@ import { raiseEvent } from "../events/raise.ts";
 import { nextInTeam, noteAssigned } from "../enquiries/routing.ts";
 import { parseWorkshopForm } from "../import/ghl-forms.ts";
 import { db, withTransaction } from "../sql.ts";
+import { MAIN_NUMBER } from "../whatsapp/numbers.ts";
 
 // Ad leads become deals (Shawn, 22 Dec 2026, ticket "[CRM] Kanban deals
 // board, leads come via ads become deals").
@@ -214,7 +215,10 @@ async function reopenReplied(since: Date): Promise<number> {
            ORDER BY h.changed_at DESC LIMIT 1) IS NULL
       AND (EXISTS (SELECT 1 FROM conversation_message m
                    WHERE m.person_id = d.person_id AND m.direction = 'in'
-                     AND m.sent_at > d.lost_at)
+                     AND m.sent_at > d.lost_at
+                     AND EXISTS (SELECT 1 FROM conversation c
+                              WHERE c.id = m.conversation_id
+                                AND c.business_phone = ${MAIN_NUMBER}))
            OR EXISTS (SELECT 1 FROM message_log l
                       WHERE l.person_id = d.person_id AND l.direction = 'in'
                         AND l.sent_at > d.lost_at))
@@ -314,6 +318,7 @@ async function runClock(
   let lost = 0;
   for (const d of deals) {
     const opened = new Date(d.clock_start as string);
+    // A reply on either WhatsApp number: it only stops the deal being Lost.
     const [{ replied }] = await sql`
       SELECT (
         EXISTS (SELECT 1 FROM conversation_message m

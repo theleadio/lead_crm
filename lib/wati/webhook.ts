@@ -7,10 +7,13 @@ import { normalizePhoneE164 } from "../format/phone.ts";
 import { createEnquiry, followUpEnquiry } from "../enquiries/create.ts";
 import { suggestCategory } from "../enquiries/routing.ts";
 import { gateFor, unansweredChats } from "./gate.ts";
+import { safeReason } from "./client.ts";
 import { markFirstResponse } from "../enquiries/service.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
 import { dedupeCandidates } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
+import { toWatiEvent } from "../whatchimp/events.ts";
+import { MAIN_NUMBER, type WhatsAppApp } from "../whatsapp/numbers.ts";
 
 // WATI webhook, inbound side (cutover plan WP1). Moved from lead_sales (its
 // PR #19) with the inbox, migration 019. Event and field
@@ -54,8 +57,13 @@ import { db, withTransaction } from "../sql.ts";
 // fails is tried again by `npm run wati:run`, like Meta leads. Once an event
 // is done its stored payload shrinks to ids: the customer's text lives in
 // conversation_message only, which erase_person() clears (PDPA).
+//
+// WhatChimp's events (source 'whatchimp', our second number) go through the
+// same queue and saving: lib/whatchimp/events.ts gives them WATI's shape, with
+// `businessPhone` naming the number. Chats on a number other than MAIN_NUMBER
+// stay in the Inbox: no touchpoint and no enquiry of their own.
 
-export const SOURCE = "wati";
+export const SOURCE: WhatsAppApp = "wati";
 export const MAX_ATTEMPTS = 5;
 // A delivered/read receipt for a message the CRM does not hold gets this many
 // tries in all (the first one, then two retries: after 1 and 5 minutes). Of
@@ -120,23 +128,37 @@ function kept(e: WatiEvent): Record<string, unknown> {
     id: str(e.id),
     whatsappMessageId: str(e.whatsappMessageId),
     failedCode: str(e.failedCode),
-    failedDetail: str(e.failedDetail),
+    // The service's own words: a phone number in them is masked.
+    failedDetail: safeReason({ message: e.failedDetail }) ?? null,
     // Staff's WATI login, not the customer's data.
     operatorEmail: str(e.operatorEmail),
     operatorName: str(e.operatorName),
     // The ad, for tracing an opt-in back to its event (an id, not text).
     adId: referralOf(e)?.adId ?? null,
+    // WhatChimp's id for the file, to open it later (lib/wati/media.ts).
+    ...(str(e.mediaId) ? { mediaId: str(e.mediaId) } : {}),
+    ...(str(e.businessPhone)
+      ? { contactId: str(e.contactId), conversationId: str(e.conversationId) }
+      : {}),
   };
 }
+
+// A stored event in the shape this file works on; null = not one it uses.
+const eventOf = (source: WhatsAppApp, payload: WatiEvent): WatiEvent | null =>
+  source === "whatchimp" ? toWatiEvent(payload) : payload;
+
+// The number of ours an event is about. WATI has only the main one.
+const ourNumber = (e: WatiEvent) => str(e.businessPhone) ?? MAIN_NUMBER;
 
 export async function recordWatiEvent(
   key: string,
   e: WatiEvent,
+  source: WhatsAppApp = SOURCE,
 ): Promise<boolean> {
   const sql = db();
   const [row] = await sql`
     INSERT INTO integration_event (source, external_event_id, payload)
-    VALUES (${SOURCE}, ${key}, ${sql.json(e as never)})
+    VALUES (${source}, ${key}, ${sql.json(e as never)})
     ON CONFLICT (source, external_event_id) DO NOTHING
     RETURNING id`;
   return Boolean(row);
@@ -216,7 +238,12 @@ async function findOrCreatePerson(
 function e164Of(e: WatiEvent): string {
   const wa = (str(e.waId) ?? "").replace(/\D/g, "");
   const e164 = wa ? normalizePhoneE164(`+${wa}`) : null;
-  if (!e164) throw new NotUsable("The event has no usable phone number");
+  if (!e164)
+    throw new NotUsable(
+      str(e.businessPhone)
+        ? `A customer without a phone number (a WhatsApp username): answer in WhatChimp, chat ${str(e.conversationId) ?? "unknown"}`
+        : "The event has no usable phone number",
+    );
   return e164;
 }
 
@@ -242,6 +269,15 @@ function bodyOf(e: WatiEvent): string {
 // drlau@ucan.my. No CRM user: null, and the inbox shows "LEAD".
 async function operatorUserId(e: WatiEvent): Promise<string | null> {
   const email = str(e.operatorEmail)?.toLowerCase();
+  // WhatChimp gives a teammate's name only: used when exactly one active CRM
+  // user has it.
+  if (!email && str(e.businessPhone) && str(e.operatorName)) {
+    const named = await db()`
+      SELECT id FROM app_user
+      WHERE is_active AND lower(full_name) = lower(${str(e.operatorName)})
+      LIMIT 2`;
+    return named.length === 1 ? (named[0].id as string) : null;
+  }
   if (!email) return null;
   const [u] = await db()`
     SELECT id FROM app_user
@@ -252,7 +288,8 @@ async function operatorUserId(e: WatiEvent): Promise<string | null> {
   return (u?.id as string | undefined) ?? null;
 }
 
-// One WhatsApp thread per customer: their WhatsApp number is the thread id.
+// One WhatsApp thread per customer on each number of ours: their WhatsApp
+// number is the thread id.
 async function saveMessage(
   e: WatiEvent,
   direction: "in" | "out",
@@ -273,9 +310,10 @@ async function saveMessage(
   const inboundAt = direction === "in" ? at : null;
   const [conv] = await sql`
     INSERT INTO conversation (person_id, channel, external_thread_id,
-                                    last_message_at, last_inbound_at)
-    VALUES (${personId}, 'whatsapp', ${e164.slice(1)}, ${at}, ${inboundAt})
-    ON CONFLICT (channel, external_thread_id) DO UPDATE
+                              business_phone, last_message_at, last_inbound_at)
+    VALUES (${personId}, 'whatsapp', ${e164.slice(1)}, ${ourNumber(e)}, ${at},
+            ${inboundAt})
+    ON CONFLICT (channel, external_thread_id, business_phone) DO UPDATE
       SET last_message_at = greatest(conversation.last_message_at, ${at}),
           last_inbound_at = greatest(conversation.last_inbound_at, ${inboundAt})
     RETURNING id`;
@@ -294,6 +332,16 @@ async function saveMessage(
             ${direction === "in" ? "received" : "sent"}, ${sentBy}, ${bot})
     ON CONFLICT (channel, external_message_id) DO NOTHING
     RETURNING id`;
+  // The real message after WhatChimp's stand-in for it.
+  if (!added && str(e.type) !== "unsupported")
+    await sql`
+      UPDATE conversation_message SET body = ${bodyOf(e)}
+      WHERE channel = 'whatsapp' AND conversation_id = ${conv.id}
+        AND external_message_id = ${str(e.whatsappMessageId) ?? str(e.id)}
+        AND body LIKE '[unsupported]%'`;
+  // Only the main number's chats become touchpoints and enquiries.
+  if (ourNumber(e) !== MAIN_NUMBER)
+    return { conversationId: conv.id as string, added: Boolean(added) };
   if (direction === "in") {
     // From a click-to-WhatsApp ad: the `ctwa` opt-in touch first, so a new
     // contact's first touch is the ad (lib/import/wati-ctwa.ts, #65; keyed
@@ -516,7 +564,8 @@ const isSession = (type: string) => type.startsWith("sessionMessageSent");
 async function threadOf(e: WatiEvent): Promise<string | null> {
   const [c] = await db()`
     SELECT id FROM conversation
-    WHERE channel = 'whatsapp' AND external_thread_id = ${e164Of(e).slice(1)}`;
+    WHERE channel = 'whatsapp' AND external_thread_id = ${e164Of(e).slice(1)}
+      AND business_phone = ${ourNumber(e)}`;
   return (c?.id as string | undefined) ?? null;
 }
 
@@ -570,6 +619,8 @@ const OUR_ID_PREFIX = "app:";
 const ADOPT_WINDOW = "10 minutes";
 
 async function adoptOurReply(e: WatiEvent): Promise<boolean> {
+  // WhatChimp's echo carries our id, so moveStatus has already looked for it.
+  if (str(e.businessPhone)) return false;
   const ext = str(e.whatsappMessageId) ?? str(e.id);
   if (!ext) return false;
   const thread = e164Of(e).slice(1);
@@ -582,6 +633,7 @@ async function adoptOurReply(e: WatiEvent): Promise<boolean> {
       SELECT m.id FROM conversation_message m
       JOIN conversation c ON c.id = m.conversation_id
       WHERE c.channel = 'whatsapp' AND c.external_thread_id = ${thread}
+        AND c.business_phone = ${ourNumber(e)}
         AND m.channel = 'whatsapp' AND m.direction = 'out'
         AND m.external_message_id LIKE ${`${OUR_ID_PREFIX}%`}
         AND m.body = ${bodyOf(e)}
@@ -592,6 +644,19 @@ async function adoptOurReply(e: WatiEvent): Promise<boolean> {
       FOR UPDATE OF m)
     RETURNING id`;
   return Boolean(row);
+}
+
+// A message deleted (null) or edited in WhatChimp: ours says the same. A
+// deleted one stays deleted, whichever event arrives first.
+async function setText(e: WatiEvent, body: string | null): Promise<boolean> {
+  const rows = await db()`
+    UPDATE conversation_message
+    SET body = CASE WHEN body IS NULL THEN NULL ELSE ${body}::text END
+    WHERE channel = 'whatsapp'
+      AND (external_message_id = ANY(${idsOf(e)})
+           OR provider_message_id = ANY(${idsOf(e)}))
+    RETURNING id`;
+  return rows.length > 0;
 }
 
 type Done = { kind: "saved" } | { kind: "ignored"; reason: string };
@@ -624,8 +689,16 @@ async function dispatch(e: WatiEvent): Promise<Done> {
     await saveMessage(e, "in");
     return { kind: "saved" };
   }
+  if (type === "messageDeleted" || type === "messageEdited") {
+    if (!(await setText(e, type === "messageDeleted" ? null : bodyOf(e))))
+      throw new NotYet();
+    return { kind: "saved" };
+  }
   if (ECHO.has(type)) {
     if (!(await moveStatus(e, "sent")) && !(await adoptOurReply(e))) {
+      // Ours, but no message has that id now: "Try again" gave it a new one.
+      if (str(e.businessPhone) && str(e.localMessageId))
+        return { kind: "ignored", reason: "an earlier try of our own message" };
       const m = await saveMessage(e, "out");
       if (isSession(type)) await markReplied(m.conversationId);
     } else if (isSession(type) && !(await isAutomated(idsOf(e)))) {
@@ -654,12 +727,12 @@ export type ProcessResult =
 
 // Takes the row for a few minutes, so the webhook and wati:run never work
 // the same event at once.
-async function lease(key: string) {
+async function lease(key: string, source: WhatsAppApp) {
   const [row] = await db()`
     UPDATE integration_event
     SET next_attempt_at = now() + make_interval(secs => ${LEASE_SECONDS}),
         updated_at = now()
-    WHERE source = ${SOURCE} AND external_event_id = ${key}
+    WHERE source = ${source} AND external_event_id = ${key}
       AND status IN ('received','failed') AND attempts < ${MAX_ATTEMPTS}
       AND next_attempt_at <= now()
     RETURNING id, attempts, payload`;
@@ -667,24 +740,31 @@ async function lease(key: string) {
     { id: string; attempts: number; payload: WatiEvent } | undefined;
 }
 
-export async function processWatiEvent(key: string): Promise<ProcessResult> {
-  const row = await lease(key);
+export async function processWatiEvent(
+  key: string,
+  source: WhatsAppApp = SOURCE,
+): Promise<ProcessResult> {
+  const row = await lease(key, source);
   if (!row) {
     const [e] = await db()`
       SELECT status FROM integration_event
-      WHERE source = ${SOURCE} AND external_event_id = ${key}`;
+      WHERE source = ${source} AND external_event_id = ${key}`;
     return e?.status === "processed" || e?.status === "ignored"
       ? { kind: "duplicate" }
       : { kind: "busy" };
   }
   const sql = db();
+  const event = eventOf(source, row.payload);
+  const trimmed = kept(event ?? { eventType: row.payload.type });
   try {
-    const done = await withTransaction(() => dispatch(row.payload));
+    const done: Done = event
+      ? await withTransaction(() => dispatch(event))
+      : { kind: "ignored", reason: "not a message the CRM uses" };
     await sql`
       UPDATE integration_event
       SET status = ${done.kind === "saved" ? "processed" : "ignored"},
           processed_at = now(), error = ${done.kind === "ignored" ? done.reason : null},
-          attempts = attempts + 1, payload = ${sql.json(kept(row.payload) as never)},
+          attempts = attempts + 1, payload = ${sql.json(trimmed as never)},
           updated_at = now()
       WHERE id = ${row.id}`;
     if (done.kind === "saved") await announceInboxChange();
@@ -696,9 +776,7 @@ export async function processWatiEvent(key: string): Promise<ProcessResult> {
       attempts >= (err instanceof NotYet ? NOT_YET_ATTEMPTS : MAX_ATTEMPTS);
     // After the last try nothing reads the payload again, so it shrinks to
     // ids like a finished one: erase_person() does not reach this table.
-    const payload = sql.json(
-      (final ? kept(row.payload) : row.payload) as never,
-    );
+    const payload = sql.json((final ? trimmed : row.payload) as never);
     const wait = final ? 0 : BACKOFF_SECONDS[attempts - 1];
     if (err instanceof NotYet) {
       // Stays `received` while waiting, so the health page shows no failure.
@@ -736,14 +814,17 @@ export async function runWatiQueue(
   batch = 50,
 ): Promise<{ saved: number; failed: number; lost: number }> {
   const due = await db()`
-    SELECT external_event_id FROM integration_event
-    WHERE source = ${SOURCE} AND status IN ('received','failed')
+    SELECT source, external_event_id FROM integration_event
+    WHERE source IN ('wati', 'whatchimp') AND status IN ('received','failed')
       AND attempts < ${MAX_ATTEMPTS} AND next_attempt_at <= now()
     ORDER BY next_attempt_at
     LIMIT ${batch}`;
   const out = { saved: 0, failed: 0, lost: 0 };
   for (const d of due) {
-    const r = await processWatiEvent(d.external_event_id as string);
+    const r = await processWatiEvent(
+      d.external_event_id as string,
+      d.source as WhatsAppApp,
+    );
     if (r.kind === "saved") out.saved++;
     else if (r.kind === "failed") out[r.final ? "lost" : "failed"]++;
   }
