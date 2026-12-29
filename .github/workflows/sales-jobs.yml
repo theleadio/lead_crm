@@ -178,6 +178,9 @@ jobs:
       - if: steps.ready.outputs.go == 'true'
         run: npm ci --omit=dev --ignore-scripts
       - if: steps.ready.outputs.go == 'true'
+        run: node --import=./scripts/ci-errors.mjs scripts/onboarding-reminders.ts
+      # Runs even if the reminders failed.
+      - if: ${{ !cancelled() && steps.ready.outputs.go == 'true' }}
         run: node --import=./scripts/ci-errors.mjs scripts/sales/email-run.ts
 
   bukku:

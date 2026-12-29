@@ -12,8 +12,9 @@ import {
   type Wording,
 } from "./onboarding-text.ts";
 
-// Class onboarding emails. Staff press Send on the class page; nothing here
-// runs by itself, so no import, sync or status change can email anyone.
+// Class onboarding emails. Staff press Send on the class page, so no import,
+// sync or status change can email anyone. The one thing that runs by itself is
+// the reminder (sendReminders), and only for a class where staff switched it on.
 // A service email about a seat the student holds: no marketing consent.
 // Off until a super_admin switches it on; the test to yourself works while off.
 
@@ -38,6 +39,13 @@ export type Recipient = {
     | "same_email";
   at: string | null;
   error: string | null;
+  // How many emails this seat and address are numbered up to (0 = none). A
+  // "send again" names the number it was shown, so it can't go twice.
+  round: number;
+  // When the automatic reminder went.
+  reminded: string | null;
+  // Had one email, delivered, not opened or clicked: the reminder is for them.
+  remindable: boolean;
   // The furthest Resend has reported for a sent email, if it has.
   seen: "delivered" | "opened" | "clicked" | null;
 };
@@ -54,6 +62,8 @@ export type Onboarding = {
   // Why nobody can be sent anything for this class (past, cancelled).
   closed: string | null;
   recipients: Recipient[];
+  // The class's automatic reminder; null until 050 is run.
+  reminder: { on: boolean; date: string } | null;
   // Seats left out because they aren't confirmed yet.
   unconfirmed: number;
 };
@@ -83,7 +93,10 @@ export async function loadOnboarding(
   classId: string,
   viewer: Viewer,
 ): Promise<Onboarding | null> {
-  if (!canWriteClass(viewer) || !isUuid(classId)) return null;
+  return canWriteClass(viewer) && isUuid(classId) ? load(classId) : null;
+}
+
+async function load(classId: string): Promise<Onboarding | null> {
   const sql = db();
   const [c] = await sql`
     SELECT c.course_id, c.language, c.mode, c.status,
@@ -92,6 +105,7 @@ export async function loadOnboarding(
            to_char(c.end_time, 'HH24:MI') AS end_time,
            c.venue_name, c.venue_address, c.online_url,
            co.name_en, co.name_zh,
+           (c.start_date - 1)::text AS day_before,
            c.start_date < (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS past
     FROM class c JOIN course co ON co.id = c.course_id
     WHERE c.id = ${classId}`;
@@ -109,7 +123,14 @@ export async function loadOnboarding(
     onlineUrl: c.online_url,
   };
   const [own] = await sql`
-    SELECT subject, body FROM onboarding_template WHERE class_id = ${classId}`;
+    SELECT subject, body,
+           -- Read through jsonb so the tab still loads before 050 is run.
+           (to_jsonb(t) ->> 'remind')::boolean AS remind
+    FROM onboarding_template t WHERE class_id = ${classId}`;
+  const [has050] = await sql`
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'onboarding_template' AND column_name = 'remind'`;
   // Else start from the newest wording of the same course and language.
   const [copy] = own
     ? []
@@ -134,44 +155,67 @@ export async function loadOnboarding(
   const emails = await sql`
     SELECT enrolment_id, email_hash, status, error,
            coalesce(sent_at, created_at) AS at,
+           coalesce((to_jsonb(o) ->> 'round')::int, 1) AS round,
+           to_jsonb(o) ->> 'kind' AS kind,
            -- Read through jsonb so the tab still loads before 049 is run.
            CASE WHEN to_jsonb(o) ->> 'clicked_at' IS NOT NULL THEN 'clicked'
                 WHEN to_jsonb(o) ->> 'opened_at' IS NOT NULL THEN 'opened'
                 WHEN to_jsonb(o) ->> 'delivered_at' IS NOT NULL THEN 'delivered'
            END AS seen
     FROM onboarding_email o WHERE class_id = ${classId}
-    ORDER BY created_at`;
-  const bySeat = new Map(emails.map((e) => [e.enrolment_id as string, e]));
-  const taken = new Set(
-    emails.filter((e) => e.status !== "failed").map((e) => e.email_hash),
-  );
+    ORDER BY round, created_at`;
+  const iso = (v: unknown) => new Date(v as string).toISOString();
 
   const recipients: Recipient[] = [];
+  const listed = new Set<string>();
   for (const s of seats) {
     if (!s.eligible) continue;
     const email = ((s.email as string | null) ?? "").trim() || null;
-    const row = bySeat.get(s.id as string);
+    const key = email ? hash(email) : null;
+    // Everything sent for this seat, or to this address (a seat booked again).
+    const mine = emails.filter(
+      (e) => e.enrolment_id === s.id || e.email_hash === key,
+    );
+    const own = mine.filter((e) => e.enrolment_id === s.id);
+    const toAddress = mine.filter((e) => e.email_hash === key);
+    const last = toAddress.at(-1);
+    const sent = own.filter((e) => e.status === "sent");
     let state: Recipient["state"];
-    if (row?.status === "sent") state = "sent";
-    else if (row?.status === "sending") state = "unsure";
-    else if (!email) state = "no_email";
-    else if (row?.status === "bounced" && row.email_hash === hash(email))
-      state = "bounced";
-    else if (taken.has(hash(email))) state = "same_email";
-    else {
-      state = row?.status === "failed" ? "failed" : "ready";
-      // The next seat with this address is covered by this one.
-      taken.add(hash(email));
-    }
+    if (mine.some((e) => e.status === "sending")) state = "unsure";
+    else if (!email) state = sent.length ? "sent" : "no_email";
+    else if (last?.status === "bounced") state = "bounced";
+    else if (sent.length) state = "sent";
+    else if (toAddress.some((e) => e.status !== "failed") || listed.has(key!))
+      state = "same_email";
+    else state = own.at(-1)?.status === "failed" ? "failed" : "ready";
+    // The next seat with this address is covered by this one.
+    if (key) listed.add(key);
+
+    const arrived = mine.filter((e) => e.status === "sent");
+    const seen =
+      (["clicked", "opened", "delivered"] as const).find((v) =>
+        arrived.some((e) => e.seen === v),
+      ) ?? null;
+    const reminder = mine.find((e) => e.kind === "reminder");
+    const shown = sent.at(-1) ?? own.at(-1);
     recipients.push({
       enrolmentId: s.id as string,
       personId: s.person_id as string,
       name: (s.name as string | null) ?? "",
       email,
       state,
-      at: row ? new Date(row.at as string).toISOString() : null,
-      error: (row?.error as string | null) ?? null,
-      seen: state === "sent" ? (row!.seen as Recipient["seen"]) : null,
+      at: shown ? iso(shown.at) : null,
+      error: (mine.at(-1)?.error as string | null) ?? null,
+      round: mine.reduce((n, e) => Math.max(n, e.round as number), 0),
+      reminded: reminder?.status === "sent" ? iso(reminder.at) : null,
+      // One email only: a second one sent by hand is reminder enough.
+      remindable:
+        state === "sent" &&
+        !reminder &&
+        seen === "delivered" &&
+        mine.filter((e) => e.status !== "failed").length === 1 &&
+        arrived[0]?.email_hash === key,
+      seen: state === "sent" ? seen : null,
     });
   }
 
@@ -191,6 +235,9 @@ export async function loadOnboarding(
           ? "This class has started or ended, so nothing can be sent."
           : null,
     recipients,
+    reminder: has050
+      ? { on: own?.remind === true, date: c.day_before as string }
+      : null,
     unconfirmed: seats.filter((s) => s.waiting).length,
   };
 }
@@ -307,14 +354,16 @@ export async function sendTest(
 }
 
 // Send to the seats the staff member was shown, less any that changed or were
-// sent meanwhile.
+// sent meanwhile. `again` holds, for each ticked seat that already has the
+// email, the number the screen showed for it.
 export async function sendOnboarding(
   classId: string,
   w: Wording,
   enrolmentIds: string[],
   viewer: Viewer,
   deps: Deps = {},
-): Promise<Result<{ sent: number; failed: number; unsure: number }>> {
+  again: Record<string, number> = {},
+): Promise<Result<Count>> {
   const data = await loadOnboarding(classId, viewer);
   if (!data) return no(403, "Only operations can send this email.");
   if (!data.on) return no(409, "Onboarding emails are switched off.");
@@ -333,38 +382,63 @@ export async function sendOnboarding(
   const asked = new Set(enrolmentIds);
   const targets = data.recipients.filter(
     (r) =>
-      asked.has(r.enrolmentId) && (r.state === "ready" || r.state === "failed"),
+      asked.has(r.enrolmentId) &&
+      (r.state === "ready" ||
+        r.state === "failed" ||
+        ((r.state === "sent" || r.state === "same_email") &&
+          r.email !== null &&
+          again[r.enrolmentId] === r.round)),
   );
   if (!targets.length)
     return no(409, "Nobody left to send to. Reload the page.");
+  return {
+    ok: true,
+    ...(await deliver(classId, w, data, targets, "manual", viewer.id, mail)),
+  };
+}
 
+type Count = { sent: number; failed: number; unsure: number };
+
+async function deliver(
+  classId: string,
+  w: Wording,
+  data: Onboarding,
+  targets: Recipient[],
+  kind: "manual" | "reminder",
+  by: string | null,
+  mail: NonNullable<ReturnType<typeof resend>>,
+): Promise<Count> {
   // Claim each seat before asking Resend: two presses can't both claim one.
   const claimed = await withTransaction(async () => {
     const sql = db();
     const [send] = await sql`
       INSERT INTO onboarding_send (class_id, subject, body, sent_by)
-      VALUES (${classId}, ${w.subject}, ${w.body}, ${viewer.id}) RETURNING id`;
+      VALUES (${classId}, ${w.subject}, ${w.body}, ${by}) RETURNING id`;
     const out: { id: string; r: Recipient }[] = [];
     for (const r of targets) {
       const [row] = await sql`
         INSERT INTO onboarding_email
-          (send_id, class_id, enrolment_id, person_id, email_hash, status)
+          (send_id, class_id, enrolment_id, person_id, email_hash, status,
+           round, kind)
         VALUES (${send.id}, ${classId}, ${r.enrolmentId}, ${r.personId},
-                ${hash(r.email!)}, 'sending')
+                ${hash(r.email!)}, 'sending', ${r.round + 1}, ${kind})
         ON CONFLICT DO NOTHING RETURNING id`;
       if (row) out.push({ id: row.id as string, r });
     }
     await writeAudit({
-      userId: viewer.id,
+      userId: by,
       action: "create",
       entity: "onboarding_send",
       entityId: send.id as string,
       before: null,
-      after: { class_id: classId, recipients: out.length },
+      after: {
+        class_id: classId,
+        recipients: out.length,
+        ...(by ? {} : { by: "onboarding-reminders" }),
+      },
     });
     return out;
   });
-
   const sql = db();
   const count = { sent: 0, failed: 0, unsure: 0 };
   type Claimed = (typeof claimed)[number];
@@ -437,5 +511,85 @@ export async function sendOnboarding(
       }
     else await settle(batch, res);
   }
-  return { ok: true, ...count };
+  return count;
+}
+
+export async function setReminder(
+  classId: string,
+  on: boolean,
+  viewer: Viewer,
+): Promise<Result> {
+  if (!canWriteClass(viewer))
+    return no(403, "Only operations can change this email.");
+  if (!isUuid(classId)) return no(404, "This class doesn't exist.");
+  return withTransaction(async () => {
+    const [row] = await db()`
+      UPDATE onboarding_template
+      SET remind = ${on}, updated_by = ${viewer.id}, updated_at = now()
+      WHERE class_id = ${classId} RETURNING class_id`;
+    if (!row) return no(409, "Save the wording for this class first.");
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "class",
+      entityId: classId,
+      before: null,
+      after: { onboarding_reminder: on },
+    });
+    return { ok: true as const };
+  });
+}
+
+// The automatic reminder, run by .github/workflows/sales-jobs.yml. A class is
+// due from 10:00 (Malaysia) the day before it starts until midnight, so a late
+// job still sends it in time and never on the class day. Only students whose
+// email was delivered at least 24 hours ago and shows no open or click.
+export async function sendReminders(
+  deps: Deps & { now?: Date } = {},
+): Promise<Count & { classes: number; held: number }> {
+  const total = { classes: 0, held: 0, sent: 0, failed: 0, unsure: 0 };
+  const mail = resend(deps);
+  if (!mail || !(await isOn())) return total;
+  const now = deps.now ?? new Date();
+  const due = await db()`
+    SELECT c.id FROM class c
+    JOIN onboarding_template t ON t.class_id = c.id
+    WHERE t.remind AND c.status NOT IN ('cancelled', 'completed')
+      AND (${now}::timestamptz AT TIME ZONE 'Asia/Kuala_Lumpur')
+          >= (c.start_date - 1) + time '10:00'
+      AND (${now}::timestamptz AT TIME ZONE 'Asia/Kuala_Lumpur')
+          < c.start_date::timestamp
+    ORDER BY c.id`;
+  for (const { id } of due) {
+    const data = (await load(id as string))!;
+    const targets = data.recipients.filter(
+      (r) =>
+        r.remindable &&
+        now.getTime() - Date.parse(r.at!) >= 24 * 60 * 60 * 1000,
+    );
+    if (data.closed || !targets.length) continue;
+    // Wording that can't go out (a detail since removed) waits for staff.
+    if (problems(data.wording, data.facts, data.lang).length) {
+      total.held += 1;
+      continue;
+    }
+    const wording = {
+      subject: `${data.lang === "zh" ? "提醒：" : "Reminder: "}${data.wording.subject}`,
+      body: data.wording.body,
+    };
+    const r = await deliver(
+      id as string,
+      wording,
+      data,
+      targets,
+      "reminder",
+      null,
+      mail,
+    );
+    total.classes += 1;
+    total.sent += r.sent;
+    total.failed += r.failed;
+    total.unsure += r.unsure;
+  }
+  return total;
 }

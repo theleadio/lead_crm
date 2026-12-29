@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Onboarding, Recipient } from "@/lib/classes/onboarding";
 import { problems, render } from "@/lib/classes/onboarding-text";
-import { formatDateTime } from "@/lib/format/date";
+import { formatDate, formatDateTime } from "@/lib/format/date";
 
 const STATE: Record<
   Recipient["state"],
@@ -30,6 +30,14 @@ const SEEN = {
   opened: "Opened",
   clicked: "Clicked",
 } as const;
+
+// Those with a tick box. The first two start ticked.
+const unsent = (r: Recipient) => r.state === "ready" || r.state === "failed";
+const canTick = (r: Recipient) =>
+  unsent(r) ||
+  ((r.state === "sent" || r.state === "same_email") && r.email !== null);
+const notOpened = (r: Recipient) =>
+  r.state === "sent" && r.seen === "delivered" && r.email !== null;
 
 const people = (n: number) => `${n} ${n === 1 ? "student" : "students"}`;
 
@@ -73,24 +81,28 @@ function Editor({
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  // Everyone still to be sent to is ticked until staff untick them. Kept on
-  // this screen only: an unticked student is not marked, and stays on the list.
-  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
+  // Everyone still to be sent to starts ticked, everyone who has it starts
+  // unticked; this holds only what staff changed. Kept on this screen only.
+  const [picked, setPicked] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [search, setSearch] = useState("");
 
   const wording = { subject, body };
   const wrong = problems(wording, data.facts, data.lang);
-  const waiting = data.recipients.filter(
-    (r) => r.state === "ready" || r.state === "failed",
-  );
-  const canTick = new Set(waiting.map((w) => w.enrolmentId));
-  const chosen = waiting.filter((w) => !unticked.has(w.enrolmentId));
-  const left = waiting.length - chosen.length;
-  function tick(id: string, on: boolean) {
-    const next = new Set(unticked);
-    if (on) next.delete(id);
-    else next.add(id);
-    setUnticked(next);
-  }
+  const tickable = data.recipients.filter(canTick);
+  const ticked = (r: Recipient) => picked.get(r.enrolmentId) ?? unsent(r);
+  const chosen = tickable.filter(ticked);
+  const again = chosen.filter((r) => !unsent(r));
+  // Still to be sent to, and not ticked.
+  const left = tickable.filter((r) => unsent(r) && !ticked(r)).length;
+  const find = search.trim().toLowerCase();
+  const shown = find
+    ? data.recipients.filter((r) =>
+        `${r.name} ${r.email ?? ""}`.toLowerCase().includes(find),
+      )
+    : data.recipients;
+  const toRemind = data.recipients.filter((r) => r.remindable).length;
+  const pick = (want: (r: Recipient) => boolean) =>
+    setPicked(new Map(tickable.map((r) => [r.enrolmentId, want(r)])));
   const preview = render(
     wording,
     data.facts,
@@ -141,9 +153,12 @@ function Editor({
       const r = await post({
         action: "send",
         ...wording,
-        enrolmentIds: chosen.map((w) => w.enrolmentId),
+        enrolmentIds: chosen.map((r) => r.enrolmentId),
+        again: Object.fromEntries(again.map((r) => [r.enrolmentId, r.round])),
       });
       setConfirming(false);
+      // So a second press can't send to the same people by accident.
+      setPicked(new Map());
       setError(null);
       setDone(
         [
@@ -204,6 +219,33 @@ function Editor({
           )}
         </div>
       </Panel>
+
+      {data.reminder && !data.closed && (
+        <Panel title="Automatic reminder">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={data.reminder.on}
+              disabled={busy || !data.saved}
+              onChange={(e) =>
+                run({ action: "remind", on: e.target.checked }, () =>
+                  data.reminder?.on
+                    ? "Reminder switched off."
+                    : "Reminder switched on for this class.",
+                )
+              }
+            />
+            Remind those who haven&apos;t opened
+          </label>
+          <p className="text-ink-muted text-sm">
+            {data.saved
+              ? `Goes once, from 10:00 on ${formatDate(data.reminder.date)} (it can run late that day). It is the saved wording with “${data.lang === "zh" ? "提醒：" : "Reminder: "}” before the subject, to students whose email arrived at least 24 hours earlier and shows no open or click. So far that is ${people(toRemind)}.`
+              : "Save the wording for this class first."}
+            {data.reminder.on && !data.on && " Sending is off, so it won't go."}
+          </p>
+        </Panel>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={data.lang === "zh" ? "Wording (Chinese)" : "Wording"}>
@@ -286,36 +328,46 @@ function Editor({
               : `${data.unconfirmed} seats aren't confirmed yet and are left out.`}
           </p>
         )}
-        {waiting.length > 0 && (
+        {tickable.length > 0 && (
           <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-muted" aria-live="polite">
-              {chosen.length} of {waiting.length} ticked
+              {chosen.length} ticked
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || !left}
-              onClick={() => setUnticked(new Set())}
-            >
-              Select all
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || !chosen.length}
-              onClick={() => setUnticked(new Set(canTick))}
-            >
-              Select none
-            </Button>
+            {(
+              [
+                ["Not sent", unsent],
+                ["Not opened", notOpened],
+                ["All", () => true],
+                ["None", () => false],
+              ] as const
+            ).map(([label, want]) => (
+              <Button
+                key={label}
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => pick(want)}
+              >
+                {label}
+              </Button>
+            ))}
           </div>
         )}
+        <input
+          type="search"
+          className={`${input} mb-2 max-w-sm`}
+          aria-label="Search students"
+          placeholder="Search name or email"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
         <p className="text-ink-muted mb-2 text-xs">
           Names open the person&apos;s page in a new tab. Reload this page after
           changing an email. &ldquo;Opened&rdquo; isn&apos;t exact: some mail
           apps hide or fake it.
         </p>
         <ul className="divide-line divide-y text-sm">
-          {data.recipients.map((r) => {
+          {shown.map((r) => {
             const needsAddress =
               r.state === "no_email" || r.state === "bounced";
             return (
@@ -324,15 +376,22 @@ function Editor({
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
                 <span className="flex min-h-11 min-w-0 items-center">
-                  {canTick.has(r.enrolmentId) ? (
+                  {canTick(r) ? (
                     <label className="flex size-11 shrink-0 cursor-pointer items-center">
                       <input
                         type="checkbox"
                         className="size-4"
                         aria-label={`Send to ${r.name}`}
-                        checked={!unticked.has(r.enrolmentId)}
+                        checked={ticked(r)}
                         disabled={busy}
-                        onChange={(e) => tick(r.enrolmentId, e.target.checked)}
+                        onChange={(e) =>
+                          setPicked(
+                            new Map(picked).set(
+                              r.enrolmentId,
+                              e.target.checked,
+                            ),
+                          )
+                        }
                       />
                     </label>
                   ) : (
@@ -369,7 +428,12 @@ function Editor({
                       {formatDateTime(r.at)}
                     </span>
                   )}
-                  {r.state === "failed" && r.error && (
+                  {r.reminded && (
+                    <span className="text-ink-muted">
+                      Reminded {formatDateTime(r.reminded)}
+                    </span>
+                  )}
+                  {r.error && r.state !== "bounced" && (
                     <span className="text-danger">{r.error}</span>
                   )}
                   <Badge variant={STATE[r.state].variant}>
@@ -380,12 +444,16 @@ function Editor({
             );
           })}
         </ul>
+        {shown.length === 0 && find && (
+          <p className="text-ink-muted py-2 text-sm">No student matches.</p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Button
             disabled={busy || !data.on || Boolean(blocked) || !chosen.length}
             onClick={() => setConfirming(true)}
           >
             Send to {people(chosen.length)}
+            {again.length > 0 && ` (${again.length} again)`}
           </Button>
           {blocked && <span className="text-ink-muted text-sm">{blocked}</span>}
         </div>
@@ -409,6 +477,8 @@ function Editor({
           <p>
             &ldquo;{preview.subject}&rdquo; goes to the ticked students. It
             can&apos;t be called back.
+            {again.length > 0 &&
+              ` Already emailed, and will get it again: ${again.map((r) => r.name).join(", ")}.`}
             {left > 0 &&
               ` ${people(left)} not ticked: they stay on the list and can be sent to later.`}
           </p>
