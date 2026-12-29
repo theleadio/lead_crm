@@ -27,6 +27,7 @@ export type CrmAttribution = {
   } | null;
 };
 
+import type { BillingInput } from "../../validation/billing.ts";
 export type CrmLeadInput = {
   idempotencyKey?: string | null;
   formName?: string | null;
@@ -59,6 +60,10 @@ export type CrmRegisterInput = Omit<CrmLeadInput, "classCode"> & {
   // A many-people order: everyone after the buyer, and the head count.
   companions?: { fullName: string; email: string; phone: string }[] | null;
   pax?: number | null;
+  // A company paying (lib/validation/billing.ts), and whether the contact
+  // person takes a seat.
+  billing?: BillingInput;
+  attending?: boolean;
   // A 2-pax ticket: where the CRM reads the 2-pax price (the published order
   // block), never the amount itself.
   pairTicket?: { pageId: string; formId: string } | null;

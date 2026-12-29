@@ -37,8 +37,12 @@ export function paymentStatusSql(sql: postgres.Sql) {
     WHEN e.booker_person_id IS NOT NULL AND EXISTS (
            SELECT 1 FROM enrolment be
            JOIN payment pay ON pay.enrolment_id = be.id AND pay.status = 'succeeded'
-           WHERE be.person_id = e.booker_person_id AND be.class_id = e.class_id
-             AND be.id <> e.id) THEN 'covered'
+           WHERE (be.person_id = e.booker_person_id
+                  -- a company whose contact person is not coming: the payment
+                  -- is on another seat of the same order
+                  OR (be.booker_person_id = e.booker_person_id
+                      AND e.price_paid_myr = 0 AND be.price_paid_myr > 0))
+             AND be.class_id = e.class_id AND be.id <> e.id) THEN 'covered'
     WHEN e.sheet_payment IS NOT NULL THEN 'sheet_' || e.sheet_payment
     WHEN e.funding_type = 'refresher' THEN 'refresher'
     WHEN e.funding_type IN ('internal', 'guest', 'leaders_club') THEN 'free'
