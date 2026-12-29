@@ -112,7 +112,7 @@ export const leadSchema = z
       .nullish()
       .transform((v) => v ?? "en"),
     courseInterest: text(50),
-    classCode: text(50),
+    classCode: text(100),
     message: text(2000),
     consentMarketing: z
       .boolean()
@@ -183,7 +183,7 @@ const companionSchema = z.object({
 });
 
 export const registerSchema = leadSchema.safeExtend({
-  classCode: z.string().trim().min(1, "Choose a class").max(50),
+  classCode: z.string().trim().min(1, "Choose a class").max(100),
   hrdcIntended: z
     .boolean()
     .nullish()

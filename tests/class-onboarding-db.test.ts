@@ -9,6 +9,8 @@ import {
   sendOnboarding,
   sendTest,
   setOnboardingOn,
+  sendReminders,
+  setReminder,
   type Deps,
 } from "../lib/classes/onboarding.ts";
 import { recordResendEvent } from "../lib/sales/email/events.ts";
@@ -477,4 +479,116 @@ test("unfinished wording is refused; names and links are escaped", () => {
   );
   assert.ok(!m.html.includes("<b>A</b>"));
   assert.match(m.html, /<a href="https:\/\/thelead\.io\/x"/);
+});
+
+// The day before the class at `hhmm` Malaysia time, `days` from today.
+function dayBefore(days: number, hhmm = "11:00"): Date {
+  const myt = new Date(Date.now() + 8 * 3600_000 + (days - 1) * 86_400_000);
+  return new Date(`${myt.toISOString().slice(0, 10)}T${hhmm}:00+08:00`);
+}
+
+const state = async (id: string, viewer: Viewer, seatId: string) =>
+  (await loadOnboarding(id, viewer))!.recipients.find(
+    (r) => r.enrolmentId === seatId,
+  )!;
+
+const mark = (seatId: string, column: "delivered_at" | "opened_at") =>
+  db()`UPDATE onboarding_email SET ${db()(column)} = now()
+       WHERE enrolment_id = ${seatId}`;
+
+it("sends again only when asked with the number shown, so never twice", async () => {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass();
+  const s = await seat(id, address());
+  await send(id, viewer, mail());
+  assert.equal((await state(id, viewer, s)).round, 1);
+
+  const m = mail();
+  const ask = (again: Record<string, number>) =>
+    sendOnboarding(id, WORDING, [s], viewer, m.deps, again);
+  // Ticked without saying "again": nothing.
+  assert.equal((await ask({})).ok, false);
+  assert.ok((await ask({ [s]: 1 })).ok);
+  // The same screen pressed again: it shows 1, the seat is at 2.
+  assert.equal((await ask({ [s]: 1 })).ok, false);
+  assert.equal(m.calls.length, 1);
+  assert.equal((await state(id, viewer, s)).state, "sent");
+  // A failed resend leaves them "sent", and can be tried again.
+  const bad = mail(422);
+  assert.ok(
+    (await sendOnboarding(id, WORDING, [s], viewer, bad.deps, { [s]: 2 })).ok,
+  );
+  const after = await state(id, viewer, s);
+  assert.equal(after.state, "sent");
+  assert.ok(after.error);
+  assert.ok((await ask({ [s]: after.round })).ok);
+});
+
+it("reminds non-openers once, the day before from 10:00, when switched on", async () => {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass(3);
+  const a = address();
+  const quiet = await seat(id, a);
+  const opener = await seat(id, address());
+  const unknown = await seat(id, address()); // no delivery recorded
+  await send(id, viewer, mail());
+  for (const s of [quiet, opener]) await mark(s, "delivered_at");
+  await mark(opener, "opened_at");
+  const m = mail();
+  const run = (now: Date) => sendReminders({ ...m.deps, now });
+
+  assert.equal((await run(dayBefore(3))).sent, 0); // switched off
+  assert.ok((await setReminder(id, true, viewer)).ok);
+  assert.equal((await loadOnboarding(id, viewer))!.reminder!.on, true);
+  assert.equal((await run(dayBefore(3, "09:59"))).sent, 0);
+  assert.equal((await run(dayBefore(4))).sent, 0); // the class day
+  assert.equal(m.calls.length, 0);
+
+  assert.equal((await run(dayBefore(3, "10:00"))).sent, 1);
+  assert.deepEqual(m.to(), [a]);
+  const [body] = m.calls[0].body as { subject: string }[];
+  assert.match(body.subject, /^Reminder: Before /);
+  assert.ok((await state(id, viewer, quiet)).reminded);
+  assert.equal((await state(id, viewer, unknown)).reminded, null);
+  assert.equal((await run(dayBefore(3, "23:00"))).sent, 0);
+  assert.equal(m.calls.length, 1);
+});
+
+it("no reminder within 24 hours, after a resend, or with sending off", async () => {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass(1);
+  const s = await seat(id, address());
+  await send(id, viewer, mail());
+  await mark(s, "delivered_at");
+  await setReminder(id, true, viewer);
+  const m = mail();
+  // Due now (the class is tomorrow), but the email has only just gone.
+  const now = new Date();
+  const late = dayBefore(1, "23:59") > now ? now : dayBefore(1, "23:59");
+  assert.equal((await sendReminders({ ...m.deps, now: late })).sent, 0);
+
+  const other = await newClass(3);
+  const t = await seat(other, address());
+  await send(other, viewer, mail());
+  await mark(t, "delivered_at");
+  await setReminder(other, true, viewer);
+  await setOnboardingOn(false, viewer);
+  assert.equal((await sendReminders({ ...m.deps, now: dayBefore(3) })).sent, 0);
+  await setOnboardingOn(true, viewer);
+  await sendOnboarding(other, WORDING, [t], viewer, mail().deps, { [t]: 1 });
+  await mark(t, "delivered_at");
+  assert.equal((await sendReminders({ ...m.deps, now: dayBefore(3) })).sent, 0);
+  assert.equal(m.calls.length, 0);
+});
+
+it("the reminder switch is for operations, and needs saved wording", async () => {
+  const viewer = await newUser();
+  const id = await newClass();
+  assert.equal((await setReminder(id, true, viewer)).ok, false);
+  await saveWording(id, WORDING, viewer);
+  assert.equal((await setReminder(id, true, await newUser("sales"))).ok, false);
+  assert.ok((await setReminder(id, true, await newUser("operations"))).ok);
 });

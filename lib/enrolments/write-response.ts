@@ -96,5 +96,11 @@ export async function enrolmentWriteResponse(
         "same_class",
         "This enrolment is already in that class. Pick a different one.",
       );
+    case "class_cancelled":
+      return apiError(
+        422,
+        "class_cancelled",
+        "That class is cancelled. Pick a different one.",
+      );
   }
 }

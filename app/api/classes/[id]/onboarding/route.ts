@@ -8,6 +8,7 @@ import {
   sendOnboarding,
   sendTest,
   setOnboardingOn,
+  setReminder,
 } from "@/lib/classes/onboarding";
 
 const wording = {
@@ -21,12 +22,15 @@ const body = z.discriminatedUnion("action", [
     action: z.literal("send"),
     ...wording,
     enrolmentIds: z.array(z.uuid()).min(1).max(500),
+    again: z.record(z.uuid(), z.number().int().min(0)).optional(),
   }),
+  z.object({ action: z.literal("remind"), on: z.boolean() }),
   z.object({ action: z.literal("switch"), on: z.boolean() }),
 ]);
 
 // POST /api/classes/:id/onboarding — the class's onboarding email: save the
-// wording, test it on yourself, send it, or switch sending on and off.
+// wording, test it on yourself, send it, switch sending on and off, or switch
+// this class's reminder on and off.
 export async function POST(
   request: NextRequest,
   ctx: RouteContext<"/api/classes/[id]/onboarding">,
@@ -48,9 +52,11 @@ export async function POST(
       ? await setOnboardingOn(d.on, viewer)
       : d.action === "save"
         ? await saveWording(id, d, viewer)
-        : d.action === "test"
-          ? await sendTest(id, d, viewer)
-          : await sendOnboarding(id, d, d.enrolmentIds, viewer);
+        : d.action === "remind"
+          ? await setReminder(id, d.on, viewer)
+          : d.action === "test"
+            ? await sendTest(id, d, viewer)
+            : await sendOnboarding(id, d, d.enrolmentIds, viewer, {}, d.again);
   if (!result.ok)
     return apiError(result.status, "onboarding_refused", result.message);
   return Response.json(result);

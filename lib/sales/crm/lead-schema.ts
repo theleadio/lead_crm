@@ -85,7 +85,7 @@ export const leadSchema = z
       .nullish()
       .transform((v) => v ?? "en"),
     courseInterest: text(50),
-    classCode: text(50),
+    classCode: text(100),
     message: text(2000),
     consentMarketing: z
       .boolean()

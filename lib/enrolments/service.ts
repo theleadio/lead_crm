@@ -316,6 +316,7 @@ export type EnrolmentWriteResult =
   // §12.4: transfer is offered on a confirmed enrolment only.
   | { kind: "not_transferable"; status: string }
   | { kind: "same_class" }
+  | { kind: "class_cancelled" }
   // Booked by: not a live person, or the student themselves.
   | { kind: "bad_booker"; reason: "missing" | "self" }
   // The payment webhook finds a two-person ticket's second seat by its booker.
@@ -942,6 +943,8 @@ export async function transferEnrolment(
         SELECT id, code, status, capacity FROM class WHERE id = ${toClassId}
         FOR UPDATE`;
       if (!target) return { kind: "not_found" };
+      // The seat guard below exempts a cancelled class, so refuse it here.
+      if (target.status === "cancelled") return { kind: "class_cancelled" };
       if (
         !SEAT_GUARD_EXEMPT.includes(target.status as string) &&
         (await seatsTaken(toClassId)) >= (target.capacity as number)

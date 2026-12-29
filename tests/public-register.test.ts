@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { registerSchema } from "../lib/validation/public.ts";
+import { leadSchema, registerSchema } from "../lib/validation/public.ts";
 import { handleRegister } from "../lib/public/handlers.ts";
 import { returnUrls } from "../lib/public/register.ts";
 import { registerState } from "../app/(public)/register/register-view.ts";
@@ -65,6 +65,15 @@ const code = async (res: Response) =>
 
 // ---- The body (§8.3) -------------------------------------------------------
 
+test("a lead and a registration take a real class code over 50 characters, up to 100", () => {
+  const long = "professional-ai-engineering-certification-2027-01-27-en";
+  for (const schema of [leadSchema, registerSchema]) {
+    assert.equal(schema.parse(body({ classCode: long })).classCode, long);
+    assert.ok(schema.safeParse(body({ classCode: "x".repeat(100) })).success);
+    assert.ok(!schema.safeParse(body({ classCode: "x".repeat(101) })).success);
+  }
+});
+
 test("a registration needs a class", () => {
   const parsed = registerSchema.safeParse(body({ classCode: undefined }));
   assert.equal(parsed.success, false);
@@ -76,7 +85,7 @@ test("a registration needs a class", () => {
 });
 
 test("an empty or over-long class code is refused, not trimmed into nothing", () => {
-  for (const classCode of ["", "   ", "x".repeat(51)])
+  for (const classCode of ["", "   ", "x".repeat(101)])
     assert.equal(registerSchema.safeParse(body({ classCode })).success, false);
 });
 
