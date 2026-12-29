@@ -442,7 +442,7 @@ export function buildCheckout(d: CheckoutDeps) {
       if (sum)
         label +=
           n > 1 && !(n === 2 && pair !== null)
-            ? ` · ${short(sum.total / n)} ${say("each")}`
+            ? ` · ${say("totalEach", { total: short(sum.total), price: short(sum.total / n) })}`
             : ` · ${short(sum.total)}`;
       paxSel.append(el("option", { value: String(n) }, label));
     }
