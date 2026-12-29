@@ -44,7 +44,7 @@ choose: "Please choose an option.",
 intake: "Choose your intake",
 country: "Country code",
 classDate: "Class date",
-each: "each",
+totalEach: "{total} ({price} each)",
 paxN: "Pax {n}",
 paxCount: "{n} pax",
 paxYou: "Pax 1 (you)",
@@ -132,7 +132,7 @@ choose: "请选择一个选项。",
 intake: "请选择梯次",
 country: "国家代码",
 classDate: "上课日期",
-each: "每位",
+totalEach: "{total}（每位 {price}）",
 paxN: "第{n}位",
 paxCount: "{n}位",
 paxYou: "第1位（您本人）",
@@ -822,7 +822,11 @@ d.custom(buyerCard);
 const attendingBox = el("input", { type: "checkbox" });
 const attendingRow = el("label", { className: "lead-check" }, attendingBox, say("alsoAttending"));
 buyerCard.append(attendingRow);
-attendingBox.addEventListener("change", () => draw());
+let attendingSet = false;
+attendingBox.addEventListener("change", () => {
+attendingSet = true;
+draw();
+});
 const list = el("div", { className: "lead-people" });
 detailsBox.append(buyerCard, list);
 const nameOf = (base, n) => (n === 2 ? base : `${base}_${n}`);
@@ -940,7 +944,7 @@ let label = say("paxCount", { n });
 if (sum)
 label +=
 n > 1 && !(n === 2 && pair !== null)
-? ` · ${short(sum.total / n)} ${say("each")}`
+? ` · ${say("totalEach", { total: short(sum.total), price: short(sum.total / n) })}`
 : ` · ${short(sum.total)}`;
 paxSel.append(el("option", { value: String(n) }, label));
 }
@@ -962,6 +966,8 @@ contactBox.append(buyerCard);
 else if (!company && buyerCard.parentElement !== detailsBox)
 detailsBox.insertBefore(buyerCard, list);
 attendingRow.hidden = !company;
+if (!attendingSet)
+attendingBox.checked = count === 1;
 for (const c of buyer)
 c.required = true;
 const shown = attendees();

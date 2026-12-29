@@ -284,7 +284,11 @@ html.lead-anim [data-anim].in {
 :where(.lead-order) .lead-people {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 20px;
+}
+/* A clear break between one person's card and the next. */
+:where(.lead-order) .lead-inner + .lead-people {
+  margin-top: 10px;
 }
 :where(.lead-order) .lead-h {
   font-size: 17px;
