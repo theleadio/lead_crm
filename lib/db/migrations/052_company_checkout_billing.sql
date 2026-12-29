@@ -1,4 +1,4 @@
--- 051_company_checkout_billing.sql (29 Dec 2026)
+-- 052_company_checkout_billing.sql (29 Dec 2026)
 -- A company that pays on the checkout page gives the details its e-invoice
 -- needs. One row per order, on the seat that carries the payment.
 -- Run this BEFORE the new checkout page goes live. Safe to run twice.
