@@ -47,7 +47,8 @@ export async function sweepAutoWon(
   const pairs = await sql`
     WITH seat AS (
       SELECT e.id AS seat_id, e.person_id, e.deal_id AS seat_deal_id,
-             cl.course_id, coalesce(e.signed_up_at, e.created_at) AS dated
+             cl.course_id, coalesce(e.signed_up_at, e.created_at) AS dated,
+             e.booker_person_id, e.price_paid_myr
       FROM enrolment e JOIN class cl ON cl.id = e.class_id
       WHERE e.status IN ('confirmed', 'onboarded', 'attended', 'completed')
         AND coalesce(e.funding_type, '') NOT IN
@@ -60,6 +61,9 @@ export async function sweepAutoWon(
              count(*) OVER (PARTITION BY s.seat_id) AS deals_for_seat
       FROM deal d
       JOIN seat s ON s.person_id = d.person_id
+        -- a company's contact person who paid for others and is not coming
+        OR (s.seat_deal_id = d.id AND s.booker_person_id = d.person_id
+            AND s.price_paid_myr > 0)
       WHERE d.deleted_at IS NULL AND d.pipeline = 'individual'
         AND d.stage NOT IN ('won', 'lost')
         AND (s.seat_deal_id = d.id OR s.dated >= d.created_at)

@@ -517,10 +517,13 @@ async function confirmCompanion(
   taskKey: string,
 ): Promise<void> {
   const sql = db();
+  // Who booked: the buyer themself, or (a company whose contact person is not
+  // coming) the booker on the seat that carries the payment.
+  const booker = (buyer.booker_person_id ?? buyer.person_id) as string;
   const [c] = await sql`
     SELECT e.id, e.status, e.person_id, e.class_id, p.preferred_language AS language
     FROM enrolment e JOIN person p ON p.id = e.person_id
-    WHERE e.id = ${companionId} AND e.booker_person_id = ${buyer.person_id as string}
+    WHERE e.id = ${companionId} AND e.booker_person_id = ${booker}
       AND e.class_id = ${buyer.class_id as string}
     FOR UPDATE OF e`;
   if (c && c.status === "reserved") {
@@ -543,7 +546,7 @@ async function confirmCompanion(
       after: {
         status: "confirmed",
         payment_id: paymentId,
-        booked_by: buyer.person_id,
+        booked_by: booker,
       },
     });
     return;
@@ -552,7 +555,7 @@ async function confirmCompanion(
     INSERT INTO task (type, title, person_id, enrolment_id, assigned_user_id,
                       due_at, notes, source_key)
     VALUES ('other', 'Group ticket paid: another person''s seat needs attention',
-            ${buyer.person_id as string}, ${buyerEnrolmentId},
+            ${booker}, ${buyerEnrolmentId},
             ${await dutySuperAdmin()}, now(),
             ${`The buyer paid RM ${paid.amountMyr} for several people, but one person's held seat (${companionId}) is ${c ? String(c.status) : "missing"}. Add them to the class by hand (their details are in the registration message).`},
             ${taskKey})

@@ -9,10 +9,12 @@ import {
   type CheckoutPort,
   type EmbeddedMode,
 } from "../payments/checkout.ts";
-import { findPromotion, type Promo } from "../payments/promo.ts";
+import { discountSen, findPromotion, type Promo } from "../payments/promo.ts";
 import { db, withTransaction } from "../sql.ts";
 import { orderAmountFor, pairPriceFor } from "../sales/sites/model.ts";
 import { publishedOrderBlock } from "../sales/sites/order-block.ts";
+import { paxOffSen, paxRule } from "../sales/sites/pax-rules.ts";
+import type { Billing } from "../validation/billing.ts";
 import { leadSchema, type RegisterInput } from "../validation/public.ts";
 import { captureLead, type LeadContext } from "./leads.ts";
 
@@ -142,7 +144,7 @@ export async function register(
   const [cls] = await sql`
     SELECT c.id, c.code, c.status, c.capacity, c.start_date,
            coalesce(c.price_myr, co.list_price_myr) AS price_myr,
-           co.name_en, co.name_zh, c.language
+           co.name_en, co.name_zh, co.track, c.language
     FROM class c JOIN course co ON co.id = c.course_id
     WHERE lower(c.code) = lower(${input.classCode})
       AND c.is_public
@@ -177,13 +179,19 @@ export async function register(
   // Everyone after the buyer. `companion` is the older one-person form.
   const companions =
     input.companions ?? (input.companion ? [input.companion] : []);
-  const people = companions.length + 1;
+  // A company's contact person may pay without coming: then every seat is
+  // one of the others.
+  const attending = !input.billing || input.attending;
+  if (!attending && !companions.length) return { kind: "class_unavailable" };
+  const people = companions.length + (attending ? 1 : 0);
   // A stated head count must match the people sent.
   if (input.pax > 1 && input.pax !== people)
     return { kind: "class_unavailable" };
   // Charged once per person on a many-people order (a quantity on Stripe's
   // page); 1 for a single price, the 2-pax price included.
   let quantity = 1;
+  // The group discount on the whole order, in sen (pax-rules.ts).
+  let groupOffSen = 0;
   // A 2-pax or many-people ticket: what it costs is read from the published
   // order block that offers it for this class. The caller only says where to
   // look. Not offered there (the page changed, or never offered it), or no
@@ -200,8 +208,16 @@ export async function register(
       pair ??
       orderAmountFor(block.order, cls.code as string, people, amountMyr);
     if (!amount) return { kind: "class_unavailable" };
+    if (!pair) {
+      const rule = paxRule({
+        track: cls.track as string,
+        nameEn: cls.name_en as string,
+      });
+      if (rule && people > rule.maxPax) return { kind: "class_unavailable" };
+      groupOffSen = paxOffSen(rule, people, senFromMyr(amountMyr) ?? 0);
+      quantity = people;
+    }
     amountMyr = amount;
-    if (!pair) quantity = people;
   } else if (companions.length > 1) {
     // Only a page that offers several people can sell them.
     return { kind: "class_unavailable" };
@@ -220,8 +236,16 @@ export async function register(
     );
     if (found === "error") return { kind: "provider_failed" };
     if (!found) return { kind: "coupon_invalid" };
-    promotionCodeId = found.id;
+    // Never both (Shawn, 29 Dec): the bigger of the code and the group
+    // discount is what the buyer gets.
+    const full = senFromMyr(amountMyr) ?? 0;
+    if (!groupOffSen || discountSen(full, found) > groupOffSen) {
+      promotionCodeId = found.id;
+      groupOffSen = 0;
+    }
   }
+  if (groupOffSen)
+    amountMyr = (((senFromMyr(amountMyr) ?? 0) - groupOffSen) / 100).toFixed(2);
 
   // Step 5: the seat. One transaction under the class row lock, as every
   // other seat claim is (§7 Transactions); the database's trigger is the
@@ -253,6 +277,7 @@ export async function register(
     cls,
     companionPersonIds,
     input.pairTicket ? amountMyr : null,
+    { attending, billing: input.billing },
   );
   if (held.kind === "companion_enrolled")
     return { kind: "companion_unavailable" };
@@ -344,8 +369,21 @@ async function holdSeat(
   // A 2-pax or many-people ticket's price: the buyer's seat records what the
   // whole order paid.
   pairPriceMyr: string | null = null,
+  order: { attending: boolean; billing: Billing | null } = {
+    attending: true,
+    billing: null,
+  },
 ): Promise<HeldSeat> {
   const classId = cls.id as string;
+  // The seat that carries the order (its price, payment and billing details):
+  // the buyer's own, or the first person's when the buyer is not coming.
+  const primaryId = order.attending ? lead.personId : companionPersonIds[0];
+  const others = order.attending
+    ? companionPersonIds
+    : companionPersonIds.slice(1);
+  // The buyer is "booker" on every seat that is not their own.
+  const booker = order.attending ? null : lead.personId;
+  const payerType = order.billing ? "company" : "self";
   const price = pairPriceMyr ?? (cls.price_myr as string);
   try {
     return await withTransaction(async (): Promise<HeldSeat> => {
@@ -371,7 +409,7 @@ async function holdSeat(
             theirs.status === "reserved" &&
             theirs.booker_person_id === lead.personId
           ) {
-            await sql`UPDATE enrolment SET seat_reserved_until = ${expiresAt} WHERE id = ${theirs.id}`;
+            await sql`UPDATE enrolment SET seat_reserved_until = ${expiresAt}, payer_type = ${payerType} WHERE id = ${theirs.id}`;
             return { id: theirs.id as string };
           }
           return "companion_enrolled";
@@ -386,7 +424,7 @@ async function holdSeat(
                                  status, payer_type, price_paid_myr,
                                  seat_reserved_until)
           VALUES (${companionPersonId}, ${classId}, ${lead.dealId}, ${lead.personId},
-                  'reserved', 'self', 0, ${expiresAt})
+                  'reserved', ${payerType}, 0, ${expiresAt})
           RETURNING id`;
         await sql`
           INSERT INTO event_outbox (type, aggregate_type, aggregate_id, payload)
@@ -416,7 +454,11 @@ async function holdSeat(
         expiresAt: Date,
       ): Promise<HeldSeat> => {
         const ids: string[] = [];
-        for (const personId of companionPersonIds) {
+        if (order.billing)
+          await saveBilling(enrolmentId, lead.personId, order.billing);
+        else if (mine)
+          await sql`DELETE FROM enrolment_billing WHERE enrolment_id = ${enrolmentId}`;
+        for (const personId of others) {
           const c = await holdCompanion(personId, expiresAt);
           // Thrown, not returned: the transaction is rolled back, so no seat
           // of this order (the buyer's or an earlier person's) is left held.
@@ -438,15 +480,22 @@ async function holdSeat(
       // get their seat, not a constraint name. Anything further along means
       // they are already registered.
       const [mine] = await sql`
-        SELECT id, status, seat_reserved_until FROM enrolment
-        WHERE person_id = ${lead.personId} AND class_id = ${classId}
+        SELECT id, status, seat_reserved_until, booker_person_id FROM enrolment
+        WHERE person_id = ${primaryId} AND class_id = ${classId}
           AND status NOT IN ('cancelled', 'refunded', 'transferred')`;
       if (mine && PAST_RESERVED.includes(mine.status as string))
-        return { kind: "already_enrolled" };
+        return {
+          kind: order.attending ? "already_enrolled" : "companion_enrolled",
+        };
+      // Somebody else's hold on this person is not ours to take over.
+      if (mine && booker && mine.booker_person_id !== booker)
+        return { kind: "companion_enrolled" };
       // A buyer back with a 2-pax ticket: their held seat records the 2-pax
       // price. A one-person retry leaves the row as it was.
       if (mine && pairPriceMyr)
         await sql`UPDATE enrolment SET price_paid_myr = ${pairPriceMyr} WHERE id = ${mine.id}`;
+      if (mine)
+        await sql`UPDATE enrolment SET booker_person_id = ${booker}, payer_type = ${payerType} WHERE id = ${mine.id}`;
       if (mine) {
         const hold = new Date(mine.seat_reserved_until as string);
         // More than Stripe's minimum left, so the payment page can be given
@@ -489,8 +538,7 @@ async function holdSeat(
       // several people needs every seat free before any is held.
       if (
         !SEAT_GUARD_EXEMPT.includes(cls.status as string) &&
-        (await seatsTaken(classId)) + companionPersonIds.length >=
-          (cls.capacity as number)
+        (await seatsTaken(classId)) + others.length >= (cls.capacity as number)
       )
         return { kind: "no_seats" };
 
@@ -498,10 +546,11 @@ async function holdSeat(
       // (`stripe_reservation_hours`, migration 006). Stripe is given the same
       // moment, so the seat and the payment page die together.
       const [created] = await sql`
-        INSERT INTO enrolment (person_id, class_id, deal_id, status,
-                               payer_type, price_paid_myr, seat_reserved_until)
-        VALUES (${lead.personId}, ${classId}, ${lead.dealId}, 'reserved',
-                'self', ${price},
+        INSERT INTO enrolment (person_id, class_id, deal_id, booker_person_id,
+                               status, payer_type, price_paid_myr,
+                               seat_reserved_until)
+        VALUES (${primaryId}, ${classId}, ${lead.dealId}, ${booker},
+                'reserved', ${payerType}, ${price},
                 now() + make_interval(hours => coalesce((
                   SELECT (value #>> '{}')::int FROM app_setting
                   WHERE key = 'stripe_reservation_hours'), 24)))
@@ -512,7 +561,7 @@ async function holdSeat(
         VALUES ('EnrolmentCreated', 'enrolment', ${created.id},
                 ${sql.json({
                   enrolmentId: created.id as string,
-                  personId: lead.personId,
+                  personId: primaryId,
                   classId,
                   status: "reserved",
                 })})`;
@@ -537,6 +586,58 @@ async function holdSeat(
     if (isNoSeats(err)) return { kind: "no_seats" };
     throw err;
   }
+}
+
+// The company behind an order: its record (found by registration number, else
+// made; an existing record is never changed from a public form), the contact
+// person's link to it, and what the e-invoice needs, kept with the order.
+async function saveBilling(
+  enrolmentId: string,
+  contactId: string,
+  b: Billing,
+): Promise<void> {
+  const sql = db();
+  const [have] = await sql`
+    SELECT id FROM company
+    WHERE deleted_at IS NULL
+      AND upper(regexp_replace(registration_no, '[^A-Za-z0-9]', '', 'g'))
+          = ${b.registrationNo.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}
+    ORDER BY created_at LIMIT 1`;
+  let companyId = have?.id as string | undefined;
+  if (!companyId) {
+    const [made] = await sql`
+      INSERT INTO company (legal_name, registration_no, billing_address, billing_email)
+      VALUES (${b.companyName}, ${b.registrationNo},
+              ${`${b.street}, ${b.postcode} ${b.city}, ${b.state}`},
+              ${b.billingEmail})
+      RETURNING id`;
+    companyId = made.id as string;
+    await writeAudit({
+      userId: null,
+      action: "create",
+      entity: "company",
+      entityId: companyId,
+      before: null,
+      after: { source: "public_register" },
+    });
+  }
+  await sql`
+    INSERT INTO company_membership (person_id, company_id, is_hr_contact, is_billing_contact)
+    VALUES (${contactId}, ${companyId}, true, true)
+    ON CONFLICT (person_id, company_id) WHERE end_date IS NULL DO NOTHING`;
+  await sql`
+    INSERT INTO enrolment_billing (enrolment_id, company_id, company_name,
+      registration_no, tin, sst_no, street, postcode, city, state, billing_email)
+    VALUES (${enrolmentId}, ${companyId}, ${b.companyName}, ${b.registrationNo},
+      ${b.tin}, ${b.sstNo}, ${b.street}, ${b.postcode}, ${b.city}, ${b.state},
+      ${b.billingEmail})
+    ON CONFLICT (enrolment_id) DO UPDATE SET
+      company_id = excluded.company_id, company_name = excluded.company_name,
+      registration_no = excluded.registration_no, tin = excluded.tin,
+      sst_no = excluded.sst_no, street = excluded.street,
+      postcode = excluded.postcode, city = excluded.city,
+      state = excluded.state, billing_email = excluded.billing_email,
+      updated_at = now()`;
 }
 
 // One person of a several-people order can't be seated: thrown inside the
@@ -581,9 +682,12 @@ export async function findRegisterReplay(
     FROM touchpoint t
     JOIN deal d ON d.source_touchpoint_id = t.id
     LEFT JOIN class c ON lower(c.code) = lower(${classCode})
-    LEFT JOIN enrolment e ON e.person_id = t.person_id AND e.class_id = c.id
-                         AND e.status = 'reserved'
-    WHERE t.channel = 'web_form' AND t.external_ref = ${key}`;
+    LEFT JOIN enrolment e ON (e.person_id = t.person_id
+                              OR e.booker_person_id = t.person_id)
+                         AND e.class_id = c.id AND e.status = 'reserved'
+    WHERE t.channel = 'web_form' AND t.external_ref = ${key}
+    ORDER BY e.seat_reserved_until DESC NULLS LAST
+    LIMIT 1`;
   if (!row) return null;
   const personId = row.person_id as string;
   const dealId = row.deal_id as string;

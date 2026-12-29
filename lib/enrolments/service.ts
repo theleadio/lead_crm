@@ -218,9 +218,12 @@ async function coveredBy(
   if (!bookerPersonId) return null;
   const [r] = await db()`
     SELECT p.full_name FROM enrolment be
-    JOIN person p ON p.id = be.person_id
-    WHERE be.person_id = ${bookerPersonId} AND be.class_id = ${classId}
-      AND be.id <> ${id}
+    JOIN person p ON p.id = ${bookerPersonId}
+    JOIN enrolment me ON me.id = ${id}
+    WHERE (be.person_id = ${bookerPersonId}
+           OR (be.booker_person_id = ${bookerPersonId}
+               AND me.price_paid_myr = 0 AND be.price_paid_myr > 0))
+      AND be.class_id = ${classId} AND be.id <> ${id}
       AND EXISTS (SELECT 1 FROM payment pay
                   WHERE pay.enrolment_id = be.id AND pay.status = 'succeeded')
     LIMIT 1`;

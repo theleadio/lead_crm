@@ -199,6 +199,36 @@ it("a paid sign-up makes one contact and one cash invoice with the settings' ids
   }
 });
 
+it("a company that paid is billed as a company, with its TIN, and submitted when a code is set", async () => {
+  const srv = await fake();
+  try {
+    const { paymentId } = await payment({ ic: null });
+    await db()`
+      INSERT INTO enrolment_billing (enrolment_id, company_name, registration_no,
+        tin, street, postcode, city, state, billing_email)
+      SELECT enrolment_id, 'Acme Sdn Bhd', '202001012345', 'C2584563200',
+             '1 Jalan Test', '50000', 'Kuala Lumpur', 'Selangor', 'f@acme.invalid'
+      FROM payment WHERE id = ${paymentId}`;
+    const r = await runBukku({
+      ...env(srv.base),
+      BUKKU_CLASSIFICATION_CODE: "022",
+    });
+    assert.equal(r.sent, 1);
+    const contact = srv.seen.find((s) => s.url === "/contacts")!;
+    assert.equal(contact.body.entity_type, "MALAYSIAN_COMPANY");
+    assert.equal(contact.body.legal_name, "Acme Sdn Bhd");
+    assert.equal(contact.body.reg_no_type, "BRN");
+    assert.equal(contact.body.tax_id_no, "C2584563200");
+    assert.equal(contact.body.contact_code, "TC2584563200");
+    assert.equal(contact.body.addresses[0].postcode, "50000");
+    const inv = srv.seen.find((s) => s.url === "/sales/invoices")!;
+    assert.equal(inv.body.myinvois_action, "VALIDATE");
+    assert.equal(inv.body.form_items[0].classification_code, "022");
+  } finally {
+    srv.close();
+  }
+});
+
 it("a person's second payment reuses the Bukku contact", async () => {
   const srv = await fake();
   try {
