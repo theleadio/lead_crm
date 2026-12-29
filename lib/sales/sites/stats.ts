@@ -40,7 +40,9 @@ export const clientIp = (h: Headers): string | null =>
   null;
 
 // Where the visitor came from, for the Stripe return URL: the website host when
-// the request came through its proxy, otherwise the public host.
+// the request came through its proxy. With no usable Origin/Referer the buyer
+// goes back to thelead.io (which serves every live page), not ai.thelead.io:
+// that name is no longer used now that SalesProcess has ended.
 // With env, a host in SITE_API_TEST_HOSTS (a website deploy preview under test)
 // also counts, so a test buyer comes back to the preview.
 export function returnOrigin(
@@ -56,7 +58,7 @@ export function returnOrigin(
     )
       return from.origin;
   } catch {}
-  return `https://${PUBLIC_HOST}`;
+  return `https://${WEBSITE_HOSTS[0]}`;
 }
 
 export const viewsEnabled = () =>

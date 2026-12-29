@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { seatsLeftFor } from "@/lib/public/schedule";
+import { classFacts } from "@/lib/sales/sites/class-facts";
 import { crmScheduleCached } from "@/lib/sales/sites/crm-api";
 import { isSiteApiHost, requestHost } from "@/lib/sales/sites/host";
 
@@ -20,15 +21,7 @@ export async function GET(
   const c = r.classes.find((x) => x.code === code);
   if (!c) return Response.json({ error: "not_found" }, { status: 404 });
   return Response.json(
-    {
-      code: c.code,
-      name: c.courseName,
-      startDate: c.startDate,
-      endDate: c.endDate,
-      priceMyr: c.priceMyr,
-      seatsLeft: await seatsLeftFor(c.code).catch(() => null),
-      status: c.seatsLabel,
-    },
+    classFacts(c, await seatsLeftFor(c.code).catch(() => null)),
     {
       headers: {
         "Cache-Control": "public, max-age=60, s-maxage=60",

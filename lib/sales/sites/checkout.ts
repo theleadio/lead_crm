@@ -5,6 +5,7 @@ import { isValidEmail } from "../../format/email.ts";
 import { checkAnswers, withAnswers } from "./answers.ts";
 import { crmRegister, type CrmRegisterInput } from "./crm-api.ts";
 import { PUBLIC_HOST, websitePath } from "./host.ts";
+import { billingSchema, type Billing } from "../../validation/billing.ts";
 import {
   MAX_PAX,
   orderClassCodes,
@@ -32,6 +33,10 @@ export type OrderRaw = {
   // People on the order, buyer included (default 1): 2 on an intake with a
   // 2-pax price, or any number on a many-people block.
   pax?: unknown;
+  // A company paying: its e-invoice details (billingSchema), and whether the
+  // contact person also takes a seat.
+  billing?: unknown;
+  attending?: unknown;
   consentMarketing: boolean;
   idempotencyKey: string;
   captchaToken?: string;
@@ -119,7 +124,25 @@ export async function submitOrder(
     return { kind: "invalid", fields: { pax: "invalid" } };
   const pairTicket = pax > 1;
   const people = fixedTwo ? 2 : pax;
-  const companions = checkCompanions(raw, people);
+  let billing: Billing | undefined;
+  if (raw.billing !== undefined && raw.billing !== null) {
+    const b = billingSchema.safeParse(raw.billing);
+    if (!b.success)
+      return {
+        kind: "invalid",
+        fields: Object.fromEntries(
+          b.error.issues.map((i) => [
+            `billing_${String(i.path[0] ?? "companyName")}`,
+            i.message === "required" ? "required" : "invalid",
+          ]),
+        ),
+      };
+    billing = b.data;
+  }
+  // Only a company's contact person can pay without coming (never on a fixed
+  // two-person ticket, whose first person is the buyer).
+  const attending = !billing || fixedTwo || raw.attending !== false;
+  const companions = checkCompanions(raw, people, attending ? 2 : 1);
   if (!companions.ok) return { kind: "invalid", fields: companions.fields };
   const [thanks] = await db()`
     SELECT path FROM sales.site_page WHERE site_id = ${page.site_id} AND kind = 'thank_you' AND active_version_id IS NOT NULL
@@ -138,9 +161,15 @@ export async function submitOrder(
     fullName: raw.fullName,
     email: raw.email,
     phone: raw.phone,
-    companyName: o.askCompany ? raw.companyName : undefined,
+    companyName:
+      billing?.companyName ?? (o.askCompany ? raw.companyName : undefined),
+    ...(billing ? { billing, attending } : {}),
     classCode,
-    message: withAnswers(undefined, [...answers.lines, ...companions.lines]),
+    message: withAnswers(undefined, [
+      ...answers.lines,
+      ...(billing ? billingLines(billing, attending) : []),
+      ...companions.lines,
+    ]),
     hrdcIntended: answers.hrdc || undefined,
     consentMarketing: raw.consentMarketing,
     captchaToken: raw.captchaToken,
@@ -214,6 +243,14 @@ function paxOf(v: unknown): number | null {
   return Number.isInteger(n) && n >= 1 ? n : null;
 }
 
+// What staff read on the enquiry and deal when a company pays.
+const billingLines = (b: Billing, attending: boolean) => [
+  `Company paying: ${b.companyName} (SSM ${b.registrationNo}, TIN ${b.tin}${b.sstNo ? `, SST ${b.sstNo}` : ""})`,
+  `Billing address: ${b.street}, ${b.postcode} ${b.city}, ${b.state}`,
+  `E-invoice email: ${b.billingEmail}`,
+  ...(attending ? [] : ["Contact person pays but is not attending"]),
+];
+
 // Field names for the extra people: the second person keeps the two-person
 // ticket's names (companionFullName ...); the third on is companionFullName_3.
 export const companionField = (
@@ -222,10 +259,12 @@ export const companionField = (
 ) => (person === 2 ? name : `${name}_${person}`);
 
 // Every extra person on an order of `people`: their own name, a real email
-// and a phone, none of them the buyer's email or another person's.
+// and a phone, none of them the buyer's email or another person's. `first` is
+// 2, or 1 when the buyer is not coming and every attendee is listed.
 function checkCompanions(
   raw: OrderRaw,
   people: number,
+  first = 2,
 ):
   | {
       ok: true;
@@ -233,14 +272,14 @@ function checkCompanions(
       people: { fullName: string; email: string; phone: string }[];
     }
   | { ok: false; fields: Record<string, string> } {
-  if (people < 2) return { ok: true, lines: [], people: [] };
+  if (people < first) return { ok: true, lines: [], people: [] };
   const list = Array.isArray(raw.companions) ? raw.companions : [raw.companion];
   const bad: Record<string, string> = {};
   const lines: string[] = [];
   const out: { fullName: string; email: string; phone: string }[] = [];
   const seen = new Set<string>();
-  for (let n = 2; n <= people; n++) {
-    const c = checkCompanion(list[n - 2], raw.email, n);
+  for (let n = first; n <= people; n++) {
+    const c = checkCompanion(list[n - first], raw.email, n);
     if (!c.ok) {
       for (const [k, v] of Object.entries(c.fields))
         bad[companionField(k as "companionEmail", n)] = v;

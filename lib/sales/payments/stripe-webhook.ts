@@ -10,6 +10,7 @@ import {
 } from "../crm/seats.ts";
 import { canChangeTo } from "../crm/status-rules.ts";
 import { paxIdsFrom } from "../../payments/checkout.ts";
+import { emailConfirmedSeat } from "../../classes/onboarding.ts";
 import { autoWonForEnrolment } from "../../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import { planCharge, recordCharge, type SpCharge } from "./charge-match.ts";
@@ -351,6 +352,8 @@ async function onPaid(
     // After the payment is saved: the buyer's open deal becomes Won by itself
     // (lib/deals/auto-won.ts). Never able to undo or block the payment.
     await autoWonForEnrolment(paid.enrolmentId);
+    // Covers everyone on a several-person order: same class.
+    await emailConfirmedSeat(paid.enrolmentId);
     return outcome;
   } catch (e) {
     // Migration 006: confirming would oversell (the reservation had run out
@@ -514,10 +517,13 @@ async function confirmCompanion(
   taskKey: string,
 ): Promise<void> {
   const sql = db();
+  // Who booked: the buyer themself, or (a company whose contact person is not
+  // coming) the booker on the seat that carries the payment.
+  const booker = (buyer.booker_person_id ?? buyer.person_id) as string;
   const [c] = await sql`
     SELECT e.id, e.status, e.person_id, e.class_id, p.preferred_language AS language
     FROM enrolment e JOIN person p ON p.id = e.person_id
-    WHERE e.id = ${companionId} AND e.booker_person_id = ${buyer.person_id as string}
+    WHERE e.id = ${companionId} AND e.booker_person_id = ${booker}
       AND e.class_id = ${buyer.class_id as string}
     FOR UPDATE OF e`;
   if (c && c.status === "reserved") {
@@ -540,7 +546,7 @@ async function confirmCompanion(
       after: {
         status: "confirmed",
         payment_id: paymentId,
-        booked_by: buyer.person_id,
+        booked_by: booker,
       },
     });
     return;
@@ -549,7 +555,7 @@ async function confirmCompanion(
     INSERT INTO task (type, title, person_id, enrolment_id, assigned_user_id,
                       due_at, notes, source_key)
     VALUES ('other', 'Group ticket paid: another person''s seat needs attention',
-            ${buyer.person_id as string}, ${buyerEnrolmentId},
+            ${booker}, ${buyerEnrolmentId},
             ${await dutySuperAdmin()}, now(),
             ${`The buyer paid RM ${paid.amountMyr} for several people, but one person's held seat (${companionId}) is ${c ? String(c.status) : "missing"}. Add them to the class by hand (their details are in the registration message).`},
             ${taskKey})

@@ -32,7 +32,8 @@ const NEXT: Record<EnrolmentStatus, EnrolmentStatus[]> = {
   onboarded: ["attended", "cancelled", "no_show"],
   attended: ["completed"],
   completed: [],
-  no_show: [],
+  // An absent student can be moved to a later class (29 Dec 2026).
+  no_show: ["transferred"],
   // Reached by the transfer action, which writes both rows itself (§9.11).
   transferred: [],
   cancelled: ["refunded"],
@@ -57,14 +58,10 @@ export function canChangeTo(from: string, to: string): boolean {
   return statusMoves(from).includes(to as EnrolmentStatus);
 }
 
-// §12.4 gives `confirmed → transferred` and no other arrow into it, so only a
-// confirmed student can be moved to another class. A payment_pending HRDC
+// A confirmed student can be moved to another class, and so can an absent one
+// (Shawn, 29 Dec 2026). A payment_pending HRDC
 // student or an onboarded one asking to move is a question for Shawn (the
 // proposal's open question 2), not a quiet exception here.
 export function canTransfer(status: string): boolean {
-  return status === "confirmed";
+  return status === "confirmed" || status === "no_show";
 }
-
-// §12.4: the statuses a transfer may be offered from, kept beside the rule so
-// a reader sees both at once.
-export const TRANSFERABLE_FROM = "confirmed";

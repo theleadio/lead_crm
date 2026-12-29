@@ -60,6 +60,8 @@ jobs:
       - run: node --import=./scripts/ci-errors.mjs scripts/sync-lms.ts --apply
         env:
           LMS_DATABASE_URL: ${{ secrets.LMS_DATABASE_URL }}
+          # First class end date marked for attendance (default 2027-01-01).
+          LMS_ABSENT_FROM: ${{ vars.LMS_ABSENT_FROM }}
 
   # SalesProcess closes on 31 Dec 2026. After that its API token stops
   # working and these steps would fail every night. Set the Actions variable

@@ -531,9 +531,12 @@ test("runtime copy has the new strings in both languages", () => {
     "cardFailed",
     "payNow",
     "country",
-    "ph_pName",
-    "ph_pEmail",
-    "ph_pPhone",
+    "paySelf",
+    "payCompany",
+    "selfNote",
+    "b_tin",
+    "alsoAttending",
+    "couponSmaller",
   ]) {
     assert.ok(COPY.en[k] && COPY.zh[k], k);
   }

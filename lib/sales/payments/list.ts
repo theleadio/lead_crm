@@ -288,7 +288,11 @@ export async function paymentSummary(
       SELECT date_trunc('month', ${now}::timestamptz AT TIME ZONE 'Asia/Kuala_Lumpur')
                AT TIME ZONE 'Asia/Kuala_Lumpur' AS start
     ), scoped AS (
-      SELECT p.*, coalesce(c.code, '') LIKE 'TEST-%' AS is_test
+      SELECT p.*, coalesce(c.code, '') LIKE 'TEST-%' AS is_test,
+             -- AI365 money nobody has matched yet may already be typed in by
+             -- hand (scripts/ai365), so it is not "received" until matched.
+             p.match_status = 'unmatched'
+               AND coalesce(p.notes, '') LIKE 'AI365 charge %' AS ai365_unconfirmed
       FROM payment p
       LEFT JOIN enrolment e ON e.id = p.enrolment_id
       LEFT JOIN deal d ON d.id = coalesce(p.deal_id, e.deal_id)
@@ -298,13 +302,13 @@ export async function paymentSummary(
     SELECT
       coalesce(sum(amount_myr) FILTER (
         WHERE status IN ('succeeded','refunded','partially_refunded')
-          AND NOT is_test
+          AND NOT is_test AND NOT ai365_unconfirmed
           AND coalesce(paid_at, created_at) >= (SELECT start FROM bounds)
           AND coalesce(paid_at, created_at) <= ${now}), 0)::numeric(12,2)::text
         AS received,
       count(*) FILTER (
         WHERE status IN ('succeeded','refunded','partially_refunded')
-          AND NOT is_test
+          AND NOT is_test AND NOT ai365_unconfirmed
           AND coalesce(paid_at, created_at) >= (SELECT start FROM bounds)
           AND coalesce(paid_at, created_at) <= ${now})::int AS received_count,
       count(*) FILTER (WHERE refunded_at >= (SELECT start FROM bounds)
@@ -352,6 +356,9 @@ export async function receivedByDay(
       LEFT JOIN class tcl ON tcl.id = e.class_id
       WHERE coalesce(tcl.code, '') NOT LIKE 'TEST-%'
         AND p.status IN ('succeeded','refunded','partially_refunded')
+        -- Unmatched AI365 money is not counted until matched (see above).
+        AND NOT (p.match_status = 'unmatched'
+                 AND coalesce(p.notes, '') LIKE 'AI365 charge %')
         AND coalesce(p.paid_at, p.created_at) <= ${now}
         AND coalesce(p.paid_at, p.created_at)
             >= ${new Date(now.getTime() - (days + 1) * 86_400_000)}

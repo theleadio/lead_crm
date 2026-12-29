@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidEmail } from "../format/email.ts";
+import { billingSchema } from "./billing.ts";
 
 // Spec §8: the public API's input rules. Every string has a length limit —
 // this is the trust boundary, so nothing here is open-ended (spec §14).
@@ -183,6 +184,14 @@ const companionSchema = z.object({
 });
 
 export const registerSchema = leadSchema.safeExtend({
+  // A company paying: its e-invoice details. Null = the person pays.
+  billing: billingSchema.nullish().transform((v) => v ?? null),
+  // Only read with `billing`: false = the contact person pays but takes no
+  // seat, so every seat is one of `companions`.
+  attending: z
+    .boolean()
+    .nullish()
+    .transform((v) => v !== false),
   classCode: z.string().trim().min(1, "Choose a class").max(100),
   hrdcIntended: z
     .boolean()

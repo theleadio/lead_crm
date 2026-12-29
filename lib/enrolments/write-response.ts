@@ -68,7 +68,7 @@ export async function enrolmentWriteResponse(
       return apiError(
         422,
         "not_transferable",
-        `Only a confirmed enrolment can be transferred. This one is ${enumLabel(result.status).toLowerCase()}.`,
+        `Only a confirmed or no-show enrolment can be transferred. This one is ${enumLabel(result.status).toLowerCase()}.`,
       );
     case "deal_course_mismatch":
       return apiError(

@@ -24,7 +24,8 @@ const NEXT: Record<EnrolmentStatus, EnrolmentStatus[]> = {
   onboarded: ["attended", "cancelled", "no_show"],
   attended: ["completed"],
   completed: [],
-  no_show: [],
+  // An absent student can be moved to a later class (29 Dec 2026).
+  no_show: ["transferred"],
   transferred: [],
   cancelled: ["refunded"],
   refunded: [],

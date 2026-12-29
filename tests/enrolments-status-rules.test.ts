@@ -21,7 +21,7 @@ const DIAGRAM: Record<EnrolmentStatus, EnrolmentStatus[]> = {
   onboarded: ["attended", "cancelled", "no_show"],
   attended: ["completed"],
   completed: [],
-  no_show: [],
+  no_show: ["transferred"],
   transferred: [],
   cancelled: ["refunded"],
   refunded: [],
@@ -50,13 +50,8 @@ test("a status never moves to itself", () => {
     assert.equal(canChangeTo(status, status), false, `${status} to itself`);
 });
 
-test("the four end statuses offer nothing", () => {
-  for (const status of [
-    "completed",
-    "no_show",
-    "transferred",
-    "refunded",
-  ] as const)
+test("the three end statuses offer nothing", () => {
+  for (const status of ["completed", "transferred", "refunded"] as const)
     assert.deepEqual(nextStatuses(status), []);
 });
 
@@ -78,9 +73,13 @@ test("an unknown status offers nothing rather than throwing", () => {
   assert.equal(canChangeTo("nonsense", "confirmed"), false);
 });
 
-test("only a confirmed enrolment transfers (§12.4)", () => {
+test("only a confirmed or absent enrolment transfers", () => {
   for (const status of ENROLMENT_STATUSES)
-    assert.equal(canTransfer(status), status === "confirmed", status);
+    assert.equal(
+      canTransfer(status),
+      status === "confirmed" || status === "no_show",
+      status,
+    );
 });
 
 // §5: a transferred row must name the enrolment it became, so only the transfer

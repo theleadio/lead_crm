@@ -16,7 +16,7 @@ test("origin check accepts the website hosts (proxy), https only", () => {
   );
 });
 
-test("Stripe return origin follows the website, else the public host", () => {
+test("Stripe return origin follows the website, else thelead.io (never ai.thelead.io as a fallback)", () => {
   assert.equal(returnOrigin("https://thelead.io", null), "https://thelead.io");
   assert.equal(
     returnOrigin(null, "https://www.thelead.io/certifications/x"),
@@ -28,9 +28,10 @@ test("Stripe return origin follows the website, else the public host", () => {
   );
   assert.equal(
     returnOrigin("https://evil.example", null),
-    "https://ai.thelead.io",
+    "https://thelead.io",
   );
-  assert.equal(returnOrigin(null, null), "https://ai.thelead.io");
+  assert.equal(returnOrigin(null, null), "https://thelead.io");
+  assert.equal(returnOrigin("not a url", null), "https://thelead.io");
 });
 
 test("canonical only for /certifications/ pages, pointing to thelead.io", () => {
@@ -73,11 +74,11 @@ test("Stripe return origin: a SITE_API_TEST_HOSTS preview counts only when env i
     SITE_API_TEST_HOSTS: "deploy-preview-31--lead-website.netlify.app",
   };
   const o = "https://deploy-preview-31--lead-website.netlify.app";
-  assert.equal(returnOrigin(o, null), "https://ai.thelead.io");
+  assert.equal(returnOrigin(o, null), "https://thelead.io");
   assert.equal(returnOrigin(o, null, env), o);
   assert.equal(
     returnOrigin("https://evil.example", null, env),
-    "https://ai.thelead.io",
+    "https://thelead.io",
   );
 });
 

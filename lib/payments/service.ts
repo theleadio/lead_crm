@@ -9,6 +9,7 @@ import {
 } from "../enrolments/service.ts";
 import { canChangeTo } from "../enrolments/status-rules.ts";
 import { isUuid } from "../people/service.ts";
+import { emailConfirmedSeat } from "../classes/onboarding.ts";
 import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import { proofKeyBelongsTo, readObject, signRead } from "../uploads/signer.ts";
@@ -131,7 +132,10 @@ export async function recordManualPayment(
   const result = await saveManualPayment(body, ifMatch, viewer, readProofBytes);
   // After the payment is saved: the person's open deal becomes Won by itself
   // (lib/deals/auto-won.ts). Never able to undo or block the payment.
-  if (result.kind === "ok") await autoWonForEnrolment(body.enrolmentId);
+  if (result.kind === "ok") {
+    await autoWonForEnrolment(body.enrolmentId);
+    await emailConfirmedSeat(body.enrolmentId);
+  }
   return result;
 }
 
