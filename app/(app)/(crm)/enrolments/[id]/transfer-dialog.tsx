@@ -51,8 +51,8 @@ export function TransferDialog({
       }
       const body = await res.json();
       setTargets(
-        (body.data as (TransferTarget & { id: string })[]).filter(
-          (c) => c.id !== classId,
+        (body.data as (TransferTarget & { status: string })[]).filter(
+          (c) => c.id !== classId && c.status !== "cancelled",
         ),
       );
     } catch {
