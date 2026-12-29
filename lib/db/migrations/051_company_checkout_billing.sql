@@ -19,6 +19,15 @@ CREATE TABLE IF NOT EXISTS enrolment_billing (
 );
 ALTER TABLE enrolment_billing ENABLE ROW LEVEL SECURITY;
 
-SELECT count(*) AS billing_tables, 1 AS expected
+-- The Bukku contact made for a company (lib/payments/bukku.ts), one per TIN.
+CREATE TABLE IF NOT EXISTS bukku_company_contact (
+  tin              text PRIMARY KEY,
+  bukku_contact_id integer NOT NULL,
+  contact_code     text NOT NULL,
+  created_at       timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE bukku_company_contact ENABLE ROW LEVEL SECURITY;
+
+SELECT count(*) AS billing_tables, 2 AS expected
 FROM information_schema.tables
-WHERE table_schema = 'public' AND table_name = 'enrolment_billing';
+WHERE table_schema = 'public' AND table_name IN ('enrolment_billing', 'bukku_company_contact');

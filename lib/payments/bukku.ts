@@ -19,6 +19,13 @@
 // The production address is refused unless BUKKU_PRODUCTION_OK=yes. Nothing
 // here prints a token, a name or an IC number.
 //
+// A company that paid on the checkout page (enrolment_billing) is billed as a
+// MALAYSIAN_COMPANY contact (registration number + TIN), one per TIN. With
+// BUKKU_CLASSIFICATION_CODE set (finance picks it) its invoice is submitted to
+// MyInvois straight away (myinvois_action VALIDATE); without it, it is recorded
+// like any other. The API notes do not say whether Bukku needs more than this to
+// accept a VALIDATE: try one on staging first.
+//
 // A payment is held (not sent, not guessed) when the payer has no IC number
 // the docs' NRIC rule accepts: staff fix the person and it is picked up again.
 import { db } from "../sql.ts";
@@ -36,6 +43,7 @@ export type BukkuConfig = {
   paymentMethodId: number;
   depositAccountId: number;
   myinvoisAction: "NORMAL" | "VALIDATE" | "EXTERNAL" | null;
+  classificationCode: string | null;
 };
 
 export const PRODUCTION_BASE = "https://api.bukku.my";
@@ -80,6 +88,11 @@ export function bukkuConfig(env: BukkuEnv): BukkuConfig | null {
     depositAccountId: dep,
     myinvoisAction:
       act === "NORMAL" || act === "VALIDATE" || act === "EXTERNAL" ? act : null,
+    classificationCode: /^\d{3}$/.test(
+      env.BUKKU_CLASSIFICATION_CODE?.trim() ?? "",
+    )
+      ? env.BUKKU_CLASSIFICATION_CODE!.trim()
+      : null,
   };
 }
 
@@ -132,6 +145,18 @@ export function nricOf(ic: string | null): string | null {
   return /^\d{6}-?\d{2}-?\d{4}$/.test(t) ? t.replace(/-/g, "") : null;
 }
 
+type Company = {
+  name: string;
+  registrationNo: string;
+  tin: string;
+  sstNo: string | null;
+  street: string;
+  postcode: string;
+  city: string;
+  state: string;
+  email: string;
+};
+
 type Pending = {
   id: string;
   amountMyr: string;
@@ -143,6 +168,7 @@ type Pending = {
   ic: string | null;
   courseName: string | null;
   classStart: string | null;
+  company: Company | null; // set when a company paid on the checkout page
   priorStatus: string | null; // an existing payment_bukku row
   priorAttempts: number;
 };
@@ -165,6 +191,8 @@ export async function pendingPayments(
            to_char(COALESCE(p.paid_at, p.created_at) AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD') AS paid_on,
            per.id AS person_id, per.full_name, per.email, per.phone_e164, per.ic_number,
            co.name_en AS course_name, c.start_date::text AS class_start,
+           eb.company_name, eb.registration_no, eb.tin, eb.sst_no, eb.street,
+           eb.postcode, eb.city, eb.state, eb.billing_email,
            b.status AS prior_status, COALESCE(b.attempts, 0) AS prior_attempts
     FROM payment p
     LEFT JOIN enrolment e ON e.id = p.enrolment_id
@@ -172,6 +200,7 @@ export async function pendingPayments(
     LEFT JOIN class c ON c.id = e.class_id
     LEFT JOIN course co ON co.id = c.course_id
     LEFT JOIN payment_bukku b ON b.payment_id = p.id
+    LEFT JOIN enrolment_billing eb ON eb.enrolment_id = p.enrolment_id
     WHERE ${BASE_WHERE(cfg)}
       AND (${onlyPaymentId}::uuid IS NULL OR p.id = ${onlyPaymentId}::uuid)
       AND (b.payment_id IS NULL
@@ -192,6 +221,19 @@ export async function pendingPayments(
     ic: (r.ic_number as string | null) ?? null,
     courseName: (r.course_name as string | null) ?? null,
     classStart: (r.class_start as string | null) ?? null,
+    company: r.tin
+      ? {
+          name: r.company_name as string,
+          registrationNo: r.registration_no as string,
+          tin: r.tin as string,
+          sstNo: (r.sst_no as string | null) ?? null,
+          street: r.street as string,
+          postcode: r.postcode as string,
+          city: r.city as string,
+          state: r.state as string,
+          email: r.billing_email as string,
+        }
+      : null,
     priorStatus: (r.prior_status as string | null) ?? null,
     priorAttempts: Number(r.prior_attempts),
   }));
@@ -270,6 +312,53 @@ async function contactFor(
   }
 }
 
+async function companyContactFor(
+  cfg: BukkuConfig,
+  f: HttpFetch,
+  c: Company,
+): Promise<{ id: number } | { held: string } | "unknown"> {
+  const sql = db();
+  const [have] = await sql`
+    SELECT bukku_contact_id FROM bukku_company_contact WHERE tin = ${c.tin}`;
+  if (have) return { id: have.bukku_contact_id as number };
+  const code = `T${c.tin}`.slice(0, 15);
+  try {
+    const r = await call(cfg, f, "POST", "/contacts", {
+      entity_type: "MALAYSIAN_COMPANY",
+      legal_name: c.name.slice(0, 100),
+      contact_code: code,
+      types: ["customer"],
+      reg_no_type: "BRN",
+      reg_no: c.registrationNo.slice(0, 30),
+      tax_id_no: c.tin,
+      ...(c.sstNo ? { sst_reg_no: c.sstNo } : {}),
+      emails: [c.email],
+      addresses: [
+        {
+          name: "Billing",
+          street: c.street,
+          city: c.city,
+          state: c.state,
+          postcode: c.postcode,
+          country_code: "MY",
+          is_default_billing: true,
+        },
+      ],
+    });
+    const id = idOf(r.data, "contact");
+    if (r.status >= 200 && r.status < 300 && id) {
+      await sql`
+        INSERT INTO bukku_company_contact (tin, bukku_contact_id, contact_code)
+        VALUES (${c.tin}, ${id}, ${code}) ON CONFLICT (tin) DO NOTHING`;
+      return { id };
+    }
+    return { held: `contact_refused_${r.status}` };
+  } catch (e) {
+    if (e instanceof Unknown) return "unknown";
+    throw e;
+  }
+}
+
 // Has an invoice for this payment already been made? (after an unknown outcome)
 async function existingInvoice(
   cfg: BukkuConfig,
@@ -337,7 +426,9 @@ export async function runBukku(
           continue;
         }
       }
-      const c = await contactFor(cfg, f, p);
+      const c = p.company
+        ? await companyContactFor(cfg, f, p.company)
+        : await contactFor(cfg, f, p);
       if (c === "unknown") {
         await setStatus(p.id, "held", { reason: "contact_unknown_outcome" });
         out.held++;
@@ -354,6 +445,10 @@ export async function runBukku(
         continue;
       }
       const amount = Number(p.amountMyr);
+      // A company's e-invoice goes to MyInvois at once, when finance has
+      // chosen the classification code it needs.
+      const action =
+        p.company && cfg.classificationCode ? "VALIDATE" : cfg.myinvoisAction;
       const r = await call(cfg, f, "POST", "/sales/invoices", {
         payment_mode: "cash",
         contact_id: c.id,
@@ -375,6 +470,9 @@ export async function runBukku(
             unit_price: amount,
             quantity: 1,
             tax_code_id: cfg.taxCodeId,
+            ...(cfg.classificationCode
+              ? { classification_code: cfg.classificationCode }
+              : {}),
           },
         ],
         deposit_items: [
@@ -385,7 +483,7 @@ export async function runBukku(
           },
         ],
         status: "ready",
-        ...(cfg.myinvoisAction ? { myinvois_action: cfg.myinvoisAction } : {}),
+        ...(action ? { myinvois_action: action } : {}),
       });
       const invId = idOf(r.data, "transaction");
       if (r.status >= 200 && r.status < 300 && invId) {

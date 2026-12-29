@@ -57,7 +57,7 @@ export const COPY: Record<"en" | "zh", RuntimeCopy> = {
     paySelf: "Myself",
     payCompany: "My company",
     selfNote:
-      "Need an e-invoice? Request it from the link in your receipt email, in the same month.",
+      "Need an e-invoice? Email hi@thelead.io in the same month you pay.",
     b_companyName: "Company name",
     b_registrationNo: "Company registration number (SSM)",
     b_tin: "Company TIN",
@@ -146,8 +146,7 @@ export const COPY: Record<"en" | "zh", RuntimeCopy> = {
     whoPays: "由谁付款？",
     paySelf: "自己付款",
     payCompany: "公司付款",
-    selfNote:
-      "需要电子发票（e-invoice）？请在同一个月内，从收据邮件里的链接申请。",
+    selfNote: "需要电子发票（e-invoice）？请在付款当月发邮件至 hi@thelead.io。",
     b_companyName: "公司名称",
     b_registrationNo: "公司注册号码（SSM）",
     b_tin: "公司税号（TIN）",
