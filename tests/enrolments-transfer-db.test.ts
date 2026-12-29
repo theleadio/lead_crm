@@ -101,6 +101,22 @@ it("refuses a target class with no seats left, writing nothing", async () => {
   assert.equal(count, 1, "no enrolment was created on the full class");
 });
 
+// The seat guard exempts a cancelled class, so it needs its own refusal.
+it("refuses a cancelled target class, writing nothing", async () => {
+  const viewer = await newUser();
+  const courseId = await newCourse();
+  const from = await newClass({ courseId });
+  const to = await newClass({ courseId, status: "cancelled" });
+  const id = await enrol(from, "confirmed");
+
+  const result = await transferEnrolment(id, { toClassId: to }, 1, viewer);
+  assert.equal(result.kind, "class_cancelled");
+  assert.equal((await row(id)).status, "confirmed");
+  const [{ count }] = await db()`
+    SELECT count(*)::int FROM enrolment WHERE class_id = ${to}`;
+  assert.equal(count, 0, "no enrolment was created on the cancelled class");
+});
+
 // §5 `enrolment_person_class_active_uq`.
 it("refuses a class the person is already in, naming that enrolment", async () => {
   const viewer = await newUser();
