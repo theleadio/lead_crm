@@ -318,14 +318,12 @@ async function runClock(
   let lost = 0;
   for (const d of deals) {
     const opened = new Date(d.clock_start as string);
+    // A reply on either WhatsApp number: it only stops the deal being Lost.
     const [{ replied }] = await sql`
       SELECT (
         EXISTS (SELECT 1 FROM conversation_message m
                 WHERE m.person_id = ${d.person_id} AND m.direction = 'in'
-                  AND m.sent_at > ${opened}
-                  AND EXISTS (SELECT 1 FROM conversation c
-                              WHERE c.id = m.conversation_id
-                                AND c.business_phone = ${MAIN_NUMBER}))
+                  AND m.sent_at > ${opened})
         OR EXISTS (SELECT 1 FROM message_log l
                    WHERE l.person_id = ${d.person_id} AND l.direction = 'in'
                      AND l.sent_at > ${opened})) AS replied`;

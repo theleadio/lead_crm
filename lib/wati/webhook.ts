@@ -7,6 +7,7 @@ import { normalizePhoneE164 } from "../format/phone.ts";
 import { createEnquiry, followUpEnquiry } from "../enquiries/create.ts";
 import { suggestCategory } from "../enquiries/routing.ts";
 import { gateFor, unansweredChats } from "./gate.ts";
+import { safeReason } from "./client.ts";
 import { markFirstResponse } from "../enquiries/service.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
 import { dedupeCandidates } from "../people/service.ts";
@@ -127,7 +128,8 @@ function kept(e: WatiEvent): Record<string, unknown> {
     id: str(e.id),
     whatsappMessageId: str(e.whatsappMessageId),
     failedCode: str(e.failedCode),
-    failedDetail: str(e.failedDetail),
+    // The service's own words: a phone number in them is masked.
+    failedDetail: safeReason({ message: e.failedDetail }) ?? null,
     // Staff's WATI login, not the customer's data.
     operatorEmail: str(e.operatorEmail),
     operatorName: str(e.operatorName),
@@ -135,6 +137,9 @@ function kept(e: WatiEvent): Record<string, unknown> {
     adId: referralOf(e)?.adId ?? null,
     // WhatChimp's id for the file, to open it later (lib/wati/media.ts).
     ...(str(e.mediaId) ? { mediaId: str(e.mediaId) } : {}),
+    ...(str(e.businessPhone)
+      ? { contactId: str(e.contactId), conversationId: str(e.conversationId) }
+      : {}),
   };
 }
 
@@ -233,7 +238,12 @@ async function findOrCreatePerson(
 function e164Of(e: WatiEvent): string {
   const wa = (str(e.waId) ?? "").replace(/\D/g, "");
   const e164 = wa ? normalizePhoneE164(`+${wa}`) : null;
-  if (!e164) throw new NotUsable("The event has no usable phone number");
+  if (!e164)
+    throw new NotUsable(
+      str(e.businessPhone)
+        ? `A customer without a phone number (a WhatsApp username): answer in WhatChimp, chat ${str(e.conversationId) ?? "unknown"}`
+        : "The event has no usable phone number",
+    );
   return e164;
 }
 
@@ -636,6 +646,19 @@ async function adoptOurReply(e: WatiEvent): Promise<boolean> {
   return Boolean(row);
 }
 
+// A message deleted (null) or edited in WhatChimp: ours says the same. A
+// deleted one stays deleted, whichever event arrives first.
+async function setText(e: WatiEvent, body: string | null): Promise<boolean> {
+  const rows = await db()`
+    UPDATE conversation_message
+    SET body = CASE WHEN body IS NULL THEN NULL ELSE ${body}::text END
+    WHERE channel = 'whatsapp'
+      AND (external_message_id = ANY(${idsOf(e)})
+           OR provider_message_id = ANY(${idsOf(e)}))
+    RETURNING id`;
+  return rows.length > 0;
+}
+
 type Done = { kind: "saved" } | { kind: "ignored"; reason: string };
 
 // Whether the message an echo matched is one the system sent (the
@@ -666,8 +689,16 @@ async function dispatch(e: WatiEvent): Promise<Done> {
     await saveMessage(e, "in");
     return { kind: "saved" };
   }
+  if (type === "messageDeleted" || type === "messageEdited") {
+    if (!(await setText(e, type === "messageDeleted" ? null : bodyOf(e))))
+      throw new NotYet();
+    return { kind: "saved" };
+  }
   if (ECHO.has(type)) {
     if (!(await moveStatus(e, "sent")) && !(await adoptOurReply(e))) {
+      // Ours, but no message has that id now: "Try again" gave it a new one.
+      if (str(e.businessPhone) && str(e.localMessageId))
+        return { kind: "ignored", reason: "an earlier try of our own message" };
       const m = await saveMessage(e, "out");
       if (isSession(type)) await markReplied(m.conversationId);
     } else if (isSession(type) && !(await isAutomated(idsOf(e)))) {

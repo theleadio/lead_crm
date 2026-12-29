@@ -386,7 +386,7 @@ async function Thread({ c }: { c: ConversationDetail }) {
               />
             )}
             {m.direction === "out" && m.status === "failed" && (
-              <NotSent messageId={m.id} />
+              <NotSent messageId={m.id} canResend={m.canResend} />
             )}
             {m.maybeSent && (
               <p className="text-warning mt-1 text-xs">

@@ -395,3 +395,159 @@ it("the 5-minute job retries both services' events", async () => {
   assert.ok((await runWatiQueue(500)).saved >= 1);
   assert.equal((await chatsOf(wa)).length, 1);
 });
+
+it("a late failure of the first try leaves the second try alone", async () => {
+  const wa = phone();
+  const u = await newUser("support");
+  await handle(incoming(wa, { created_at: nowish() }));
+  const [c] = await chatsOf(wa);
+  const first = fake();
+  await sendInboxReply(first.o, u, c.id, "Seats left");
+  const crmKey = { type: "api_key", id: "key_2", name: "LEAD CRM" };
+  const try1 = {
+    id: `msg_${rnd()}`,
+    provider_message_id: `wamid.${rnd()}`,
+    metadata: first.calls[0].body.metadata,
+    text: "Seats left",
+    sent_by: crmKey,
+    created_at: nowish(),
+  };
+  const failure = () => event("message.failed", wa, try1);
+  await handle(failure());
+  const ours = async () =>
+    (await messagesOf(c.id)).filter((m) => m.direction === "out");
+  const [m] = await ours();
+  assert.equal(m.status, "failed");
+
+  const second = fake();
+  assert.equal((await retryFailedMessage(second.o, u, m.id)).kind, "sent");
+  assert.notDeepEqual(second.calls[0].body.metadata, try1.metadata);
+  await handle(failure());
+  await handle(event("message.outgoing", wa, try1));
+  const after = await ours();
+  assert.deepEqual(
+    after.map((x) => x.status),
+    ["sent"],
+    "still sent, and no second copy",
+  );
+  await handle(
+    event("message.delivered", wa, {
+      ...try1,
+      provider_message_id: `wamid.${rnd()}`,
+      metadata: second.calls[0].body.metadata,
+    }),
+  );
+  assert.equal((await ours())[0].status, "delivered");
+});
+
+it("Try again is only for plain text; on WhatChimp only for our own reply", async () => {
+  const wa = phone();
+  const u = await newUser("support");
+  await handle(incoming(wa, { created_at: nowish() }));
+  await watiIn(wa, "Hi", String(Math.floor(Date.now() / 1000)));
+  for (const chat of await chatsOf(wa)) {
+    const main = chat.business_phone === MAIN_NUMBER;
+    const add = async (body: string, ext: string) => {
+      const [m] = await db()`
+        INSERT INTO conversation_message (conversation_id, person_id, channel,
+          direction, external_message_id, body, status)
+        VALUES (${chat.id}, ${chat.person_id}, 'whatsapp', 'out', ${ext},
+                ${body}, 'failed') RETURNING id`;
+      return m.id as string;
+    };
+    const picture = await add("[image] Our timetable", `app:${rnd()}`);
+    const bot = await add("Pick one", `wamid.${rnd()}`);
+    const reply = await add("[see] you there", `app:${rnd()}`);
+    const d = await conversationDetail(u, chat.id);
+    const can = (id: string) => d!.messages.find((m) => m.id === id)!.canResend;
+    assert.deepEqual([can(picture), can(bot), can(reply)], [false, main, true]);
+    const { calls, o } = fake();
+    const r = await retryFailedMessage(o, u, picture);
+    assert.equal(r.kind, "invalid");
+    assert.equal(calls.length, 0);
+  }
+});
+
+it("a customer with only a username: staff are told which chat to open", async () => {
+  const e = event(
+    "message.incoming",
+    null,
+    { text: "secret words" },
+    { conversation: { id: "cv_77" } },
+  );
+  const r = await handle(e);
+  assert.equal(r.kind, "failed");
+  if (r.kind === "failed") assert.match(r.error, /cv_77/);
+  const [row] = await db()`
+    SELECT payload FROM integration_event WHERE external_event_id = ${e.id}`;
+  assert.equal(row.payload.conversationId, "cv_77");
+  assert.equal(row.payload.contactId, "ct_1");
+  assert.ok(!JSON.stringify(row.payload).includes("secret words"));
+});
+
+it("a contact whose name is only the number is flagged as having no name", async () => {
+  const wa = phone();
+  const contact = { id: "ct_1", name: `+${wa}`, phone: `+${wa}` };
+  await handle(event("message.incoming", wa, {}, { contact }));
+  const [p] = await db()`
+    SELECT needs_review_reason FROM person WHERE phone_e164 = ${`+${wa}`}`;
+  assert.equal(p.needs_review_reason, "no_name");
+});
+
+it("edited and deleted messages: the CRM's copy follows, deleted stays deleted", async () => {
+  const wa = phone();
+  const ids = { id: `msg_${rnd()}`, provider_message_id: `wamid.${rnd()}` };
+  await handle(incoming(wa, { ...ids, text: "Frist" }));
+  const [c] = await chatsOf(wa);
+  const body = async () => (await messagesOf(c.id))[0].body;
+  await handle(event("message.edited", wa, { ...ids, text: "First" }));
+  assert.equal(await body(), "First");
+  await handle(
+    event("message.deleted", wa, { ...ids, type: "deleted", text: null }),
+  );
+  assert.equal(await body(), null);
+  await handle(event("message.edited", wa, { ...ids, text: "First!" }));
+  assert.equal(await body(), null);
+});
+
+it("a location keeps its place; a failure's words lose any phone number", async () => {
+  const wa = phone();
+  await handle(
+    incoming(wa, {
+      type: "location",
+      text: null,
+      location: {
+        latitude: 3.1,
+        longitude: 101.6,
+        name: "AI365",
+        address: null,
+      },
+    }),
+  );
+  const [c] = await chatsOf(wa);
+  assert.equal((await messagesOf(c.id))[0].body, "[location] AI365");
+  const e = event("message.failed", wa, {
+    error: { code: "x", message: `Cannot reach +${wa} now` },
+  });
+  await recordWatiEvent(e.id, e, "whatchimp");
+  await db()`UPDATE integration_event SET attempts = 2 WHERE external_event_id = ${e.id}`;
+  await processWatiEvent(e.id, "whatchimp");
+  const [row] = await db()`
+    SELECT payload::text AS p FROM integration_event WHERE external_event_id = ${e.id}`;
+  assert.ok(row.p.includes("Cannot reach"));
+  assert.ok(!row.p.includes(wa));
+});
+
+it("WhatChimp restarting is 'busy': not sent, so it can be sent again", async () => {
+  const wa = phone();
+  const u = await newUser("support");
+  await handle(incoming(wa, { created_at: nowish() }));
+  const [c] = await chatsOf(wa);
+  const r = await sendInboxReply(
+    fake(503, { error: "service_unavailable" }).o,
+    u,
+    c.id,
+    "hi",
+  );
+  assert.equal(r.kind, "busy");
+});

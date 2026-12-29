@@ -1,6 +1,10 @@
 import { announceInboxChange } from "../realtime/inbox.ts";
 import type { Viewer } from "../auth/permissions.ts";
-import { conversationDetail, replyWindow } from "../inbox/service.ts";
+import {
+  canResend,
+  conversationDetail,
+  replyWindow,
+} from "../inbox/service.ts";
 import { db } from "../sql.ts";
 import { sendWhatChimpText, type WhatChimpOpts } from "../whatchimp/client.ts";
 import { APP_NAME, appOf } from "../whatsapp/numbers.ts";
@@ -181,10 +185,32 @@ async function retryFailedMessageInner(
       message:
         "The 24-hour window has closed, so WhatsApp only takes an approved template now. Use Send template.",
     };
+  const businessPhone = c.business_phone as string;
+  if (
+    !canResend({
+      body: m.body,
+      externalId: m.external_message_id,
+      businessPhone,
+    })
+  )
+    return {
+      kind: "invalid",
+      message:
+        "Only a text message can be sent again from here. Send this one again from the app it was sent in.",
+    };
   const send = textSender(o, c as unknown as Chat);
   if (typeof send === "string") return { kind: "invalid", message: send };
+  // On WhatChimp each try has its own id, so a late event about the last try
+  // can't change this one's status.
+  const ourId =
+    appOf(businessPhone) === "whatchimp"
+      ? `app:${crypto.randomUUID()}`
+      : (m.external_message_id as string | null);
   const [claimed] = await db()`
-    UPDATE conversation_message SET status = 'queued'
+    UPDATE conversation_message
+    SET status = 'queued', external_message_id = ${ourId},
+        provider_message_id = CASE WHEN external_message_id = ${ourId}
+          THEN provider_message_id END
     WHERE id = ${messageId} AND status = 'failed' RETURNING id`;
   if (!claimed)
     return {
@@ -192,7 +218,7 @@ async function retryFailedMessageInner(
       message: "This message is already being sent again, or was not failed.",
     };
   try {
-    await send(String(m.body ?? ""), String(m.external_message_id));
+    await send(String(m.body), String(ourId));
   } catch (e) {
     if (!(e instanceof WatiRefused)) return { kind: "unknown" };
     await db()`

@@ -136,8 +136,8 @@ async function fetchFile(
   } catch {
     return { kind: "unavailable" };
   }
-  // 400/404: the file is no longer there (or never was, for this id).
-  if (res.status === 400 || res.status === 404) return { kind: "gone" };
+  // 400/404/410: the file is no longer there (or never was, for this id).
+  if ([400, 404, 410].includes(res.status)) return { kind: "gone" };
   if (!res.ok) return { kind: "unavailable" };
   const declared = Number(res.headers.get("content-length") ?? 0);
   if (declared > MAX_MEDIA_BYTES) return { kind: "too_big" };

@@ -44,6 +44,9 @@ const EVENTS: Record<string, string> = {
   "message.delivered": "sentMessageDELIVERED",
   "message.read": "sentMessageREAD",
   "message.failed": "sessionMessageFailed",
+  // Ours, not WATI's: WhatChimp asks apps to forget a deleted message too.
+  "message.deleted": "messageDeleted",
+  "message.edited": "messageEdited",
 };
 // Not messages to read or answer.
 const SKIPPED_TYPES = new Set(["reaction", "system", "deleted"]);
@@ -69,19 +72,29 @@ export function toWatiEvent(e: Obj): WatiEvent | null {
     return null;
   const m = obj(obj(e.data).message);
   const type = String(m.type);
-  if (SKIPPED_TYPES.has(type)) return null;
+  if (SKIPPED_TYPES.has(type) && eventType !== "messageDeleted") return null;
   const by = obj(m.sent_by);
+  const contact = obj(e.contact);
+  const waId = digits(contact.phone);
+  const place = obj(m.location);
+  const text =
+    m.text ??
+    ([place.name, place.address].filter(Boolean).join(", ") ||
+      (place.latitude != null
+        ? `${place.latitude}, ${place.longitude}`
+        : null));
   return {
     eventType,
     businessPhone: ours,
     id: m.id,
     whatsappMessageId: m.provider_message_id,
     localMessageId: obj(m.metadata)[OUR_ID],
-    waId: digits(obj(e.contact).phone),
-    senderName: obj(e.contact).name,
-    text: m.text,
+    waId,
+    // With no name WhatChimp gives the number: then the person has none yet.
+    senderName: digits(contact.name) === waId ? null : contact.name,
+    text,
     type: KEPT_TYPES.has(type) || !m.text ? type : "text",
-    templateName: m.text ? null : obj(m.template).name,
+    templateName: text ? null : obj(m.template).name,
     created: m.sent_at ?? m.created_at,
     // A person typed it, in WhatChimp or on the phone; anything else (n8n's
     // API key, a bot, a broadcast) has no name and shows as "Bot".
@@ -92,6 +105,9 @@ export function toWatiEvent(e: Obj): WatiEvent | null {
           ? "WhatsApp Business app"
           : null,
     mediaId: obj(m.media).id,
+    // To find the chat in WhatChimp when it can't be saved here.
+    contactId: contact.id,
+    conversationId: obj(e.conversation).id,
     failedCode: obj(m.error).code,
     failedDetail: obj(m.error).message,
   };

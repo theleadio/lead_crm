@@ -6,7 +6,7 @@ import { suggestCategory } from "../enquiries/routing.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import { type MediaKind, mediaKindOf } from "../wati/media.ts";
-import { MAIN_NUMBER } from "../whatsapp/numbers.ts";
+import { appOf, MAIN_NUMBER } from "../whatsapp/numbers.ts";
 import { previewOf } from "./preview.ts";
 import { announceInboxChange } from "../realtime/inbox.ts";
 
@@ -99,6 +99,23 @@ export async function visibleMessage(
       }
     : null;
 }
+
+// Whether "Try again" can send a failed message as it was. It sends plain
+// text, so never a file, a template or anything else the CRM holds only as
+// "[kind] …". On WhatChimp only a reply typed here: a bot's message may have
+// had buttons, which are not in the saved text.
+const NOT_PLAIN =
+  /^\[(image|audio|voice|ptt|video|document|sticker|location|contacts|interactive|order|reply|form_reply|unsupported|message|template( [^\]]*)?)\]/;
+
+export const canResend = (m: {
+  body: string | null;
+  externalId: string | null;
+  businessPhone: string;
+}): boolean =>
+  Boolean(m.body) &&
+  !NOT_PLAIN.test(m.body!) &&
+  (appOf(m.businessPhone) !== "whatchimp" ||
+    Boolean(m.externalId?.startsWith("app:")));
 
 // Whether the inbox link shows: everyone who sees it whole, and any team
 // member (who may have conversations through their team's enquiries).
@@ -344,6 +361,8 @@ export type ConversationDetail = {
     // Still "queued" minutes after it was sent: no clear answer came back, so
     // it may have gone out (no blind resend is offered).
     maybeSent: boolean;
+    // A failed message that "Try again" can send as it was.
+    canResend: boolean;
     senderName: string | null;
     // Sent by the system or a WATI bot or broadcast, not a person.
     automated: boolean;
@@ -400,6 +419,7 @@ export async function conversationDetail(
   const [messages, enquiries] = await Promise.all([
     sql`
       SELECT m.id, m.direction, m.body, m.sent_at, m.status, m.automated,
+             m.external_message_id,
              cardinality(m.attachment_paths) AS attachments,
              u.full_name AS sender_name
       FROM conversation_message m
@@ -442,6 +462,11 @@ export async function conversationDetail(
         m.direction === "out" &&
         m.status === "queued" &&
         Date.now() - new Date(m.sent_at).getTime() > 30_000,
+      canResend: canResend({
+        body: m.body,
+        externalId: m.external_message_id,
+        businessPhone: c.business_phone,
+      }),
       senderName: m.sender_name,
       automated: m.automated,
       attachments: Number(m.attachments ?? 0),
