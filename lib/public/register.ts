@@ -9,10 +9,11 @@ import {
   type CheckoutPort,
   type EmbeddedMode,
 } from "../payments/checkout.ts";
-import { findPromotion, type Promo } from "../payments/promo.ts";
+import { discountSen, findPromotion, type Promo } from "../payments/promo.ts";
 import { db, withTransaction } from "../sql.ts";
 import { orderAmountFor, pairPriceFor } from "../sales/sites/model.ts";
 import { publishedOrderBlock } from "../sales/sites/order-block.ts";
+import { paxOffSen, paxRule } from "../sales/sites/pax-rules.ts";
 import { leadSchema, type RegisterInput } from "../validation/public.ts";
 import { captureLead, type LeadContext } from "./leads.ts";
 
@@ -142,7 +143,7 @@ export async function register(
   const [cls] = await sql`
     SELECT c.id, c.code, c.status, c.capacity, c.start_date,
            coalesce(c.price_myr, co.list_price_myr) AS price_myr,
-           co.name_en, co.name_zh, c.language
+           co.name_en, co.name_zh, co.track, c.language
     FROM class c JOIN course co ON co.id = c.course_id
     WHERE lower(c.code) = lower(${input.classCode})
       AND c.is_public
@@ -184,6 +185,8 @@ export async function register(
   // Charged once per person on a many-people order (a quantity on Stripe's
   // page); 1 for a single price, the 2-pax price included.
   let quantity = 1;
+  // The group discount on the whole order, in sen (pax-rules.ts).
+  let groupOffSen = 0;
   // A 2-pax or many-people ticket: what it costs is read from the published
   // order block that offers it for this class. The caller only says where to
   // look. Not offered there (the page changed, or never offered it), or no
@@ -200,8 +203,16 @@ export async function register(
       pair ??
       orderAmountFor(block.order, cls.code as string, people, amountMyr);
     if (!amount) return { kind: "class_unavailable" };
+    if (!pair) {
+      const rule = paxRule({
+        track: cls.track as string,
+        nameEn: cls.name_en as string,
+      });
+      if (rule && people > rule.maxPax) return { kind: "class_unavailable" };
+      groupOffSen = paxOffSen(rule, people, senFromMyr(amountMyr) ?? 0);
+      quantity = people;
+    }
     amountMyr = amount;
-    if (!pair) quantity = people;
   } else if (companions.length > 1) {
     // Only a page that offers several people can sell them.
     return { kind: "class_unavailable" };
@@ -220,8 +231,16 @@ export async function register(
     );
     if (found === "error") return { kind: "provider_failed" };
     if (!found) return { kind: "coupon_invalid" };
-    promotionCodeId = found.id;
+    // Never both (Shawn, 29 Dec): the bigger of the code and the group
+    // discount is what the buyer gets.
+    const full = senFromMyr(amountMyr) ?? 0;
+    if (!groupOffSen || discountSen(full, found) > groupOffSen) {
+      promotionCodeId = found.id;
+      groupOffSen = 0;
+    }
   }
+  if (groupOffSen)
+    amountMyr = (((senFromMyr(amountMyr) ?? 0) - groupOffSen) / 100).toFixed(2);
 
   // Step 5: the seat. One transaction under the class row lock, as every
   // other seat claim is (§7 Transactions); the database's trigger is the

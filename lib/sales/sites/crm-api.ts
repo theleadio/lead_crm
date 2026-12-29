@@ -244,6 +244,13 @@ export type CrmScheduleClass = {
   endDate: string;
   priceMyr: string | null;
   seatsLabel: "available" | "few_seats" | "full";
+  // Also in the feed (lib/public/schedule.ts); used by the order page.
+  courseNameEn?: string;
+  track?: string;
+  language?: string;
+  mode?: string;
+  venueName?: string | null;
+  city?: string | null;
 };
 
 // GET /api/public/schedule: the public classes (open, few seats, full; limit max 100).

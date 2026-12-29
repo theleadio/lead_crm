@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { seatsLeftFor } from "@/lib/public/schedule";
 import { crmScheduleCached } from "@/lib/sales/sites/crm-api";
+import { paxRule } from "@/lib/sales/sites/pax-rules";
 import { isSiteApiHost, requestHost } from "@/lib/sales/sites/host";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export async function GET(
     return Response.json({ error: "unavailable" }, { status: 502 });
   const c = r.classes.find((x) => x.code === code);
   if (!c) return Response.json({ error: "not_found" }, { status: 404 });
+  const rule = paxRule({ track: c.track, nameEn: c.courseNameEn });
   return Response.json(
     {
       code: c.code,
@@ -28,6 +30,11 @@ export async function GET(
       priceMyr: c.priceMyr,
       seatsLeft: await seatsLeftFor(c.code).catch(() => null),
       status: c.seatsLabel,
+      // Pax limit and group discount on a many-people checkout, or null.
+      paxRule: rule,
+      // For the line under the date picker.
+      language: c.language,
+      venue: c.mode === "online" ? "Online" : (c.venueName ?? c.city),
     },
     {
       headers: {
