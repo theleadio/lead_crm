@@ -42,6 +42,8 @@ export async function POST(req: NextRequest) {
       companion: b.companion,
       companions: b.companions,
       pax: b.pax,
+      billing: b.billing,
+      attending: b.attending,
       consentMarketing: b.consentMarketing === true,
       idempotencyKey: b.idempotencyKey.slice(0, 100),
       captchaToken: str(b.captchaToken, 4000),
