@@ -23,9 +23,9 @@ export class WatiBusy extends WatiRefused {}
 // can echo the number). Anything else (network, timeout) is "no answer".
 export function failureDetail(e: unknown): string {
   const m = e instanceof Error ? e.message : "";
-  return e instanceof WatiRefused || /^WATI answered \d{3}$/.test(m)
+  return e instanceof WatiRefused || /^(WATI|WhatChimp) answered \d{3}$/.test(m)
     ? m
-    : "no answer from WATI";
+    : "no answer from WhatsApp's service";
 }
 
 // WATI's own words for a refusal, made safe to show: only a short plain

@@ -13,6 +13,7 @@ import { db } from "../sql.ts";
 //   stripe_webhook    integration_event, source 'stripe'
 //   meta_leads        integration_event, source 'meta_leadgen'
 //   wati_inbound      integration_event, source 'wati' (WhatsApp, lead_crm lib/wati)
+//   whatchimp_inbound the same for our second number (lib/whatchimp)
 //   meta_ads_sync     meta_ad_insight.synced_at (lead_crm daily-sync.yml)
 //   salesprocess_sync salesprocess_payment.synced_at (lead_crm daily-sync.yml)
 // Not covered: the LMS → CRM read sync and the GHL contact import write no
@@ -127,7 +128,7 @@ async function lmsNoticeHealth(): Promise<IntegrationHealth> {
 // the ones that ran out of tries can be revived (after fixing the cause,
 // e.g. a new Page token).
 async function inboundHealth(
-  source: "stripe" | "lms" | "meta_leadgen" | "wati",
+  source: "stripe" | "lms" | "meta_leadgen" | "wati" | "whatchimp",
   name: string,
 ): Promise<IntegrationHealth> {
   const sql = db();
@@ -153,7 +154,9 @@ async function inboundHealth(
           ? "meta_leads"
           : source === "wati"
             ? "wati_inbound"
-            : "lms_inbound",
+            : source === "whatchimp"
+              ? "whatchimp_inbound"
+              : "lms_inbound",
     name,
     lastSuccessAt: iso(s.last_success),
     lastErrorAt: iso(s.last_error_at),
@@ -220,6 +223,7 @@ export async function integrationHealth(): Promise<IntegrationHealth[]> {
     await inboundHealth("stripe", "Stripe payments (webhook)"),
     await inboundHealth("meta_leadgen", "Meta lead forms (webhook)"),
     await inboundHealth("wati", "WhatsApp (WATI webhook)"),
+    await inboundHealth("whatchimp", "WhatsApp 6054 (WhatChimp webhook)"),
     await dailySyncHealth("meta_ads_sync", "Meta ads sync", "meta_ad_insight"),
     await dailySyncHealth(
       "salesprocess_sync",

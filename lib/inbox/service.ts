@@ -6,6 +6,7 @@ import { suggestCategory } from "../enquiries/routing.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
 import { type MediaKind, mediaKindOf } from "../wati/media.ts";
+import { MAIN_NUMBER } from "../whatsapp/numbers.ts";
 import { previewOf } from "./preview.ts";
 import { announceInboxChange } from "../realtime/inbox.ts";
 
@@ -80,17 +81,20 @@ export async function visibleMessage(
 ): Promise<{
   body: string | null;
   externalId: string | null;
+  businessPhone: string;
   sentAt: Date;
 } | null> {
   if (!isUuid(messageId)) return null;
   const [m] = await db()`
-    SELECT m.body, m.external_message_id, m.sent_at FROM conversation_message m
+    SELECT m.body, m.external_message_id, m.sent_at, c.business_phone
+    FROM conversation_message m
     JOIN conversation c ON c.id = m.conversation_id
     WHERE m.id = ${messageId} AND m.channel = 'whatsapp' AND ${visible(viewer)}`;
   return m
     ? {
         body: m.body as string | null,
         externalId: m.external_message_id as string | null,
+        businessPhone: m.business_phone as string,
         sentAt: m.sent_at as Date,
       }
     : null;
@@ -109,7 +113,8 @@ export async function mayUseInbox(viewer: Viewer): Promise<boolean> {
 // opens their WhatsApp thread in the inbox, which sends replies and templates.
 // Someone who never messaged us has no thread yet; the roles that see the
 // whole inbox may start one (openPersonWhatsapp). Null hides the button: no
-// thread the viewer may open and nothing they may start.
+// thread the viewer may open and nothing they may start. The main number's
+// chat only; one on our second number opens from the Inbox.
 export async function personWhatsapp(
   viewer: Viewer,
   personId: string,
@@ -117,7 +122,8 @@ export async function personWhatsapp(
   if (!isUuid(personId)) return null;
   const [c] = await db()`
     SELECT c.id FROM conversation c
-    WHERE c.person_id = ${personId} AND c.channel = 'whatsapp' AND ${visible(viewer)}
+    WHERE c.person_id = ${personId} AND c.channel = 'whatsapp'
+      AND c.business_phone = ${MAIN_NUMBER} AND ${visible(viewer)}
     ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC
     LIMIT 1`;
   if (c) return { threadId: c.id as string };
@@ -165,6 +171,7 @@ export async function personThread(
   const [c] = await db()`
     SELECT id FROM conversation
     WHERE person_id = ${personId} AND channel = 'whatsapp'
+      AND business_phone = ${MAIN_NUMBER}
     ORDER BY last_message_at DESC NULLS LAST, created_at DESC LIMIT 1`;
   return c
     ? { kind: "ok", conversationId: c.id as string }
@@ -185,13 +192,15 @@ function startThread(
     if (!p.phone_e164) return { kind: "no_phone" };
     const thread = (p.phone_e164 as string).replace(/^\+/, "");
     const made = await sql`
-      INSERT INTO conversation (person_id, channel, external_thread_id)
-      VALUES (${personId}, 'whatsapp', ${thread})
-      ON CONFLICT (channel, external_thread_id) DO NOTHING
+      INSERT INTO conversation (person_id, channel, external_thread_id,
+                                business_phone)
+      VALUES (${personId}, 'whatsapp', ${thread}, ${MAIN_NUMBER})
+      ON CONFLICT (channel, external_thread_id, business_phone) DO NOTHING
       RETURNING id`;
     const [c] = await sql`
       SELECT id, person_id FROM conversation
-      WHERE channel = 'whatsapp' AND external_thread_id = ${thread}`;
+      WHERE channel = 'whatsapp' AND external_thread_id = ${thread}
+        AND business_phone = ${MAIN_NUMBER}`;
     if (c.person_id !== personId)
       return { kind: "number_taken", otherPersonId: c.person_id as string };
     if (made.length)
@@ -224,6 +233,8 @@ export type InboxFilter = {
 export type InboxItem = {
   id: string;
   channel: ConversationChannel;
+  // Which of our WhatsApp numbers the chat is on (WhatsApp only).
+  businessPhone: string;
   status: ConversationStatus;
   personName: string;
   assigneeName: string | null;
@@ -279,7 +290,7 @@ export async function listConversations(
   const sql = db();
   const limit = Math.min(Math.max(f.limit ?? 100, 1), 300);
   const rows = await sql`
-    SELECT c.id, c.channel, c.status, c.last_message_at,
+    SELECT c.id, c.channel, c.business_phone, c.status, c.last_message_at,
            p.full_name AS person_name, u.full_name AS assignee_name,
            last.direction AS last_direction, left(last.body, 140) AS preview,
            (SELECT count(*)::int FROM enquiry e
@@ -291,6 +302,7 @@ export async function listConversations(
   return rows.map((r) => ({
     id: r.id,
     channel: r.channel,
+    businessPhone: r.business_phone,
     status: r.status,
     personName: r.person_name,
     assigneeName: r.assignee_name,
@@ -306,6 +318,7 @@ export async function listConversations(
 export type ConversationDetail = {
   id: string;
   channel: ConversationChannel;
+  businessPhone: string;
   status: ConversationStatus;
   assignedUserId: string | null;
   assigneeName: string | null;
@@ -323,11 +336,12 @@ export type ConversationDetail = {
     id: string;
     direction: "in" | "out";
     body: string | null;
-    // A picture, voice message or other file held at WATI (lib/wati/media.ts).
+    // A picture, voice message or other file held at WATI or WhatChimp
+    // (lib/wati/media.ts).
     media: MediaKind | null;
     sentAt: Date;
     status: string;
-    // Still "queued" minutes after it was sent: WATI never answered clearly, so
+    // Still "queued" minutes after it was sent: no clear answer came back, so
     // it may have gone out (no blind resend is offered).
     maybeSent: boolean;
     senderName: string | null;
@@ -404,6 +418,7 @@ export async function conversationDetail(
   return {
     id: c.id,
     channel: c.channel,
+    businessPhone: c.business_phone,
     status: c.status,
     assignedUserId: c.assigned_user_id,
     assigneeName: c.assignee_name,

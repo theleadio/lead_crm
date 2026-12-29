@@ -1,4 +1,5 @@
 import { db } from "../sql.ts";
+import { MAIN_NUMBER } from "../whatsapp/numbers.ts";
 
 // Dr Lau's rule (27 Dec 2026): a WhatsApp chat counts as an enquiry (and, from
 // an ad, as a deal with follow-up tasks) only once the customer writes AGAIN
@@ -103,7 +104,8 @@ export async function unansweredChats(
     JOIN LATERAL (
       SELECT min(m.sent_at) AS t FROM conversation_message m
       WHERE m.conversation_id = c.id AND m.direction = 'in') f ON f.t IS NOT NULL
-    WHERE c.channel = 'whatsapp' AND f.t <= ${cutoff}
+    WHERE c.channel = 'whatsapp' AND c.business_phone = ${MAIN_NUMBER}
+      AND f.t <= ${cutoff}
       AND f.t >= ${new Date(now.getTime() - 24 * 3_600_000)}
       AND NOT EXISTS (SELECT 1 FROM conversation_message o
                       WHERE o.conversation_id = c.id AND o.direction = 'out')

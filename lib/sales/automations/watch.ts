@@ -1,4 +1,5 @@
 import { db, withTransaction } from "../sql.ts";
+import { MAIN_NUMBER } from "../../whatsapp/numbers.ts";
 import {
   conditionsHold,
   conditionsSchema,
@@ -170,12 +171,16 @@ async function messageCauses(): Promise<Cause[]> {
   const rows = await readWindow(
     "message",
     (from, to) => sql`
-    SELECT id, person_id, channel, conversation_id, created_at FROM conversation_message
-    WHERE direction = 'in'
+    SELECT m.id, m.person_id, m.channel, m.conversation_id, m.created_at
+    FROM conversation_message m
+    JOIN conversation c ON c.id = m.conversation_id
+    WHERE m.direction = 'in'
+      -- A chat on our second WhatsApp number stays in the Inbox only.
+      AND c.business_phone = ${MAIN_NUMBER}
       -- Copied-in history (lead_crm lib/wati/history.ts) never starts a flow.
-      AND NOT imported
-      AND created_at > ${from}::text::timestamptz - make_interval(mins => ${OVERLAP_MINUTES})
-      AND created_at <= ${to}::text::timestamptz`,
+      AND NOT m.imported
+      AND m.created_at > ${from}::text::timestamptz - make_interval(mins => ${OVERLAP_MINUTES})
+      AND m.created_at <= ${to}::text::timestamptz`,
   );
   return rows.map((m) => ({
     trigger: "MessageReceived",

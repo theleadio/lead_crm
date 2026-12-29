@@ -152,7 +152,7 @@ export async function importWatiHistory(
                                         last_message_at, last_inbound_at)
         VALUES (${personId}, 'whatsapp', ${e164.slice(1)}, ${last(rows)},
                 ${last(rows.filter((r) => r.direction === "in"))})
-        ON CONFLICT (channel, external_thread_id) DO UPDATE
+        ON CONFLICT (channel, external_thread_id, business_phone) DO UPDATE
           SET last_message_at = greatest(conversation.last_message_at, EXCLUDED.last_message_at),
               last_inbound_at = greatest(conversation.last_inbound_at, EXCLUDED.last_inbound_at)
         RETURNING id, person_id`;
