@@ -13,7 +13,7 @@
 --
 -- Run it BEFORE the code goes live; the code now live works with it unchanged.
 -- Safe to run again.
--- Rollback: only after 052's rollback (steps 1 to 3 there) and with the older
+-- Rollback: only after 052's rollback (steps 1 to 4 there) and with the older
 -- code live. The code that came with this file needs the column.
 --   DROP INDEX conversation_thread_number_uq, integration_event_whatchimp_msg;
 --   ALTER TABLE conversation DROP COLUMN business_phone;

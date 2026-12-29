@@ -34,22 +34,15 @@ export async function sendWhatChimpText(
     signal: AbortSignal.timeout(15_000),
   });
   if (res.ok) return;
-  const body = (await res.json().catch(() => null)) as {
-    error?: unknown;
-  } | null;
-  // Its 503 means it is restarting and took nothing; a 502 may have gone out.
-  if (
-    res.status === 408 ||
-    res.status === 429 ||
-    (res.status === 503 && body?.error === "service_unavailable")
-  )
+  if (res.status === 408 || res.status === 429)
     throw new WatiBusy(`WhatChimp is busy (${res.status})`);
   if (res.status >= 400 && res.status < 500) {
-    const reason = safeReason(body);
+    const reason = safeReason(await res.json().catch(() => null));
     throw new WatiRefused(
       `WhatChimp refused it (${res.status})${reason ? `: ${reason}` : ""}`,
     );
   }
+  // Any 5xx, its 503 "restarting" too, may have gone out.
   throw new Error(`WhatChimp answered ${res.status}`);
 }
 

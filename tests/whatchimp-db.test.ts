@@ -538,7 +538,7 @@ it("a location keeps its place; a failure's words lose any phone number", async 
   assert.ok(!row.p.includes(wa));
 });
 
-it("WhatChimp restarting is 'busy': not sent, so it can be sent again", async () => {
+it("WhatChimp restarting is unclear: it may have gone out, so no Try again", async () => {
   const wa = phone();
   const u = await newUser("support");
   await handle(incoming(wa, { created_at: nowish() }));
@@ -549,5 +549,7 @@ it("WhatChimp restarting is 'busy': not sent, so it can be sent again", async ()
     c.id,
     "hi",
   );
-  assert.equal(r.kind, "busy");
+  assert.equal(r.kind, "unknown");
+  const [m] = (await messagesOf(c.id)).filter((x) => x.direction === "out");
+  assert.equal(m.status, "queued");
 });
