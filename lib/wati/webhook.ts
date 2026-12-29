@@ -270,7 +270,7 @@ function bodyOf(e: WatiEvent): string {
 async function operatorUserId(e: WatiEvent): Promise<string | null> {
   const email = str(e.operatorEmail)?.toLowerCase();
   // WhatChimp gives a teammate's name only: used when exactly one active CRM
-  // user has it.
+  // user has it. Otherwise the inbox shows the name as it came.
   if (!email && str(e.businessPhone) && str(e.operatorName)) {
     const named = await db()`
       SELECT id FROM app_user

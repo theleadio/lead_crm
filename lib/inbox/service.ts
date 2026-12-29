@@ -420,11 +420,18 @@ export async function conversationDetail(
     return null;
   }
   const [messages, enquiries] = await Promise.all([
+    // sender_name: the CRM user who sent it, else the name WhatChimp gave with
+    // it, from its saved event (index: 053).
     sql`
       SELECT m.id, m.direction, m.body, m.sent_at, m.status, m.automated,
              m.external_message_id,
              cardinality(m.attachment_paths) AS attachments,
-             u.full_name AS sender_name
+             coalesce(u.full_name, CASE WHEN m.direction = 'out' AND NOT m.automated THEN (
+               SELECT e.payload->>'operatorName' FROM integration_event e
+               WHERE e.source = 'whatchimp'
+                 AND e.payload->>'whatsappMessageId' = m.external_message_id
+                 AND e.payload->>'operatorName' IS NOT NULL
+               LIMIT 1) END) AS sender_name
       FROM conversation_message m
       LEFT JOIN app_user u ON u.id = m.sent_by_user_id
       WHERE m.conversation_id = ${id}
