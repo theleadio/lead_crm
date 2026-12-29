@@ -445,11 +445,15 @@ export function buildCheckout(d: CheckoutDeps) {
     for (let n = 1; n <= max; n++) {
       const sum = paxTotals(price, pair, n, rule, s.many);
       let label = say("paxCount", { n });
-      if (sum)
+      if (sum) {
+        // Mastery classes (a rule with no discount) show the order total only
+        // (Shawn, 29 Dec); the others also say the price each.
+        const mastery = !!rule && !rule.offMyr.some(Boolean);
         label +=
-          n > 1 && !(n === 2 && pair !== null)
+          n > 1 && !mastery && !(n === 2 && pair !== null)
             ? ` · ${say("totalEach", { total: short(sum.total), price: short(sum.total / n) })}`
             : ` · ${short(sum.total)}`;
+      }
       paxSel.append(el("option", { value: String(n) }, label));
     }
     const count = pax();
