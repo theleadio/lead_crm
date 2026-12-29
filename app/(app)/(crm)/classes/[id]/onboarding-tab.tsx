@@ -75,8 +75,17 @@ function Editor({
   canSwitch: boolean;
 }) {
   const router = useRouter();
-  const [subject, setSubject] = useState(data.wording.subject);
-  const [body, setBody] = useState(data.wording.body);
+  // Which of the two emails is in the editor. Each keeps its own unsaved text.
+  const [slot, setSlot] = useState<"first" | "second">("first");
+  const [drafts, setDrafts] = useState({
+    first: data.wording,
+    second: data.auto?.second ?? { subject: "", body: "" },
+  });
+  const { subject, body } = drafts[slot];
+  const setSubject = (subject: string) =>
+    setDrafts((d) => ({ ...d, [slot]: { ...d[slot], subject } }));
+  const setBody = (body: string) =>
+    setDrafts((d) => ({ ...d, [slot]: { ...d[slot], body } }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -113,8 +122,9 @@ function Editor({
   // The server trims the subject; the textarea and it must match what's saved.
   const unsaved =
     !data.saved ||
-    subject.trim() !== data.wording.subject.trim() ||
-    body !== data.wording.body;
+    drafts.first.subject.trim() !== data.wording.subject.trim() ||
+    drafts.first.body !== data.wording.body;
+  const whatsapp = data.recipients.filter((r) => r.whatsapp);
 
   async function post(payload: object): Promise<Record<string, unknown>> {
     const res = await fetch(
@@ -152,7 +162,7 @@ function Editor({
     try {
       const r = await post({
         action: "send",
-        ...wording,
+        ...drafts.first,
         enrolmentIds: chosen.map((r) => r.enrolmentId),
         again: Object.fromEntries(again.map((r) => [r.enrolmentId, r.round])),
       });
@@ -177,10 +187,11 @@ function Editor({
     }
   }
 
+  // Send always sends the first email, whichever one the editor shows.
   const blocked =
     data.closed ??
     (data.on
-      ? (wrong[0] ??
+      ? (problems(drafts.first, data.facts, data.lang)[0] ??
         (unsaved ? "Save the wording for this class first." : null))
       : null);
   const input =
@@ -200,7 +211,9 @@ function Editor({
           </Badge>
           <span className="text-ink-muted">
             {data.on
-              ? "Emails go only when someone presses Send."
+              ? data.auto?.since
+                ? "This class also sends by itself (see below)."
+                : "Emails go only when someone presses Send."
               : "Nothing can go to students. A test to yourself still works."}
           </span>
           {canSwitch && (
@@ -220,7 +233,70 @@ function Editor({
         </div>
       </Panel>
 
-      {data.reminder && !data.closed && (
+      {data.auto && !data.closed && (
+        <Panel title="Automatic emails">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={Boolean(data.auto.since)}
+              disabled={
+                busy || (!data.auto.since && (!canSwitch || !data.auto.second))
+              }
+              onChange={(e) =>
+                run({ action: "auto", on: e.target.checked }, () =>
+                  data.auto?.since
+                    ? "Automatic emails switched off."
+                    : "Automatic emails switched on for this class.",
+                )
+              }
+            />
+            Send both emails by themselves
+          </label>
+          <p className="text-ink-muted text-sm">
+            The first goes as soon as a seat is confirmed. The second goes from
+            10:00 on {formatDate(data.auto.date)} (it can run late that day) to
+            those who had the first before that day. Seats confirmed before
+            switching on, and imported seats, get nothing by themselves; send
+            those with the button below.
+            {data.auto.since && ` On since ${formatDateTime(data.auto.since)}.`}
+            {!data.auto.second && " Save both emails first."}
+            {!data.auto.since && !canSwitch && " A super admin switches it on."}
+            {data.auto.since && !data.on && " Sending is off, so nothing goes."}
+          </p>
+        </Panel>
+      )}
+
+      {whatsapp.length > 0 && (
+        <Panel title={`To WhatsApp (${whatsapp.length})`}>
+          <p className="text-ink-muted mb-2 text-sm">
+            Email can&apos;t reach them, or neither email shows as opened (which
+            doesn&apos;t prove they didn&apos;t read it). Nothing is sent to
+            them by WhatsApp.
+          </p>
+          <ul className="divide-line divide-y text-sm">
+            {whatsapp.map((r) => (
+              <li
+                key={r.enrolmentId}
+                className="flex min-h-11 flex-wrap items-center justify-between gap-2"
+              >
+                <Link
+                  href={`/people/${r.personId}`}
+                  target="_blank"
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {r.name}
+                </Link>
+                <span className="text-ink-muted">
+                  {r.phone ?? "No phone number"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      {data.reminder && !data.closed && !data.auto?.since && (
         <Panel title="Automatic reminder">
           <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
             <input
@@ -249,7 +325,32 @@ function Editor({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={data.lang === "zh" ? "Wording (Chinese)" : "Wording"}>
-          {!data.saved && (
+          {data.auto && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {(
+                [
+                  ["first", "1. When confirmed"],
+                  ["second", "2. Three days before"],
+                ] as const
+              ).map(([key, label]) => (
+                <Button
+                  key={key}
+                  size="sm"
+                  variant={slot === key ? "default" : "outline"}
+                  aria-pressed={slot === key}
+                  onClick={() => setSlot(key)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+          {slot === "second" && !data.auto?.second && (
+            <p className="text-ink-muted mb-3 text-sm">
+              Not saved yet.{!data.saved && " Save the first email first."}
+            </p>
+          )}
+          {slot === "first" && !data.saved && (
             <p className="text-ink-muted mb-3 text-sm">
               {data.copiedFrom
                 ? `Copied from the class of ${data.copiedFrom}. Check the date, links and WhatsApp group, then save.`
@@ -284,7 +385,10 @@ function Editor({
               variant="outline"
               disabled={busy}
               onClick={() =>
-                run({ action: "save", ...wording }, () => "Wording saved.")
+                run(
+                  { action: "save", slot, ...wording },
+                  () => "Wording saved.",
+                )
               }
             >
               Save wording

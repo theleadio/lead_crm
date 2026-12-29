@@ -11,6 +11,8 @@ import {
   setOnboardingOn,
   sendReminders,
   setReminder,
+  sendAutomatic,
+  setAutomatic,
   type Deps,
 } from "../lib/classes/onboarding.ts";
 import { recordResendEvent } from "../lib/sales/email/events.ts";
@@ -591,4 +593,113 @@ it("the reminder switch is for operations, and needs saved wording", async () =>
   await saveWording(id, WORDING, viewer);
   assert.equal((await setReminder(id, true, await newUser("sales"))).ok, false);
   assert.ok((await setReminder(id, true, await newUser("operations"))).ok);
+});
+
+const event = (type: string, id: string, payload: object, by: string | null) =>
+  db()`
+    INSERT INTO event_outbox (type, aggregate_type, aggregate_id, payload, created_by)
+    VALUES (${type}, 'enrolment', ${id}, ${db().json(payload as never)}, ${by})`;
+
+const SECOND = { subject: "Three days to go", body: "See you, {{name}}" };
+
+async function autoClass(days: number) {
+  const viewer = await newUser();
+  await setOnboardingOn(true, viewer);
+  const id = await newClass(days);
+  await saveWording(id, WORDING, viewer);
+  await saveWording(id, SECOND, viewer, "second");
+  return { viewer, id };
+}
+
+const later = (days: number, hour = 11) => {
+  const day = new Date(Date.now() + 8 * 3600_000 + days * 86400_000)
+    .toISOString()
+    .slice(0, 10);
+  return new Date(`${day}T${String(hour).padStart(2, "0")}:00:00+08:00`);
+};
+
+it("can't switch automatic emails on while a slot is empty, or as operations", async () => {
+  const viewer = await newUser();
+  const id = await newClass(10);
+  assert.equal((await setAutomatic(id, true, viewer)).ok, false);
+  await saveWording(id, WORDING, viewer);
+  assert.equal((await setAutomatic(id, true, viewer)).ok, false);
+  await saveWording(id, SECOND, viewer, "second");
+  const ops = await newUser("operations");
+  assert.equal((await setAutomatic(id, true, ops)).ok, false);
+  assert.equal((await setAutomatic(id, true, viewer)).ok, true);
+  // Nor can a slot be emptied once it is on.
+  const empty = { subject: "", body: "" };
+  assert.equal((await saveWording(id, empty, viewer, "second")).ok, false);
+  assert.equal((await setAutomatic(id, false, ops)).ok, true);
+});
+
+it("emails only seats the app confirmed since switching on, once", async () => {
+  const { viewer, id } = await autoClass(10);
+  const paid = address();
+  const added = address();
+  const imported = await seat(id, address());
+  const a = await seat(id, paid);
+  const b = await seat(id, added);
+  const waiting = await seat(id, address(), "payment_pending");
+  await setAutomatic(id, true, viewer);
+  await event("EnrolmentConfirmed", a, {}, null);
+  await event("EnrolmentCreated", b, { status: "confirmed" }, viewer.id);
+  // An import has no user; a waiting seat isn't confirmed.
+  await event("EnrolmentCreated", imported, { status: "confirmed" }, null);
+  await event("EnrolmentCreated", waiting, { status: "reserved" }, viewer.id);
+  const m = mail();
+  const first = await sendAutomatic({ ...m.deps, classId: id });
+  assert.equal(first.sent, 2);
+  assert.deepEqual(m.to().sort(), [paid, added].sort());
+  assert.equal((await sendAutomatic({ ...m.deps, classId: id })).sent, 0);
+});
+
+it("sends the second email from 10:00 three days before, not to late sign-ups", async () => {
+  const { viewer, id } = await autoClass(10);
+  const early = address();
+  const a = await seat(id, early);
+  await setAutomatic(id, true, viewer);
+  await event("EnrolmentConfirmed", a, {}, null);
+  const m = mail();
+  await sendAutomatic({ ...m.deps, classId: id });
+
+  // Signed up after that day began: part 1 only.
+  const late = address();
+  const b = await seat(id, late);
+  await event("EnrolmentConfirmed", b, {}, null);
+  await sendAutomatic({ ...m.deps, classId: id });
+  await db()`
+    UPDATE onboarding_email SET sent_at = ${later(8)} WHERE enrolment_id = ${b}`;
+
+  const before = await sendAutomatic({
+    ...m.deps,
+    classId: id,
+    now: later(7, 9),
+  });
+  assert.equal(before.sent, 0);
+  const due = await sendAutomatic({
+    ...m.deps,
+    classId: id,
+    now: later(7, 10),
+  });
+  assert.equal(due.sent, 1);
+  assert.deepEqual(m.to(), [early, late, early]);
+  const again = await sendAutomatic({
+    ...m.deps,
+    classId: id,
+    now: later(9),
+  });
+  assert.equal(again.sent, 0);
+  // The day-before reminder stands down for this class.
+  await setReminder(id, true, viewer);
+  assert.equal((await sendReminders({ ...m.deps, now: later(9) })).sent, 0);
+});
+
+it("lists for WhatsApp those email can't reach", async () => {
+  const { viewer, id } = await autoClass(1);
+  await seat(id, null);
+  await setAutomatic(id, true, viewer);
+  const data = await loadOnboarding(id, viewer);
+  assert.equal(data!.recipients.filter((r) => r.whatsapp).length, 1);
 });

@@ -12,9 +12,12 @@ import {
   type Wording,
 } from "./onboarding-text.ts";
 
-// Class onboarding emails. Staff press Send on the class page, so no import,
-// sync or status change can email anyone. The one thing that runs by itself is
-// the reminder (sendReminders), and only for a class where staff switched it on.
+// Class onboarding emails. Staff can press Send on the class page. Two things
+// run by themselves, each only for a class where it was switched on:
+//   sendAutomatic  part 1 when a seat is confirmed in the app, and a second
+//                  email 3 days before the class (Shawn, 29 Dec).
+//   sendReminders  one reminder the day before to those who haven't opened.
+// An import or a SQL file raises no app event, so it emails nobody.
 // A service email about a seat the student holds: no marketing consent.
 // Off until a super_admin switches it on; the test to yourself works while off.
 
@@ -42,8 +45,12 @@ export type Recipient = {
   // How many emails this seat and address are numbered up to (0 = none). A
   // "send again" names the number it was shown, so it can't go twice.
   round: number;
-  // When the automatic reminder went.
+  // When the automatic reminder (either kind) went.
   reminded: string | null;
+  phone: string | null;
+  // For staff to WhatsApp: email can't reach them, or both automatic emails
+  // show no open and the class is tomorrow or sooner.
+  whatsapp: boolean;
   // Had one email, delivered, not opened or clicked: the reminder is for them.
   remindable: boolean;
   // The furthest Resend has reported for a sent email, if it has.
@@ -64,6 +71,9 @@ export type Onboarding = {
   recipients: Recipient[];
   // The class's automatic reminder; null until 050 is run.
   reminder: { on: boolean; date: string } | null;
+  // The automatic emails; null until 051 is run. `second` is the saved wording
+  // of the email 3 days before, on `date`.
+  auto: { since: string | null; date: string; second: Wording | null } | null;
   // Seats left out because they aren't confirmed yet.
   unconfirmed: number;
 };
@@ -71,6 +81,7 @@ export type Onboarding = {
 export type Deps = {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
+  timeoutMs?: number;
 };
 
 export type Result<T = object> =
@@ -106,6 +117,9 @@ async function load(classId: string): Promise<Onboarding | null> {
            c.venue_name, c.venue_address, c.online_url,
            co.name_en, co.name_zh,
            (c.start_date - 1)::text AS day_before,
+           (c.start_date - 3)::text AS three_before,
+           (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+             >= c.start_date - 1 AS almost,
            c.start_date < (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS past
     FROM class c JOIN course co ON co.id = c.course_id
     WHERE c.id = ${classId}`;
@@ -125,12 +139,20 @@ async function load(classId: string): Promise<Onboarding | null> {
   const [own] = await sql`
     SELECT subject, body,
            -- Read through jsonb so the tab still loads before 050 is run.
-           (to_jsonb(t) ->> 'remind')::boolean AS remind
+           (to_jsonb(t) ->> 'remind')::boolean AS remind,
+           to_jsonb(t) ->> 'reminder_subject' AS reminder_subject,
+           to_jsonb(t) ->> 'reminder_body' AS reminder_body,
+           (to_jsonb(t) ->> 'auto_on_at')::timestamptz AS auto_on_at
     FROM onboarding_template t WHERE class_id = ${classId}`;
   const [has050] = await sql`
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = current_schema()
       AND table_name = 'onboarding_template' AND column_name = 'remind'`;
+  const [has051] = await sql`
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'onboarding_template' AND column_name = 'auto_on_at'`;
+  const since = own?.auto_on_at as Date | string | null | undefined;
   // Else start from the newest wording of the same course and language.
   const [copy] = own
     ? []
@@ -144,7 +166,7 @@ async function load(classId: string): Promise<Onboarding | null> {
   // Confirmed seats only. A pending or reserved seat gets nothing, HRDC ones
   // too, until staff confirm it (Shawn, 28 Dec).
   const seats = await sql`
-    SELECT e.id, e.person_id, p.email,
+    SELECT e.id, e.person_id, p.email, coalesce(p.phone_e164, p.phone) AS phone,
            coalesce(p.preferred_name, p.full_name) AS name,
            e.status IN ('confirmed', 'onboarded') AS eligible,
            e.status IN ('reserved', 'payment_pending') AS waiting
@@ -196,7 +218,16 @@ async function load(classId: string): Promise<Onboarding | null> {
       (["clicked", "opened", "delivered"] as const).find((v) =>
         arrived.some((e) => e.seen === v),
       ) ?? null;
-    const reminder = mine.find((e) => e.kind === "reminder");
+    const reminders = mine.filter(
+      (e) => e.kind === "reminder" || e.kind === "class_reminder",
+    );
+    const reminder =
+      reminders.find((e) => e.status === "sent") ?? reminders.at(-1);
+    const unopened =
+      reminder?.kind === "class_reminder" &&
+      reminder.status === "sent" &&
+      seen !== "opened" &&
+      seen !== "clicked";
     const shown = sent.at(-1) ?? own.at(-1);
     recipients.push({
       enrolmentId: s.id as string,
@@ -208,6 +239,12 @@ async function load(classId: string): Promise<Onboarding | null> {
       error: (mine.at(-1)?.error as string | null) ?? null,
       round: mine.reduce((n, e) => Math.max(n, e.round as number), 0),
       reminded: reminder?.status === "sent" ? iso(reminder.at) : null,
+      phone: (s.phone as string | null) ?? null,
+      whatsapp:
+        Boolean(since) &&
+        (state === "no_email" ||
+          state === "bounced" ||
+          (unopened && Boolean(c.almost))),
       // One email only: a second one sent by hand is reminder enough.
       remindable:
         state === "sent" &&
@@ -237,6 +274,19 @@ async function load(classId: string): Promise<Onboarding | null> {
     recipients,
     reminder: has050
       ? { on: own?.remind === true, date: c.day_before as string }
+      : null,
+    auto: has051
+      ? {
+          since: since ? iso(since) : null,
+          date: c.three_before as string,
+          second:
+            own?.reminder_subject != null && own?.reminder_body != null
+              ? {
+                  subject: own.reminder_subject as string,
+                  body: own.reminder_body as string,
+                }
+              : null,
+        }
       : null,
     unconfirmed: seats.filter((s) => s.waiting).length,
   };
@@ -272,17 +322,32 @@ export async function setOnboardingOn(
   return { ok: true };
 }
 
+// Two slots per class: "first" is part 1 (also what staff send by hand),
+// "second" the email 3 days before.
+export type Slot = "first" | "second";
+
 export async function saveWording(
   classId: string,
   w: Wording,
   viewer: Viewer,
+  slot: Slot = "first",
 ): Promise<Result> {
   if (!canWriteClass(viewer))
     return no(403, "Only operations can change this email.");
-  const [c] = isUuid(classId)
-    ? await db()`SELECT id FROM class WHERE id = ${classId}`
-    : [];
-  if (!c) return no(404, "This class doesn't exist.");
+  const data = isUuid(classId) ? await load(classId) : null;
+  if (!data) return no(404, "This class doesn't exist.");
+  // While it sends by itself, a half-written email must not be saved.
+  const wrong = data.auto?.since && problems(w, data.facts, data.lang)[0];
+  if (wrong) return no(400, `Automatic sending is on for this class. ${wrong}`);
+  if (slot === "second") {
+    if (!data.auto) return no(409, "The database update (051) isn't run yet.");
+    const [row] = await db()`
+      UPDATE onboarding_template
+      SET reminder_subject = ${w.subject}, reminder_body = ${w.body},
+          updated_by = ${viewer.id}, updated_at = now()
+      WHERE class_id = ${classId} RETURNING class_id`;
+    return row ? { ok: true } : no(409, "Save the first email first.");
+  }
   await db()`
     INSERT INTO onboarding_template (class_id, subject, body, updated_by)
     VALUES (${classId}, ${w.subject}, ${w.body}, ${viewer.id})
@@ -290,6 +355,45 @@ export async function saveWording(
     SET subject = excluded.subject, body = excluded.body,
         updated_by = excluded.updated_by, updated_at = now()`;
   return { ok: true };
+}
+
+// Switching on lets the CRM email students with nobody pressing anything, so
+// it takes a super admin. Switching off takes anyone who can edit the email.
+export async function setAutomatic(
+  classId: string,
+  on: boolean,
+  viewer: Viewer,
+): Promise<Result> {
+  if (on ? viewer.role !== "super_admin" : !canWriteClass(viewer))
+    return no(403, "Only a super admin can switch automatic emails on.");
+  const data = isUuid(classId) ? await load(classId) : null;
+  if (!data) return no(404, "This class doesn't exist.");
+  if (!data.auto) return no(409, "The database update (051) isn't run yet.");
+  if (on) {
+    if (data.closed) return no(409, data.closed);
+    if (!data.saved || !data.auto.second)
+      return no(409, "Save both emails for this class first.");
+    const wrong = [data.wording, data.auto.second].flatMap((w) =>
+      problems(w, data.facts, data.lang),
+    )[0];
+    if (wrong) return no(409, wrong);
+  }
+  return withTransaction(async () => {
+    await db()`
+      UPDATE onboarding_template
+      SET auto_on_at = CASE WHEN ${on} THEN now() END, updated_by = ${viewer.id},
+          updated_at = now()
+      WHERE class_id = ${classId}`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "class",
+      entityId: classId,
+      before: { onboarding_automatic: Boolean(data.auto!.since) },
+      after: { onboarding_automatic: on },
+    });
+    return { ok: true as const };
+  });
 }
 
 function resend(deps: Deps) {
@@ -306,7 +410,7 @@ function resend(deps: Deps) {
               "Idempotency-Key": idempotencyKey,
             },
             body: JSON.stringify(body),
-            signal: AbortSignal.timeout(20_000),
+            signal: AbortSignal.timeout(deps.timeoutMs ?? 20_000),
           }),
       }
     : null;
@@ -404,7 +508,7 @@ async function deliver(
   w: Wording,
   data: Onboarding,
   targets: Recipient[],
-  kind: "manual" | "reminder",
+  kind: "manual" | "reminder" | "confirmation" | "class_reminder",
   by: string | null,
   mail: NonNullable<ReturnType<typeof resend>>,
 ): Promise<Count> {
@@ -554,7 +658,8 @@ export async function sendReminders(
   const due = await db()`
     SELECT c.id FROM class c
     JOIN onboarding_template t ON t.class_id = c.id
-    WHERE t.remind AND c.status NOT IN ('cancelled', 'completed')
+    -- The automatic emails replace this one for a class that has them on.
+    WHERE t.remind AND to_jsonb(t) ->> 'auto_on_at' IS NULL AND c.status NOT IN ('cancelled', 'completed')
       AND (${now}::timestamptz AT TIME ZONE 'Asia/Kuala_Lumpur')
           >= (c.start_date - 1) + time '10:00'
       AND (${now}::timestamptz AT TIME ZONE 'Asia/Kuala_Lumpur')
@@ -592,4 +697,132 @@ export async function sendReminders(
     total.unsure += r.unsure;
   }
   return total;
+}
+
+// Seats the app itself confirmed since `since`: paid, matched, confirmed or
+// added by staff, HRD Corp approved, or transferred in. Imports and SQL files
+// raise no such event, so they are never emailed automatically.
+async function confirmedSince(classId: string, since: string) {
+  const rows = await db()`
+    SELECT DISTINCT e.id FROM enrolment e
+    JOIN event_outbox o ON o.created_at >= ${since} AND (
+         (o.type = 'EnrolmentConfirmed' AND o.aggregate_id = e.id)
+      OR (o.type = 'EnrolmentCreated' AND o.aggregate_id = e.id
+          AND o.payload ->> 'status' = 'confirmed'
+          AND o.created_by IS NOT NULL)
+      OR (o.type = 'EnrolmentTransferred'
+          AND o.payload ->> 'newEnrolmentId' = e.id::text))
+    WHERE e.class_id = ${classId}`;
+  return new Set(rows.map((r) => r.id as string));
+}
+
+// The automatic emails. Run right after a seat is confirmed (one class) and by
+// .github/workflows/sales-jobs.yml (all), which also catches anything missed.
+export async function sendAutomatic(
+  deps: Deps & { now?: Date; classId?: string } = {},
+): Promise<Count & { classes: number; held: number }> {
+  const total = { classes: 0, held: 0, sent: 0, failed: 0, unsure: 0 };
+  const mail = resend(deps);
+  if (!mail || !(await isOn())) return total;
+  const now = deps.now ?? new Date();
+  const due = await db()`
+    SELECT c.id,
+           -- 10:00 Malaysia, three days before; and midnight that starts that day.
+           ((c.start_date - 3) + time '10:00') AT TIME ZONE 'Asia/Kuala_Lumpur'
+             AS second_from,
+           (c.start_date - 3)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur'
+             AS cut_off,
+           c.start_date::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur' AS starts
+    FROM class c
+    JOIN onboarding_template t ON t.class_id = c.id
+    WHERE to_jsonb(t) ->> 'auto_on_at' IS NOT NULL
+      AND c.status NOT IN ('cancelled', 'completed')
+      AND c.start_date >= (${now}::timestamptz AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+      ${deps.classId ? db()`AND c.id = ${deps.classId}` : db()``}
+    ORDER BY c.start_date, c.id`;
+  for (const c of due) {
+    const id = c.id as string;
+    let used = false;
+    const run = async (
+      kind: "confirmation" | "class_reminder",
+      wording: Wording,
+      data: Onboarding,
+      targets: Recipient[],
+    ) => {
+      if (!targets.length) return;
+      // Wording that can't go out (a detail since removed) waits for staff.
+      if (problems(wording, data.facts, data.lang).length) {
+        total.held += 1;
+        return;
+      }
+      const r = await deliver(id, wording, data, targets, kind, null, mail);
+      used = true;
+      total.sent += r.sent;
+      total.failed += r.failed;
+      total.unsure += r.unsure;
+    };
+
+    let data = (await load(id))!;
+    if (data.closed || !data.auto?.since || !data.auto.second) continue;
+    const fresh = await confirmedSince(id, data.auto.since);
+    await run(
+      "confirmation",
+      data.wording,
+      data,
+      data.recipients.filter(
+        (r) =>
+          fresh.has(r.enrolmentId) &&
+          (r.state === "ready" || r.state === "failed"),
+      ),
+    );
+
+    const from = new Date(c.second_from as string);
+    if (now >= from && now < new Date(c.starts as string)) {
+      data = (await load(id))!;
+      // Only those who had part 1 before that day: a late sign-up gets no
+      // second email.
+      const had = await db()`
+        SELECT enrolment_id,
+               bool_or(kind = 'class_reminder' AND status <> 'failed') AS done
+        FROM onboarding_email WHERE class_id = ${id}
+        GROUP BY enrolment_id
+        HAVING min(sent_at) FILTER (WHERE status = 'sent')
+               < ${new Date(c.cut_off as string)}`;
+      const due2 = new Set(
+        had.filter((h) => !h.done).map((h) => h.enrolment_id as string),
+      );
+      await run(
+        "class_reminder",
+        data.auto!.second!,
+        data,
+        data.recipients.filter(
+          (r) => r.state === "sent" && r.email && due2.has(r.enrolmentId),
+        ),
+      );
+    }
+    if (used) total.classes += 1;
+  }
+  return total;
+}
+
+// Called after a seat is confirmed has been saved, so part 1 goes at once. It
+// can never undo or block that change; the scheduled job retries what's missed.
+export async function emailConfirmedSeat(
+  enrolmentId?: string,
+  deps: Deps = {},
+): Promise<void> {
+  try {
+    let classId: string | undefined;
+    if (enrolmentId) {
+      const [row] = await db()`
+        SELECT class_id FROM enrolment WHERE id = ${enrolmentId}`;
+      if (!row) return;
+      classId = row.class_id as string;
+    }
+    await sendAutomatic({ timeoutMs: 8_000, ...deps, classId });
+  } catch (e) {
+    console.error(
+      `onboarding automatic: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
 }
