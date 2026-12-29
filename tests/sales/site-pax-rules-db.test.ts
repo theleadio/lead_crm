@@ -222,7 +222,7 @@ it("a coupon on 1 pax is unchanged", async () => {
   assert.equal(r.call.promotionCodeId, "promo_1");
 });
 
-it("the rules are only for these two kinds of course, and never free a seat", () => {
+it("the rules are only for these two kinds of course, and never free a seat", async () => {
   assert.equal(
     paxRule({ track: "workshop", nameEn: "AI Agents Workshop" }),
     null,
