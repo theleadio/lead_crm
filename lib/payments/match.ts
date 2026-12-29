@@ -9,6 +9,7 @@ import {
 } from "../enrolments/service.ts";
 import { canChangeTo } from "../enrolments/status-rules.ts";
 import { isUuid } from "../people/service.ts";
+import { emailConfirmedSeat } from "../classes/onboarding.ts";
 import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { PaymentMatchBody } from "../validation/payment.ts";
@@ -64,7 +65,10 @@ export async function matchPayment(
   const result = await saveMatch(paymentId, body, viewer);
   // After the match is saved: the person's open deal becomes Won by itself
   // (lib/deals/auto-won.ts). Never able to undo or block the match.
-  if (result.kind === "ok") await autoWonForEnrolment(result.match.enrolmentId);
+  if (result.kind === "ok") {
+    await autoWonForEnrolment(result.match.enrolmentId);
+    await emailConfirmedSeat(result.match.enrolmentId);
+  }
   return result;
 }
 
