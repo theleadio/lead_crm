@@ -805,6 +805,7 @@ if (key !== "sstNo")
 required.push(control);
 }
 box(say("whoPays"), el("div", { className: "lead-seg" }, selfBtn, companyBtn), selfNote, companyBox, companyNote);
+const contactBox = box(say("contactPerson"));
 const detailsBox = box(say("yourDetails"));
 const heading = detailsBox.firstElementChild;
 const buyerCard = el("div", { className: "lead-inner" });
@@ -953,11 +954,18 @@ companyBox.hidden = companyNote.hidden = !company;
 for (const c of required)
 c.required = company;
 heading.textContent = say(company ? "whoAttending" : "yourDetails");
-buyerTitle.textContent = say(company ? "contactPerson" : "paxYou");
+buyerTitle.textContent = say("paxYou");
+buyerTitle.hidden = company;
+contactBox.hidden = !company;
+if (company && buyerCard.parentElement !== contactBox)
+contactBox.append(buyerCard);
+else if (!company && buyerCard.parentElement !== detailsBox)
+detailsBox.insertBefore(buyerCard, list);
 attendingRow.hidden = !company;
 for (const c of buyer)
 c.required = true;
 const shown = attendees();
+detailsBox.hidden = company && !shown.length;
 for (const n of shown)
 card(n);
 for (const [key, c] of cards) {
