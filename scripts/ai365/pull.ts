@@ -178,6 +178,7 @@ async function record(
   await sql`
     UPDATE task
     SET title = 'AI365: ' || title,
+        assigned_user_id = coalesce(assigned_user_id, ${await dutySuperAdmin()}),
         notes = notes || ${`\nAI365 Stripe. Paid for: ${c.description ?? "no description"}. Phone: ${phone}.`}
     WHERE payment_id = ${result.paymentId} AND type = 'match_payment'`;
   return result.matched ? "matched" : "unmatched";

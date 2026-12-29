@@ -87,11 +87,13 @@ it("waits a day, then stores an unknown payer unmatched with a task", async () =
   assert.equal((await payments(fresh.payment_intent)).length, 0);
 
   const old = charge("nobody@lead.test", { created: NOW - 2 * 86400 });
+  await newUser("super_admin");
   assert.equal((await run([old])).unmatched, 1);
   const [p] = await payments(old.payment_intent);
   assert.equal(p.match_status, "unmatched");
-  const [t] =
-    await db()`SELECT title, notes FROM task WHERE payment_id = ${p.id}`;
+  const [t] = await db()`
+    SELECT title, notes, assigned_user_id FROM task WHERE payment_id = ${p.id}`;
+  assert.ok(t.assigned_user_id, "an admin owns the task");
   assert.match(t.title, /^AI365: /);
   assert.match(t.notes, /Claude AI Mastery/);
 });
