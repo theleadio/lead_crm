@@ -100,7 +100,6 @@ async function once() {
     await tx`SELECT pg_advisory_xact_lock(${SYNC_LOCK_KEY})`;
     // One bulk read per table, then one bulk write per table: the CRM is a
     // remote DB, a query per row takes minutes.
-    const ids = (r: { id: string }[]) => new Set(r.map((x) => x.id));
     // Rows already in the CRM, by id: unchanged ones are counted and skipped so
     // a --watch cycle does not bump updated_at/version on every row.
     const existing = async (q: Promise<Record<string, unknown>[]>) =>
@@ -345,7 +344,13 @@ async function once() {
       }
 
     // person: match by email first (never overwrite an existing CRM person).
-    const byId = ids(await tx`SELECT id FROM person`);
+    // A merged person's id leads to the one kept, or a new seat would land on
+    // the merged record (merge_person leaves no chains).
+    const byId = new Map(
+      (
+        await tx`SELECT id, coalesce(merged_into_id, id) AS kept FROM person`
+      ).map((r) => [r.id as string, r.kept as string]),
+    );
     const byEmail = new Map(
       (
         await tx`SELECT id, email_norm FROM person WHERE email_norm IS NOT NULL AND deleted_at IS NULL AND merged_into_id IS NULL`
@@ -370,7 +375,7 @@ async function once() {
     const fresh: Record<string, unknown>[] = [];
     for (const p of src.people) {
       const email = p.email.trim();
-      const existing = byId.has(p.id) ? p.id : byEmail.get(email.toLowerCase());
+      const existing = byId.get(p.id) ?? byEmail.get(email.toLowerCase());
       if (existing) {
         personOf.set(p.id, existing);
         bump("person", "same");
