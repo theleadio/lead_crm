@@ -11,7 +11,8 @@
 // keeps its own id; from the class start date the LMS decides who has a seat.
 // A seat staff added by hand is adopted the same way, but never cut over.
 // A participant whose email already exists in the CRM maps to that person,
-// which is left untouched.
+// which is left untouched. One who signed in with another email than they
+// booked with maps to the person who booked (bookedPersonBySeat).
 //
 // ponytail: polls and diffs the whole LMS every cycle (hundreds of rows).
 // Switch to a Supabase Realtime / LISTEN trigger on the LMS if it grows.
@@ -21,6 +22,7 @@ import { normalizePhoneE164 } from "../lib/format/phone.ts";
 import { lmsFundingType, seatSyncKey } from "../lib/import/lms-funding.ts";
 import {
   adoptEnrolment,
+  bookedPersonBySeat,
   classIdForCohort,
   lmsClassRow,
   lmsLanguage,
@@ -354,6 +356,16 @@ async function once() {
         await tx`SELECT phone_e164 FROM person WHERE phone_e164 IS NOT NULL AND deleted_at IS NULL AND merged_into_id IS NULL`
       ).map((r) => r.phone_e164),
     );
+    const booked = bookedPersonBySeat(src.enrols, src.people, byEmail);
+    const bookersOf = new Map<string, Set<string>>();
+    for (const e of src.enrols) {
+      const person = booked.get(e.id);
+      if (person)
+        bookersOf.set(
+          e.participant_id,
+          (bookersOf.get(e.participant_id) ?? new Set()).add(person),
+        );
+    }
     const personOf = new Map<string, string>();
     const fresh: Record<string, unknown>[] = [];
     for (const p of src.people) {
@@ -362,6 +374,13 @@ async function once() {
       if (existing) {
         personOf.set(p.id, existing);
         bump("person", "same");
+        continue;
+      }
+      // The same student under a second email: no second person record.
+      const bookers = [...(bookersOf.get(p.id) ?? [])];
+      if (bookers.length === 1) {
+        personOf.set(p.id, bookers[0]);
+        bump("person: booked under another email", "same");
         continue;
       }
       let e164 = p.phone ? normalizePhoneE164(p.phone) : null;
@@ -435,7 +454,11 @@ async function once() {
       const { funding, unknown } = lmsFundingType(e.funding_type);
       if (unknown)
         unknownFunding.set(unknown, (unknownFunding.get(unknown) ?? 0) + 1);
-      const personId = personOf.get(e.participant_id);
+      const markedId = crmIdOf.get(e.id);
+      // Only a seat new to the CRM looks for its booking; a known one stays put.
+      const personId =
+        (markedId || haveEnrol.has(e.id) ? undefined : booked.get(e.id)) ??
+        personOf.get(e.participant_id);
       if (!personId) {
         warnings.push(
           `enrollment ${e.id}: participant ${e.participant_id} missing`,
@@ -445,7 +468,6 @@ async function once() {
       const classId = classOf.get(e.cohort_id) ?? e.cohort_id;
       const key = `${personId}|${classId}`;
       const finished = done.has(e.cohort_id);
-      const markedId = crmIdOf.get(e.id);
       const mine = haveEnrol.has(e.id)
         ? undefined
         : markedId

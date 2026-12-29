@@ -150,6 +150,43 @@ export function cohortsOnCancelledClass(
   );
 }
 
+// LMS seat id → the CRM person who booked it, for a student who signed in with
+// another email. The LMS then drops the booked seat and makes a new account and
+// seat, keeping the booking email in enrolled_email; matched on the account's
+// email alone, the paid CRM seat looked removed (four students, 29 Dec 2026).
+// Left out when the booking email also has its own seat in that class, or is on
+// two seats there: then one person booked for others.
+export function bookedPersonBySeat(
+  enrols: readonly Row[],
+  people: readonly Row[],
+  personByEmail: ReadonlyMap<string, string>, // lower-case email → CRM person id
+): Map<string, string> {
+  const norm = (v: unknown) =>
+    typeof v === "string" ? v.trim().toLowerCase() : "";
+  const emailOf = new Map(people.map((p) => [p.id, norm(p.email)]));
+  const uses = new Map<string, number>();
+  for (const e of enrols)
+    for (const email of new Set([
+      emailOf.get(e.participant_id) ?? "",
+      norm(e.enrolled_email),
+    ])) {
+      const key = `${email}|${e.cohort_id}`;
+      uses.set(key, (uses.get(key) ?? 0) + 1);
+    }
+  const booked = new Map<string, string>();
+  for (const e of enrols) {
+    const email = norm(e.enrolled_email);
+    const person = personByEmail.get(email);
+    if (
+      person &&
+      email !== emailOf.get(e.participant_id) &&
+      uses.get(`${email}|${e.cohort_id}`) === 1
+    )
+      booked.set(e.id, person);
+  }
+  return booked;
+}
+
 export type ImportSeat = {
   id: string;
   person_id: string;
