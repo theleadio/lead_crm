@@ -27,7 +27,10 @@ import {
   syncClassStatus,
   cohortsOnCancelledClass,
   cancelCutOver,
+  ABSENT_FROM,
+  attendanceOf,
   completeSeats,
+  markAttendance,
   cutOverCancels,
   goneSeatCancels,
   isEmptyPastClass,
@@ -559,6 +562,20 @@ async function once() {
           `LMS seat ids not saved, two CRM seats claim one LMS seat: ${(err as Error).message}`,
         );
       }
+    // Who turned up (lms-adopt.ts). After the seat ids are saved, which is
+    // what it finds seats by.
+    const attendance = await markAttendance(
+      tx,
+      attendanceOf(
+        src.enrols.filter((e) => !onCancelled.has(e.cohort_id)) as never,
+        new Map(src.people.map((p) => [p.id, p.full_name])),
+      ),
+      process.env.LMS_ABSENT_FROM?.trim() || ABSENT_FROM,
+    );
+    attendance.absent.forEach(() => bump("enrolment: no-show", "update"));
+    attendance.present.forEach(() =>
+      bump("enrolment: checked in late", "update"),
+    );
     // Seats the LMS removed, judged on the seats marked before this run, less
     // the ones this run matched (a re-enrolled student keeps the seat) or cut over.
     const gone = goneSeatCancels(

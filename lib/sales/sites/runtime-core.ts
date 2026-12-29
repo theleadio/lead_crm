@@ -263,7 +263,101 @@ export type Extra = {
   // when only that one is sent).
   companions?: Companion[];
   pax?: number;
+  // A company paying: its e-invoice details, and whether the contact person
+  // also takes a seat (false = `companions` lists every attendee).
+  billing?: Record<string, string>;
+  attending?: boolean;
 };
+
+// Group rules of the class (pax-rules.ts), as /api/site/class sends them.
+export type PaxRule = { maxPax: number; offMyr: number[] };
+
+// How many people the picker offers: paxChoices, held to the class's rule on a
+// many-people block.
+export function paxMax(
+  s: Pick<FormSettings, "classCodes" | "seats" | "pair" | "many">,
+  classCode: string,
+  seatsLeft: number | null,
+  rule: PaxRule | null,
+): number {
+  const n = paxChoices(s, classCode, seatsLeft);
+  return s.many && rule ? Math.max(1, Math.min(n, rule.maxPax)) : n;
+}
+
+// What n pax pay (SST included): the sum register.ts charges. `off` is the
+// group discount on the whole order.
+export function paxTotals(
+  price: number | null,
+  pair: number | null,
+  pax: number,
+  rule: PaxRule | null,
+  many = false,
+): { gross: number; off: number; total: number } | null {
+  const line = ticketLine(price, pair, pax, many);
+  if (line.total === null) return null;
+  const gross = line.total;
+  const each =
+    many && pax > 1 && !(pax === 2 && pair !== null) && price !== null
+      ? (rule?.offMyr[pax - 1] ?? 0)
+      : 0;
+  const off =
+    each > 0 && price !== null && each < price
+      ? (Math.round(each * 100) * pax) / 100
+      : 0;
+  return { gross, off, total: Math.round((gross - off) * 100) / 100 };
+}
+
+// What an applied coupon takes off an amount (Stripe works out the real figure).
+export function couponOff(
+  gross: number,
+  c: { percentOff: number | null; amountOffSen: number | null },
+): number {
+  return c.percentOff !== null
+    ? Math.round((gross * 100 * c.percentOff) / 100) / 100
+    : Math.min(gross, (c.amountOffSen ?? 0) / 100);
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+// "16–17 January 2027", "9 January 2027 (Sat)", "2027年1月9日（周六）" from the
+// feed's YYYY-MM-DD dates; "" when they are not dates.
+export function classDates(lang: Lang, start: string, end: string): string {
+  const parse = (v: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+    return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
+  };
+  const a = parse(start);
+  const b = parse(end) ?? a;
+  if (!a || !b) return "";
+  const one = a.y === b.y && a.m === b.m && a.d === b.d;
+  const day = new Date(Date.UTC(a.y, a.m - 1, a.d)).getUTCDay();
+  if (lang === "zh") {
+    const from = `${a.y}年${a.m}月${a.d}日`;
+    if (one) return `${from}（周${"日一二三四五六"[day]}）`;
+    return a.y === b.y && a.m === b.m
+      ? `${a.y}年${a.m}月${a.d}–${b.d}日`
+      : `${from}–${b.y === a.y ? "" : `${b.y}年`}${b.m}月${b.d}日`;
+  }
+  const full = (x: { y: number; m: number; d: number }) =>
+    `${x.d} ${MONTHS[x.m - 1]} ${x.y}`;
+  if (one)
+    return `${full(a)} (${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]})`;
+  return a.y === b.y && a.m === b.m
+    ? `${a.d}–${full(b)}`
+    : `${a.d} ${MONTHS[a.m - 1]}${a.y === b.y ? "" : ` ${a.y}`} – ${full(b)}`;
+}
 
 // The most people one order can hold, as the server's MAX_PAX (model.ts).
 export const MAX_PAX = 50;
@@ -412,9 +506,16 @@ export function buildPayload(
     phone: c.phone.slice(0, 50),
   });
   const others = extra.companions ?? (extra.companion ? [extra.companion] : []);
-  if (people >= 2 && others.length) {
+  // Only a company's contact person can pay without coming.
+  const attending = !extra.billing || fixedTwo || extra.attending !== false;
+  if (extra.billing) {
+    p.billing = extra.billing;
+    p.attending = attending;
+  }
+  const extras = attending ? people - 1 : people;
+  if (extras >= 1 && others.length) {
     p.companion = cut(others[0]);
-    if (people > 2) p.companions = others.slice(0, people - 1).map(cut);
+    if (extras > 1) p.companions = others.slice(0, extras).map(cut);
   }
   return p;
 }

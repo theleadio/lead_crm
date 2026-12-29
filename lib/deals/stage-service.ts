@@ -4,6 +4,7 @@ import {
   type Viewer,
 } from "../auth/permissions.ts";
 import { writeAudit } from "../audit.ts";
+import { emailConfirmedSeat } from "../classes/onboarding.ts";
 import { raiseEvent } from "../events/raise.ts";
 import { isUuid } from "../people/service.ts";
 import { db, withTransaction } from "../sql.ts";
@@ -38,6 +39,19 @@ export type MoveResult =
 // transaction with the deal row locked, so two moves of the same deal run
 // one after the other and history stays in order.
 export async function moveDealStage(
+  dealId: string,
+  body: DealStageBody,
+  viewer: Viewer,
+): Promise<MoveResult> {
+  const result = await saveStageMove(dealId, body, viewer);
+  // An approved grant confirms the company's seats (confirmHrdcSeats), maybe
+  // in several classes, so every class with automatic emails is looked at.
+  if (result.kind === "ok" && result.deal.stage !== "lost")
+    await emailConfirmedSeat();
+  return result;
+}
+
+async function saveStageMove(
   dealId: string,
   body: DealStageBody,
   viewer: Viewer,

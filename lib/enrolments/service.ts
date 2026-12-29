@@ -15,6 +15,7 @@ import { isUuid } from "../people/service.ts";
 import { displayName } from "../people/types.ts";
 import { linkParticipants } from "../deals/company-link.ts";
 import { confirmHrdcSeats } from "../deals/hrdc-seats.ts";
+import { emailConfirmedSeat } from "../classes/onboarding.ts";
 import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { db, withTransaction } from "../sql.ts";
 import type {
@@ -217,9 +218,12 @@ async function coveredBy(
   if (!bookerPersonId) return null;
   const [r] = await db()`
     SELECT p.full_name FROM enrolment be
-    JOIN person p ON p.id = be.person_id
-    WHERE be.person_id = ${bookerPersonId} AND be.class_id = ${classId}
-      AND be.id <> ${id}
+    JOIN person p ON p.id = ${bookerPersonId}
+    JOIN enrolment me ON me.id = ${id}
+    WHERE (be.person_id = ${bookerPersonId}
+           OR (be.booker_person_id = ${bookerPersonId}
+               AND me.price_paid_myr = 0 AND be.price_paid_myr > 0))
+      AND be.class_id = ${classId} AND be.id <> ${id}
       AND EXISTS (SELECT 1 FROM payment pay
                   WHERE pay.enrolment_id = be.id AND pay.status = 'succeeded')
     LIMIT 1`;
@@ -416,7 +420,10 @@ export async function changeEnrolmentStatus(
   // After the change is saved: a seat that is now confirmed (or further on)
   // wins the person's open deal (lib/deals/auto-won.ts). Never able to undo
   // or block the change.
-  if (result.kind === "ok") await autoWonForEnrolment(id);
+  if (result.kind === "ok") {
+    await autoWonForEnrolment(id);
+    await emailConfirmedSeat(id);
+  }
   return result;
 }
 
@@ -764,6 +771,15 @@ export async function createEnrolment(
   body: EnrolmentCreate,
   viewer: Viewer,
 ): Promise<EnrolmentWriteResult> {
+  const result = await saveEnrolment(body, viewer);
+  if (result.kind === "created") await emailConfirmedSeat(result.id);
+  return result;
+}
+
+async function saveEnrolment(
+  body: EnrolmentCreate,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
   if (!canWriteEnrolment(viewer)) return { kind: "forbidden" };
   try {
     return await withTransaction(async (): Promise<EnrolmentWriteResult> => {
@@ -919,6 +935,19 @@ export async function createEnrolment(
 // stay where they were recorded (design 4, proposal open question 1), and the
 // price moves as the §12.7 snapshot rather than being read again.
 export async function transferEnrolment(
+  id: string,
+  body: EnrolmentTransferBody,
+  ifMatch: number,
+  viewer: Viewer,
+): Promise<EnrolmentWriteResult> {
+  const result = await saveTransfer(id, body, ifMatch, viewer);
+  // Part 1 for the new class.
+  if (result.kind === "transferred")
+    await emailConfirmedSeat(result.newEnrolmentId);
+  return result;
+}
+
+async function saveTransfer(
   id: string,
   { toClassId }: EnrolmentTransferBody,
   ifMatch: number,

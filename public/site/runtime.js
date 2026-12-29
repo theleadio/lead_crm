@@ -31,7 +31,7 @@ companionTitle: "Second participant",
 companionName: "Second participant's full name",
 companionEmail: "Second participant's email",
 companionPhone: "Second participant's phone",
-pax: "Number of people",
+pax: "Pax",
 participantN: "Participant {n}",
 participantNName: "Participant {n}'s full name",
 participantNEmail: "Participant {n}'s email",
@@ -42,23 +42,46 @@ price: "Fee",
 dates: "Dates",
 choose: "Please choose an option.",
 intake: "Choose your intake",
-payment: "PAYMENT",
-ph_fullName: "Full Name...",
-ph_email: "Email Address...",
-ph_phone: "Phone Number...",
-ph_pName: "Participant {n} Full Name...",
-ph_pEmail: "Participant {n} Email Address...",
-ph_pPhone: "Participant {n} Phone Number...",
 country: "Country code",
+classDate: "Class date",
+each: "each",
+paxN: "Pax {n}",
+paxCount: "{n} pax",
+paxYou: "Pax 1 (you)",
+tapFill: "tap to fill in",
+whoPays: "Who is paying?",
+paySelf: "Myself",
+payCompany: "My company",
+selfNote: "Need an e-invoice? Email hi@thelead.io in the same month you pay.",
+b_companyName: "Company name",
+b_registrationNo: "Company registration number (SSM)",
+b_tin: "Company TIN",
+b_street: "Billing address",
+b_postcode: "Postcode",
+b_city: "City",
+b_state: "State",
+b_billingEmail: "Email for the invoice",
+b_sstNo: "SST number (if any)",
+companyNote: "The e-invoice is issued to the company. Claiming HRDC?",
+applyHrdc: "Apply with HRDC instead",
+yourDetails: "Your details",
+whoAttending: "Who is attending?",
+contactPerson: "Contact person",
+alsoAttending: "I am also attending (I am Pax 1)",
+whatsappNumber: "WhatsApp number",
+yourName: "Your name",
+certName: "As on the certificate",
+payTitle: "Pay",
+paxOff: "Pax discount (RM{x} × {n})",
+inclSst: "incl. SST {x}",
+haveCoupon: "Have a coupon code?",
+couponSmaller: "Your pax discount is bigger than this code, so the pax discount is used.",
+payAmount: "Pay {x}",
+secure: "Secure payment by Stripe.",
+lang_en: "English",
+lang_zh: "Chinese",
 payNow: "Pay now",
-ph_companyName: "Company...",
-ticket: "Ticket",
-qty: "Quantity",
-fee: "Fee",
-orderSummary: "Order summary",
-subtotal: "Order Subtotal",
-sst: "SST (8% - Included in prices)",
-total: "Order Total",
+total: "Total",
 coupon: "Enter coupon code",
 apply: "Apply",
 discount: "Discount",
@@ -107,26 +130,49 @@ price: "费用",
 dates: "日期",
 choose: "请选择一个选项。",
 intake: "请选择梯次",
-payment: "PAYMENT",
-ph_fullName: "姓名...",
-ph_email: "电子邮箱...",
-ph_phone: "手机号码...",
-ph_pName: "第{n}位参加者姓名...",
-ph_pEmail: "第{n}位参加者电子邮箱...",
-ph_pPhone: "第{n}位参加者手机号码...",
 country: "国家代码",
+classDate: "上课日期",
+each: "每位",
+paxN: "第{n}位",
+paxCount: "{n}位",
+paxYou: "第1位（您本人）",
+tapFill: "点击填写",
+whoPays: "由谁付款？",
+paySelf: "自己付款",
+payCompany: "公司付款",
+selfNote: "需要电子发票（e-invoice）？请在付款当月发邮件至 hi@thelead.io。",
+b_companyName: "公司名称",
+b_registrationNo: "公司注册号码（SSM）",
+b_tin: "公司税号（TIN）",
+b_street: "账单地址",
+b_postcode: "邮编",
+b_city: "城市",
+b_state: "州属",
+b_billingEmail: "接收发票的电子邮件",
+b_sstNo: "SST 号码（如有）",
+companyNote: "电子发票将开给公司。要申请 HRDC？",
+applyHrdc: "请改用 HRDC 申请",
+yourDetails: "您的资料",
+whoAttending: "谁来上课？",
+contactPerson: "联系人",
+alsoAttending: "我也会出席（我是第1位）",
+whatsappNumber: "WhatsApp 号码",
+yourName: "您的姓名",
+certName: "与证书上的姓名一致",
+payTitle: "付款",
+paxOff: "多人优惠（RM{x} × {n}）",
+inclSst: "含 SST {x}",
+haveCoupon: "有优惠码？",
+couponSmaller: "多人优惠比此优惠码更划算，因此使用多人优惠。",
+payAmount: "支付 {x}",
+secure: "由 Stripe 安全处理付款。",
+lang_en: "英文",
+lang_zh: "中文",
 payNow: "立即付款",
-ph_companyName: "公司...",
-ticket: "Ticket 票种",
-qty: "Quantity",
-fee: "Fee",
-orderSummary: "Order summary",
-subtotal: "Order Subtotal",
-sst: "SST (8% - Included in prices)",
-total: "Order Total",
-coupon: "Enter coupon code",
-apply: "Apply",
-discount: "Discount",
+total: "总额",
+coupon: "优惠码",
+apply: "使用",
+discount: "优惠",
 coupon_ok: "优惠码已使用。",
 coupon_invalid: "此优惠码无效。",
 coupon_unavailable: "无法验证优惠码，请再试一次。",
@@ -321,6 +367,71 @@ classCodes: [],
 custom,
 };
 }
+function paxMax(s, classCode, seatsLeft, rule) {
+const n = paxChoices(s, classCode, seatsLeft);
+return s.many && rule ? Math.max(1, Math.min(n, rule.maxPax)) : n;
+}
+function paxTotals(price, pair, pax, rule, many = false) {
+var _a;
+const line = ticketLine(price, pair, pax, many);
+if (line.total === null)
+return null;
+const gross = line.total;
+const each = many && pax > 1 && !(pax === 2 && pair !== null) && price !== null
+? ((_a = rule === null || rule === void 0 ? void 0 : rule.offMyr[pax - 1]) !== null && _a !== void 0 ? _a : 0)
+: 0;
+const off = each > 0 && price !== null && each < price
+? (Math.round(each * 100) * pax) / 100
+: 0;
+return { gross, off, total: Math.round((gross - off) * 100) / 100 };
+}
+function couponOff(gross, c) {
+var _a;
+return c.percentOff !== null
+? Math.round((gross * 100 * c.percentOff) / 100) / 100
+: Math.min(gross, ((_a = c.amountOffSen) !== null && _a !== void 0 ? _a : 0) / 100);
+}
+const MONTHS = [
+"January",
+"February",
+"March",
+"April",
+"May",
+"June",
+"July",
+"August",
+"September",
+"October",
+"November",
+"December",
+];
+function classDates(lang, start, end) {
+var _a;
+const parse = (v) => {
+const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
+};
+const a = parse(start);
+const b = (_a = parse(end)) !== null && _a !== void 0 ? _a : a;
+if (!a || !b)
+return "";
+const one = a.y === b.y && a.m === b.m && a.d === b.d;
+const day = new Date(Date.UTC(a.y, a.m - 1, a.d)).getUTCDay();
+if (lang === "zh") {
+const from = `${a.y}年${a.m}月${a.d}日`;
+if (one)
+return `${from}（周${"日一二三四五六"[day]}）`;
+return a.y === b.y && a.m === b.m
+? `${a.y}年${a.m}月${a.d}–${b.d}日`
+: `${from}–${b.y === a.y ? "" : `${b.y}年`}${b.m}月${b.d}日`;
+}
+const full = (x) => `${x.d} ${MONTHS[x.m - 1]} ${x.y}`;
+if (one)
+return `${full(a)} (${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]})`;
+return a.y === b.y && a.m === b.m
+? `${a.d}–${full(b)}`
+: `${a.d} ${MONTHS[a.m - 1]}${a.y === b.y ? "" : ` ${a.y}`} – ${full(b)}`;
+}
 const MAX_PAX = 50;
 function askedPax(search) {
 const n = Number(new URLSearchParams(search).get("pax"));
@@ -429,10 +540,16 @@ email: c.email.slice(0, 320),
 phone: c.phone.slice(0, 50),
 });
 const others = (_h = extra.companions) !== null && _h !== void 0 ? _h : (extra.companion ? [extra.companion] : []);
-if (people >= 2 && others.length) {
+const attending = !extra.billing || fixedTwo || extra.attending !== false;
+if (extra.billing) {
+p.billing = extra.billing;
+p.attending = attending;
+}
+const extras = attending ? people - 1 : people;
+if (extras >= 1 && others.length) {
 p.companion = cut(others[0]);
-if (people > 2)
-p.companions = others.slice(0, people - 1).map(cut);
+if (extras > 1)
+p.companions = others.slice(0, extras).map(cut);
 }
 return p;
 }
@@ -548,6 +665,425 @@ d: Math.floor(x / 86400),
 h: Math.floor((x % 86400) / 3600),
 m: Math.floor((x % 3600) / 60),
 s: x % 60,
+};
+}
+
+const STATES = [
+"Johor",
+"Kedah",
+"Kelantan",
+"Melaka",
+"Negeri Sembilan",
+"Pahang",
+"Perak",
+"Perlis",
+"Pulau Pinang",
+"Sabah",
+"Sarawak",
+"Selangor",
+"Terengganu",
+"Kuala Lumpur",
+"Labuan",
+"Putrajaya",
+];
+const HRDC_URL = "https://thelead.io/hrdc/";
+const BILLING = [
+"companyName",
+"registrationNo",
+"tin",
+"street",
+"postcode",
+"city",
+"state",
+"billingEmail",
+"sstNo",
+];
+function buildCheckout(d) {
+var _a, _b;
+const { el, s, lang, inputs, errs, phones } = d;
+const say = (k, vars = {}) => Object.entries(vars).reduce((out, [key, v]) => out.split(`{${key}}`).join(String(v)), t(lang, k));
+const money = (n) => "RM" +
+n.toLocaleString("en-MY", {
+minimumFractionDigits: 2,
+maximumFractionDigits: 2,
+});
+const short = (n) => money(n).replace(/\.00$/, "");
+const errorBox = (name) => {
+const err = el("div", { role: "alert", className: "lead-err" });
+errs[name] = err;
+return err;
+};
+const facts = {};
+const wanted = askedClass(location.search);
+let classCode = (_b = (_a = s.classCodes.find((c) => c && c === wanted)) !== null && _a !== void 0 ? _a : s.classCodes.find((c) => c)) !== null && _b !== void 0 ? _b : "";
+let wantedPax = askedPax(location.search);
+let company = false;
+let applied = null;
+let button = null;
+const maxFor = () => {
+var _a, _b;
+const f = facts[classCode];
+return paxMax(s, classCode, (_a = f === null || f === void 0 ? void 0 : f.seatsLeft) !== null && _a !== void 0 ? _a : null, (_b = f === null || f === void 0 ? void 0 : f.rule) !== null && _b !== void 0 ? _b : null);
+};
+const pax = () => Math.max(1, Math.min(wantedPax, maxFor()));
+const box = (title, ...kids) => {
+const section = el("div", { className: "lead-box" });
+if (title)
+section.append(el("div", { className: "lead-h" }, title));
+section.append(...kids);
+d.form.append(section);
+return section;
+};
+const field = (into, name, label, control, phone = false) => {
+control.name = name;
+inputs[name] = control;
+let shown = control;
+if (phone && control instanceof HTMLInputElement) {
+const tel = d.phoneBox(control);
+phones[name] = tel.value;
+shown = tel.wrap;
+}
+into.append(el("label", { className: "lead-f" }, label, shown), errorBox(name));
+return control;
+};
+const person = (into, names, mine) => {
+const auto = (v) => (mine ? v : "off");
+return [
+field(into, names[0], say("fullName"), el("input", {
+type: "text",
+autocomplete: auto("name"),
+placeholder: say(mine ? "yourName" : "certName"),
+})),
+field(into, names[1], say("email"), el("input", {
+type: "email",
+autocomplete: auto("email"),
+placeholder: "name@example.com",
+})),
+field(into, names[2], say("whatsappNumber"), el("input", {
+type: "tel",
+autocomplete: auto("tel-national"),
+placeholder: "12 345 6789",
+}), true),
+];
+};
+const dateSel = el("select", { className: "lead-big" });
+dateSel.name = "classCode";
+const info = el("div", { className: "lead-info" });
+const paxSel = el("select", { className: "lead-big lead-pax" });
+const paxWrap = el("label", { className: "lead-f" }, say("pax"), paxSel);
+box("", el("label", { className: "lead-f" }, say("classDate"), dateSel), info, errorBox("classCode"), paxWrap);
+const choice = (label, value) => {
+const b = el("button", { type: "button" }, label);
+b.addEventListener("click", () => {
+company = value;
+draw();
+});
+return b;
+};
+const selfBtn = choice(say("paySelf"), false);
+const companyBtn = choice(say("payCompany"), true);
+const selfNote = el("div", { className: "lead-info" }, say("selfNote"));
+const companyBox = el("div", { className: "lead-inner" });
+const companyNote = el("div", { className: "lead-info" }, say("companyNote") + " ", el("a", { href: HRDC_URL }, say("applyHrdc")));
+const required = [];
+for (const key of BILLING) {
+const control = key === "state"
+? el("select", {}, el("option", { value: "" }, "—"), ...STATES.map((x) => el("option", { value: x }, x)))
+: el("input", {
+type: key === "billingEmail" ? "email" : "text",
+});
+if (control instanceof HTMLInputElement) {
+if (key === "postcode")
+Object.assign(control, { inputMode: "numeric", pattern: "[0-9]{5}" });
+if (key === "tin")
+control.pattern = "[A-Za-z0-9 \\-]{11,18}";
+if (key === "companyName")
+control.autocomplete = "organization";
+}
+field(companyBox, "billing_" + key, say("b_" + key), control);
+if (key !== "sstNo")
+required.push(control);
+}
+box(say("whoPays"), el("div", { className: "lead-seg" }, selfBtn, companyBtn), selfNote, companyBox, companyNote);
+const contactBox = box(say("contactPerson"));
+const detailsBox = box(say("yourDetails"));
+const heading = detailsBox.firstElementChild;
+const buyerCard = el("div", { className: "lead-inner" });
+const buyerTitle = el("div", { className: "lead-h3" });
+buyerCard.append(buyerTitle);
+const buyer = person(buyerCard, ["fullName", "email", "phone"], true);
+if (s.fields.includes("company"))
+field(buyerCard, "companyName", say("companyName"), el("input", {}));
+if (s.fields.includes("jobTitle"))
+field(buyerCard, "jobTitle", say("jobTitle"), el("input", {}));
+if (s.fields.includes("message"))
+field(buyerCard, "message", say("message"), el("textarea", { rows: 3 }));
+d.custom(buyerCard);
+const attendingBox = el("input", { type: "checkbox" });
+const attendingRow = el("label", { className: "lead-check" }, attendingBox, say("alsoAttending"));
+buyerCard.append(attendingRow);
+attendingBox.addEventListener("change", () => draw());
+const list = el("div", { className: "lead-people" });
+detailsBox.append(buyerCard, list);
+const nameOf = (base, n) => (n === 2 ? base : `${base}_${n}`);
+const namesOf = (n) => [
+nameOf("companionFullName", n),
+nameOf("companionEmail", n),
+nameOf("companionPhone", n),
+];
+const cards = new Map();
+const card = (n) => {
+const key = String(n);
+let c = cards.get(key);
+if (c)
+return c;
+const body = el("div", { className: "lead-body" });
+const node = n === 1
+? el("div", { className: "lead-inner" }, el("div", { className: "lead-h3" }, say("paxN", { n })), body)
+: el("details", { className: "lead-inner" }, el("summary", {}, say("paxN", { n }) + " ", el("span", {}, say("tapFill"))), body);
+c = { node, inputs: person(body, namesOf(n), false) };
+cards.set(key, c);
+const after = [...cards.keys()]
+.map(Number)
+.filter((k) => k > n)
+.sort((a, b) => a - b)[0];
+list.insertBefore(node, after === undefined ? null : cards.get(String(after)).node);
+return c;
+};
+const attending = () => !company || attendingBox.checked;
+const attendees = () => {
+const out = [];
+for (let n = attending() ? 2 : 1; n <= pax(); n++)
+out.push(n);
+return out;
+};
+const lines = el("div", { className: "lead-paybox" });
+const pay = box(say("payTitle"), lines);
+const couponMsg = el("div", { role: "status", className: "lead-info" });
+if (s.coupon) {
+const code = el("input", {
+type: "text",
+placeholder: say("coupon"),
+maxLength: 40,
+autocomplete: "off",
+});
+code.setAttribute("aria-label", say("coupon"));
+const apply = el("button", { type: "button" }, say("apply"));
+const run = async () => {
+const v = code.value.trim();
+if (!v)
+return;
+apply.disabled = true;
+let message = "coupon_unavailable";
+applied = null;
+try {
+const r = await fetch("/api/site/coupon", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ code: v }),
+});
+const b = await r.json().catch(() => ({}));
+if (r.ok && b) {
+const pct = typeof b.percentOff === "number" ? b.percentOff : null;
+const amt = typeof b.amountOffSen === "number" ? b.amountOffSen : null;
+if (pct !== null || amt !== null)
+applied = { code: v, percentOff: pct, amountOffSen: amt };
+message = applied ? "coupon_ok" : "coupon_invalid";
+}
+else if (r.status === 404)
+message = "coupon_invalid";
+}
+catch {
+}
+couponMsg.textContent = say(message);
+apply.disabled = false;
+draw();
+};
+apply.addEventListener("click", run);
+code.addEventListener("keydown", (e) => {
+if (e.key === "Enter") {
+e.preventDefault();
+e.stopPropagation();
+void run();
+}
+});
+pay.append(el("details", { className: "lead-coupon-fold" }, el("summary", {}, say("haveCoupon")), el("div", { className: "lead-coupon" }, code, apply), couponMsg));
+}
+const drawDates = () => {
+const names = s.classCodes.map((c, i) => { var _a, _b; return ((_a = facts[c]) === null || _a === void 0 ? void 0 : _a.dates) || ((_b = s.labels) === null || _b === void 0 ? void 0 : _b[i]) || c; });
+dateSel.replaceChildren(...s.classCodes.map((code, i) => {
+var _a, _b;
+const f = facts[code];
+const twin = names.filter((x) => x === names[i]).length > 1;
+const text = !code
+? `${(_b = (_a = s.labels) === null || _a === void 0 ? void 0 : _a[i]) !== null && _b !== void 0 ? _b : ""} ${say("notOpen")}`.trim()
+: names[i] +
+(twin && (f === null || f === void 0 ? void 0 : f.info) ? ` · ${f.info}` : "") +
+((f === null || f === void 0 ? void 0 : f.full) ? ` (${say("classFull")})` : "");
+return el("option", { value: code, disabled: !code || !!(f === null || f === void 0 ? void 0 : f.full) }, text);
+}));
+dateSel.value = classCode;
+};
+const draw = () => {
+var _a, _b, _c;
+drawDates();
+const f = facts[classCode];
+info.textContent = (_a = f === null || f === void 0 ? void 0 : f.info) !== null && _a !== void 0 ? _a : "";
+const pair = classCode ? pairFor(s, classCode) : null;
+const rule = (_b = f === null || f === void 0 ? void 0 : f.rule) !== null && _b !== void 0 ? _b : null;
+const price = (_c = f === null || f === void 0 ? void 0 : f.price) !== null && _c !== void 0 ? _c : null;
+const max = maxFor();
+paxSel.replaceChildren();
+for (let n = 1; n <= max; n++) {
+const sum = paxTotals(price, pair, n, rule, s.many);
+let label = say("paxCount", { n });
+if (sum)
+label +=
+n > 1 && !(n === 2 && pair !== null)
+? ` · ${short(sum.total / n)} ${say("each")}`
+: ` · ${short(sum.total)}`;
+paxSel.append(el("option", { value: String(n) }, label));
+}
+const count = pax();
+paxSel.value = String(count);
+paxWrap.hidden = max < 2;
+selfBtn.setAttribute("aria-pressed", String(!company));
+companyBtn.setAttribute("aria-pressed", String(company));
+selfNote.hidden = company;
+companyBox.hidden = companyNote.hidden = !company;
+for (const c of required)
+c.required = company;
+heading.textContent = say(company ? "whoAttending" : "yourDetails");
+buyerTitle.textContent = say("paxYou");
+buyerTitle.hidden = company;
+contactBox.hidden = !company;
+if (company && buyerCard.parentElement !== contactBox)
+contactBox.append(buyerCard);
+else if (!company && buyerCard.parentElement !== detailsBox)
+detailsBox.insertBefore(buyerCard, list);
+attendingRow.hidden = !company;
+for (const c of buyer)
+c.required = true;
+const shown = attendees();
+detailsBox.hidden = company && !shown.length;
+for (const n of shown)
+card(n);
+for (const [key, c] of cards) {
+const on = shown.includes(Number(key));
+c.node.hidden = !on;
+for (const i of c.inputs)
+i.required = on;
+}
+const sum = paxTotals(price, pair, count, rule, s.many);
+const row = (a, b, cls = "lead-sl") => el("div", { className: cls }, el("span", {}, a), el("span", {}, b));
+let total = null;
+lines.replaceChildren();
+if (sum && price !== null) {
+const coupon = applied ? couponOff(sum.gross, applied) : 0;
+const useCoupon = !!applied && (!sum.off || coupon > sum.off);
+total =
+Math.round((sum.gross - (useCoupon ? coupon : sum.off)) * 100) / 100;
+lines.append(row(count === 2 && pair !== null
+? say("paxCount", { n: 2 })
+: `${money(price)} × ${s.many ? count : 1}`, money(sum.gross)));
+if (useCoupon)
+lines.append(row(`${say("discount")} (${applied.code})`, "−" + money(coupon), "lead-sl lead-off"));
+else if (sum.off)
+lines.append(row(say("paxOff", { x: sum.off / count, n: count }), "−" + money(sum.off), "lead-sl lead-off"));
+const sst = Math.round((total - total / 1.08) * 100) / 100;
+const tot = row(say("total"), money(total), "lead-tot");
+tot.firstElementChild.append(el("small", {}, " " + say("inclSst", { x: money(sst) })));
+lines.append(tot);
+if (applied && !useCoupon)
+lines.append(el("div", { className: "lead-info" }, say("couponSmaller")));
+}
+lines.hidden = total === null;
+if (button)
+button.textContent =
+total === null ? d.payLabel : say("payAmount", { x: money(total) });
+};
+dateSel.addEventListener("change", () => {
+classCode = dateSel.value;
+errs.classCode.textContent = "";
+draw();
+});
+paxSel.addEventListener("change", () => {
+wantedPax = Number(paxSel.value);
+draw();
+});
+s.classCodes.forEach((code) => {
+if (!code)
+return;
+fetch("/api/site/class/" + encodeURIComponent(code))
+.then((x) => (x.ok ? x.json() : null))
+.then((c) => {
+var _a, _b;
+if (!c || typeof c !== "object")
+return;
+const price = Number(c.priceMyr);
+const r = c.paxRule;
+facts[code] = {
+price: c.priceMyr != null && Number.isFinite(price) ? price : null,
+seatsLeft: typeof c.seatsLeft === "number" ? c.seatsLeft : null,
+full: c.status === "full",
+rule: r && typeof r.maxPax === "number" && Array.isArray(r.offMyr)
+? r
+: null,
+dates: classDates(lang, String((_a = c.startDate) !== null && _a !== void 0 ? _a : ""), String((_b = c.endDate) !== null && _b !== void 0 ? _b : "")),
+info: [
+c.language === "en" || c.language === "zh"
+? say("lang_" + c.language)
+: "",
+typeof c.venue === "string" ? c.venue : "",
+]
+.filter(Boolean)
+.join(" · "),
+};
+if (facts[code].full && classCode === code) {
+const open = s.classCodes.find((x) => { var _a; return x && !((_a = facts[x]) === null || _a === void 0 ? void 0 : _a.full); });
+classCode = open !== null && open !== void 0 ? open : "";
+if (code === wanted)
+errs.classCode.textContent = `${facts[code].dates}: ${say("full")}`;
+}
+draw();
+})
+.catch(() => { });
+});
+draw();
+return {
+pay,
+setButton(b) {
+button = b;
+draw();
+},
+reveal(control) {
+const fold = control.closest("details");
+if (fold)
+fold.open = true;
+},
+state(v) {
+var _a;
+return {
+classCode,
+pax: pax(),
+couponCode: (_a = applied === null || applied === void 0 ? void 0 : applied.code) !== null && _a !== void 0 ? _a : "",
+attending: attending(),
+...(company
+? {
+billing: Object.fromEntries(BILLING.map((k) => { var _a; return [k, (_a = v["billing_" + k]) !== null && _a !== void 0 ? _a : ""]; })),
+}
+: {}),
+companions: attendees().map((n) => {
+var _a, _b, _c;
+const [name, email, phone] = namesOf(n);
+return {
+fullName: (_a = v[name]) !== null && _a !== void 0 ? _a : "",
+email: (_b = v[email]) !== null && _b !== void 0 ? _b : "",
+phone: (_c = v[phone]) !== null && _c !== void 0 ? _c : "",
+};
+}),
+};
+},
 };
 }
 
@@ -733,7 +1269,7 @@ return { wrap, value };
 }
 const CART = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM1 2h3.3l.9 2H22l-3.6 8.1a2 2 0 0 1-1.8 1.2H8.1l-1 1.7h12.4v2H5.4a1 1 0 0 1-.9-1.5l1.6-2.9L3 4H1V2Z"/></svg>';
 function mountForm(host, kind) {
-var _a, _b, _c, _d, _e, _f;
+var _a, _b, _c, _d, _e;
 const s = parseSettings(host.dataset.settings, kind);
 if (!s)
 return;
@@ -806,7 +1342,6 @@ sel.setAttribute("aria-label", t(lang, "pax"));
 fillPax(sel, code);
 return sel;
 };
-let couponGet = () => "";
 if (kind === "order" && !table && s.classCodes.length > 1) {
 const group = el("fieldset", { className: "lead-intakes" }, el("legend", {}, t(lang, "intake")));
 s.classCodes.forEach((code) => {
@@ -858,7 +1393,7 @@ refresh();
 form.addEventListener("lead:seats", refresh);
 }
 const readers = {};
-const custom = (f) => {
+const custom = (f, into = form) => {
 const err = el("div", { role: "alert" });
 err.style.color = "#b42318";
 errs[f.key] = err;
@@ -871,7 +1406,7 @@ value: o,
 });
 return { o, input, label: el("label", {}, input, " " + o) };
 });
-form.append(el("fieldset", { className: "lead-choice" }, el("legend", {}, f.label), ...boxes.map((b) => b.label)), err);
+into.append(el("fieldset", { className: "lead-choice" }, el("legend", {}, f.label), ...boxes.map((b) => b.label)), err);
 readers[f.key] = () => {
 var _a;
 const on = boxes.filter((b) => b.input.checked).map((b) => b.o);
@@ -892,7 +1427,7 @@ step: "1",
 inputMode: "numeric",
 });
 inputs[f.key] = input;
-form.append(el("label", {}, f.label, input), err);
+into.append(el("label", {}, f.label, input), err);
 readers[f.key] = () => input.value.trim();
 };
 const field = (name, type, area = false) => {
@@ -903,18 +1438,23 @@ inputs[name] = input;
 const err = el("div", { role: "alert" });
 err.style.color = "#b42318";
 errs[name] = err;
-if (table) {
-input.placeholder = t(lang, "ph_" + name);
-const box = type === "tel" && input instanceof HTMLInputElement
-? phoneBox(input)
-: null;
-if (box)
-phones[name] = box.value;
-form.append(el("label", {}, el("span", { className: "lead-sr" }, t(lang, name)), box ? box.wrap : input), err);
-}
-else
 form.append(el("label", {}, t(lang, name), input), err);
 };
+const checkout = table
+? buildCheckout({
+el,
+form,
+s,
+lang,
+inputs,
+errs,
+phones,
+phoneBox,
+custom: (into) => s.custom.forEach((f) => custom(f, into)),
+payLabel: host.dataset.button || t(lang, "pay"),
+})
+: null;
+if (!checkout) {
 field("fullName", "text");
 field("email", "email");
 field("phone", "tel");
@@ -924,184 +1464,12 @@ if (s.fields.includes("jobTitle"))
 field("jobTitle", "text");
 if (s.fields.includes("message"))
 field("message", "", true);
-s.custom.forEach(custom);
-if (table) {
-const money = (n) => "RM" +
-n.toLocaleString("en-MY", {
-minimumFractionDigits: 2,
-maximumFractionDigits: 2,
-});
-const rows = s.classCodes.map((code, i) => {
-var _a, _b;
-return ({
-code,
-name: (_b = (_a = s.labels) === null || _a === void 0 ? void 0 : _a[i]) !== null && _b !== void 0 ? _b : code,
-price: null,
-pair: code ? pairFor(s, code) : null,
-qty: null,
-radio: el("input", {
-type: "radio",
-name: "classCode",
-value: code,
-checked: !!code && code === pickedClass,
-disabled: !code,
-}),
-fee: el("span", { className: "lead-fee" }, code ? "" : t(lang, "notOpen")),
-});
-});
-const sum = el("div", { className: "lead-sum" });
-const head = (...c) => el("div", { className: "lead-th" }, ...c.map((x) => el("span", {}, x)));
-const discountOf = (p) => {
-var _a;
-return !applied
-? 0
-: applied.percentOff !== null
-? Math.round((p * 100 * applied.percentOff) / 100) / 100
-: Math.min(p, ((_a = applied.amountOffSen) !== null && _a !== void 0 ? _a : 0) / 100);
-};
-let applied = null;
-const renderSum = () => {
-var _a, _b, _c, _d;
-for (const x of rows) {
-const lt = ticketLine(x.price, x.pair, x.qty ? Number(x.qty.value) : 1, s.many).total;
-if (lt != null)
-x.fee.textContent = money(lt);
-}
-const r = (_a = rows.find((x) => x.code === pickedClass)) !== null && _a !== void 0 ? _a : rows[0];
-const l = r
-? ticketLine(r.price, r.pair, pax, s.many)
-: { qty: 1, total: null };
-const p = l.total;
-const ex = p == null ? null : Math.round((p / 1.08) * 100) / 100;
-const line = (a, b, bold = false) => el("div", { className: bold ? "lead-tot" : "lead-sl" }, el("span", {}, a), el("span", {}, b));
-sum.replaceChildren(el("div", { className: "lead-sh" }, t(lang, "orderSummary")), head((_b = s.ticketLabel) !== null && _b !== void 0 ? _b : t(lang, "ticket"), t(lang, "qty"), (_c = s.feeLabel) !== null && _c !== void 0 ? _c : t(lang, "fee")), el("div", { className: "lead-tr" }, el("span", { className: "lead-tn" }, (_d = r === null || r === void 0 ? void 0 : r.name) !== null && _d !== void 0 ? _d : ""), el("span", { className: "lead-tq" }, String(l.qty)), el("span", { className: "lead-fee" }, p == null ? "" : money(p))), line(t(lang, "subtotal"), p == null ? "" : money(p)), line(t(lang, "sst"), ex == null || p == null
-? ""
-: money(Math.round((p - ex) * 100) / 100)), ...(applied && p != null
-? [
-line(t(lang, "discount") + " (" + applied.code + ")", "-" + money(discountOf(p))),
-]
-: []), line(t(lang, "total"), p == null ? "" : money(p - discountOf(p)), true));
-};
-const box = el("div", { className: "lead-tickets" }, head((_d = s.ticketLabel) !== null && _d !== void 0 ? _d : t(lang, "ticket"), t(lang, "qty"), (_e = s.feeLabel) !== null && _e !== void 0 ? _e : t(lang, "fee")));
-rows.forEach((r) => {
-var _a;
-if (r.code && paxChoices(s, r.code, null) > 1) {
-const sel = paxSelect(r.code);
-r.qty = sel;
-if (pickedClass === r.code)
-pax = Number(sel.value);
-sel.addEventListener("change", () => {
-if (!r.radio.disabled) {
-r.radio.checked = true;
-pickedClass = r.code;
-}
-pax = pickedClass === r.code ? Number(sel.value) : 1;
-renderSum();
-});
-}
-r.radio.addEventListener("change", () => {
-pickedClass = r.code;
-pax = r.qty ? Number(r.qty.value) : 1;
-renderSum();
-});
-box.append(el("label", { className: "lead-tr" }, el("span", { className: "lead-tn" }, r.radio, el("strong", {}, r.name)), el("span", { className: "lead-tq" }, (_a = r.qty) !== null && _a !== void 0 ? _a : "1"), r.fee));
-if (!r.code)
-return;
-fetch("/api/site/class/" + encodeURIComponent(r.code))
-.then((x) => (x.ok ? x.json() : null))
-.then((c) => {
-if (!c || typeof c !== "object")
-return;
-const p = Number(c.priceMyr);
-if (Number.isFinite(p))
-r.price = p;
-if (typeof c.seatsLeft === "number") {
-seatsLeft[r.code] = c.seatsLeft;
-if (r.qty) {
-fillPax(r.qty, r.code);
-if (pickedClass === r.code)
-pax = Number(r.qty.value);
-form.dispatchEvent(new Event("lead:pax"));
-}
-}
-if (c.status === "full") {
-r.radio.disabled = true;
-if (r.radio.checked) {
-r.radio.checked = false;
-if (r.code === wanted)
-err.textContent = `${r.name}: ${t(lang, "full")}`;
-const open = rows.find((x) => !x.radio.disabled);
-if (open) {
-open.radio.checked = true;
-pickedClass = open.code;
-}
-}
-}
-renderSum();
-})
-.catch(() => { });
-});
-const err = el("div", { role: "alert" });
-errs.classCode = err;
-form.append(el("div", { className: "lead-div" }, el("span", {}, t(lang, "payment"))), box, err, sum);
-if (s.coupon) {
-const code = el("input", {
-type: "text",
-placeholder: t(lang, "coupon"),
-maxLength: 40,
-autocomplete: "off",
-});
-const apply = el("button", { type: "button" }, t(lang, "apply"));
-const msg = el("div", { role: "status" });
-const run = async () => {
-const v = code.value.trim();
-if (!v)
-return;
-apply.disabled = true;
-try {
-const r = await fetch("/api/site/coupon", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ code: v }),
-});
-const b = await r.json().catch(() => ({}));
-if (r.ok && b && typeof b === "object") {
-const pct = typeof b.percentOff === "number" ? b.percentOff : null;
-const amt = typeof b.amountOffSen === "number" ? b.amountOffSen : null;
-applied =
-pct !== null || amt !== null
-? { code: v, percentOff: pct, amountOffSen: amt }
-: null;
-msg.textContent = applied
-? t(lang, "coupon_ok")
-: t(lang, "coupon_invalid");
-}
-else {
-applied = null;
-msg.textContent = t(lang, r.status === 404 ? "coupon_invalid" : "coupon_unavailable");
-}
-}
-catch {
-applied = null;
-msg.textContent = t(lang, "coupon_unavailable");
-}
-apply.disabled = false;
-renderSum();
-};
-apply.addEventListener("click", run);
-code.addEventListener("keydown", (e) => {
-if (e.key === "Enter") {
-e.preventDefault();
-run();
-}
-});
-couponGet = () => { var _a; return (_a = applied === null || applied === void 0 ? void 0 : applied.code) !== null && _a !== void 0 ? _a : ""; };
-form.append(el("div", { className: "lead-coupon" }, code, apply), msg);
-}
-renderSum();
+s.custom.forEach((f) => custom(f));
 }
 const others = [];
-if (kind === "order" && (((_f = s.seats) === null || _f === void 0 ? void 0 : _f.includes(2)) || s.pair || s.many)) {
+if (kind === "order" &&
+!table &&
+(((_d = s.seats) === null || _d === void 0 ? void 0 : _d.includes(2)) || s.pair || s.many)) {
 const list = el("div", { className: "lead-companions" });
 const boxes = [];
 const nameOf = (base, n) => n === 2 ? base : `${base}_${n}`;
@@ -1111,9 +1479,7 @@ const copyOf = (k, n) => n === 2
 .split("{n}")
 .join(String(n));
 const addBox = (n) => {
-const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, table
-? t(lang, "participantN").split("{n}").join(String(n))
-: copyOf("companionTitle", n)));
+const box = el("fieldset", { className: "lead-companion" }, el("legend", {}, copyOf("companionTitle", n)));
 const keys = [
 ["companionFullName", "text", "companionName"],
 ["companionEmail", "email", "companionEmail"],
@@ -1127,16 +1493,6 @@ inputs[name] = input;
 const err = el("div", { role: "alert" });
 err.style.color = "#b42318";
 errs[name] = err;
-if (table) {
-input.placeholder = t(lang, "ph_" + copy.replace("companion", "p"))
-.split("{n}")
-.join(String(n));
-const tel = type === "tel" ? phoneBox(input) : null;
-if (tel)
-phones[name] = tel.value;
-box.append(el("label", {}, el("span", { className: "lead-sr" }, copyOf(copy, n)), tel ? tel.wrap : input), err);
-}
-else
 box.append(el("label", {}, copyOf(copy, n), input), err);
 }
 others.push({
@@ -1165,11 +1521,12 @@ form.addEventListener("lead:pax", refreshCompanion);
 const consent = el("input", { type: "checkbox", checked: false });
 const consentErr = el("div", { role: "alert" });
 errs.consentMarketing = consentErr;
-form.append(el("label", {}, consent, " " + t(lang, "consent")), consentErr);
+const end = (_e = checkout === null || checkout === void 0 ? void 0 : checkout.pay) !== null && _e !== void 0 ? _e : form;
+end.append(el("label", {}, consent, " " + t(lang, "consent")), consentErr);
 let token = "";
 if (siteKey) {
 const box = el("div");
-form.append(box);
+end.append(box);
 loadTurnstile().then(() => {
 var _a;
 return (_a = window.turnstile) === null || _a === void 0 ? void 0 : _a.render(box, {
@@ -1179,17 +1536,21 @@ callback: (x) => (token = x),
 });
 }
 const btn = el("button", { type: "submit" }, host.dataset.button || t(lang, kind === "order" ? "pay" : "submit"));
-if (kind === "order")
+if (kind === "order" && !checkout)
 btn.insertAdjacentHTML("afterbegin", CART);
 const status = el("div", { role: "status" });
-form.append(btn, status);
+end.append(btn, status);
+if (checkout) {
+end.append(el("div", { className: "lead-note" }, t(lang, "secure")));
+checkout.setButton(btn);
+}
 if (kind === "order" && s.note)
-form.append(el("div", { className: "lead-note" }, s.note));
+end.append(el("div", { className: "lead-note" }, s.note));
 const show = (o) => {
 var _a, _b, _c, _d, _e;
 if (o.kind === "embed" && o.uiMode === "elements") {
 form
-.querySelectorAll("input, select, textarea")
+.querySelectorAll('input, select, textarea, button[type="button"]')
 .forEach((i) => (i.disabled = true));
 btn.hidden = true;
 status.textContent = "";
@@ -1215,10 +1576,14 @@ status.append(" ", el("a", { href: o.whatsapp, target: "_blank", rel: "noopener"
 for (const [k, e] of Object.entries(errs)) {
 e.textContent = o.kind === "text" ? ((_d = (_c = o.fields) === null || _c === void 0 ? void 0 : _c[k]) !== null && _d !== void 0 ? _d : "") : "";
 (_e = inputs[k]) === null || _e === void 0 ? void 0 : _e.setAttribute("aria-invalid", e.textContent ? "true" : "false");
+if (e.textContent && inputs[k])
+checkout === null || checkout === void 0 ? void 0 : checkout.reveal(inputs[k]);
 }
 };
 const submit = async () => {
 var _a;
+if (checkout)
+pickedClass = checkout.state({}).classCode;
 if (kind === "order" && !pickedClass)
 return show({ kind: "text", ok: false, text: t(lang, "notOpen") });
 if (siteKey && !token)
@@ -1239,10 +1604,11 @@ formId,
 idempotencyKey: key,
 landingUrl: location.href,
 referrer: document.referrer,
-}, v, consent.checked, token || undefined, {
+}, v, consent.checked, token || undefined, checkout
+? { answers, ...checkout.state(v) }
+: {
 answers,
 classCode: pickedClass,
-couponCode: couponGet(),
 pax,
 companions: others.map((o) => {
 var _a, _b, _c;
@@ -1309,8 +1675,10 @@ btn.addEventListener("click", (e) => {
 var _a;
 e.preventDefault();
 const bad = Object.values(inputs).find((i) => i.required && !i.checkValidity());
-if (bad)
+if (bad) {
+checkout === null || checkout === void 0 ? void 0 : checkout.reveal(bad);
 return void bad.reportValidity();
+}
 let missing = false;
 for (const f of s.custom) {
 const a = (_a = readers[f.key]) === null || _a === void 0 ? void 0 : _a.call(readers);
@@ -1326,7 +1694,7 @@ if (missing)
 return;
 void submit();
 });
-host.replaceChildren(table ? el("div", { className: "lead-ocard" }, form) : form);
+host.replaceChildren(form);
 }
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function anims() {

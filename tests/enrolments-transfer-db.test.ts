@@ -218,3 +218,23 @@ it("the deal follows its student to the new class (§9.6)", async () => {
   const [after] = await db()`SELECT class_id FROM deal WHERE id = ${deal.id}`;
   assert.equal(after.class_id, to, "the deal still names the class they left");
 });
+
+it("moves an absent (no-show) student to a later class", async () => {
+  const viewer = await newUser();
+  const courseId = await newCourse();
+  const from = await newClass({ courseId });
+  const to = await newClass({ courseId });
+  const id = await enrol(from, "confirmed");
+  await db()`UPDATE enrolment SET status = 'no_show' WHERE id = ${id}`;
+  const [{ version }] =
+    await db()`SELECT version FROM enrolment WHERE id = ${id}`;
+
+  const result = await transferEnrolment(
+    id,
+    { toClassId: to },
+    Number(version),
+    viewer,
+  );
+  assert.equal(result.kind, "transferred");
+  assert.equal((await row(id)).status, "transferred");
+});

@@ -44,7 +44,7 @@ jobs:
         run: |
           if [ "$ENDED" = "true" ]; then echo "skip=ended" >> "$GITHUB_OUTPUT"; exit 0; fi
           busy=$(gh api "repos/${{ github.repository }}/actions/runs?status=in_progress&per_page=50" \
-            --jq '[.workflow_runs[] | select(.path | test("daily-sync|stripe-charges-nightly|sheet-apply|crm-signups-dump|form-import")) ] | length')
+            --jq '[.workflow_runs[] | select(.path | test("daily-sync|stripe-charges-nightly|sheet-apply|crm-signups-dump|form-import|ai365-payments")) ] | length')
           if [ "$busy" != "0" ]; then echo "skip=busy" >> "$GITHUB_OUTPUT"; echo "another live-CRM job is running: skipped"; exit 0; fi
           echo "skip=no" >> "$GITHUB_OUTPUT"
       - if: steps.gate.outputs.skip == 'no'

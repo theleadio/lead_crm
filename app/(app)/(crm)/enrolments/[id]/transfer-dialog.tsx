@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Toast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
+import { canTransfer } from "@/lib/enrolments/status-rules";
 import type { TransferTarget } from "@/lib/enrolments/types";
 import { classFullName } from "@/lib/classes/types";
 import { versionHeaders } from "@/lib/api/version-headers";
@@ -34,7 +35,7 @@ export function TransferDialog({
   // §13: named here, because the screen refreshes in place (see status-control).
   const [done, setDone] = useState<string | null>(null);
 
-  if (status !== "confirmed") return null;
+  if (!canTransfer(status)) return null;
 
   async function openDialog() {
     setOpen(true);

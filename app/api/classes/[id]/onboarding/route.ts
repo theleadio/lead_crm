@@ -7,6 +7,7 @@ import {
   saveWording,
   sendOnboarding,
   sendTest,
+  setAutomatic,
   setOnboardingOn,
   setReminder,
 } from "@/lib/classes/onboarding";
@@ -16,7 +17,11 @@ const wording = {
   body: z.string().max(100_000),
 };
 const body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save"), ...wording }),
+  z.object({
+    action: z.literal("save"),
+    ...wording,
+    slot: z.enum(["first", "second"]).optional(),
+  }),
   z.object({ action: z.literal("test"), ...wording }),
   z.object({
     action: z.literal("send"),
@@ -26,11 +31,12 @@ const body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("remind"), on: z.boolean() }),
   z.object({ action: z.literal("switch"), on: z.boolean() }),
+  z.object({ action: z.literal("auto"), on: z.boolean() }),
 ]);
 
 // POST /api/classes/:id/onboarding — the class's onboarding email: save the
 // wording, test it on yourself, send it, switch sending on and off, or switch
-// this class's reminder on and off.
+// this class's reminder or automatic emails on and off.
 export async function POST(
   request: NextRequest,
   ctx: RouteContext<"/api/classes/[id]/onboarding">,
@@ -51,12 +57,21 @@ export async function POST(
     d.action === "switch"
       ? await setOnboardingOn(d.on, viewer)
       : d.action === "save"
-        ? await saveWording(id, d, viewer)
-        : d.action === "remind"
-          ? await setReminder(id, d.on, viewer)
-          : d.action === "test"
-            ? await sendTest(id, d, viewer)
-            : await sendOnboarding(id, d, d.enrolmentIds, viewer, {}, d.again);
+        ? await saveWording(id, d, viewer, d.slot)
+        : d.action === "auto"
+          ? await setAutomatic(id, d.on, viewer)
+          : d.action === "remind"
+            ? await setReminder(id, d.on, viewer)
+            : d.action === "test"
+              ? await sendTest(id, d, viewer)
+              : await sendOnboarding(
+                  id,
+                  d,
+                  d.enrolmentIds,
+                  viewer,
+                  {},
+                  d.again,
+                );
   if (!result.ok)
     return apiError(result.status, "onboarding_refused", result.message);
   return Response.json(result);

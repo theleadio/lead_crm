@@ -536,6 +536,10 @@ export function paidSql(sql: postgres.Sql, q: AdsReportQuery) {
         -- A test class (code TEST-...) is not revenue: the RM10 live-mode
         -- payments of 9 to 11 Dec 2026 were tests on TEST-CRM-PAY-2026-12.
         AND coalesce(tcl.code, '') NOT LIKE 'TEST-%'
+        -- AI365 money nobody has matched yet may already be typed in by hand
+        -- (scripts/ai365), so it is not counted until matched.
+        AND NOT (pm.match_status = 'unmatched'
+                 AND coalesce(pm.notes, '') LIKE 'AI365 charge %')
         -- A card payment recorded from a SalesProcess charge (22 Dec 2026,
         -- charge-match.ts) is left out only when the SalesProcess table holds
         -- the same sale: same buyer, same net amount, paid within 2 days.
