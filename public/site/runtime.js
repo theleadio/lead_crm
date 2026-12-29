@@ -941,11 +941,13 @@ paxSel.replaceChildren();
 for (let n = 1; n <= max; n++) {
 const sum = paxTotals(price, pair, n, rule, s.many);
 let label = say("paxCount", { n });
-if (sum)
+if (sum) {
+const mastery = !!rule && !rule.offMyr.some(Boolean);
 label +=
-n > 1 && !(n === 2 && pair !== null)
+n > 1 && !mastery && !(n === 2 && pair !== null)
 ? ` · ${say("totalEach", { total: short(sum.total), price: short(sum.total / n) })}`
 : ` · ${short(sum.total)}`;
+}
 paxSel.append(el("option", { value: String(n) }, label));
 }
 const count = pax();
