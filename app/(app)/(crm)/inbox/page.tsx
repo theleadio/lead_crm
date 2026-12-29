@@ -24,7 +24,7 @@ import {
 } from "@/lib/inbox/service";
 import { watiFromEnv } from "@/lib/wati/send";
 import { whatChimpFromEnv } from "@/lib/whatchimp/client";
-import { APP_NAME, appOf } from "@/lib/whatsapp/numbers";
+import { APP_NAME, appOf, OUR_NUMBERS } from "@/lib/whatsapp/numbers";
 import { enquiryLabel } from "../enquiries/queue-view";
 import { InboxLive } from "./live";
 import { inboxRealtime } from "@/lib/realtime/inbox";
@@ -68,6 +68,10 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
 
   const channel =
     CONVERSATION_CHANNELS.find((c) => c === one(q.channel)) ?? "all";
+  const number =
+    channel === "whatsapp"
+      ? (OUR_NUMBERS.find((n) => n === one(q.number)) ?? null)
+      : null;
   const who =
     (["mine", "unassigned", "all"] as const).find((w) => w === one(q.who)) ??
     "all";
@@ -75,18 +79,25 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
     (["open", "closed", "all"] as const).find((s) => s === one(q.status)) ??
     "open";
   const needsReply = one(q.reply) === "1";
-  const filter: InboxFilter = { channel, who, status, needsReply };
+  const filter: InboxFilter = {
+    channel,
+    businessPhone: number,
+    who,
+    status,
+    needsReply,
+  };
 
   const selectedId = one(q.c);
   const [items, selected, waiting] = await Promise.all([
     listConversations(user, filter),
     selectedId ? conversationDetail(user, selectedId) : Promise.resolve(null),
-    needsReplyCount(user, { channel, who, status }),
+    needsReplyCount(user, filter),
   ]);
 
   const params = (over: Record<string, string>) => {
     const p = new URLSearchParams({
       channel,
+      number: number ?? "",
       who,
       status,
       ...(needsReply ? { reply: "1" } : {}),
@@ -139,13 +150,25 @@ export default async function InboxPage(props: PageProps<"/inbox">) {
           </Chip>
         ))}
         <span className="border-line mx-1 border-l" />
-        <Chip href={params({ channel: "all", c: "" })} on={channel === "all"}>
+        <Chip
+          href={params({ channel: "all", number: "", c: "" })}
+          on={channel === "all"}
+        >
           All channels
         </Chip>
-        {CONVERSATION_CHANNELS.map((ch) => (
+        {OUR_NUMBERS.map((n) => (
+          <Chip
+            key={n}
+            href={params({ channel: "whatsapp", number: n, c: "" })}
+            on={number === n}
+          >
+            {channelText({ channel: "whatsapp", businessPhone: n })}
+          </Chip>
+        ))}
+        {CONVERSATION_CHANNELS.filter((ch) => ch !== "whatsapp").map((ch) => (
           <Chip
             key={ch}
-            href={params({ channel: ch, c: "" })}
+            href={params({ channel: ch, number: "", c: "" })}
             on={channel === ch}
           >
             {CHANNEL_LABEL[ch]}

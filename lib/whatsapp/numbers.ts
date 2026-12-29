@@ -15,6 +15,8 @@ const APPS: Record<string, WhatsAppApp> = {
   "601125536054": "whatchimp",
 };
 
+export const OUR_NUMBERS = Object.keys(APPS);
+
 export const appOf = (businessPhone: string): WhatsAppApp | null =>
   APPS[businessPhone] ?? null;
 

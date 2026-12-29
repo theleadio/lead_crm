@@ -6,7 +6,12 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { conversationDetail, personWhatsapp } from "../lib/inbox/service.ts";
+import {
+  conversationDetail,
+  listConversations,
+  needsReplyCount,
+  personWhatsapp,
+} from "../lib/inbox/service.ts";
 import { closeDb, db } from "../lib/sql.ts";
 import { fetchWhatChimpMedia, whatChimpMediaId } from "../lib/wati/media.ts";
 import {
@@ -552,4 +557,24 @@ it("WhatChimp restarting is unclear: it may have gone out, so no Try again", asy
   assert.equal(r.kind, "unknown");
   const [m] = (await messagesOf(c.id)).filter((x) => x.direction === "out");
   assert.equal(m.status, "queued");
+});
+
+it("the inbox lists one number's chats, and counts them the same way", async () => {
+  const wa = phone();
+  const u = await newUser("support");
+  await handle(incoming(wa, { created_at: nowish() }));
+  await watiIn(wa, "Hi", String(Math.floor(Date.now() / 1000)));
+  const chats = await chatsOf(wa);
+  assert.equal(chats.length, 2);
+  for (const { id, business_phone: businessPhone } of chats) {
+    const f = { channel: "whatsapp", businessPhone, limit: 300 } as const;
+    const list = await listConversations(u, f);
+    assert.ok(list.every((i) => i.businessPhone === businessPhone));
+    assert.deepEqual(
+      chats.map((c) => list.some((i) => i.id === c.id)),
+      chats.map((c) => c.id === id),
+    );
+    const waiting = await listConversations(u, { ...f, needsReply: true });
+    assert.equal(await needsReplyCount(u, f), waiting.length);
+  }
 });

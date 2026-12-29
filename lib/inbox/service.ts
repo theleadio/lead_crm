@@ -241,6 +241,8 @@ function startThread(
 
 export type InboxFilter = {
   channel?: ConversationChannel | "all";
+  // One of our WhatsApp numbers: only its chats.
+  businessPhone?: string | null;
   who?: "mine" | "unassigned" | "all";
   status?: ConversationStatus | "all";
   needsReply?: boolean;
@@ -283,6 +285,7 @@ function inboxFrom(viewer: Viewer, f: InboxFilter) {
       -- of the list (17 Nov); the person page still opens it directly.
       AND last.direction IS NOT NULL
       ${channel ? sql`AND c.channel = ${channel}` : sql``}
+      ${f.businessPhone ? sql`AND c.channel = 'whatsapp' AND c.business_phone = ${f.businessPhone}` : sql``}
       ${status !== "all" ? sql`AND c.status = ${status}` : sql``}
       ${who === "mine" ? sql`AND c.assigned_user_id = ${viewer.id}` : sql``}
       ${who === "unassigned" ? sql`AND c.assigned_user_id IS NULL` : sql``}
