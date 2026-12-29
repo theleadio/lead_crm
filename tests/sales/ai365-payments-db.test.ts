@@ -6,6 +6,7 @@ import { pullAi365, type Charge } from "../../scripts/ai365/pull.ts";
 import { closeDb, db } from "../../lib/sales/sql.ts";
 import { enrol, it, newClass, newCourse, newUser } from "./seed.ts";
 import { receivedByDay } from "../../lib/sales/payments/list.ts";
+import { buildLmsMessage } from "../../lib/sales/lms/messages.ts";
 
 after(closeDb);
 
@@ -144,4 +145,17 @@ it("keeps unmatched AI365 money out of the received totals", async () => {
     UPDATE payment SET match_status = 'matched', enrolment_id = ${(await seat()).enrolmentId}
     WHERE stripe_payment_intent_id = ${c.payment_intent}`;
   assert.equal(await total(), before + 1);
+});
+
+it("does not send an AI365 buyer to the LMS, and flags a later cancel", async () => {
+  const { enrolmentId, email } = await seat();
+  await run([charge(email)]);
+  const sent = await buildLmsMessage("enrolment.confirmed", enrolmentId, {});
+  assert.deepEqual(sent, {
+    kind: "skip",
+    reason: "the AI365 store gives LMS access",
+  });
+  const cancel = await buildLmsMessage("enrolment.cancelled", enrolmentId, {});
+  assert.equal(cancel.kind, "skip");
+  assert.ok(cancel.kind === "skip" && cancel.task, "Ops remove them by hand");
 });

@@ -89,10 +89,20 @@ export type BuiltMessage =
   // Not yet: the class isn't in the LMS. Retried without using up a try.
   | { kind: "hold"; reason: string; classId: string; classCode: string };
 
+// Money from AI365's own store (scripts/ai365 marks it). The store gives that
+// buyer their LMS access itself, so the CRM must not enrol them a second time.
+async function paidAtAi365Store(enrolmentId: string): Promise<boolean> {
+  const [r] = await db()`
+    SELECT 1 FROM payment
+    WHERE enrolment_id = ${enrolmentId} AND notes LIKE 'AI365 charge %'
+    LIMIT 1`;
+  return Boolean(r);
+}
+
 async function enrolMessage(enrolmentId: string): Promise<BuiltMessage> {
   const [e] = await db()`
     SELECT e.id, e.status, e.payer_type,
-           e.person_id, e.class_id,
+           e.person_id, e.class_id, e.lms_enrollment_id,
            -- The seat's funding, in the LMS's own values (decided 12 Nov;
            -- lead_crm migration 023): self_funded, hrdc, internal,
            -- leaders_club, refresher, guest. Never the deal's: none = null.
@@ -109,6 +119,11 @@ async function enrolMessage(enrolmentId: string): Promise<BuiltMessage> {
   // would undo it.
   if (!SEAT_HOLDING.includes(e.status as string))
     return { kind: "skip", reason: `seat is ${e.status}` };
+  // The LMS already holds it (the daily sync copied it from there).
+  if (e.lms_enrollment_id)
+    return { kind: "skip", reason: "already in the LMS" };
+  if (await paidAtAi365Store(enrolmentId))
+    return { kind: "skip", reason: "the AI365 store gives LMS access" };
   const person = await personBlock(e.person_id as string);
   // §4.1: the LMS can't make a login without an email. Ops are told
   // instead (by the caller), and adding the email later re-queues this
@@ -183,17 +198,20 @@ export async function buildLmsMessage(
                     SELECT id FROM enrolment
                     WHERE transferred_to_enrolment_id = ${refId})))
           LIMIT 1`;
+        const inLms = sent || (await paidAtAi365Store(refId));
         return {
           kind: "skip",
           reason: "no LMS seat id",
-          task: sent && {
-            key: "not-removed",
-            title: "Remove this student from the LMS",
-            notes:
-              "The seat was cancelled in the CRM, but the CRM has no LMS seat id to cancel it by. Remove the student from the class in the LMS by hand.",
-            personId: e.person_id as string,
-            enrolmentId: refId,
-          },
+          task: inLms
+            ? {
+                key: "not-removed",
+                title: "Remove this student from the LMS",
+                notes:
+                  "The seat was cancelled in the CRM, but the CRM has no LMS seat id to cancel it by. Remove the student from the class in the LMS by hand.",
+                personId: e.person_id as string,
+                enrolmentId: refId,
+              }
+            : undefined,
         };
       }
       return { kind: "send", data: { seatId: e.lms_enrollment_id } };
