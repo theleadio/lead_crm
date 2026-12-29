@@ -211,6 +211,22 @@ it("who sent it: the bot, a teammate, or the phone", async () => {
   });
 });
 
+it("the inbox shows WhatChimp's name for a teammate with no CRM match", async () => {
+  const wa = phone();
+  const name = `Zhi ${rnd()}`;
+  await handle(incoming(wa));
+  await handle(outgoing(wa, N8N, { text: "bot" }));
+  await handle(
+    outgoing(wa, { type: "person", id: "usr_1", name }, { text: "staff" }),
+  );
+  const [c] = await chatsOf(wa);
+  const d = await conversationDetail(await newUser("support"), c.id);
+  assert.deepEqual(
+    Object.fromEntries(d!.messages.map((m) => [m.body, m.senderName])),
+    { Hello: null, bot: null, staff: name },
+  );
+});
+
 it("a repeated event saves once; the stored copy keeps no text or number", async () => {
   const wa = phone();
   const e = incoming(wa, { text: "private words" });
