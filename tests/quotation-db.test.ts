@@ -11,6 +11,7 @@ import {
 } from "../lib/quotations/clash.ts";
 import { sweepAdLeads } from "../lib/deals/ad-leads.ts";
 import { updateDeal } from "../lib/deals/detail-service.ts";
+import { moveDealStage } from "../lib/deals/stage-service.ts";
 import type { CheckoutInput } from "../lib/payments/checkout.ts";
 import { paxMetadata } from "../lib/payments/checkout.ts";
 import {
@@ -1068,4 +1069,44 @@ it("an open deal with no course is this sale; a quoted ad lead is not marked Los
   );
   const [after3] = await db()`SELECT stage FROM deal WHERE id = ${deal.id}`;
   assert.equal(after3.stage, "new");
+});
+
+it("a Lost deal cancels its unpaid quotation, unless money is on its way", async () => {
+  const { token, staff, classId } = await sent(2);
+  const q = (await quotationByToken(token))!;
+  const [reason] =
+    await db()`SELECT id FROM lost_reason WHERE is_active LIMIT 1`;
+  const lost = () =>
+    moveDealStage(
+      q.dealId,
+      { toStage: "lost", lostReasonId: reason.id },
+      staff,
+    );
+  const stage = async () =>
+    (await db()`SELECT stage FROM deal WHERE id = ${q.dealId}`)[0].stage;
+
+  await db()`UPDATE company_quotation SET status = 'slip_received' WHERE id = ${q.id}`;
+  assert.equal((await lost()).kind, "quotation_busy");
+  assert.equal(await stage(), "new");
+
+  await db()`UPDATE company_quotation SET status = 'sent' WHERE id = ${q.id}`;
+  assert.equal((await lost()).kind, "ok");
+  assert.equal(await stage(), "lost");
+  assert.equal((await quotationByToken(token))!.status, "void");
+  assert.equal((await seats(classId)).length, 0);
+  const [open] = await db()`
+    SELECT count(*)::int AS n FROM task
+    WHERE deal_id = ${q.dealId} AND done_at IS NULL
+      AND source_key LIKE 'quotation-follow-up:%'`;
+  assert.equal(open.n, 0);
+});
+
+it("a super admin may cancel a quotation, but not change its pax", async () => {
+  const { token } = await sent(2);
+  const q = (await quotationByToken(token))!;
+  const boss = await newUser("super_admin");
+  const input = { id: q.id, version: q.version };
+  assert.equal((await changePax({ ...input, pax: 3 }, boss)).ok, false);
+  assert.ok((await cancelQuotation(input, boss)).ok);
+  assert.equal((await quotationByToken(token))!.status, "void");
 });

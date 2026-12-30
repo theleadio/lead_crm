@@ -38,6 +38,7 @@ import { isUuid } from "../people/service.ts";
 import { captureLead } from "../public/leads.ts";
 import { findOrAddCompany, saveBilling } from "../public/register.ts";
 import { db, withTransaction } from "../sql.ts";
+import { closeFollowUp, followUpKey, freeSeats } from "./lost.ts";
 import { putSupportFile } from "../uploads/signer.ts";
 import { verifyProof } from "../uploads/verify.ts";
 import {
@@ -322,6 +323,9 @@ export async function canSendQuotation(v: Viewer): Promise<boolean> {
     WHERE key = 'quotation_senders' AND value ? ${v.id}`;
   return Boolean(named);
 }
+// Cancel only: a super admin may too (Shawn, 30 Dec 2026).
+export const canCancelQuotation = async (v: Viewer) =>
+  v.role === "super_admin" || (await canSendQuotation(v));
 export const canSeeQuotations = (v: Viewer) =>
   permissionFor(v, "deal", "read").allowed;
 
@@ -342,14 +346,6 @@ export async function quotationById(
 // ---- The staff reminder ----------------------------------------------------
 
 export const FOLLOW_UP_DAYS = 3;
-const followUpKey = (id: string) => `quotation-follow-up:${id}:`;
-
-// Withdrawn once there is something else to do: paid, a slip, changed, gone.
-async function closeFollowUp(quotationId: string) {
-  await db()`
-    UPDATE task SET done_at = now(), is_cancelled = true
-    WHERE source_key LIKE ${followUpKey(quotationId) + "%"} AND done_at IS NULL`;
-}
 
 // For whoever sent it, three days later. Staff only: nothing goes out.
 async function openFollowUp(q: Quotation, number: string, senderId: string) {
@@ -366,19 +362,6 @@ async function openFollowUp(q: Quotation, number: string, senderId: string) {
 }
 
 // ---- Change pax, or cancel -------------------------------------------------
-
-// Seats held by an unfinished online payment are let go; paid ones never here.
-async function freeSeats(quotationId: string) {
-  await db()`
-    UPDATE enrolment e SET status = 'cancelled'
-    WHERE e.status IN ('reserved', 'payment_pending')
-      AND e.id = ANY (
-        SELECT unnest(enrolment_ids) FROM company_quotation
-        WHERE id = ${quotationId})
-      AND NOT EXISTS (SELECT 1 FROM payment pay
-                      WHERE pay.enrolment_id = e.id
-                        AND pay.status = 'succeeded')`;
-}
 
 // Why this one can't be changed or cancelled now.
 function locked(r: Record<string, unknown>, q: Quotation): string | null {
@@ -461,8 +444,8 @@ export async function cancelQuotation(
   input: { id: string; version: number },
   viewer: Viewer,
 ): Promise<Result> {
-  if (!(await canSendQuotation(viewer)))
-    return no("Only finance and the named sender can cancel a quotation.");
+  if (!(await canCancelQuotation(viewer)))
+    return no("Only finance, the named sender or a super admin can cancel.");
   if (!isUuid(input.id)) return no("Quotation not found.");
   const [r] = await rows({ id: input.id });
   if (!r) return no("Quotation not found.");

@@ -7,6 +7,7 @@ import { writeAudit } from "../audit.ts";
 import { emailConfirmedSeat } from "../classes/onboarding.ts";
 import { raiseEvent } from "../events/raise.ts";
 import { isUuid } from "../people/service.ts";
+import { cancelForLostDeal } from "../quotations/lost.ts";
 import { db, withTransaction } from "../sql.ts";
 import type { DealStageBody } from "../validation/deal.ts";
 import { confirmHrdcSeats } from "./hrdc-seats.ts";
@@ -31,6 +32,7 @@ export type MoveResult =
   | { kind: "not_found" }
   | { kind: "forbidden" }
   | { kind: "deal_has_payment" }
+  | { kind: "quotation_busy"; message: string }
   | { kind: "rule"; code: MoveCode; missing?: string[]; pipeline: Pipeline };
 
 // POST /api/deals/:id/stage — spec §12.5 (+ §12.6 won guard and
@@ -127,6 +129,11 @@ async function saveStageMove(
       };
 
     if (!check.noop) {
+      // Lost also ends an unpaid company quotation, or is refused.
+      if (toStage === "lost") {
+        const busy = await cancelForLostDeal(dealId, viewer.id);
+        if (busy) return { kind: "quotation_busy", message: busy };
+      }
       // Server-set timestamps (§12.5); leaving won/lost clears them.
       const lostReasonId = toStage === "lost" ? reason.id : null;
       await sql`

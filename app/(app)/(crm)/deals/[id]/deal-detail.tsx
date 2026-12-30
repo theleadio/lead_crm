@@ -649,6 +649,7 @@ function StageControl({
 
       {askLost && (
         <LostReasonDialog
+          dealId={deal.id}
           personName={deal.person.name}
           onCancel={() => setAskLost(false)}
           onConfirm={(lostReasonId) => {

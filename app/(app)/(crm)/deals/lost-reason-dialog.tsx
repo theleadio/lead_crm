@@ -8,10 +8,12 @@ import type { LostReasonOption } from "@/lib/deals/types";
 // Required, none preselected. Cancel or Escape sends nothing. Mount with a
 // key per card so the choice resets each time.
 export function LostReasonDialog({
+  dealId,
   personName,
   onCancel,
   onConfirm,
 }: {
+  dealId: string;
   personName: string;
   onCancel: () => void;
   onConfirm: (lostReasonId: string) => void;
@@ -19,6 +21,31 @@ export function LostReasonDialog({
   const [reasons, setReasons] = useState<LostReasonOption[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reasonId, setReasonId] = useState("");
+  // What Lost will cancel, said before the press.
+  const [warning, setWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/deals/${dealId}/company-quotation`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        const { data } = (await res.json()) as {
+          data: { number: string | null }[];
+        };
+        if (!data.length) return setWarning("");
+        const numbers = data.flatMap((q) => q.number ?? []);
+        setWarning(
+          "Its unpaid company quotation is cancelled too, and the company's link stops working." +
+            (numbers.length
+              ? ` Void ${numbers.join(" and ")} in Bukku by hand.`
+              : ""),
+        );
+      })
+      .catch(() =>
+        setWarning(
+          "An unpaid company quotation on this deal is cancelled too.",
+        ),
+      );
+  }, [dealId]);
 
   useEffect(() => {
     fetch("/api/lost-reasons")
@@ -37,10 +64,15 @@ export function LostReasonDialog({
       open
       onOpenChange={(open) => !open && onCancel()}
       title="Mark deal as lost"
-      body={<p>Why was the deal with {personName} lost?</p>}
+      body={
+        <>
+          <p>Why was the deal with {personName} lost?</p>
+          {warning && <p className="mt-2 font-medium">{warning}</p>}
+        </>
+      }
       confirmLabel="Mark lost"
       cancelLabel="Keep deal open"
-      canConfirm={Boolean(reasonId)}
+      canConfirm={Boolean(reasonId) && warning !== null}
       onConfirm={async () => onConfirm(reasonId)}
     >
       {loadError ? (

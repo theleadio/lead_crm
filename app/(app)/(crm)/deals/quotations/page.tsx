@@ -16,7 +16,12 @@ import { Status } from "./status";
 // and a page of its own.
 export const dynamic = "force-dynamic";
 
-export default async function QuotationsPage() {
+export default async function QuotationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string }>;
+}) {
+  const cancelled = (await searchParams).show === "cancelled";
   const user = await getCurrentUser();
   if (!user || !canSeeQuotations(user))
     return (
@@ -28,6 +33,8 @@ export default async function QuotationsPage() {
     listQuotations(user),
     openClasses(),
   ]);
+  const gone = list.filter((q) => q.status === "void");
+  const shown = cancelled ? gone : list.filter((q) => q.status !== "void");
   const money = (v: string) =>
     Number(v).toLocaleString("en-MY", { minimumFractionDigits: 2 });
 
@@ -48,10 +55,46 @@ export default async function QuotationsPage() {
           New quotation
         </Link>
       )}
-      <CopyLink classes={classes} />
-      {!list.length && <p className="text-sm">No quotation requests yet.</p>}
+      <details>
+        <summary className="cursor-pointer text-sm underline">
+          Send a form to the company
+        </summary>
+        <div className="mt-2 space-y-2">
+          <p className="text-ink-muted text-sm">
+            The company fills in its own details. You still check before
+            anything is sent.
+          </p>
+          <CopyLink classes={classes} />
+        </div>
+      </details>
+      {(cancelled || gone.length > 0) && (
+        <nav aria-label="Which quotations" className="flex gap-4 text-sm">
+          {[
+            { label: "Current", href: "/deals/quotations", on: !cancelled },
+            {
+              label: `Cancelled (${gone.length})`,
+              href: "/deals/quotations?show=cancelled",
+              on: cancelled,
+            },
+          ].map((tab) => (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              aria-current={tab.on ? "page" : undefined}
+              className={tab.on ? "font-semibold" : "underline"}
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {!shown.length && (
+        <p className="text-sm">
+          {cancelled ? "No cancelled quotations." : "No current quotations."}
+        </p>
+      )}
       <ul className="space-y-2">
-        {list.map((q) => (
+        {shown.map((q) => (
           <li key={q.id}>
             <Link
               href={`/deals/quotations/${q.id}`}

@@ -12,6 +12,7 @@ import { canRecordPayment } from "@/lib/payments/service";
 import { clashes, companyOffers } from "@/lib/quotations/clash";
 import {
   canSeeQuotations,
+  canCancelQuotation,
   canSendQuotation,
   canStartQuotation,
   quotationById,
@@ -44,6 +45,7 @@ export default async function QuotationPage({
   const q = await quotationById((await params).id, user);
   if (!q) notFound();
   const send = await canSendQuotation(user);
+  const cancel = await canCancelQuotation(user);
   const start = canStartQuotation(user);
   const pay = canRecordPayment(user);
   const bukku = bukkuFromEnv();
@@ -222,7 +224,7 @@ export default async function QuotationPage({
           today={today}
         />
       )}
-      {send && ["requested", "sent"].includes(q.status) && (
+      {cancel && ["requested", "sent"].includes(q.status) && (
         <ChangeOrCancel
           key={`change-${q.version}`}
           id={q.id}
@@ -230,6 +232,7 @@ export default async function QuotationPage({
           pax={q.pax}
           number={q.number ?? q.replaced.at(-1) ?? null}
           bukkuNumber={q.bukkuNumber}
+          canChange={send}
         />
       )}
 
