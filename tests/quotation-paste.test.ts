@@ -115,3 +115,33 @@ Email: anis@contoh.test`);
     ],
   );
 });
+
+it("a company written into a sentence, Contact: and a line of names", () => {
+  const { values, notes } = quotationFromPaste(
+    [
+      "Hi, we are Paste Works Sdn Bhd (SSM 202001012345).",
+      "Address: 5 Jalan Ampang, 50450 Kuala Lumpur",
+      "Contact: Jane Tan, jane@paste.test, 012-3456789",
+      "Attendees: Ali Bin Abu, Bala Kumar, Chong Wei",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    [values.companyName, values.registrationNo, values.contactName, values.pax],
+    ["Paste Works Sdn Bhd", "202001012345", "Jane Tan", "3"],
+  );
+  assert.match(notes.join(), /Attendees named: Ali Bin Abu, Bala Kumar/);
+});
+
+it("city and state are filled without a postcode only when plain", () => {
+  assert.deepEqual(splitAddress("12 Jalan SS2/1, Petaling Jaya, Selangor"), {
+    street: "12 Jalan SS2/1",
+    postcode: "",
+    city: "Petaling Jaya",
+    state: "Selangor",
+  });
+  assert.equal(splitAddress("1 Jalan Contoh, Taman Jaya, Selangor").city, "");
+  assert.equal(
+    splitAddress("Lot 2, 47810 Petaling Jaya Selangor Darul Ehsan").state,
+    "Selangor",
+  );
+});

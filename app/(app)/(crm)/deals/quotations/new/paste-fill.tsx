@@ -12,7 +12,6 @@ const NEEDED: Record<string, string> = {
   postcode: "Postcode",
   city: "City",
   state: "State",
-  billingEmail: "Email for the invoice",
   contactName: "Contact name",
   contactEmail: "Contact email",
 };
@@ -47,6 +46,19 @@ function fill(form: HTMLFormElement, values: Filled["values"]) {
 export function PasteFill({ children }: { children: React.ReactNode }) {
   const [text, setText] = useState("");
   const [result, setResult] = useState<string[] | null>(null);
+  // The needed boxes still empty, kept up to date as staff type.
+  const [empty, setEmpty] = useState<string[]>([]);
+
+  function typed(area: HTMLElement) {
+    const form = area.querySelector("form");
+    if (!form || !empty.length) return;
+    setEmpty((keys) =>
+      keys.filter((k) => {
+        const box = form.elements.namedItem(k);
+        return box instanceof HTMLInputElement && !box.value.trim();
+      }),
+    );
+  }
 
   function sort(area: HTMLElement) {
     const form = area.querySelector("form");
@@ -56,22 +68,21 @@ export function PasteFill({ children }: { children: React.ReactNode }) {
       !Object.entries(values).some(([k, v]) => k !== "pax" && v) &&
       !values.pax
     ) {
+      setEmpty([]);
       setResult(["Nothing found. Fill in the boxes by hand."]);
       return;
     }
     setTimeout(() => fill(form, values));
-    const empty = Object.keys(NEEDED).filter((k) => !values[k]);
-    setResult([
-      "Filled in below. Check every box before saving.",
-      ...(empty.length
-        ? [`Still empty: ${empty.map((k) => NEEDED[k]).join(", ")}.`]
-        : []),
-      ...notes,
-    ]);
+    setEmpty(Object.keys(NEEDED).filter((k) => !values[k]));
+    setResult(["Filled in below. Check every box before saving.", ...notes]);
   }
 
   return (
-    <div className="space-y-4" data-paste>
+    <div
+      className="space-y-4"
+      data-paste
+      onInput={(e) => typed(e.currentTarget)}
+    >
       <div className="space-y-2 text-sm">
         <label htmlFor="quotation-paste" className="font-medium">
           Paste the company&apos;s message (optional)
@@ -98,6 +109,9 @@ export function PasteFill({ children }: { children: React.ReactNode }) {
             {result.map((line) => (
               <li key={line}>{line}</li>
             ))}
+            {empty.length > 0 && (
+              <li>Still empty: {empty.map((k) => NEEDED[k]).join(", ")}.</li>
+            )}
           </ul>
         )}
       </div>
