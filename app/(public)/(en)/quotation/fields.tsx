@@ -20,7 +20,7 @@ export function Field({
   const [changedAfter, setChangedAfter] = useState<FormState | null>(null);
   const error = changedAfter === state ? undefined : state.fields?.[name];
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div data-field={name} className="flex flex-col gap-1 text-sm">
       <label className="flex flex-col gap-1 font-medium">
         {label}
         <input

@@ -58,6 +58,7 @@ export function NewDeal({
   pipeline,
   person,
   label = "New deal",
+  variant,
   canPaste = false,
   canAddPerson = false,
 }: {
@@ -66,6 +67,7 @@ export function NewDeal({
   // searched for when it comes from the board.
   person?: { id: string; fullName: string };
   label?: string;
+  variant?: React.ComponentProps<typeof Button>["variant"];
   // HRDC board, Finance and super admin: start from the company's own message.
   canPaste?: boolean;
   // Who may add a person (the People screen's rule): the search then offers
@@ -351,7 +353,9 @@ export function NewDeal({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{label}</Button>
+      <Button variant={variant} onClick={() => setOpen(true)}>
+        {label}
+      </Button>
       <Dialog
         open={open}
         onOpenChange={(next) => (next ? setOpen(true) : close())}

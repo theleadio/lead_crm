@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { FundingTag } from "@/components/funding-tag";
 import { agingTone, daysInStage, initials } from "@/lib/deals/format";
 import { stageLabel, STAGES, type DealCard as Deal } from "@/lib/deals/types";
 import { dealValueLabel } from "@/lib/format/money";
@@ -62,6 +63,11 @@ export function DealCard({
         draggable ? "cursor-grab" : "cursor-pointer"
       } ${busy ? "opacity-60" : ""}`}
     >
+      {deal.pipeline === "corporate" ? (
+        <FundingTag kind="hrdc" />
+      ) : (
+        deal.fundingType === "company" && <FundingTag kind="company" />
+      )}
       {/* Not draggable itself, so a drag moves the card, not the URL. */}
       <Link
         href={href}

@@ -99,7 +99,7 @@ export async function attendeesAction(
     // The page shows the ways to pay once the names are in.
     if (r.ok) {
       revalidatePath("/quotation/view/[token]", "page");
-      revalidatePath("/deals/quotations");
+      revalidatePath("/deals/quotations", "layout");
     }
     return r.ok
       ? { done: "Attendees saved." }
@@ -121,7 +121,7 @@ export async function companyIdsAction(
     });
     if (r.ok) {
       revalidatePath("/quotation/view/[token]", "page");
-      revalidatePath("/deals/quotations");
+      revalidatePath("/deals/quotations", "layout");
     }
     return r.ok ? { done: "Saved." } : { error: r.message, fields: r.fields };
   });

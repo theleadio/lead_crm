@@ -20,6 +20,10 @@ const OWN_STATE = /(?:kuala lumpur|labuan|putrajaya)$/i;
 // "Selangor Darul Ehsan" is Selangor.
 const HONORIFIC =
   /\s+darul\s+(?:ehsan|takzim|ta'zim|aman|naim|iman|khusus|ridzuan|makmur)$/i;
+// "Wilayah Persekutuan" says nothing by itself: the city beside it does.
+const TERRITORY = /^(?:wilayah persekutuan|federal territory|w\.? ?p)$/i;
+const TERRITORY_PREFIX =
+  /^(?:wilayah persekutuan|federal territory(?: of)?|w\.? ?p\.?)\s+(?=kuala lumpur|labuan|putrajaya)/i;
 const partsOf = (text: string) =>
   text
     .split(",")
@@ -27,9 +31,11 @@ const partsOf = (text: string) =>
       p
         .replace(/[\s.]+$/, "")
         .trim()
-        .replace(HONORIFIC, ""),
+        .replace(HONORIFIC, "")
+        // "WP Kuala Lumpur" is Kuala Lumpur.
+        .replace(TERRITORY_PREFIX, ""),
     )
-    .filter((p) => p && !/^malaysia$/i.test(p))
+    .filter((p) => p && !/^malaysia$/i.test(p) && !TERRITORY.test(p))
     .flatMap((p) => STATE_AT_END.exec(p)?.slice(1) ?? [p]);
 
 // City and state written at the end of the street part, when the state is

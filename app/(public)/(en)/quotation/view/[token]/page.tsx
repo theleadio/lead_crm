@@ -72,7 +72,11 @@ export default async function Page({
         <>
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">Who is attending?</h2>
-            <Attendees token={q.token} pax={q.pax} saved={q.attendees} />
+            <Attendees
+              token={q.token}
+              pax={q.pax}
+              saved={q.savedNames.length ? q.savedNames : null}
+            />
           </section>
           {q.idsMissing && (
             <section className="flex flex-col gap-3">
