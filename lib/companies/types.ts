@@ -22,6 +22,8 @@ export type CompanyListQuery = {
   sort?:
     | "name"
     | "-name"
+    | "created"
+    | "-created"
     | "hrdc"
     | "-hrdc"
     | "people"
