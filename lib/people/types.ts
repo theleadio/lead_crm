@@ -144,6 +144,7 @@ export type EnrolmentSummary = {
   pricePaidMyr: string | null;
   fundingType: string | null;
   sheetPayment: string | null;
+  groupPayer: string | null;
   startDate: string;
   freeClass: boolean;
   otherCopy: boolean;

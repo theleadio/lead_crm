@@ -1,7 +1,6 @@
 // A READ-ONLY look at how recent Bukku sales invoices are set up, so the values
 // the sender needs (lib/payments/bukku.ts: income account, tax code, payment
-// method, deposit account, classification code) are copied from the company's
-// own books instead of guessed. It uses the website's Bukku connection (the one
+// term, classification code) are copied from the company's own books instead of guessed. It uses the website's Bukku connection (the one
 // the HRDC quotation uses), creates and changes nothing, and returns no
 // customer name, address or free text.
 import type { BukkuEnv } from "./bukku.ts";
@@ -13,7 +12,9 @@ export type InvoiceSetup = {
   // Its title, description or tags mention HRD Corp.
   hrd: boolean;
   lines: { account: Named; tax: Named; classification: string | null }[];
-  payments: { method: Named; account: Named }[];
+  // The payment terms of a billed invoice: the named term, or a typed date
+  // counted in days from the invoice date.
+  terms: { term: Named; days: number | null; due: string }[];
   count: number;
   latestDate: string;
   latestNumber: string;
@@ -47,6 +48,11 @@ const list = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
 
+const daysBetween = (from: string, to: string): number | null => {
+  const n = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  return Number.isInteger(n) ? n : null;
+};
+
 export async function readInvoiceSetups(
   env: BukkuEnv,
   fetchImpl: typeof fetch = fetch,
@@ -59,19 +65,16 @@ export async function readInvoiceSetups(
     "",
   );
 
-  async function call(path: string, body?: object): Promise<Json> {
+  async function call(path: string): Promise<Json> {
     let res: Response;
     try {
       res = await fetchImpl(base + path, {
-        // The only POST is /v2/lists, which reads.
-        method: body ? "POST" : "GET",
+        method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
           "Company-Subdomain": subdomain!,
           Accept: "application/json",
-          ...(body && { "Content-Type": "application/json" }),
         },
-        body: body && JSON.stringify(body),
         signal: AbortSignal.timeout(8_000),
       });
     } catch {
@@ -92,27 +95,6 @@ export async function readInvoiceSetups(
         const id = num(t.id);
         if (id !== null) found.push({ id, mode });
       }
-    }
-
-    // Names for the payment method and bank account ids. Without permission to
-    // read them the ids are still shown.
-    const methods = new Map<number, string>();
-    const accounts = new Map<number, string>();
-    try {
-      const r = await call("/v2/lists", {
-        lists: ["payment_methods", "accounts"],
-      });
-      const add = (into: Map<number, string>, items: Json[]) => {
-        for (const i of items) {
-          const id = num(i.id);
-          if (id !== null) into.set(id, text(i.name));
-          add(into, list(i.children));
-        }
-      };
-      add(methods, list((r.payment_methods as Json | undefined)?.items));
-      add(accounts, list((r.accounts as Json | undefined)?.items));
-    } catch (e) {
-      if (!(e instanceof Refused)) throw e;
     }
 
     const setups = new Map<string, InvoiceSetup>();
@@ -139,12 +121,12 @@ export async function readInvoiceSetups(
             ? `${text(l.classification_code)} ${text(l.classification_name)}`.trim()
             : null,
         }));
-        const payments = list(t.deposit_items).map((d) => {
-          const method = num(d.payment_method_id);
-          const account = num(d.account_id);
+        const terms = list(t.term_items).map((i) => {
+          const id = num(i.term_id);
           return {
-            method: { id: method, name: methods.get(method ?? 0) ?? "" },
-            account: { id: account, name: accounts.get(account ?? 0) ?? "" },
+            term: { id, name: text(i.term_name) },
+            days: id === null ? daysBetween(date, text(i.date)) : null,
+            due: String(i.payment_due ?? ""),
           };
         });
         const hrd = /\bhrd/i.test(
@@ -157,7 +139,7 @@ export async function readInvoiceSetups(
           mode,
           hrd,
           lines: unique(lines),
-          payments: unique(payments),
+          terms: unique(terms),
         };
         const key = JSON.stringify(setup);
         const have = setups.get(key);

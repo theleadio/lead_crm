@@ -323,6 +323,8 @@ test("nav: sidebar shows only areas the role can read (§9 Shell)", () => {
     "Social planner",
     "Reports",
   ]);
+  assert.ok(nav("operations").includes("Email marketing"));
+  assert.ok(!nav("sales").includes("Email marketing"));
   const partTime = nav("part_time");
   for (const hidden of ["Deals", "Enrolments", "Reports", "Settings"])
     assert.ok(!partTime.includes(hidden), hidden);

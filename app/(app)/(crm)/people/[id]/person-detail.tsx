@@ -413,14 +413,16 @@ export function PersonDetailView({
                   </span>
                   <span className="capitalize">{label(e.status)}</span>
                   <span>
-                    {e.pricePaidMyr
-                      ? formatMoneyMyr(e.pricePaidMyr)
-                      : noPriceLabel(
-                          e.fundingType,
-                          e.sheetPayment,
-                          e.startDate,
-                          { freeClass: e.freeClass, otherCopy: e.otherCopy },
-                        )}
+                    {e.groupPayer
+                      ? `Included in group payment (${e.groupPayer})`
+                      : e.pricePaidMyr
+                        ? formatMoneyMyr(e.pricePaidMyr)
+                        : noPriceLabel(
+                            e.fundingType,
+                            e.sheetPayment,
+                            e.startDate,
+                            { freeClass: e.freeClass, otherCopy: e.otherCopy },
+                          )}
                   </span>
                 </Row>
               ))}

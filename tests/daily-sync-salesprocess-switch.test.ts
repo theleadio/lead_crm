@@ -26,3 +26,17 @@ test("daily-sync has no WATI job and no WATI secret", () => {
   assert.doesNotMatch(yml, /\n  wati-ctwa:/);
   assert.doesNotMatch(yml, /WATI_API_(HOST|TOKEN): \$\{\{/);
 });
+
+// The hourly buyer import stops by itself after SalesProcess ends, so it does
+// not fail every night; the last run still catches orders of late 31 Dec.
+test("salesprocess-orders skips itself from 1 Jan 2027 03:00 MYT or when SALESPROCESS_ENDED is true", () => {
+  const yml = readFileSync(".github/workflows/salesprocess-orders.yml", "utf8");
+  assert.match(yml, /\$ENDED" = "true" \]/);
+  const m = yml.match(/date -u -d '([^']+)'/);
+  assert.ok(m, "cut-off date present");
+  assert.equal(m![1], "2026-12-31T19:00:00Z");
+  // 19:00 UTC on 31 Dec = 03:00 MYT on 1 Jan; the 02:50 MYT run is before it
+  assert.ok(Date.parse("2026-12-31T18:50:00Z") < Date.parse(m![1]));
+  assert.ok(Date.parse("2026-12-31T19:50:00Z") >= Date.parse(m![1]));
+  assert.match(yml, /skip=ended/);
+});

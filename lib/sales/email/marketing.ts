@@ -41,9 +41,15 @@ export class EmailError extends Error {
   }
 }
 
-// Who may write and send campaigns: marketing's own tool, plus the two
-// management roles.
-const EDITORS: readonly Role[] = ["super_admin", "management", "marketing"];
+// Who may write and send campaigns: marketing's own tool, the two
+// management roles, and operations (30 Dec 2026, Shawn: Chee Yian sends
+// newsletters and onboarding email now that SalesProcess is going away).
+const EDITORS: readonly Role[] = [
+  "super_admin",
+  "management",
+  "marketing",
+  "operations",
+];
 export const canEditEmail = (role: Role) => EDITORS.includes(role);
 
 async function guard(actor: Actor, what: string) {
@@ -58,7 +64,7 @@ async function guard(actor: Actor, what: string) {
   });
   throw new EmailError(
     "forbidden",
-    "Only marketing, management and super_admin can use email marketing.",
+    "Only marketing, operations, management and super_admin can use email marketing.",
   );
 }
 

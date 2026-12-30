@@ -120,7 +120,7 @@ const NAV_ITEMS: {
     label: "Email marketing",
     group: "Marketing",
     resource: null,
-    roles: ["super_admin", "management", "marketing"],
+    roles: ["super_admin", "management", "marketing", "operations"],
   },
   {
     href: "/social",

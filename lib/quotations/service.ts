@@ -621,7 +621,7 @@ export async function saveStaffAttendees(
 ): Promise<Result> {
   if (!canStartQuotation(viewer))
     return no("Your role can't change quotations.");
-  return saveAttendees(token, people, true);
+  return saveAttendees(token, noPhone(people), true);
 }
 
 // SSM and TIN filled in later, by the company or by staff.
@@ -665,6 +665,12 @@ export async function saveCompanyIds(
 
 export const canStartQuotation = (v: Viewer) => canWriteDealIn(v, "individual");
 
+// Staff type "-" or "N/A" to say there is none.
+const none = (v: string) =>
+  /^\s*(-+|n\.?\s*\/?\s*a\.?|nil|none|tiada)?\s*$/i.test(v) ? "" : v;
+const noPhone = (people: Person[]) =>
+  people.map((p) => ({ ...p, phone: none(p.phone) }));
+
 // The same rules as the company's own form; it still waits for Check and send.
 // Names are all or none.
 export async function startQuotation(
@@ -676,6 +682,18 @@ export async function startQuotation(
   const named = input.attendees.some((p) =>
     [p.fullName, p.email, p.phone].some((v) => v.trim()),
   );
+  const billing = input.billing as Record<string, string>;
+  input = {
+    ...input,
+    billing: {
+      ...billing,
+      registrationNo: none(billing.registrationNo ?? ""),
+      tin: none(billing.tin ?? ""),
+      sstNo: none(billing.sstNo ?? ""),
+    },
+    contact: noPhone([input.contact])[0],
+    attendees: noPhone(input.attendees),
+  };
   // Checked first, so a mistake in a name doesn't leave half a request.
   if (named) {
     const { error, fields } = checkAttendees(input.attendees, input.pax, true);

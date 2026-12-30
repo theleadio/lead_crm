@@ -1,37 +1,42 @@
-// Records each paid CRM payment in Bukku as ONE cash invoice (invoice and
-// payment together), for the one company whose token is set. Replaces
-// SalesProcess's "GHLto bukku" step, which stops on 31 Dec 2026.
+// Records each paid CRM payment in Bukku as ONE billed (credit) invoice with NO
+// payment recorded: finance records the money in Bukku, as for HRDC invoices.
+// For the one company whose token is set. Replaces SalesProcess's
+// "GHLto bukku" step, which stops on 31 Dec 2026.
 //
 // API facts are from the vendor docs (copy: /mnt/project-files/bukku-api/):
 //  - headers Authorization: Bearer <token>, Company-Subdomain, Accept and
 //    Content-Type application/json; staging https://api.staging.bukku.dev,
 //    production https://api.bukku.my; 600 requests a minute.
 //  - POST /contacts needs entity_type, legal_name, contact_code (<= 15 chars,
-//    A-Z 0-9 _ -), types; an individual also needs reg_no with reg_no_type.
-//  - POST /sales/invoices with payment_mode "cash" and deposit_items; no
-//    defaults are applied, so every id is sent from settings (finance picks
-//    them: income account, SST tax code, payment method, deposit account).
+//    A-Z 0-9 _ -), types.
+//  - POST /sales/invoices with payment_mode "credit" and term_items; no
+//    defaults are applied, so every id is sent from settings (copied from the
+//    company's own invoices: income account, SST tax code, payment term).
 //  - No idempotency key exists: payment_bukku is claimed first, number2 holds
 //    the CRM payment id, and after an unknown outcome the invoice list is
 //    searched for that id before anything is sent again.
+//
+// The buyer has already paid, so nothing here may ask them to pay: an invoice
+// is only emailed when the request has an `email` object, which is never sent,
+// and contacts are made with Bukku's invoice reminders and monthly statement
+// switched off. The invoice says it was paid, with the Stripe reference.
 //
 // Runs from the website after a card or FPX payment (the Stripe webhook), with
 // the Bukku connection the website already has; the `bukku` job in
 // sales-jobs.yml is a second way, off while GitHub has no Bukku secrets.
 //
-// OFF unless BUKKU_ACCESS_TOKEN (or BUKKU_TOKEN), BUKKU_SUBDOMAIN, BUKKU_SINCE and the 4 ids are set.
-// The production address is refused unless BUKKU_PRODUCTION_OK=yes. Nothing
-// here prints a token, a name or an IC number.
+// OFF unless BUKKU_ACCESS_TOKEN (or BUKKU_TOKEN), BUKKU_SUBDOMAIN, BUKKU_SINCE,
+// and the income account, tax code and payment term ids are set. The production
+// address is refused unless BUKKU_PRODUCTION_OK=yes. Nothing here prints a
+// token, a name or an IC number.
 //
-// A company that paid on the checkout page (enrolment_billing) is billed as a
-// MALAYSIAN_COMPANY contact (registration number + TIN), one per TIN. With
-// BUKKU_CLASSIFICATION_CODE set (finance picks it) its invoice is submitted to
-// MyInvois straight away (myinvois_action VALIDATE); without it, it is recorded
-// like any other. The API notes do not say whether Bukku needs more than this to
-// accept a VALIDATE: try one on staging first.
-//
-// A payment is held (not sent, not guessed) when the payer has no IC number
-// the docs' NRIC rule accepts: staff fix the person and it is picked up again.
+// MyInvois (e-invoice): every invoice is sent as NORMAL, which Bukku does not
+// submit to LHDN by itself, except one for a company that paid on the checkout
+// page (enrolment_billing) when BUKKU_CLASSIFICATION_CODE is set: that one is
+// VALIDATE, submitted at once. A person gets an e-invoice only when they ask,
+// and finance does that in Bukku. A buyer with no usable IC number still gets an
+// invoice in their name; the docs do not say the API accepts such a contact, so
+// if Bukku refuses it the payment is held and shown on Payments.
 import { db } from "../sql.ts";
 
 export type BukkuEnv = Record<string, string | undefined>;
@@ -44,9 +49,7 @@ export type BukkuConfig = {
   methods: string[];
   incomeAccountId: number;
   taxCodeId: number;
-  paymentMethodId: number;
-  depositAccountId: number;
-  myinvoisAction: "NORMAL" | "VALIDATE" | "EXTERNAL" | null;
+  termId: number;
   classificationCode: string | null;
 };
 
@@ -70,15 +73,13 @@ export function bukkuConfig(env: BukkuEnv): BukkuConfig | null {
   ).replace(/\/+$/, "");
   const income = int(env.BUKKU_INCOME_ACCOUNT_ID);
   const tax = int(env.BUKKU_TAX_CODE_ID);
-  const pm = int(env.BUKKU_PAYMENT_METHOD_ID);
-  const dep = int(env.BUKKU_DEPOSIT_ACCOUNT_ID);
+  const term = int(env.BUKKU_TERM_ID);
   if (!token || !subdomain || !since || Number.isNaN(since.getTime()))
     return null;
-  if (!income || !tax || !pm || !dep) return null;
+  if (!income || !tax || !term) return null;
   // The real company's books only with an explicit yes.
   if (base === PRODUCTION_BASE && env.BUKKU_PRODUCTION_OK !== "yes")
     return null;
-  const act = env.BUKKU_MYINVOIS_ACTION?.trim();
   return {
     base,
     token,
@@ -90,10 +91,7 @@ export function bukkuConfig(env: BukkuEnv): BukkuConfig | null {
       .filter(Boolean),
     incomeAccountId: income,
     taxCodeId: tax,
-    paymentMethodId: pm,
-    depositAccountId: dep,
-    myinvoisAction:
-      act === "NORMAL" || act === "VALIDATE" || act === "EXTERNAL" ? act : null,
+    termId: term,
     classificationCode: /^\d{3}$/.test(
       env.BUKKU_CLASSIFICATION_CODE?.trim() ?? "",
     )
@@ -180,13 +178,20 @@ type Pending = {
   companyWithoutTin: boolean;
   priorStatus: string | null; // an existing payment_bukku row
   priorAttempts: number;
+  method: string;
+  reference: string | null; // Stripe's, else what staff typed
 };
 
 const BASE_WHERE = (cfg: BukkuConfig) => db()`
   p.status = 'succeeded' AND p.match_status = 'matched'
-  AND p.created_at >= ${cfg.since}
+  AND COALESCE(p.paid_at, p.created_at) >= ${cfg.since}
   AND p.method = ANY(${cfg.methods})
   AND COALESCE(p.notes, '') NOT LIKE 'SalesProcess charge%'
+  -- AI365 is a separate company with its own Stripe account: its money is never
+  -- in these books. Its import (scripts/ai365) keeps the charge id (ch_...)
+  -- where LEAD's checkout keeps a session id (cs_...), and marks the notes.
+  AND left(COALESCE(p.stripe_checkout_session_id, ''), 3) <> 'ch_'
+  AND COALESCE(p.notes, '') NOT LIKE '%AI365 charge %'
   AND COALESCE(c.code, '') NOT ILIKE 'test-%'`;
 
 export async function pendingPayments(
@@ -202,7 +207,8 @@ export async function pendingPayments(
            co.name_en AS course_name, c.start_date::text AS class_start,
            eb.company_name, eb.registration_no, eb.tin, eb.sst_no, eb.street,
            eb.postcode, eb.city, eb.state, eb.billing_email,
-           b.status AS prior_status, COALESCE(b.attempts, 0) AS prior_attempts
+           b.status AS prior_status, COALESCE(b.attempts, 0) AS prior_attempts,
+           p.method, COALESCE(p.stripe_payment_intent_id, p.reference_no) AS reference
     FROM payment p
     LEFT JOIN enrolment e ON e.id = p.enrolment_id
     LEFT JOIN person per ON per.id = e.person_id
@@ -248,6 +254,8 @@ export async function pendingPayments(
       : null,
     priorStatus: (r.prior_status as string | null) ?? null,
     priorAttempts: Number(r.prior_attempts),
+    method: r.method as string,
+    reference: (r.reference as string | null) ?? null,
   }));
 }
 
@@ -306,6 +314,30 @@ async function setStatus(
     WHERE payment_id = ${id}`;
 }
 
+// Bukku chases unpaid invoices by email, and every one here is already paid.
+const NO_REMINDERS = {
+  receive_invoice_reminder: false,
+  receive_monthly_statement: false,
+};
+
+// What the invoice says about the money, so nobody pays twice.
+export function paidNote(p: {
+  method: string;
+  paidOn: string;
+  reference: string | null;
+}): string {
+  const by =
+    p.method === "stripe_card"
+      ? " by card"
+      : p.method === "stripe_fpx"
+        ? " by FPX"
+        : "";
+  const ref = p.reference
+    ? ` ${p.method.startsWith("stripe_") ? "Stripe reference" : "Reference"}: ${p.reference}.`
+    : "";
+  return `ALREADY PAID${by} on ${p.paidOn}.${ref} Please do not pay again.`;
+}
+
 async function contactFor(
   cfg: BukkuConfig,
   f: HttpFetch,
@@ -317,8 +349,8 @@ async function contactFor(
   const [have] = await sql`
     SELECT bukku_contact_id FROM bukku_contact WHERE person_id = ${p.personId}`;
   if (have) return { id: have.bukku_contact_id as number };
+  // No usable IC: still an invoice in their name, without a registration number.
   const nric = nricOf(p.ic);
-  if (!nric) return { held: p.ic?.trim() ? "ic_not_nric" : "no_ic" };
   if (!p.fullName?.trim()) return { held: "no_name" };
   const code = contactCodeOf(p.personId as string);
   try {
@@ -327,8 +359,8 @@ async function contactFor(
       legal_name: p.fullName.trim().slice(0, 100),
       contact_code: code,
       types: ["customer"],
-      reg_no_type: "NRIC",
-      reg_no: nric,
+      ...(nric ? { reg_no_type: "NRIC", reg_no: nric } : {}),
+      ...NO_REMINDERS,
       ...(p.email ? { emails: [p.email] } : {}),
       ...(p.phone ? { phones: [p.phone.replace(/\D/g, "")] } : {}),
     });
@@ -366,6 +398,7 @@ async function companyContactFor(
       reg_no_type: "BRN",
       reg_no: c.registrationNo.slice(0, 30),
       tax_id_no: c.tin,
+      ...NO_REMINDERS,
       ...(c.sstNo ? { sst_reg_no: c.sstNo } : {}),
       emails: [c.email],
       addresses: [
@@ -404,7 +437,7 @@ async function existingInvoice(
     cfg,
     f,
     "GET",
-    `/sales/invoices?search=${encodeURIComponent(paymentId)}&payment_mode=cash`,
+    `/sales/invoices?search=${encodeURIComponent(paymentId)}`,
   );
   if (r.status !== 200) throw new Unknown("search failed");
   const list = (r.data.transactions ?? []) as { number2?: string }[];
@@ -488,11 +521,12 @@ export async function runBukku(
       }
       const amount = Number(p.amountMyr);
       // A company's e-invoice goes to MyInvois at once, when finance has
-      // chosen the classification code it needs.
+      // chosen the classification code it needs. A person's never does.
       const action =
-        p.company && cfg.classificationCode ? "VALIDATE" : cfg.myinvoisAction;
+        p.company && cfg.classificationCode ? "VALIDATE" : "NORMAL";
+      const paid = paidNote(p);
       const r = await call(cfg, f, "POST", "/sales/invoices", {
-        payment_mode: "cash",
+        payment_mode: "credit",
         contact_id: c.id,
         number2: p.id,
         date: p.paidOn,
@@ -508,7 +542,7 @@ export async function runBukku(
         form_items: [
           {
             account_id: cfg.incomeAccountId,
-            description: `${p.courseName ?? "Course"}${p.classStart ? ` ${p.classStart}` : ""}`,
+            description: `${p.courseName ?? "Course"}${p.classStart ? ` ${p.classStart}` : ""}\n${paid}`,
             unit_price: amount,
             quantity: 1,
             tax_code_id: cfg.taxCodeId,
@@ -517,15 +551,13 @@ export async function runBukku(
               : {}),
           },
         ],
-        deposit_items: [
-          {
-            payment_method_id: cfg.paymentMethodId,
-            account_id: cfg.depositAccountId,
-            amount,
-          },
+        term_items: [
+          { term_id: cfg.termId, payment_due: "100%", description: paid },
         ],
+        remarks: paid,
         status: "ready",
-        ...(action ? { myinvois_action: action } : {}),
+        myinvois_action: action,
+        // Never an `email` object: sending one emails the invoice.
       });
       const invoice = invoiceOf(r.data.transaction);
       if (r.status >= 200 && r.status < 300 && invoice) {

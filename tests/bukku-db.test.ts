@@ -98,11 +98,10 @@ const env = (base: string): BukkuEnv => ({
   BUKKU_SINCE: txStart,
   BUKKU_INCOME_ACCOUNT_ID: "11",
   BUKKU_TAX_CODE_ID: "22",
-  BUKKU_PAYMENT_METHOD_ID: "33",
-  BUKKU_DEPOSIT_ACCOUNT_ID: "44",
+  BUKKU_TERM_ID: "33",
 });
 
-test("off unless token, subdomain, start time and the four ids are set", () => {
+test("off unless token, subdomain, start time and the three ids are set", () => {
   const e = env("http://x.invalid");
   assert.ok(bukkuConfig(e));
   for (const k of Object.keys(e).filter((k) => k !== "BUKKU_API_BASE"))
@@ -140,6 +139,7 @@ async function payment(
     method?: string;
     classCode?: string;
     personId?: string;
+    name?: string;
   } = {},
 ) {
   const sql = db();
@@ -148,7 +148,7 @@ async function payment(
     : (
         await sql`
           INSERT INTO person (full_name, email, ic_number)
-          VALUES ('Bukku Test', ${"bk" + Math.random().toString(36).slice(2, 10) + "@test.invalid"},
+          VALUES (${opts.name ?? "Bukku Test"}, ${"bk" + Math.random().toString(36).slice(2, 10) + "@test.invalid"},
                   ${opts.ic === undefined ? "900101-14-5678" : opts.ic})
           RETURNING id`
       )[0];
@@ -162,14 +162,16 @@ async function payment(
     INSERT INTO enrolment (person_id, class_id, status) VALUES (${per.id}, ${cls.id}, 'confirmed')
     RETURNING id`;
   const [pay] = await sql`
-    INSERT INTO payment (enrolment_id, method, status, amount_myr, notes, paid_at, reference_no, proof_file_key)
+    INSERT INTO payment (enrolment_id, method, status, amount_myr, notes, paid_at, reference_no, proof_file_key,
+                         stripe_payment_intent_id)
     VALUES (${en.id}, ${opts.method ?? "stripe_card"}, 'succeeded', 780, ${opts.notes ?? null}, now(),
-            'REF1', ${"proof/" + Math.random().toString(36).slice(2)})
+            'REF1', ${"proof/" + Math.random().toString(36).slice(2)},
+            ${"pi_test_" + Math.random().toString(36).slice(2)})
     RETURNING id`;
   return { paymentId: pay.id as string, personId: per.id as string };
 }
 
-it("a paid sign-up makes one contact and one cash invoice with the settings' ids, once", async () => {
+it("a paid sign-up makes one contact and one billed invoice with the settings' ids, once", async () => {
   const srv = await fake();
   try {
     const { paymentId } = await payment();
@@ -183,7 +185,7 @@ it("a paid sign-up makes one contact and one cash invoice with the settings' ids
     assert.equal(contact.body.reg_no, "900101145678");
     assert.deepEqual(contact.body.types, ["customer"]);
     const inv = srv.seen.find((s) => s.url === "/sales/invoices")!;
-    assert.equal(inv.body.payment_mode, "cash");
+    assert.equal(inv.body.payment_mode, "credit");
     assert.equal(inv.body.number2, paymentId);
     assert.equal(inv.body.tax_mode, "inclusive");
     assert.equal(inv.body.currency_code, "MYR");
@@ -192,10 +194,18 @@ it("a paid sign-up makes one contact and one cash invoice with the settings' ids
     assert.equal(inv.body.form_items[0].account_id, 11);
     assert.equal(inv.body.form_items[0].tax_code_id, 22);
     assert.equal(inv.body.form_items[0].unit_price, 780);
-    assert.deepEqual(inv.body.deposit_items, [
-      { payment_method_id: 33, account_id: 44, amount: 780 },
-    ]);
-    assert.equal(inv.body.myinvois_action, undefined);
+    // No payment is recorded and nothing is emailed.
+    assert.equal(inv.body.deposit_items, undefined);
+    assert.equal(inv.body.email, undefined);
+    assert.equal(contact.body.receive_invoice_reminder, false);
+    assert.equal(contact.body.receive_monthly_statement, false);
+    assert.equal(inv.body.term_items.length, 1);
+    assert.equal(inv.body.term_items[0].term_id, 33);
+    assert.equal(inv.body.term_items[0].payment_due, "100%");
+    assert.match(inv.body.remarks, /^ALREADY PAID by card on \d{4}-/);
+    assert.match(inv.body.remarks, /Stripe reference: pi_test_/);
+    assert.ok(inv.body.form_items[0].description.includes(inv.body.remarks));
+    assert.equal(inv.body.myinvois_action, "NORMAL");
     const n = srv.seen.length;
     const b = await runBukku(env(srv.base));
     assert.equal(b.sent, 0);
@@ -226,6 +236,7 @@ it("a company that paid is billed as a company, with its TIN, and submitted when
     assert.equal(contact.body.reg_no_type, "BRN");
     assert.equal(contact.body.tax_id_no, "C2584563200");
     assert.equal(contact.body.contact_code, "TC2584563200");
+    assert.equal(contact.body.receive_invoice_reminder, false);
     assert.equal(contact.body.addresses[0].postcode, "50000");
     const inv = srv.seen.find((s) => s.url === "/sales/invoices")!;
     assert.equal(inv.body.myinvois_action, "VALIDATE");
@@ -249,24 +260,58 @@ it("a person's second payment reuses the Bukku contact", async () => {
   }
 });
 
-it("no IC number, or one that is not an NRIC: held, nothing sent", async () => {
+it("no IC number, or one that is not an NRIC: an invoice in their name, never submitted", async () => {
   const srv = await fake();
   try {
-    const a = await payment({ ic: null });
-    const b = await payment({ ic: "A1234567" });
-    const r = await runBukku(env(srv.base));
-    assert.equal(r.held, 2);
+    await payment({ ic: null, method: "stripe_fpx" });
+    await payment({ ic: "A1234567" });
+    const r = await runBukku({
+      ...env(srv.base),
+      BUKKU_CLASSIFICATION_CODE: "010",
+    });
+    assert.equal(r.sent, 2);
+    for (const c of srv.seen.filter((s) => s.url === "/contacts")) {
+      assert.equal(c.body.legal_name, "Bukku Test");
+      assert.equal(c.body.reg_no, undefined);
+      assert.equal(c.body.reg_no_type, undefined);
+    }
+    const inv = srv.seen.filter((s) => s.url === "/sales/invoices");
+    for (const i of inv) assert.equal(i.body.myinvois_action, "NORMAL");
+    assert.ok(inv.some((i) => /ALREADY PAID by FPX/.test(i.body.remarks)));
+  } finally {
+    srv.close();
+  }
+});
+
+it("AI365's money is never invoiced from these books, even if its note is gone", async () => {
+  const srv = await fake();
+  try {
+    // As the import leaves a row: the charge id as the session id, and the note.
+    const a = await payment({
+      notes: "AI365 charge ch_a. Order 1, 1 ticket(s). ",
+    });
+    const b = await payment({ notes: "Matched by hand" });
+    await db()`UPDATE payment SET stripe_checkout_session_id = ${"ch_" + crypto.randomUUID()} WHERE id = ${b.paymentId}`;
+    const c = await payment();
+    await db()`UPDATE payment SET stripe_checkout_session_id = ${"cs_" + crypto.randomUUID()} WHERE id = ${c.paymentId}`;
+    for (const only of [a.paymentId, b.paymentId])
+      await runBukku({ ...env(srv.base), BUKKU_ONLY_PAYMENT_ID: only });
     assert.equal(srv.seen.length, 0);
-    const rows =
-      await db()`SELECT payment_id, status, held_reason FROM payment_bukku`;
-    const by = Object.fromEntries(rows.map((x) => [x.payment_id, x]));
-    assert.equal(by[a.paymentId].held_reason, "no_ic");
-    assert.equal(by[b.paymentId].held_reason, "ic_not_nric");
-    // Staff add the IC: the same payment goes through on the next run.
-    await db()`UPDATE person SET ic_number = '900101-14-5678' WHERE id = ${a.personId}`;
-    const r2 = await runBukku(env(srv.base));
-    assert.equal(r2.sent, 1);
-    assert.equal(r2.held, 1);
+    assert.equal((await runBukku(env(srv.base))).sent, 1);
+    const inv = srv.seen.filter((s) => s.url === "/sales/invoices");
+    assert.equal(inv[0].body.number2, c.paymentId);
+  } finally {
+    srv.close();
+  }
+});
+
+it("starts from when the money was paid, not when the CRM recorded it", async () => {
+  const srv = await fake();
+  try {
+    const { paymentId } = await payment();
+    await db()`UPDATE payment SET paid_at = now() - interval '2 days' WHERE id = ${paymentId}`;
+    const r = await runBukku(env(srv.base));
+    assert.equal(r.sent + r.held + r.failed, 0);
   } finally {
     srv.close();
   }
@@ -395,18 +440,6 @@ it("a contact Bukku refuses (for example a code that exists) holds the payment",
   }
 });
 
-it("MyInvois action is sent only when set", async () => {
-  const srv = await fake();
-  try {
-    await payment();
-    await runBukku({ ...env(srv.base), BUKKU_MYINVOIS_ACTION: "NORMAL" });
-    const inv = srv.seen.find((s) => s.url === "/sales/invoices")!;
-    assert.equal(inv.body.myinvois_action, "NORMAL");
-  } finally {
-    srv.close();
-  }
-});
-
 it("with BUKKU_ONLY_PAYMENT_ID only that one payment is sent", async () => {
   const srv = await fake();
   try {
@@ -432,11 +465,16 @@ it("with BUKKU_ONLY_PAYMENT_ID only that one payment is sent", async () => {
   }
 });
 
+const refuseHeld = (s: Seen) =>
+  s.url === "/contacts" && s.body.legal_name === "Held Buyer"
+    ? { status: 400, body: {} }
+    : undefined;
+
 it("the invoice's number and link, or why it is held, are there for staff", async () => {
-  const srv = await fake();
+  const srv = await fake(refuseHeld);
   try {
     const made = await payment();
-    const held = await payment({ ic: null });
+    const held = await payment({ name: "Held Buyer" });
     const skipped = await payment({ notes: "SalesProcess charge sp:1" });
     await runBukku(env(srv.base));
     const states = (await bukkuStates([
@@ -450,7 +488,7 @@ it("the invoice's number and link, or why it is held, are there for staff", asyn
       link: "https://sub.bukku.my/v/501",
       reason: null,
     });
-    assert.equal(states.get(held.paymentId)?.reason, "no_ic");
+    assert.equal(states.get(held.paymentId)?.reason, "contact_refused_400");
     assert.equal(states.has(skipped.paymentId), false);
   } finally {
     srv.close();
@@ -458,9 +496,9 @@ it("the invoice's number and link, or why it is held, are there for staff", asyn
 });
 
 it("held payments never crowd out newer ones", async () => {
-  const srv = await fake();
+  const srv = await fake(refuseHeld);
   try {
-    for (let i = 0; i < 20; i++) await payment({ ic: null });
+    for (let i = 0; i < 20; i++) await payment({ name: "Held Buyer" });
     assert.equal((await runBukku(env(srv.base))).held, 20);
     await payment();
     assert.equal((await runBukku(env(srv.base))).sent, 1);

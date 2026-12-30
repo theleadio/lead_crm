@@ -18,6 +18,11 @@ import {
   saveCompanyIds,
   uploadSlip,
 } from "../../../../lib/quotations/service.ts";
+import {
+  BOT_REFUSED,
+  TOO_FAST,
+  botCheck,
+} from "../../../../lib/public/bot-check.ts";
 import { attendeesInput, contactFields, requestInput } from "./input.ts";
 
 // A Server Action is a public POST endpoint: each one is rate limited and
@@ -65,6 +70,10 @@ export async function requestAction(
     [...form.keys()].map((k) => [k, text(form, k)]),
   );
   let token = "";
+  // The robot check, before anything is looked up or saved.
+  const bot = botCheck(form);
+  if (bot !== "ok")
+    return { error: bot === "trap" ? BOT_REFUSED : TOO_FAST, values };
   const state = await run(values, async () => {
     const phone = normalizePhoneE164(text(form, "contactPhone"));
     if (await phoneLimited(phone)) return { error: BUSY };

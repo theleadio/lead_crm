@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { otherCopySql } from "../enrolments/payment-status.ts";
+import { groupPayerSql, otherCopySql } from "../enrolments/payment-status.ts";
 import { writeAudit } from "../audit.ts";
 import {
   canConfirmHrdcMoney,
@@ -80,7 +80,7 @@ export async function getDealDetail(
         FROM task t LEFT JOIN app_user u ON u.id = t.assigned_user_id
         WHERE t.deal_id = ${id}
         ORDER BY (t.done_at IS NOT NULL), t.due_at NULLS LAST, t.id`,
-    sql`SELECT e.id, e.status, e.price_paid_myr, e.funding_type, e.sheet_payment, (c.price_myr = 0) AS free_class, ${otherCopySql(sql, "e", "c")} AS other_copy, c.code AS class_code,
+    sql`SELECT e.id, e.status, e.price_paid_myr, e.funding_type, e.sheet_payment, ${groupPayerSql(sql)} AS group_payer, (c.price_myr = 0) AS free_class, ${otherCopySql(sql, "e", "c")} AS other_copy, c.code AS class_code,
                cc.name_en AS course_name, c.language::text AS language,
                c.start_date::text AS start_date, c.end_date::text AS end_date,
                e.person_id, p.full_name AS person_name, p.ic_number,
@@ -266,6 +266,7 @@ function toDetail(
       pricePaidMyr: e.price_paid_myr,
       fundingType: e.funding_type,
       sheetPayment: e.sheet_payment,
+      groupPayer: (e.group_payer as string | null) ?? null,
       startDate: e.start_date,
       freeClass: e.free_class === true,
       otherCopy: e.other_copy === true,

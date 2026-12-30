@@ -136,6 +136,8 @@ export type DealEnrolment = {
   pricePaidMyr: string | null;
   fundingType: string | null;
   sheetPayment: string | null;
+  // Display only: the buyer whose payment covers this RM0 seat.
+  groupPayer: string | null;
   startDate: string | null;
   freeClass: boolean;
   otherCopy: boolean;

@@ -31,7 +31,10 @@ import {
   ENROLMENT_STATUS_BADGE,
   type EnrolmentListItem,
 } from "@/lib/enrolments/types";
-import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
+import {
+  PAYMENT_STATUS_LABEL,
+  groupIncludedText,
+} from "@/lib/enrolments/payment-status-label";
 import { ENROLMENT_STATUSES } from "@/lib/enrolments/status-rules";
 import { signedUpText } from "@/lib/enrolments/signed-up-text";
 import { formatDateRange, formatDateTime } from "@/lib/format/date";
@@ -514,7 +517,8 @@ export function EnrolmentsList({
                   {enumLabel(row.payerType)}
                 </TableCell>
                 <TableCell className="text-ink-muted">
-                  {row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—"}
+                  {groupIncludedText(row.pricePaidMyr, row.paymentStatus) ??
+                    (row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—")}
                 </TableCell>
                 <TableCell className="text-ink-muted">
                   {row.paymentStatus

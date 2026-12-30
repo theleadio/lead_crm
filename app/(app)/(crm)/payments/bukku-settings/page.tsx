@@ -67,8 +67,7 @@ export default async function BukkuSettingsPage() {
                   <th className={t.th}>Income account</th>
                   <th className={t.th}>Tax code</th>
                   <th className={t.th}>Classification</th>
-                  <th className={t.th}>Payment method</th>
-                  <th className={t.th}>Money goes to</th>
+                  <th className={t.th}>Payment term</th>
                   <th className={t.th}>Invoices</th>
                 </tr>
               </thead>
@@ -101,19 +100,15 @@ export default async function BukkuSettingsPage() {
                       ))}
                     </td>
                     <td className={t.td}>
-                      {s.payments.length
-                        ? s.payments.map((p, n) => (
+                      {s.terms.length
+                        ? s.terms.map((x, n) => (
                             <span key={n} className="block">
-                              {named(p.method)}
-                            </span>
-                          ))
-                        : "—"}
-                    </td>
-                    <td className={t.td}>
-                      {s.payments.length
-                        ? s.payments.map((p, n) => (
-                            <span key={n} className="block">
-                              {named(p.account)}
+                              {x.term.id !== null
+                                ? named(x.term)
+                                : x.days !== null
+                                  ? `No named term, due after ${x.days} days`
+                                  : "No named term"}
+                              {x.due && `, ${x.due}`}
                             </span>
                           ))
                         : "—"}

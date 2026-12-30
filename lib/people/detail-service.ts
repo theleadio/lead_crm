@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { otherCopySql } from "../enrolments/payment-status.ts";
+import { groupPayerSql, otherCopySql } from "../enrolments/payment-status.ts";
 import {
   masksContactDetails,
   permissionFor,
@@ -223,6 +223,7 @@ export async function getPersonDetail(
     ? (
         await sql`
           SELECT e.id, cl.code AS class_code, e.status, e.price_paid_myr, e.funding_type, e.sheet_payment,
+                 ${groupPayerSql(sql)} AS group_payer,
                  (cl.price_myr = 0) AS free_class,
                  ${otherCopySql(sql, "e", "cl")} AS other_copy,
                  co.name_en AS course_name, cl.language,
@@ -240,6 +241,7 @@ export async function getPersonDetail(
         pricePaidMyr: e.price_paid_myr,
         fundingType: e.funding_type,
         sheetPayment: e.sheet_payment,
+        groupPayer: (e.group_payer as string | null) ?? null,
         startDate: e.start_date,
         freeClass: e.free_class === true,
         otherCopy: e.other_copy === true,

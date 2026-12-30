@@ -25,6 +25,14 @@ export function otherCopySql(sql: postgres.Sql, e = "e", cl = "cl") {
                       AND op.status IN ('succeeded', 'partially_refunded'))))`;
 }
 
+// Display only: for a seat with price 0 that the buyer's payment covers, the
+// buyer's name (else NULL). Over an `enrolment` aliased as `e`.
+export function groupPayerSql(sql: postgres.Sql) {
+  return sql`(CASE WHEN e.price_paid_myr = 0 AND ${paymentStatusSql(sql)} = 'covered'
+    THEN (SELECT coalesce(nullif(b.full_name, ''), b.phone)
+          FROM person b WHERE b.id = e.booker_person_id) END)`;
+}
+
 // SQL over an `enrolment` aliased as `e`.
 export function paymentStatusSql(sql: postgres.Sql) {
   return sql`CASE
@@ -34,6 +42,12 @@ export function paymentStatusSql(sql: postgres.Sql) {
                  WHERE pay.enrolment_id = e.id AND pay.status = 'pending') THEN 'pending'
     WHEN EXISTS (SELECT 1 FROM payment pay
                  WHERE pay.enrolment_id = e.id AND pay.status LIKE '%refunded%') THEN 'refunded'
+    -- a seat made by a transfer: the money stays on the old, Transferred seat
+    -- (counted once), so this seat is paid too, not "Not paid yet"
+    WHEN EXISTS (SELECT 1 FROM enrolment ts
+                 JOIN payment pay ON pay.enrolment_id = ts.id
+                 WHERE ts.transferred_to_enrolment_id = e.id
+                   AND pay.status IN ('succeeded', 'partially_refunded')) THEN 'paid_earlier'
     WHEN e.booker_person_id IS NOT NULL AND EXISTS (
            SELECT 1 FROM enrolment be
            JOIN payment pay ON pay.enrolment_id = be.id AND pay.status = 'succeeded'

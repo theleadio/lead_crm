@@ -23,7 +23,10 @@ import {
   type RosterSortColumn,
 } from "@/lib/classes/types";
 import { formatDate } from "@/lib/format/date";
-import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
+import {
+  PAYMENT_STATUS_LABEL,
+  groupIncludedText,
+} from "@/lib/enrolments/payment-status-label";
 import { SOLD_STATUSES } from "@/lib/classes/seats";
 import { AddEnrolment } from "./add-enrolment";
 import { AddSeveral } from "./add-several";
@@ -234,7 +237,12 @@ export function RosterTab({
                   </TableCell>
                 )}
                 <TableCell className="text-ink-muted">
-                  {row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—"}
+                  {groupIncludedText(
+                    row.pricePaidMyr,
+                    row.paymentStatus,
+                    row.bookerName,
+                  ) ??
+                    (row.pricePaidMyr ? formatMoneyMyr(row.pricePaidMyr) : "—")}
                 </TableCell>
                 <TableCell className="text-ink-muted">
                   {row.paymentStatus
