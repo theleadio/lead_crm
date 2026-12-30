@@ -699,3 +699,13 @@ test("the class goes on payment and HRDC links only, and keeps their query", () 
     null,
   );
 });
+
+test("a second sign-up shows the CRM's words and is not a success", () => {
+  assert.deepEqual(
+    failure("en", 409, {
+      error: "already_registered",
+      message: "You're already registered.",
+    }),
+    { kind: "text", ok: false, text: "You're already registered." },
+  );
+});

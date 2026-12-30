@@ -77,7 +77,10 @@ type Common =
   | { kind: "error" };
 
 export type CrmLeadResult =
-  { kind: "ok"; personId: string; dealId: string | null } | Common;
+  | { kind: "ok"; personId: string; dealId: string | null }
+  // Only one sign-up per person for this event; the text is for the visitor.
+  | { kind: "already_registered"; message: string }
+  | Common;
 export type CrmRegisterResult =
   // valueMyr: what the session charges before any coupon, when the CRM said,
   // for the Meta InitiateCheckout value.
@@ -177,6 +180,10 @@ export async function crmLead(
       personId: r.body.personId,
       dealId: typeof r.body.dealId === "string" ? r.body.dealId : null,
     };
+  const error = r?.body?.error as
+    { code?: string; message?: string } | undefined;
+  if (r?.status === 409 && error?.code === "already_registered")
+    return { kind: "already_registered", message: error.message ?? "" };
   return failure(path, r);
 }
 

@@ -25,6 +25,10 @@ import {
   type Env,
 } from "./guard.ts";
 import { sendEventConfirmation } from "./event-email.ts";
+import {
+  ALREADY_REGISTERED_MESSAGE,
+  AlreadyRegisteredError,
+} from "./one-session.ts";
 import { captureLead, cleanUrl, findReplay } from "./leads.ts";
 import { db, withTransaction } from "../sql.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
@@ -151,7 +155,19 @@ export const handleLead = (request: Request, d: PublicDeps = live()) =>
       return r ? leadOk(d, ctx.origin, r) : null;
     },
     finish: async (input, ctx) => {
-      const lead = await captureLead(input, ctx);
+      let lead;
+      try {
+        lead = await captureLead(input, ctx);
+      } catch (e) {
+        if (!(e instanceof AlreadyRegisteredError)) throw e;
+        return fail(
+          d,
+          ctx.origin,
+          409,
+          "already_registered",
+          ALREADY_REGISTERED_MESSAGE,
+        );
+      }
       if (!lead.replayed)
         // Best effort: a failed email never loses the sign-up.
         await sendEventConfirmation({

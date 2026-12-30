@@ -611,6 +611,12 @@ export function failure(lang: Lang, status: number, body: unknown): Outcome {
   const b = obj(body);
   if (status === 429)
     return { kind: "text", ok: false, text: t(lang, "limited") };
+  if (
+    status === 409 &&
+    b.error === "already_registered" &&
+    typeof b.message === "string"
+  )
+    return { kind: "text", ok: false, text: b.message };
   if (status === 400 && b.error === "captcha")
     return { kind: "text", ok: false, text: t(lang, "captcha") };
   if (status === 400 && b.error === "invalid") {
