@@ -1,0 +1,435 @@
+// Company quotations against the database (lib/quotations). Bukku, Resend and
+// Stripe are faked; each test rolls back. Skipped without DATABASE_URL.
+import { after } from "node:test";
+import assert from "node:assert/strict";
+import { permissionFor } from "../lib/auth/permissions.ts";
+import type { Bukku } from "../lib/bukku/client.ts";
+import type { CheckoutInput } from "../lib/payments/checkout.ts";
+import { paxMetadata } from "../lib/payments/checkout.ts";
+import {
+  listQuotations,
+  markPaid,
+  payOnline,
+  quotationByToken,
+  requestQuotation,
+  saveAttendees,
+  sendQuotation,
+  uploadSlip,
+} from "../lib/quotations/service.ts";
+import { processStripeEvent } from "../lib/sales/payments/stripe-webhook.ts";
+import { closeDb, db } from "../lib/sql.ts";
+import { it, newClass, newUser } from "./seed.ts";
+
+after(closeDb);
+process.env.APP_BASE_URL ??= "https://crm.test";
+
+const env = {
+  RESEND_API_KEY: "re_test",
+  EMAIL_FROM: "LEAD <hi@lead.test>",
+  APP_BASE_URL: "https://crm.test",
+  STRIPE_SECRET_KEY: "sk_test_fake",
+};
+
+// Just enough of Bukku: contacts, one product, quotes. No PDF page.
+function fakeBukku() {
+  const quotes: Record<string, unknown>[] = [];
+  const contacts: Record<string, unknown>[] = [];
+  const posted: Record<string, unknown>[] = [];
+  const json = (v: unknown) => new Response(JSON.stringify(v));
+  const fetchImpl = (async (url: string, init?: RequestInit) => {
+    const u = new URL(url);
+    const body = init?.body ? JSON.parse(init.body as string) : null;
+    if (u.pathname === "/contacts" && body) {
+      const contact = {
+        id: contacts.length + 1,
+        legal_name: body.legal_name,
+        billing_party: null,
+        is_archived: false,
+      };
+      contacts.push(contact);
+      return json({ contact });
+    }
+    if (u.pathname === "/contacts")
+      return json({ contacts, paging: { total: contacts.length } });
+    if (u.pathname === "/products")
+      return json({
+        products: [{ id: 9, name: "Full Stack 360", is_archived: false }],
+      });
+    if (u.pathname === "/products/9")
+      return json({
+        product: {
+          id: 9,
+          name: "Full Stack 360",
+          sale_account_id: 1,
+          sale_tax_code_id: 2,
+          units: [{ id: 3, is_base: true, is_sale_default: true }],
+        },
+      });
+    if (u.pathname === "/sales/quotes" && body) {
+      posted.push(body);
+      const line = body.form_items[0];
+      const transaction = {
+        id: quotes.length + 100,
+        number: `QT-T${quotes.length + 1}`,
+        date: body.date,
+        amount: line.unit_price * line.quantity,
+        status: "ready",
+        contact_id: body.contact_id,
+        short_link: null,
+      };
+      quotes.push(transaction);
+      return json({ transaction });
+    }
+    if (u.pathname === "/sales/quotes") return json({ transactions: quotes });
+    const id = Number(u.pathname.split("/").pop());
+    return json({ transaction: quotes.find((q) => q.id === id) });
+  }) as typeof fetch;
+  const bukku: Bukku = {
+    api: "https://bukku.test",
+    subdomain: "t",
+    token: "t",
+    remarks: "Bank-in to: TEST BANK 123",
+    fetchImpl,
+  };
+  return { bukku, posted };
+}
+
+function fakeResend(ok = true) {
+  const sent: { to: string[]; text: string; subject: string }[] = [];
+  const fetchImpl = (async (_url: string, init?: RequestInit) => {
+    sent.push(JSON.parse(init!.body as string));
+    return new Response("{}", { status: ok ? 200 : 500 });
+  }) as typeof fetch;
+  return { sent, fetchImpl };
+}
+
+const tag = () => crypto.randomUUID().slice(0, 8);
+
+async function ask(pax: number, over: { capacity?: number } = {}) {
+  const classId = await newClass({
+    priceMyr: "3480",
+    capacity: over.capacity ?? 20,
+  });
+  const [cls] = await db()`
+    UPDATE class SET code = code WHERE id = ${classId} RETURNING code, course_id`;
+  await db()`UPDATE course SET track = 'certification' WHERE id = ${cls.course_id}`;
+  const t = tag();
+  const r = await requestQuotation({
+    classCode: cls.code,
+    pax,
+    idempotencyKey: `q-${crypto.randomUUID()}`,
+    contact: {
+      fullName: `Contact ${t}`,
+      email: `contact-${t}@lead.test`,
+      phone: "+60123456789",
+    },
+    billing: {
+      companyName: `Test ${t} Sdn Bhd`,
+      registrationNo: `REG${t}`,
+      tin: "C1234567890",
+      sstNo: "",
+      street: "1 Jalan Test",
+      postcode: "50000",
+      city: "Kuala Lumpur",
+      state: "KL",
+      billingEmail: `accounts-${t}@lead.test`,
+    },
+  });
+  return { r, t, classId };
+}
+
+const seats = (classId: string) => db()`
+  SELECT e.id, e.status, e.price_paid_myr::text AS price, e.booker_person_id,
+         p.email
+  FROM enrolment e JOIN person p ON p.id = e.person_id
+  WHERE e.class_id = ${classId} ORDER BY e.price_paid_myr DESC, p.email`;
+
+const people = (t: string, n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    fullName: `Pax ${i + 1} ${t}`,
+    email: `pax${i + 1}-${t}@lead.test`,
+    phone: `+6012345670${i}`,
+  }));
+
+async function sent(pax: number, unitPrice = "3280.00") {
+  const asked = await ask(pax);
+  assert.ok(asked.r.ok);
+  const token = asked.r.token;
+  const q = (await quotationByToken(token))!;
+  const staff = await newUser("super_admin");
+  const b = fakeBukku();
+  const mail = fakeResend();
+  const out = await sendQuotation(
+    { id: q.id, version: q.version, unitPrice, product: "Full Stack 360" },
+    staff,
+    { bukku: b.bukku, env, fetchImpl: mail.fetchImpl },
+  );
+  assert.ok(out.ok, JSON.stringify(out));
+  return { ...asked, token, staff, b, mail };
+}
+
+it("a request emails nothing, holds no seat and takes the group price", async () => {
+  const { r, classId } = await ask(5);
+  assert.ok(r.ok);
+  const q = (await quotationByToken(r.token))!;
+  assert.equal(q.status, "requested");
+  assert.equal(q.unit, "3280.00");
+  assert.equal(q.total, "16400.00");
+  assert.equal(q.number, null);
+  assert.equal((await seats(classId)).length, 0);
+  const [deal] = await db()`
+    SELECT funding_type, headcount, amount_myr::text AS amount, company_id
+    FROM deal WHERE id = ${q.dealId}`;
+  assert.equal(deal.funding_type, "company");
+  assert.equal(deal.headcount, 5);
+  assert.equal(deal.amount, "16400.00");
+  assert.ok(deal.company_id);
+});
+
+it("a known phone number doesn't send the quotation to, or show, the stored email", async () => {
+  await db()`
+    INSERT INTO person (full_name, email, phone, phone_e164)
+    VALUES ('Stored Name', 'stored@lead.test', '+60123456789', '+60123456789')`;
+  const { r, t } = await ask(1);
+  assert.ok(r.ok);
+  const q = (await quotationByToken(r.token))!;
+  assert.equal(q.contactEmail, `contact-${t}@lead.test`);
+  assert.equal(q.contactName, `Contact ${t}`);
+});
+
+it("asking for more pax than the seats left is refused", async () => {
+  const { r } = await ask(4, { capacity: 3 });
+  assert.equal(r.ok, false);
+});
+
+it("staff send it at their own price, once", async () => {
+  const { r, t } = await ask(2);
+  assert.ok(r.ok);
+  const q = (await quotationByToken(r.token))!;
+  const b = fakeBukku();
+  const mail = fakeResend();
+  const deps = { bukku: b.bukku, env, fetchImpl: mail.fetchImpl };
+  const input = {
+    id: q.id,
+    version: q.version,
+    unitPrice: "3000",
+    product: "Full Stack 360",
+  };
+  const marketing = await newUser("marketing");
+  assert.equal(permissionFor(marketing, "deal", "write").allowed, false);
+  assert.equal((await sendQuotation(input, marketing, deps)).ok, false);
+  assert.equal(mail.sent.length, 0);
+
+  const staff = await newUser("operations");
+  assert.ok((await sendQuotation(input, staff, deps)).ok);
+  // The same screen pressed again is stale.
+  assert.equal((await sendQuotation(input, staff, deps)).ok, false);
+  assert.equal(b.posted.length, 1);
+  assert.equal(mail.sent.length, 1);
+  assert.deepEqual(mail.sent[0].to, [
+    `contact-${t}@lead.test`,
+    `accounts-${t}@lead.test`,
+  ]);
+  assert.match(mail.sent[0].text, /TEST BANK 123/);
+  assert.match(mail.sent[0].text, /\/quotation\/view\//);
+  // The address typed on the form, not one Bukku had.
+  assert.equal(
+    b.posted[0].billing_party,
+    "1 Jalan Test\n50000 Kuala Lumpur\nKL",
+  );
+  const after = (await quotationByToken(r.token))!;
+  assert.deepEqual(
+    [after.status, after.number, after.total],
+    ["sent", "QT-T1", "6000.00"],
+  );
+});
+
+it("when the email fails nothing counts as sent, and the retry makes no second quotation", async () => {
+  const { r } = await ask(1);
+  assert.ok(r.ok);
+  const q = (await quotationByToken(r.token))!;
+  const staff = await newUser("sales");
+  const b = fakeBukku();
+  const input = {
+    id: q.id,
+    version: q.version,
+    unitPrice: "3480",
+    product: "Full Stack 360",
+  };
+  const bad = await sendQuotation(input, staff, {
+    bukku: b.bukku,
+    env,
+    fetchImpl: fakeResend(false).fetchImpl,
+  });
+  assert.equal(bad.ok, false);
+  const now = (await quotationByToken(r.token))!;
+  assert.deepEqual([now.status, now.number], ["requested", null]);
+  const mail = fakeResend();
+  assert.ok(
+    (
+      await sendQuotation({ ...input, version: now.version }, staff, {
+        bukku: b.bukku,
+        env,
+        fetchImpl: mail.fetchImpl,
+      })
+    ).ok,
+  );
+  assert.equal(b.posted.length, 1);
+  assert.equal(mail.sent.length, 1);
+});
+
+it("attendees: every one named, each with their own email", async () => {
+  const { token, t } = await sent(3);
+  assert.equal((await saveAttendees(token, people(t, 2))).ok, false);
+  const twice = people(t, 3);
+  twice[2].email = twice[0].email;
+  assert.equal((await saveAttendees(token, twice)).ok, false);
+  const onePhone = people(t, 3);
+  onePhone[2].phone = onePhone[0].phone;
+  assert.equal((await saveAttendees(token, onePhone)).ok, false);
+  assert.ok((await saveAttendees(token, people(t, 3))).ok);
+});
+
+it("online payment holds a seat each and the Stripe webhook confirms them all", async () => {
+  const { token, t, classId } = await sent(3);
+  const list = people(t, 3);
+  // The contact person attends too, listed second.
+  list[1] = {
+    ...list[1],
+    email: `contact-${t}@lead.test`,
+    phone: "+60123456789",
+  };
+  assert.ok((await saveAttendees(token, list)).ok);
+  const calls: CheckoutInput[] = [];
+  const deps = {
+    env,
+    checkout: async (i: CheckoutInput) => {
+      calls.push(i);
+      return { kind: "ok" as const, id: "cs_test", url: "https://pay.test/x" };
+    },
+  };
+  assert.ok((await payOnline(token, deps)).ok);
+  assert.ok((await payOnline(token, deps)).ok);
+  assert.equal(calls[0].amountMyr, "9840.00");
+  assert.equal(calls[0].companionEnrolmentIds?.length, 2);
+  // A second press holds the same seats until the same time.
+  assert.equal(calls[1].enrolmentId, calls[0].enrolmentId);
+  assert.equal(+calls[1].expiresAt, +calls[0].expiresAt);
+  const held = await seats(classId);
+  assert.deepEqual(
+    held.map((s) => s.status),
+    ["reserved", "reserved", "reserved"],
+  );
+
+  const out = await processStripeEvent(
+    {
+      id: `evt_${tag()}`,
+      type: "checkout.session.completed",
+      created: Math.floor(Date.now() / 1000),
+      data: {
+        object: {
+          id: `cs_${tag()}`,
+          payment_intent: `pi_${tag()}`,
+          payment_status: "paid",
+          currency: "myr",
+          amount_total: 984000,
+          metadata: {
+            enrolment_id: calls[0].enrolmentId,
+            ...paxMetadata(calls[0].companionEnrolmentIds!),
+          },
+          customer_details: {},
+        },
+      },
+    },
+    {
+      secretKey: "sk_test_fake",
+      fetchImpl: (async () =>
+        new Response(
+          JSON.stringify({
+            data: [{ payment_method_details: { type: "card" } }],
+          }),
+        )) as typeof fetch,
+    },
+  );
+  assert.equal(out.kind, "recorded", JSON.stringify(out));
+  assert.deepEqual(
+    (await seats(classId)).map((s) => s.status),
+    ["confirmed", "confirmed", "confirmed"],
+  );
+  assert.equal((await quotationByToken(token))!.status, "paid");
+});
+
+it("a class that has closed takes no online payment", async () => {
+  const { token, t, classId } = await sent(1);
+  assert.ok((await saveAttendees(token, people(t, 1))).ok);
+  await db()`UPDATE class SET status = 'cancelled' WHERE id = ${classId}`;
+  const out = await payOnline(token, {
+    env,
+    checkout: async () => assert.fail("must not reach Stripe"),
+  });
+  assert.equal(out.ok, false);
+  assert.equal((await seats(classId)).length, 0);
+});
+
+it("a transfer slip then Mark paid: one payment, everyone confirmed", async () => {
+  const { token, t, classId } = await sent(2);
+  assert.ok((await saveAttendees(token, people(t, 2))).ok);
+  const store = async () => "support/test-slip";
+  assert.equal(
+    (await uploadSlip(token, new TextEncoder().encode("<html>"), store)).ok,
+    false,
+  );
+  assert.ok(
+    (await uploadSlip(token, new TextEncoder().encode("%PDF-1.4"), store)).ok,
+  );
+  const q = (await quotationByToken(token))!;
+  assert.equal(q.status, "slip_received");
+  const [today] = await db()`
+    SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS d`;
+  const input = { id: q.id, version: q.version, paidOn: today.d };
+  assert.equal((await markPaid(input, await newUser("sales"))).ok, false);
+  const finance = await newUser("finance");
+  const done = await markPaid(input, finance);
+  assert.ok(done.ok, JSON.stringify(done));
+  assert.equal((await markPaid(input, finance)).ok, false);
+  const made = await seats(classId);
+  assert.deepEqual(
+    made.map((s) => [s.status, s.price]),
+    [
+      ["confirmed", "6560.00"],
+      ["confirmed", "0.00"],
+    ],
+  );
+  const pays = await db()`
+    SELECT method, amount_myr::text AS amount, reference_no, proof_file_key
+    FROM payment WHERE enrolment_id = ANY (${made.map((s) => s.id as string)})`;
+  assert.deepEqual(
+    pays.map((p) => ({ ...p })),
+    [
+      {
+        method: "bank_transfer",
+        amount: "6560.00",
+        reference_no: "QT-T1",
+        proof_file_key: "support/test-slip",
+      },
+    ],
+  );
+  const list = await listQuotations(finance);
+  assert.equal(list.find((x) => x.id === q.id)?.status, "paid");
+});
+
+it("Mark paid on a class that filled up changes nothing", async () => {
+  const { token, t, classId, staff } = await sent(2);
+  assert.ok((await saveAttendees(token, people(t, 2))).ok);
+  await db()`UPDATE class SET capacity = 1 WHERE id = ${classId}`;
+  const q = (await quotationByToken(token))!;
+  const [today] = await db()`
+    SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS d`;
+  const out = await markPaid(
+    { id: q.id, version: q.version, paidOn: today.d },
+    staff,
+  );
+  assert.equal(out.ok, false);
+  assert.equal((await quotationByToken(token))!.status, "sent");
+  assert.equal((await seats(classId)).length, 0);
+});

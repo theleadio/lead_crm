@@ -383,6 +383,12 @@ export function DealsBoard({
             {pipelineLabel(p)}
           </button>
         ))}
+        <Link
+          href="/deals/quotations"
+          className="text-ink-muted hover:text-ink focus-visible:outline-focus-ring -mb-px border-b-2 border-transparent px-4 py-2 text-sm font-medium focus-visible:outline-2"
+        >
+          Quotations
+        </Link>
       </div>
 
       <FilterRow>

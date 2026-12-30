@@ -1,7 +1,7 @@
 import { isValidPhoneNumber } from "libphonenumber-js/max";
 import { verifyProof } from "../uploads/verify.ts";
 
-// Bukku, the accounting system (developers.bukku.my). Only what an HRDC
+// Bukku, the accounting system (developers.bukku.my). Only what a
 // quotation needs: find or add the company, make the quotation, get its PDF.
 
 export type Bukku = {
@@ -182,6 +182,18 @@ export async function findProduct(
   if (!found) return null;
   return (await call<{ product: BukkuProduct }>(b, `/products/${found.id}`))
     .product;
+}
+
+// Staff pick the product when a course has no known one.
+export async function listProducts(
+  b: Bukku,
+): Promise<{ id: number; name: string }[]> {
+  const { products } = await call<{
+    products: { id: number; name: string; is_archived: boolean }[];
+  }>(b, "/products?page_size=100");
+  return products
+    .filter((p) => !p.is_archived)
+    .map((p) => ({ id: p.id, name: p.name }));
 }
 
 export async function quotesOf(

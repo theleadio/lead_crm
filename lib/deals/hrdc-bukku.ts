@@ -25,7 +25,7 @@ import { NO_QUOTATION, quotationPrefix } from "./hrdc-files.ts";
 // and presses Create; nothing here goes to the customer.
 
 // Bukku's own product names, by HRD Corp course code.
-const BUKKU_PRODUCTS: Record<string, string> = {
+export const BUKKU_PRODUCTS: Record<string, string> = {
   "10001793155": "Data Science",
   "10001792454": "AI Agentic Automation",
   "10001793595": "AI Business Professional",
