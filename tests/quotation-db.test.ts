@@ -589,7 +589,8 @@ it("takes over a seat waiting for payment; SSM, TIN and phone may be left out", 
     UPDATE class SET code = code WHERE id = ${classId} RETURNING code`;
   const finance = await newUser("finance");
   const t = tag();
-  const someone = { ...people(t, 1)[0], phone: "" };
+  // "-" and "N/A" mean none on the staff form.
+  const someone = { ...people(t, 1)[0], phone: "-" };
   const r = await startQuotation(
     {
       classCode: cls.code as string,
@@ -599,8 +600,8 @@ it("takes over a seat waiting for payment; SSM, TIN and phone may be left out", 
       copyTo: `pic-${t}@lead.test`,
       billing: {
         companyName: `Gov ${t}`,
-        registrationNo: "",
-        tin: "",
+        registrationNo: "N/A",
+        tin: "-",
         sstNo: "",
         street: "1 Jalan Test",
         postcode: "62100",
