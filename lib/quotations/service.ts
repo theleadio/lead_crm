@@ -219,7 +219,8 @@ const rows = (where: { id?: string; token?: string } = {}) => db()`
                  WHERE pay.enrolment_id = q.enrolment_ids[1]
                    AND pay.status = 'succeeded') AS has_payment,
          EXISTS (SELECT 1 FROM enrolment e
-                 WHERE e.id = ANY (q.enrolment_ids) AND e.status = 'reserved'
+                 WHERE e.id = ANY (q.enrolment_ids)
+                   AND e.status IN ('reserved', 'payment_pending')
                    AND e.seat_reserved_until > now()) AS holding
   FROM company_quotation q
   JOIN class c ON c.id = q.class_id
@@ -748,14 +749,11 @@ async function holdSeats(q: Quotation, contactId: string) {
         );
         if (!waiting || theirs.paid || (theirs.hrdc && !ours))
           throw new Refused(`${person.fullName} is already in this class.`);
-        // A payment_pending seat holds with no end, and keeps it that way.
-        let until = theirs.seat_reserved_until as Date | null;
-        if (theirs.status === "reserved") {
-          // A live hold keeps its end, so a retry gets the same payment page.
-          const held = new Date(theirs.seat_reserved_until as string);
-          until = held.getTime() > Date.now() + 3600_000 ? held : expiresAt;
-          if (i === 0) expiresAt = until;
-        }
+        // A live hold keeps its end, so a retry gets the same payment page. A
+        // payment_pending seat stays taken whatever this date says.
+        const held = new Date((theirs.seat_reserved_until as string) ?? 0);
+        const until = held.getTime() > Date.now() + 3600_000 ? held : expiresAt;
+        if (i === 0) expiresAt = until;
         await sql`
           UPDATE enrolment SET price_paid_myr = ${price},
             booker_person_id = ${booker}, seat_reserved_until = ${until},

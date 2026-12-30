@@ -366,6 +366,88 @@ it("online payment holds a seat each and the Stripe webhook confirms them all", 
   assert.equal((await quotationByToken(token))!.status, "paid");
 });
 
+it("online payment takes over waiting seats and the webhook confirms them", async () => {
+  const { token, t, classId } = await sent(3);
+  const list = people(t, 3);
+  // The contact person attends too, listed second.
+  list[1] = {
+    ...list[1],
+    email: `contact-${t}@lead.test`,
+    phone: "+60123456789",
+  };
+  assert.ok((await saveAttendees(token, list)).ok);
+  // The first two were already in the class, waiting for payment.
+  for (const p of list.slice(0, 2)) {
+    const [person] = await db()`
+      INSERT INTO person (full_name, email) VALUES (${p.fullName}, ${p.email})
+      ON CONFLICT DO NOTHING RETURNING id`;
+    const [known] = person
+      ? [person]
+      : await db()`SELECT id FROM person WHERE lower(email) = ${p.email}`;
+    await db()`
+      INSERT INTO enrolment (person_id, class_id, status, payer_type, price_paid_myr)
+      VALUES (${known.id}, ${classId}, 'payment_pending', 'self', 0)`;
+  }
+  const calls: CheckoutInput[] = [];
+  const deps = {
+    env,
+    checkout: async (i: CheckoutInput) => {
+      calls.push(i);
+      return { kind: "ok" as const, id: "cs_test", url: "https://pay.test/x" };
+    },
+  };
+  assert.ok((await payOnline(token, deps)).ok);
+  assert.ok((await payOnline(token, deps)).ok);
+  assert.equal(calls[0].amountMyr, "9840.00");
+  assert.equal(calls[0].companionEnrolmentIds?.length, 2);
+  // A second press holds the same seats until the same time.
+  assert.equal(calls[1].enrolmentId, calls[0].enrolmentId);
+  assert.equal(+calls[1].expiresAt, +calls[0].expiresAt);
+  const held = await seats(classId);
+  assert.deepEqual(held.map((s) => s.status).sort(), [
+    "payment_pending",
+    "payment_pending",
+    "reserved",
+  ]);
+
+  const out = await processStripeEvent(
+    {
+      id: `evt_${tag()}`,
+      type: "checkout.session.completed",
+      created: Math.floor(Date.now() / 1000),
+      data: {
+        object: {
+          id: `cs_${tag()}`,
+          payment_intent: `pi_${tag()}`,
+          payment_status: "paid",
+          currency: "myr",
+          amount_total: 984000,
+          metadata: {
+            enrolment_id: calls[0].enrolmentId,
+            ...paxMetadata(calls[0].companionEnrolmentIds!),
+          },
+          customer_details: {},
+        },
+      },
+    },
+    {
+      secretKey: "sk_test_fake",
+      fetchImpl: (async () =>
+        new Response(
+          JSON.stringify({
+            data: [{ payment_method_details: { type: "card" } }],
+          }),
+        )) as typeof fetch,
+    },
+  );
+  assert.equal(out.kind, "recorded", JSON.stringify(out));
+  assert.deepEqual(
+    (await seats(classId)).map((s) => s.status),
+    ["confirmed", "confirmed", "confirmed"],
+  );
+  assert.equal((await quotationByToken(token))!.status, "paid");
+});
+
 it("a class that has closed takes no online payment", async () => {
   const { token, t, classId } = await sent(1);
   assert.ok((await saveAttendees(token, people(t, 1))).ok);
