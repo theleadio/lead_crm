@@ -346,6 +346,9 @@ export async function canSendQuotation(v: Viewer): Promise<boolean> {
 // Cancel only: a super admin may too (Shawn, 30 Dec 2026).
 export const canCancelQuotation = async (v: Viewer) =>
   v.role === "super_admin" || (await canSendQuotation(v));
+// Preview and read the PDF before it goes: a super admin too (Shawn, 30 Dec
+// 2026). Price and send stay with those above.
+export const canPreviewQuotation = canCancelQuotation;
 export const canSeeQuotations = (v: Viewer) =>
   permissionFor(v, "deal", "read").allowed;
 
@@ -553,7 +556,8 @@ export async function sendQuotation(
     stale?: string;
   }
 > {
-  if (!(await canSendQuotation(viewer)))
+  const sender = await canSendQuotation(viewer);
+  if (!sender && !(input.preview && (await canPreviewQuotation(viewer))))
     return no("Only finance and the named sender can send quotations.");
   if (!isUuid(input.id)) return no("Quotation not found.");
   const env = deps.env ?? process.env;
@@ -564,10 +568,10 @@ export async function sendQuotation(
     return no("Email isn't set up on this site.");
   if (!/^\d{1,8}(\.\d{1,2})?$/.test(input.unitPrice.trim()))
     return no("Enter the price per pax like 3380 or 3380.00.");
-  const unitSen = senFromMyr(input.unitPrice.trim());
+  let unitSen = senFromMyr(input.unitPrice.trim());
   if (!unitSen) return no("Enter a price above zero.");
   if (!input.product.trim()) return no("Pick the Bukku product.");
-  const typed = input.copyTo?.trim();
+  const typed = sender ? input.copyTo?.trim() : undefined;
   if (typed && !isValidEmail(typed))
     return no("The copy address isn't a valid email.");
 
@@ -576,6 +580,14 @@ export async function sendQuotation(
   const q = view(r);
   if (q.status === "paid" || q.status === "void")
     return no("This quotation is closed.");
+  if (!sender) {
+    // Someone's preview is there to read: never a second one over it.
+    if (q.preview) return { ok: true, number: q.preview.number, pdf: false };
+    if (q.status === "sent")
+      return no("Only finance and the named sender can send again.");
+    // At the price already set, whatever was posted.
+    unitSen = senFromMyr(q.unit)!;
+  }
   const stop = stopped(q);
   if (stop) return no(`${stop} Nothing was sent.`);
   if (q.status === "slip_received")
@@ -802,7 +814,8 @@ export async function quotationPdf(
   viewer: Viewer,
   bukku: Bukku | null,
 ): Promise<{ pdf: Uint8Array | null; link: string | null } | null> {
-  if (!bukku || !isUuid(id) || !(await canSendQuotation(viewer))) return null;
+  if (!bukku || !isUuid(id) || !(await canPreviewQuotation(viewer)))
+    return null;
   const [r] = await rows({ id });
   if (!r?.bukku_quote_id) return null;
   try {

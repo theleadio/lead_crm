@@ -13,6 +13,7 @@ import { clashes, companyOffers } from "@/lib/quotations/clash";
 import {
   canSeeQuotations,
   canCancelQuotation,
+  canPreviewQuotation,
   canSendQuotation,
   canStartQuotation,
   quotationById,
@@ -48,6 +49,7 @@ export default async function QuotationPage({
   const noPdf = q.preview ? undefined : (await searchParams).preview;
   const send = await canSendQuotation(user);
   const cancel = await canCancelQuotation(user);
+  const see = await canPreviewQuotation(user);
   const start = canStartQuotation(user);
   const pay = canRecordPayment(user);
   const bukku = bukkuFromEnv();
@@ -56,7 +58,7 @@ export default async function QuotationPage({
   const stopped = q.classCancelled || q.dealLost;
   const [offers, products] = await Promise.all([
     live ? companyOffers() : [],
-    send && bukku && live
+    see && bukku && live
       ? listProducts(bukku)
           .then((p) => p.map((x) => x.name))
           .catch(() => null)
@@ -77,7 +79,7 @@ export default async function QuotationPage({
       ].filter(Boolean),
     ),
   ];
-  const pdf = send && q.bukkuNumber ? `/api/quotations/${q.id}/pdf` : null;
+  const pdf = see && q.bukkuNumber ? `/api/quotations/${q.id}/pdf` : null;
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -212,12 +214,13 @@ export default async function QuotationPage({
 
       {["requested", "sending"].includes(q.status) &&
         !stopped &&
-        (!send ? (
+        (!see ? (
           <p className="text-sm">
             Saved. Finance or the named sender checks it and sends it.
           </p>
         ) : products ? (
           <CheckAndSend
+            canSend={send}
             // Not the version: a failed send bumps it, and a remount would
             // wipe the message saying what failed.
             key={`send-${q.pax}-${q.unit}`}
@@ -290,6 +293,7 @@ export default async function QuotationPage({
             A new quotation is made and sent. Void {q.number} in Bukku yourself.
           </p>
           <CheckAndSend
+            canSend
             id={q.id}
             version={q.version}
             unit={q.unit}

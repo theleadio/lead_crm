@@ -3,7 +3,7 @@ import { apiError } from "@/lib/api/errors";
 import { bukkuFromEnv } from "@/lib/bukku/client";
 import { quotationPdf } from "@/lib/quotations/service";
 
-// The quotation as Bukku made it, for those who may send it.
+// The quotation as Bukku made it, for those who may preview it.
 export async function GET(
   _request: Request,
   { params }: RouteContext<"/api/quotations/[id]/pdf">,
