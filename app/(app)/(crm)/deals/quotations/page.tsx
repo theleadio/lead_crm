@@ -115,6 +115,7 @@ export default async function QuotationsPage() {
                   ? []
                   : clashes(offers, {
                       company: q.billing.companyName,
+                      registrationNo: q.billing.registrationNo,
                       classId: q.classId,
                       courseId: q.courseId,
                       dealId: q.dealId,

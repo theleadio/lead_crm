@@ -6,6 +6,7 @@ export type Offer = {
   classId: string | null;
   courseId: string | null;
   number: string | null;
+  registrationNo: string | null;
 };
 
 export const offerText = (o: Offer) => {

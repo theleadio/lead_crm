@@ -825,7 +825,13 @@ export async function startQuotation(
   const [saved] = await db()`
     SELECT 1 FROM company_quotation
     WHERE idempotency_key = ${input.idempotencyKey}`;
-  const others = saved ? [] : await classClashes(company, input.classCode);
+  const others = saved
+    ? []
+    : await classClashes(
+        company,
+        input.classCode,
+        (input.billing as Record<string, string>).registrationNo,
+      );
   if (others.length && !input.anyway)
     return no(
       `${company.trim()} already has, for this class: ${others.map(offerText).join("; ")}. Tick the box to make another one anyway.`,

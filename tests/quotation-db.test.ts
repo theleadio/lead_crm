@@ -4,10 +4,12 @@ import { after } from "node:test";
 import assert from "node:assert/strict";
 import type { Bukku } from "../lib/bukku/client.ts";
 import {
+  clashes,
   dealSides,
   moveSide,
   quotationStart,
 } from "../lib/quotations/clash.ts";
+import { updateDeal } from "../lib/deals/detail-service.ts";
 import type { CheckoutInput } from "../lib/payments/checkout.ts";
 import { paxMetadata } from "../lib/payments/checkout.ts";
 import {
@@ -785,6 +787,32 @@ it("a second one for the same company and class is warned, not made", async () =
   assert.equal(n.n, 2);
 });
 
+it("one company however it is typed, or by its SSM number", async () => {
+  const offer = {
+    dealId: "a",
+    side: "HRDC" as const,
+    company: "Abc (M) Sdn. Bhd.",
+    registrationNo: "201901000009 (1312345-X)",
+    classId: "c",
+    courseId: "k",
+    number: null,
+  };
+  const found = (company: string, registrationNo?: string) =>
+    clashes([offer], {
+      company,
+      registrationNo,
+      classId: "c",
+      courseId: "k",
+    }).length;
+  assert.equal(found("ABC(M) SDNBHD"), 1);
+  assert.equal(found("abc  m  Sendirian Berhad"), 1);
+  assert.equal(found("Abc M Berhad"), 0);
+  assert.equal(found("Another Name", "1312345X"), 1);
+  assert.equal(found("Another Name", "201901000009"), 1);
+  assert.equal(found("Another Name", "201901000010"), 0);
+  assert.equal(found("Another Name", "-"), 0);
+});
+
 it("a deal on the wrong side moves over, unless something is already made", async () => {
   const { r } = await ask(2);
   assert.ok(r.ok);
@@ -834,4 +862,28 @@ it("a deal on the wrong side moves over, unless something is already made", asyn
     ok: false,
     message: "People already hold seats on it.",
   });
+
+  // The Funding type field is held by the same things, in both directions.
+  const edit = async (fundingType: "company" | "hrdc") => {
+    const [d] = await db()`SELECT version FROM deal WHERE id = ${q.dealId}`;
+    return updateDeal(q.dealId, { fundingType }, d.version as number, staff);
+  };
+  const refusedFor = async (fundingType: "company" | "hrdc", why: RegExp) => {
+    const res = await edit(fundingType);
+    assert.equal(res.kind, "invalid");
+    assert.match(res.kind === "invalid" ? res.fields.fundingType : "", why);
+  };
+  await refusedFor("company", /hold seats/);
+  await db()`UPDATE enrolment SET status = 'cancelled' WHERE deal_id = ${q.dealId}`;
+  await db()`
+    UPDATE deal SET hrdc_quote_number = 'QT-X' WHERE id = ${q.dealId}`;
+  await refusedFor("company", /HRDC quotation/);
+  await db()`
+    UPDATE deal SET pipeline = 'individual', funding_type = 'company',
+      hrdc_quote_number = NULL WHERE id = ${q.dealId}`;
+  await db()`
+    UPDATE company_quotation SET status = 'requested', bukku_quote_number = 'QT-B'
+    WHERE deal_id = ${q.dealId}`;
+  await refusedFor("hrdc", /in Bukku/);
+  assert.equal((await deal()).pipeline, "individual");
 });
