@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { kualaLumpurDay } from "@/lib/validation/report";
 import { formatDate } from "@/lib/format/date";
 import { HOME_WINDOW_DAYS, type HomeWorkshop } from "@/lib/home/types";
@@ -5,8 +6,7 @@ import { daysUntil, startsLabel } from "./classes-panel";
 import { WorkshopGoal } from "./workshop-goal";
 
 // Home, 12 Nov 2026: free workshops in the next HOME_WINDOW_DAYS with how many people
-// registered on their GHL sign-up form. Free workshops are not CRM classes yet,
-// so a card has nowhere to link to.
+// registered on their GHL sign-up form. The count opens the list of them.
 export function WorkshopsPanel({
   workshops,
   windowLabel,
@@ -54,18 +54,26 @@ export function WorkshopsPanel({
                     {w.language === "zh" ? "中文" : "English"}
                   </span>
                 </span>
-                {w.goal ? (
-                  <SignupBar signups={w.signups} goal={w.goal} />
-                ) : (
-                  <span className="flex items-end gap-1.5">
-                    <span className="text-[28px] leading-none font-bold tabular-nums">
-                      {w.signups}
+                <Link
+                  href={signupsHref(w)}
+                  className="focus-visible:outline-focus-ring group flex flex-col gap-1.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  {w.goal ? (
+                    <SignupBar signups={w.signups} goal={w.goal} />
+                  ) : (
+                    <span className="flex items-end gap-1.5">
+                      <span className="text-[28px] leading-none font-bold tabular-nums">
+                        {w.signups}
+                      </span>
+                      <span className="text-ink-muted text-[13px]">
+                        {w.signups === 1 ? "sign-up" : "sign-ups"}
+                      </span>
                     </span>
-                    <span className="text-ink-muted text-[13px]">
-                      {w.signups === 1 ? "sign-up" : "sign-ups"}
-                    </span>
+                  )}
+                  <span className="text-[13px] font-semibold underline underline-offset-2">
+                    See list
                   </span>
-                )}
+                </Link>
                 {w.sessions.length > 0 && (
                   <dl className="flex flex-col gap-1 text-[13px]">
                     {w.sessions.map((s) => (
@@ -95,6 +103,13 @@ export function WorkshopsPanel({
     </section>
   );
 }
+
+const signupsHref = (w: HomeWorkshop) =>
+  `/dashboard/sign-ups?${new URLSearchParams({
+    title: w.title,
+    language: w.language,
+    date: w.date,
+  })}`;
 
 // Built like the class card's seats bar: the count is written out beside the
 // bar, so the colour is never the only signal (§13). Past the goal the bar

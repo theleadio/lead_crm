@@ -6,7 +6,12 @@
 // An earlier version read "| Lead |" campaign names, but those only reach the
 // CRM for a contact's first or last ad: 31 people against 157 registrations.
 import { writeAudit } from "../audit.ts";
-import { PermissionError, type Viewer } from "../auth/permissions.ts";
+import {
+  masksContactDetails,
+  PermissionError,
+  type Viewer,
+} from "../auth/permissions.ts";
+import { maskEmail, maskPhone } from "../format/mask.ts";
 import { parseWorkshopForm, type WorkshopKey } from "../import/ghl-forms.ts";
 import { livePersonSql } from "../reports/ads.ts";
 import { COOKIE_TOUCH_REF } from "../public/leads.ts";
@@ -19,21 +24,33 @@ export type { WorkshopKey };
 
 const WINDOW_DAYS = HOME_WINDOW_DAYS;
 
-// Free workshops dated today to WINDOW_DAYS ahead in Kuala Lumpur (§4), the same
-// window as Upcoming classes. Forms whose title differs only in case are one
-// workshop; a person who registered twice, or on two of its forms, counts
-// once. Registrations are counted over all time: each form is for one date.
-export async function upcomingWorkshops(
-  viewer: Viewer,
-): Promise<HomeWorkshop[]> {
-  if (!canSeeLeadCounts(viewer)) throw new PermissionError("person");
+type Group = {
+  key: WorkshopKey;
+  people: Set<string>;
+  // People per spelling, to show the most-used one.
+  titles: Map<string, Set<string>>;
+  forms: Set<string>;
+  ad: Set<string>;
+  organic: Set<string>;
+  // Each person's first sign-up for this workshop.
+  at: Map<string, Date>;
+};
+
+const groupId = (k: WorkshopKey) =>
+  `${k.title.toLowerCase()}|${k.language}|${k.date}`;
+
+// Every registration, one group per workshop. The card's count and its list of
+// names both come from here, so they cannot differ.
+async function workshopGroups(
+  wanted: (key: WorkshopKey) => boolean,
+): Promise<Map<string, Group>> {
   const sql = db();
   // shortcut: groups in TypeScript over every imported registration (299 on
   // 12 Nov); move into SQL if they pass ~50k.
   // `f` is the person's first visit from the same sign-up, when the browser
   // remembered an earlier one: an ad there counts as an ad.
   const rows = await sql`
-    SELECT t.form_name, t.person_id,
+    SELECT t.form_name, t.person_id, min(t.occurred_at) AS at,
            bool_or(${adTouchSql(sql)}
                    OR (f.id IS NOT NULL AND ${adTouchSql(sql, "f")})) AS ad,
            bool_or(${organicTouchSql(sql)}) AS organic
@@ -48,6 +65,58 @@ export async function upcomingWorkshops(
       AND ${livePersonSql(sql)}
     GROUP BY t.form_name, t.person_id`;
 
+  const groups = new Map<string, Group>();
+  for (const r of rows) {
+    const key = parseWorkshopForm(r.form_name as string);
+    if (!key || !wanted(key)) continue;
+    const id = groupId(key);
+    const g: Group = groups.get(id) ?? {
+      key,
+      people: new Set(),
+      titles: new Map(),
+      forms: new Set(),
+      ad: new Set(),
+      organic: new Set(),
+      at: new Map(),
+    };
+    const person = r.person_id as string;
+    if (r.ad) g.ad.add(person);
+    if (r.organic) g.organic.add(person);
+    const at = r.at as Date;
+    if (!g.at.has(person) || at < g.at.get(person)!) g.at.set(person, at);
+    g.people.add(person);
+    g.forms.add(r.form_name as string);
+    const spelled = g.titles.get(key.title) ?? new Set<string>();
+    spelled.add(person);
+    g.titles.set(key.title, spelled);
+    groups.set(id, g);
+  }
+  return groups;
+}
+
+const mostUsedTitle = (g: Group) =>
+  [...g.titles].sort((a, b) => b[1].size - a[1].size)[0][0];
+
+const sourceOf = (g: Group, id: string): SignupSource =>
+  g.ad.has(id) ? "ad" : g.organic.has(id) ? "organic" : "unknown";
+
+// Free workshops dated today to WINDOW_DAYS ahead in Kuala Lumpur (§4), the same
+// window as Upcoming classes. Forms whose title differs only in case are one
+// workshop; a person who registered twice, or on two of its forms, counts
+// once. Registrations are counted over all time: each form is for one date.
+export async function upcomingWorkshops(
+  viewer: Viewer,
+): Promise<HomeWorkshop[]> {
+  if (!canSeeLeadCounts(viewer)) throw new PermissionError("person");
+  const sql = db();
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+  });
+  const last = new Date(Date.parse(`${today}T00:00:00Z`) + WINDOW_DAYS * 864e5)
+    .toISOString()
+    .slice(0, 10);
+  const groups = await workshopGroups((k) => k.date >= today && k.date <= last);
+
   const goals = new Map(
     (
       await sql`
@@ -59,72 +128,23 @@ export async function upcomingWorkshops(
     ]),
   );
 
-  const today = new Date().toLocaleDateString("en-CA", {
-    timeZone: "Asia/Kuala_Lumpur",
-  });
-  const last = new Date(Date.parse(`${today}T00:00:00Z`) + WINDOW_DAYS * 864e5)
-    .toISOString()
-    .slice(0, 10);
-
-  const groups = new Map<
-    string,
-    {
-      key: WorkshopKey;
-      people: Set<string>;
-      // People per spelling, to show the most-used one.
-      titles: Map<string, Set<string>>;
-      forms: Set<string>;
-      ad: Set<string>;
-      organic: Set<string>;
-    }
-  >();
-  for (const r of rows) {
-    const key = parseWorkshopForm(r.form_name as string);
-    if (!key || key.date < today || key.date > last) continue;
-    const id = `${key.title.toLowerCase()}|${key.language}|${key.date}`;
-    const g = groups.get(id) ?? {
-      key,
-      people: new Set(),
-      titles: new Map(),
-      forms: new Set(),
-      ad: new Set(),
-      organic: new Set(),
-    };
-    if (r.ad) g.ad.add(r.person_id as string);
-    if (r.organic) g.organic.add(r.person_id as string);
-    g.people.add(r.person_id as string);
-    g.forms.add(r.form_name as string);
-    const spelled = g.titles.get(key.title) ?? new Set<string>();
-    spelled.add(r.person_id as string);
-    g.titles.set(key.title, spelled);
-    groups.set(id, g);
-  }
-
   // A session question's answer is only in the person's note, under the line
   // "[Web form <name>]" (lib/public/leads.ts). The first sign-up counts.
   const ids = [...new Set([...groups.values()].flatMap((g) => [...g.people]))];
-  const notes = new Map(
-    (
-      await sql`
-        SELECT id, notes FROM person
-        WHERE id = ANY(${ids}::uuid[]) AND notes ILIKE '%session%'`
-    ).map((r) => [r.id as string, r.notes as string]),
-  );
+  const notes = await sessionNotes(ids);
 
   return [...groups.values()]
     .map((g) => {
       const goal = goals.get(workshopGoalKey(g.key));
       return {
-        title: [...g.titles].sort((a, b) => b[1].size - a[1].size)[0][0],
+        title: mostUsedTitle(g),
         language: g.key.language,
         date: g.key.date,
         signups: g.people.size,
         sources: {
-          ad: g.ad.size,
-          organic: [...g.organic].filter((id) => !g.ad.has(id)).length,
-          unknown: [...g.people].filter(
-            (id) => !g.ad.has(id) && !g.organic.has(id),
-          ).length,
+          ad: countFrom(g, "ad"),
+          organic: countFrom(g, "organic"),
+          unknown: countFrom(g, "unknown"),
         },
         sessions: sessionCounts(g.people, g.forms, notes),
         forms: g.forms.size,
@@ -137,6 +157,33 @@ export async function upcomingWorkshops(
     );
 }
 
+const countFrom = (g: Group, source: SignupSource) =>
+  [...g.people].filter((id) => sourceOf(g, id) === source).length;
+
+async function sessionNotes(ids: string[]): Promise<Map<string, string>> {
+  const sql = db();
+  const rows = await sql`
+    SELECT id, notes FROM person
+    WHERE id = ANY(${ids}::uuid[]) AND notes ILIKE '%session%'`;
+  return new Map(rows.map((r) => [r.id as string, r.notes as string]));
+}
+
+function sessionOf(
+  notes: string | undefined,
+  forms: Set<string>,
+): string | null {
+  // Each "[Web form …]" line starts that form's answers.
+  for (const block of (notes ?? "").split(/^(?=\[Web form )/m)) {
+    if (![...forms].some((f) => block.startsWith(`[Web form ${f}]`))) continue;
+    const answer = /session[^:\n]*: *(.+)$/im.exec(block)?.[1].trim();
+    if (answer) return answer;
+  }
+  return null;
+}
+
+// "Morning, …" before "Afternoon, …": by start of day, not the alphabet.
+const sessionOrder = (l: string) => (/^(morning|上午)/i.test(l) ? 0 : 1);
+
 function sessionCounts(
   people: Set<string>,
   forms: Set<string>,
@@ -144,24 +191,63 @@ function sessionCounts(
 ): HomeWorkshop["sessions"] {
   const counts = new Map<string, number>();
   for (const id of people) {
-    // Each "[Web form …]" line starts that form's answers.
-    for (const block of (notes.get(id) ?? "").split(/^(?=\[Web form )/m)) {
-      if (![...forms].some((f) => block.startsWith(`[Web form ${f}]`)))
-        continue;
-      const answer = /session[^:\n]*: *(.+)$/im.exec(block)?.[1].trim();
-      if (!answer) continue;
-      counts.set(answer, (counts.get(answer) ?? 0) + 1);
-      break;
-    }
+    const answer = sessionOf(notes.get(id), forms);
+    if (answer) counts.set(answer, (counts.get(answer) ?? 0) + 1);
   }
-  // "Morning, …" before "Afternoon, …": by start of day, not the alphabet.
-  const order = (l: string) => (/^(morning|上午)/i.test(l) ? 0 : 1);
   return [...counts]
     .map(([label, n]) => ({ label, people: n }))
     .sort(
       (a, b) =>
-        order(a.label) - order(b.label) || a.label.localeCompare(b.label),
+        sessionOrder(a.label) - sessionOrder(b.label) ||
+        a.label.localeCompare(b.label),
     );
+}
+
+export type SignupSource = "ad" | "organic" | "unknown";
+
+export type WorkshopSignup = {
+  id: string;
+  fullName: string;
+  // Masked for the roles the People list masks them for (§6 footnote ¹).
+  email: string | null;
+  phone: string | null;
+  session: string | null;
+  source: SignupSource;
+  signedUpAt: Date;
+};
+
+// The people behind one card's count, newest sign-up first. Null when nobody
+// has registered for that workshop.
+export async function workshopSignups(
+  viewer: Viewer,
+  want: WorkshopKey,
+): Promise<{ title: string; people: WorkshopSignup[] } | null> {
+  if (!canSeeLeadCounts(viewer)) throw new PermissionError("person");
+  const id = groupId(want);
+  const g = (await workshopGroups((k) => groupId(k) === id)).get(id);
+  if (!g) return null;
+  const sql = db();
+  const ids = [...g.people];
+  const notes = await sessionNotes(ids);
+  const rows = await sql`
+    SELECT id, full_name, email, phone, phone_e164 FROM person
+    WHERE id = ANY(${ids}::uuid[])`;
+  const masked = masksContactDetails(viewer.role);
+  const people = rows.map((r) => {
+    const email = r.email as string | null;
+    const phone = (r.phone_e164 ?? r.phone) as string | null;
+    return {
+      id: r.id as string,
+      fullName: r.full_name as string,
+      email: masked ? maskEmail(email) : email,
+      phone: masked ? maskPhone(phone) : phone,
+      session: sessionOf(notes.get(r.id as string), g.forms),
+      source: sourceOf(g, r.id as string),
+      signedUpAt: g.at.get(r.id as string)!,
+    };
+  });
+  people.sort((a, b) => b.signedUpAt.getTime() - a.signedUpAt.getTime());
+  return { title: mostUsedTitle(g), people };
 }
 
 // Sign-up goals (Zixuan, 12 Nov 2026). Free workshops have no table of their
