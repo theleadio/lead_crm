@@ -7,7 +7,9 @@ import { closeDb, db } from "../../lib/sales/sql.ts";
 import {
   audienceSize,
   consentSummary,
+  createDraft,
   duplicateCampaign,
+  sendTest,
   getCampaign,
   processEmailQueue,
   queueCampaign,
@@ -320,4 +322,30 @@ it("the audience and the consent numbers follow a change at once: consent, tag, 
   assert.equal(await audienceSize(a), 0, "deleted");
   now = await consentSummary();
   assert.equal(now.withEmail, before.withEmail, "deleted person not counted");
+});
+
+it("operations can draft, pick tags, send a test and schedule (30 Dec 2026); sales and support still cannot", async () => {
+  const ops = await newUser("operations");
+  const tag = await newTag();
+  const id = await createDraft(ops, null);
+  await saveCampaign(ops, {
+    id,
+    name: "Ops newsletter",
+    subject: "Hello",
+    language: "en",
+    bodyHtml: "",
+    blocks: [{ id: "h", type: "heading", text: "Hi", align: "left" }],
+    tagIds: [tag],
+  });
+  assert.deepEqual((await getCampaign(id))?.tagIds, [tag]);
+  // Test send goes to the fake sender only.
+  const r = fakeResend();
+  await sendTest(ops, r.cfg, id, "ops@mail.test");
+  assert.deepEqual(r.sent, ["ops@mail.test"]);
+  await scheduleCampaign(ops, id, new Date(Date.now() + 3 * 3600_000));
+  assert.equal((await getCampaign(id))?.status, "scheduled");
+  for (const role of ["sales", "support"] as const) {
+    const other = await newUser(role);
+    await assert.rejects(createDraft(other, null), EmailError);
+  }
 });

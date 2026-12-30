@@ -46,7 +46,7 @@ export const RESULTS: Record<string, { text: string; ok: boolean }> = {
     ok: false,
   },
   forbidden: {
-    text: "Only marketing, management and super_admin can use email marketing.",
+    text: "Only marketing, operations, management and super_admin can use email marketing.",
     ok: false,
   },
 };
