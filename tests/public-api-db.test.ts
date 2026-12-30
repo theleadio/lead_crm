@@ -2023,3 +2023,28 @@ it("grand opening: one sign-up per phone number, in any format", async () => {
   await ok(await send({ email, phone: typed }));
   assert.equal((await send({ phone: typed })).status, 409);
 });
+
+it("grand opening phone rule: other workshops and other forms still take a repeat phone number", async () => {
+  const phone = uniquePhone();
+  const opening = "LEAD - AI365 Space Grand Opening 11 Jan 2027";
+  await ok(await lead(form({ formName: opening, phone })));
+  // Same number, another workshop and a plain form: both sign up as usual.
+  await ok(
+    await lead(
+      form({ formName: "LEAD - Claude AI Workshop 20 Jan 2027", phone }),
+    ),
+  );
+  await ok(await lead(form({ phone })));
+  // Same number, another workshop twice: never refused.
+  await ok(
+    await lead(
+      form({ formName: "LEAD - Claude AI Workshop 20 Jan 2027", phone }),
+    ),
+  );
+  // A grand opening on another date is not covered by the rule.
+  await ok(
+    await lead(
+      form({ formName: "LEAD - AI365 Space Grand Opening 12 Jan 2027", phone }),
+    ),
+  );
+});
