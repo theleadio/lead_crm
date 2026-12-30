@@ -38,6 +38,7 @@ import { isUuid } from "../people/service.ts";
 import { captureLead } from "../public/leads.ts";
 import { findOrAddCompany, saveBilling } from "../public/register.ts";
 import { db, withTransaction } from "../sql.ts";
+import { closeFollowUp, followUpKey, freeSeats } from "./lost.ts";
 import { putSupportFile } from "../uploads/signer.ts";
 import { verifyProof } from "../uploads/verify.ts";
 import {
@@ -221,7 +222,7 @@ const rows = (where: { id?: string; token?: string } = {}) => db()`
          q.unit_price_myr::text AS unit, (q.unit_price_myr * q.pax)::text AS total,
          q.sent_number, q.sent_link, q.bukku_quote_number, q.slip_key,
          q.deal_id, q.contact_id, q.company_id, q.class_id, q.enrolment_ids,
-         c.course_id,
+         c.course_id, c.status AS class_status, d.stage AS deal_stage,
          q.bukku_quote_id::float8 AS bukku_quote_id,
          q.bukku_quote_unit_myr::text AS quote_unit,
          q.created_at, q.updated_at,
@@ -239,10 +240,26 @@ const rows = (where: { id?: string; token?: string } = {}) => db()`
   FROM company_quotation q
   JOIN class c ON c.id = q.class_id
   JOIN course co ON co.id = c.course_id
+  JOIN deal d ON d.id = q.deal_id
   WHERE (${where.id ?? null}::uuid IS NULL OR q.id = ${where.id ?? null}::uuid)
     AND (${where.token ?? null}::text IS NULL OR q.token = ${where.token ?? null})
   ORDER BY q.created_at DESC
   LIMIT 200`;
+
+const movedFrom = (r: Record<string, unknown>) => {
+  const sentStart = (r.contact as { sentStart?: string }).sentStart;
+  return r.sent_number && sentStart && sentStart !== r.start_date
+    ? sentStart
+    : null;
+};
+
+// Why nothing more may be sent or paid on it.
+const stopped = (q: { classCancelled: boolean; dealLost: boolean }) =>
+  q.classCancelled
+    ? "This class was cancelled. Cancel this quotation, or make one for another class."
+    : q.dealLost
+      ? "Its deal is marked Lost. Reopen the deal first, or cancel this quotation."
+      : null;
 
 function view(r: Record<string, unknown>) {
   const paid = r.status === "paid" || (r.has_payment as boolean);
@@ -286,6 +303,10 @@ function view(r: Record<string, unknown>) {
     contactId: r.contact_id as string,
     classId: r.class_id as string,
     courseId: r.course_id as string,
+    classCancelled: r.class_status === "cancelled",
+    dealLost: r.deal_stage === "lost",
+    // The class moved after it was sent: the company's copy has the old date.
+    movedFrom: movedFrom(r),
     classCode: r.class_code as string,
     course: r.course as string,
     startDate: r.start_date as string,
@@ -322,6 +343,9 @@ export async function canSendQuotation(v: Viewer): Promise<boolean> {
     WHERE key = 'quotation_senders' AND value ? ${v.id}`;
   return Boolean(named);
 }
+// Cancel only: a super admin may too (Shawn, 30 Dec 2026).
+export const canCancelQuotation = async (v: Viewer) =>
+  v.role === "super_admin" || (await canSendQuotation(v));
 export const canSeeQuotations = (v: Viewer) =>
   permissionFor(v, "deal", "read").allowed;
 
@@ -342,14 +366,6 @@ export async function quotationById(
 // ---- The staff reminder ----------------------------------------------------
 
 export const FOLLOW_UP_DAYS = 3;
-const followUpKey = (id: string) => `quotation-follow-up:${id}:`;
-
-// Withdrawn once there is something else to do: paid, a slip, changed, gone.
-async function closeFollowUp(quotationId: string) {
-  await db()`
-    UPDATE task SET done_at = now(), is_cancelled = true
-    WHERE source_key LIKE ${followUpKey(quotationId) + "%"} AND done_at IS NULL`;
-}
 
 // For whoever sent it, three days later. Staff only: nothing goes out.
 async function openFollowUp(q: Quotation, number: string, senderId: string) {
@@ -366,19 +382,6 @@ async function openFollowUp(q: Quotation, number: string, senderId: string) {
 }
 
 // ---- Change pax, or cancel -------------------------------------------------
-
-// Seats held by an unfinished online payment are let go; paid ones never here.
-async function freeSeats(quotationId: string) {
-  await db()`
-    UPDATE enrolment e SET status = 'cancelled'
-    WHERE e.status IN ('reserved', 'payment_pending')
-      AND e.id = ANY (
-        SELECT unnest(enrolment_ids) FROM company_quotation
-        WHERE id = ${quotationId})
-      AND NOT EXISTS (SELECT 1 FROM payment pay
-                      WHERE pay.enrolment_id = e.id
-                        AND pay.status = 'succeeded')`;
-}
 
 // Why this one can't be changed or cancelled now.
 function locked(r: Record<string, unknown>, q: Quotation): string | null {
@@ -461,8 +464,8 @@ export async function cancelQuotation(
   input: { id: string; version: number },
   viewer: Viewer,
 ): Promise<Result> {
-  if (!(await canSendQuotation(viewer)))
-    return no("Only finance and the named sender can cancel a quotation.");
+  if (!(await canCancelQuotation(viewer)))
+    return no("Only finance, the named sender or a super admin can cancel.");
   if (!isUuid(input.id)) return no("Quotation not found.");
   const [r] = await rows({ id: input.id });
   if (!r) return no("Quotation not found.");
@@ -573,6 +576,8 @@ export async function sendQuotation(
   const q = view(r);
   if (q.status === "paid" || q.status === "void")
     return no("This quotation is closed.");
+  const stop = stopped(q);
+  if (stop) return no(`${stop} Nothing was sent.`);
   if (q.status === "slip_received")
     return no(
       "A transfer slip has arrived. Check it before changing anything.",
@@ -749,7 +754,9 @@ export async function sendQuotation(
     if (!res?.ok) {
       await release();
       return no(
-        `${quote.number} is made in Bukku but the email did not go. Press send again.`,
+        res
+          ? `${quote.number} is made in Bukku, but the email failed and nothing was emailed. Press Confirm and send again.`
+          : `${quote.number} is made in Bukku, but the email service did not answer, so it may or may not have gone. Press Confirm and send again.`,
       );
     }
     await withTransaction(async () => {
@@ -759,7 +766,7 @@ export async function sendQuotation(
         SET status = 'sent', unit_price_myr = ${myr(unitSen)},
             sent_number = ${quote.number}, sent_link = ${quote.short_link},
             sent_at = now(), sent_by = ${viewer.id}, updated_at = now(),
-            contact = contact || ${sql.json({ copyTo })},
+            contact = contact || ${sql.json({ copyTo, sentStart: q.startDate })},
             version = version + 1
         WHERE id = ${q.id}`;
       await openFollowUp(q, quote.number, viewer.id);
@@ -1156,7 +1163,8 @@ export async function payOnline(
 ): Promise<Result<{ url: string }>> {
   const env = deps.env ?? process.env;
   const q = await quotationByToken(token);
-  if (!q || q.status !== "sent") return no("This quotation can't be paid now.");
+  if (!q || q.status !== "sent" || stopped(q))
+    return no("This quotation can't be paid now. Please email hi@thelead.io.");
   if (!q.attendees) return no("Save the attendees first.");
   if (!(await classCourse(q.classCode))[0])
     return no("This class is closed for payment. Please email us.");
@@ -1194,8 +1202,10 @@ export async function uploadSlip(
   store: (b: Uint8Array) => Promise<string> = putSupportFile,
 ): Promise<Result> {
   const q = await quotationByToken(token);
-  if (!q || (q.status !== "sent" && q.status !== "slip_received"))
-    return no("This quotation can't take a slip now.");
+  if (!q || (q.status !== "sent" && q.status !== "slip_received") || stopped(q))
+    return no(
+      "This quotation can't take a slip now. If you have paid, email it to hi@thelead.io.",
+    );
   if (!q.attendees) return no("Save the attendees first.");
   if (!verifyProof(bytes).ok) return no("Upload a photo or PDF, up to 5MB.");
   const key = await store(bytes);
@@ -1237,6 +1247,11 @@ export async function markPaid(
   const q = view(r);
   if (q.status !== "sent" && q.status !== "slip_received")
     return no("This quotation isn't waiting for payment.");
+  const stop = stopped(q);
+  if (stop)
+    return no(
+      `${stop} If the money has arrived, refund it or move them to another class.`,
+    );
   if (!q.attendees)
     return no("Names missing: add them, or ask the company to.");
   try {
@@ -1297,6 +1312,11 @@ export async function markPaid(
       await emailConfirmedSeat(ids[0]);
     });
   } catch (e) {
+    // Said to staff, who have the money in the bank.
+    if ((e as { message?: string }).message?.includes("no_seats"))
+      return no(
+        "The class is full, so this wasn't marked paid. Add seats to the class and press Mark paid again, or refund and offer another date.",
+      );
     return holdFailure(e);
   }
   return { ok: true };

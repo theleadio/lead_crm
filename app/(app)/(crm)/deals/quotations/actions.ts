@@ -108,26 +108,34 @@ export async function startAction(
     return { error: r.message, fields: contactFields(r.fields), values };
   // "Preview the PDF": whoever may send gets the Bukku document straight away.
   // Nothing is emailed. If Bukku can't, the next screen offers Preview again.
+  // The next screen says why there is no PDF, if there isn't one.
+  let preview = "";
   if (form.get("then") === "preview" && (await canSendQuotation(user)))
     try {
       const q = await quotationById(r.id, user);
-      if (q?.status === "requested" && q.product && !q.preview)
-        await sendQuotation(
-          {
-            id: q.id,
-            version: q.version,
-            unitPrice: q.unit,
-            product: q.product,
-            preview: true,
-          },
-          user,
-          { bukku: bukkuFromEnv() },
-        );
+      if (q?.status === "requested" && !q.preview) {
+        if (!q.product) preview = "?preview=product";
+        else {
+          const made = await sendQuotation(
+            {
+              id: q.id,
+              version: q.version,
+              unitPrice: q.unit,
+              product: q.product,
+              preview: true,
+            },
+            user,
+            { bukku: bukkuFromEnv() },
+          );
+          if (!made.ok) preview = "?preview=failed";
+        }
+      }
     } catch (e) {
       console.error("quotation preview:", e instanceof Error ? e.message : e);
+      preview = "?preview=failed";
     }
   revalidatePath("/deals/quotations", "layout");
-  redirect(`/deals/quotations/${r.id}`);
+  redirect(`/deals/quotations/${r.id}${preview}`);
 }
 
 export async function paxAction(

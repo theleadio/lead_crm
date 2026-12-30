@@ -371,6 +371,30 @@ export async function updateDeal(
         return refuse(`The funding type can't change. ${why} Ask Shawn.`);
     }
 
+    // A company quotation is for one class: it goes first.
+    const newClass =
+      body.classId !== undefined && body.classId !== deal.class_id;
+    const newCourse =
+      body.courseId !== undefined && body.courseId !== deal.course_id;
+    if (newClass || newCourse) {
+      const quoted = await sql`
+        SELECT q.class_id, c.course_id FROM company_quotation q
+        JOIN class c ON c.id = q.class_id
+        WHERE q.deal_id = ${id} AND q.status NOT IN ('void', 'paid')`;
+      if (
+        quoted.length &&
+        ((newClass && !quoted.some((r) => r.class_id === body.classId)) ||
+          (newCourse && !quoted.some((r) => r.course_id === body.courseId)))
+      )
+        return {
+          kind: "invalid",
+          fields: {
+            [newClass ? "classId" : "courseId"]:
+              "This deal has a company quotation for another class. Cancel the quotation first.",
+          },
+        };
+    }
+
     const classError = await checkClass(id, body, deal);
     if (classError) return { kind: "invalid", fields: { classId: classError } };
 

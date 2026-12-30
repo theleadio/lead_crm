@@ -11,6 +11,7 @@ import {
 } from "../lib/quotations/clash.ts";
 import { sweepAdLeads } from "../lib/deals/ad-leads.ts";
 import { updateDeal } from "../lib/deals/detail-service.ts";
+import { moveDealStage } from "../lib/deals/stage-service.ts";
 import type { CheckoutInput } from "../lib/payments/checkout.ts";
 import { paxMetadata } from "../lib/payments/checkout.ts";
 import {
@@ -1068,4 +1069,125 @@ it("an open deal with no course is this sale; a quoted ad lead is not marked Los
   );
   const [after3] = await db()`SELECT stage FROM deal WHERE id = ${deal.id}`;
   assert.equal(after3.stage, "new");
+});
+
+it("a Lost deal cancels its unpaid quotation, unless money is on its way", async () => {
+  const { token, staff, classId } = await sent(2);
+  const q = (await quotationByToken(token))!;
+  const [reason] =
+    await db()`SELECT id FROM lost_reason WHERE is_active LIMIT 1`;
+  const lost = () =>
+    moveDealStage(
+      q.dealId,
+      { toStage: "lost", lostReasonId: reason.id },
+      staff,
+    );
+  const stage = async () =>
+    (await db()`SELECT stage FROM deal WHERE id = ${q.dealId}`)[0].stage;
+
+  await db()`UPDATE company_quotation SET status = 'slip_received' WHERE id = ${q.id}`;
+  assert.equal((await lost()).kind, "quotation_busy");
+  assert.equal(await stage(), "new");
+
+  await db()`UPDATE company_quotation SET status = 'sent' WHERE id = ${q.id}`;
+  assert.equal((await lost()).kind, "ok");
+  assert.equal(await stage(), "lost");
+  assert.equal((await quotationByToken(token))!.status, "void");
+  assert.equal((await seats(classId)).length, 0);
+  const [open] = await db()`
+    SELECT count(*)::int AS n FROM task
+    WHERE deal_id = ${q.dealId} AND done_at IS NULL
+      AND source_key LIKE 'quotation-follow-up:%'`;
+  assert.equal(open.n, 0);
+});
+
+it("a super admin may cancel a quotation, but not change its pax", async () => {
+  const { token } = await sent(2);
+  const q = (await quotationByToken(token))!;
+  const boss = await newUser("super_admin");
+  const input = { id: q.id, version: q.version };
+  assert.equal((await changePax({ ...input, pax: 3 }, boss)).ok, false);
+  assert.ok((await cancelQuotation(input, boss)).ok);
+  assert.equal((await quotationByToken(token))!.status, "void");
+});
+
+it("a cancelled class or Lost deal stops sending, paying and Mark paid", async () => {
+  for (const stop of ["class", "deal"] as const) {
+    const { token, staff, b, mail, classId, t } = await sent(2);
+    await saveAttendees(token, people(t, 2));
+    const q = (await quotationByToken(token))!;
+    if (stop === "class")
+      await db()`UPDATE class SET status = 'cancelled', cancelled_reason = 'test' WHERE id = ${classId}`;
+    else
+      await db()`
+        UPDATE deal SET stage = 'lost', lost_at = now(),
+          lost_reason_id = (SELECT id FROM lost_reason LIMIT 1)
+        WHERE id = ${q.dealId}`;
+    const before = mail.sent.length;
+    for (const preview of [true, false])
+      assert.equal(
+        (
+          await sendQuotation(
+            {
+              id: q.id,
+              version: q.version,
+              unitPrice: "3280.00",
+              product: "Full Stack 360",
+              preview,
+            },
+            staff,
+            { bukku: b.bukku, env, fetchImpl: mail.fetchImpl },
+          )
+        ).ok,
+        false,
+      );
+    assert.equal(mail.sent.length, before);
+    const paid = await markPaid(
+      { id: q.id, version: q.version, paidOn: "2026-12-01" },
+      staff,
+    );
+    assert.equal(paid.ok, false);
+    const online = await payOnline(token, {
+      checkout: async () => assert.fail("no checkout"),
+      env,
+    });
+    assert.equal(online.ok, false);
+    const slip = await uploadSlip(token, new Uint8Array([1]), async () =>
+      assert.fail("no upload"),
+    );
+    assert.equal(slip.ok, false);
+    assert.equal((await seats(classId)).length, 0);
+  }
+});
+
+it("a moved class is flagged, and a quoted deal keeps its class", async () => {
+  const { token, staff, classId } = await sent(1, "3480.00");
+  const q = (await quotationByToken(token))!;
+  assert.equal(q.movedFrom, null);
+  await db()`UPDATE class SET start_date = start_date + 7, end_date = end_date + 7 WHERE id = ${classId}`;
+  assert.equal((await quotationByToken(token))!.movedFrom, q.startDate);
+  const other = await newClass({ priceMyr: "3480", capacity: 20 });
+  const [d] = await db()`SELECT version FROM deal WHERE id = ${q.dealId}`;
+  const r = await updateDeal(
+    q.dealId,
+    { classId: other },
+    d.version as number,
+    staff,
+  );
+  assert.equal(r.kind, "invalid");
+});
+
+it("a full class at Mark paid is worded for staff", async () => {
+  const { token, staff, t, classId } = await sent(2);
+  await saveAttendees(token, people(t, 2));
+  await db()`UPDATE class SET capacity = 1 WHERE id = ${classId}`;
+  const q = (await quotationByToken(token))!;
+  const r = await markPaid(
+    { id: q.id, version: q.version, paidOn: "2026-12-01" },
+    staff,
+  );
+  assert.ok(
+    !r.ok && r.message.startsWith("The class is full, so"),
+    JSON.stringify(r),
+  );
 });

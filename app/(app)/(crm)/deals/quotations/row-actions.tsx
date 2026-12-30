@@ -324,6 +324,7 @@ export function ChangeOrCancel({
   pax,
   number,
   bukkuNumber,
+  canChange,
 }: {
   id: string;
   version: number;
@@ -331,6 +332,8 @@ export function ChangeOrCancel({
   // The one the company has, if any.
   number: string | null;
   bukkuNumber: string | null;
+  // False: may cancel, not change the pax.
+  canChange: boolean;
 }) {
   const [ask, setAsk] = useState<"pax" | "cancel" | null>(null);
   const [value, setValue] = useState(String(pax));
@@ -352,14 +355,16 @@ export function ChangeOrCancel({
     <div className="space-y-2">
       {!ask && (
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setAsk("pax")}
-          >
-            Change pax
-          </Button>
+          {canChange && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAsk("pax")}
+            >
+              Change pax
+            </Button>
+          )}
           <Button
             type="button"
             variant="destructive"

@@ -23,7 +23,29 @@ export default async function Page({
 }: PageProps<"/quotation/view/[token]">) {
   const { token } = await params;
   const q = await quotationByToken(token);
-  if (!q || q.status === "void") notFound();
+  if (!q) notFound();
+  // Cancelled, or not to be paid any more: say so, and show nothing about it.
+  if (
+    q.status === "void" ||
+    (q.status !== "paid" && (q.classCancelled || q.dealLost))
+  )
+    return (
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-8">
+        <h1 className="text-2xl font-semibold">
+          This quotation is no longer active
+        </h1>
+        {q.status !== "void" && q.classCancelled && (
+          <p>The class was cancelled, so please don&apos;t pay it.</p>
+        )}
+        <p>
+          Please email{" "}
+          <a href="mailto:hi@thelead.io" className="underline">
+            hi@thelead.io
+          </a>{" "}
+          if you have a question or need a new one.
+        </p>
+      </main>
+    );
   const justPaid = (await searchParams).paid === "1";
   const sent = q.number !== null;
   // The bank details printed under every quotation.

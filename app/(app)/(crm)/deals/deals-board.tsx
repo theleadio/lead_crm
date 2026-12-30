@@ -590,6 +590,7 @@ export function DealsBoard({
       {lostFor && (
         <LostReasonDialog
           key={lostFor.id}
+          dealId={lostFor.id}
           personName={lostFor.person.fullName}
           onCancel={() => setLostFor(null)}
           onConfirm={(reasonId) => {

@@ -42,6 +42,8 @@ export async function POST(
         "deal_has_payment",
         "This deal has a payment that isn't refunded. Refund or cancel the payment first.",
       );
+    case "quotation_busy":
+      return apiError(409, "quotation_busy", result.message);
     case "rule":
       return Response.json(
         {

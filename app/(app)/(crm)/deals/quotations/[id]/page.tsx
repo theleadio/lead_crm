@@ -12,6 +12,7 @@ import { canRecordPayment } from "@/lib/payments/service";
 import { clashes, companyOffers } from "@/lib/quotations/clash";
 import {
   canSeeQuotations,
+  canCancelQuotation,
   canSendQuotation,
   canStartQuotation,
   quotationById,
@@ -33,6 +34,7 @@ export const dynamic = "force-dynamic";
 
 export default async function QuotationPage({
   params,
+  searchParams,
 }: PageProps<"/deals/quotations/[id]">) {
   const user = await getCurrentUser();
   if (!user || !canSeeQuotations(user))
@@ -43,11 +45,15 @@ export default async function QuotationPage({
     );
   const q = await quotationById((await params).id, user);
   if (!q) notFound();
+  const noPdf = q.preview ? undefined : (await searchParams).preview;
   const send = await canSendQuotation(user);
+  const cancel = await canCancelQuotation(user);
   const start = canStartQuotation(user);
   const pay = canRecordPayment(user);
   const bukku = bukkuFromEnv();
   const live = q.status !== "void" && q.status !== "paid";
+  // Nothing to send or take money for; the box below says why.
+  const stopped = q.classCancelled || q.dealLost;
   const [offers, products] = await Promise.all([
     live ? companyOffers() : [],
     send && bukku && live
@@ -153,6 +159,32 @@ export default async function QuotationPage({
         </div>
       )}
 
+      {q.status !== "void" && (q.classCancelled || q.dealLost) && (
+        <p
+          role="alert"
+          className="border-warning rounded-md border p-4 text-sm font-medium"
+        >
+          {q.classCancelled
+            ? "This class was cancelled."
+            : "Its deal is marked Lost."}{" "}
+          {q.status === "paid"
+            ? "But it has been paid: refund it or move them to another class."
+            : q.status === "slip_received"
+              ? "A slip has arrived: check the bank, then refund or move them."
+              : "It can't be sent or paid. Cancel it."}
+        </p>
+      )}
+      {q.movedFrom && q.status === "sent" && !q.classCancelled && (
+        <p
+          role="alert"
+          className="border-warning rounded-md border p-4 text-sm font-medium"
+        >
+          The class moved after {q.number} was sent. The company&apos;s copy
+          still says {formatDate(q.movedFrom)}. Open &quot;Change price or send
+          again&quot; to send the new date.
+        </p>
+      )}
+
       {toVoid.length > 0 && (
         <p className="text-sm font-semibold">
           To do by hand: void {toVoid.join(" and ")} in Bukku.
@@ -166,14 +198,29 @@ export default async function QuotationPage({
         </p>
       )}
 
+      {q.status === "requested" && noPdf === "failed" && (
+        <p role="alert" className="text-danger text-sm font-medium">
+          The PDF could not be made when this was saved. Press Preview to try
+          again and see why.
+        </p>
+      )}
+      {q.status === "requested" && noPdf === "product" && (
+        <p role="status" className="text-sm font-medium">
+          Pick the Bukku product and press Preview to see the PDF.
+        </p>
+      )}
+
       {["requested", "sending"].includes(q.status) &&
+        !stopped &&
         (!send ? (
           <p className="text-sm">
             Saved. Finance or the named sender checks it and sends it.
           </p>
         ) : products ? (
           <CheckAndSend
-            key={`send-${q.version}`}
+            // Not the version: a failed send bumps it, and a remount would
+            // wipe the message saying what failed.
+            key={`send-${q.pax}-${q.unit}`}
             id={q.id}
             version={q.version}
             unit={q.unit}
@@ -194,7 +241,7 @@ export default async function QuotationPage({
       {waiting && (
         <>
           <p className="text-sm">Sent to: {recipients(q).join(", ")}</p>
-          <CopyPayLink token={q.token} />
+          {!stopped && <CopyPayLink token={q.token} />}
         </>
       )}
 
@@ -214,7 +261,7 @@ export default async function QuotationPage({
           </div>
         </details>
       )}
-      {pay && waiting && (
+      {pay && waiting && !stopped && (
         <MarkPaid
           key={`pay-${q.version}`}
           id={q.id}
@@ -222,7 +269,7 @@ export default async function QuotationPage({
           today={today}
         />
       )}
-      {send && ["requested", "sent"].includes(q.status) && (
+      {cancel && ["requested", "sent"].includes(q.status) && (
         <ChangeOrCancel
           key={`change-${q.version}`}
           id={q.id}
@@ -230,10 +277,11 @@ export default async function QuotationPage({
           pax={q.pax}
           number={q.number ?? q.replaced.at(-1) ?? null}
           bukkuNumber={q.bukkuNumber}
+          canChange={send && !stopped}
         />
       )}
 
-      {send && products && q.status === "sent" && (
+      {send && products && q.status === "sent" && !stopped && (
         <details>
           <summary className="cursor-pointer text-sm underline">
             Change price or send again
