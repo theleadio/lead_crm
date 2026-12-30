@@ -34,6 +34,12 @@ export function paymentStatusSql(sql: postgres.Sql) {
                  WHERE pay.enrolment_id = e.id AND pay.status = 'pending') THEN 'pending'
     WHEN EXISTS (SELECT 1 FROM payment pay
                  WHERE pay.enrolment_id = e.id AND pay.status LIKE '%refunded%') THEN 'refunded'
+    -- a seat made by a transfer: the money stays on the old, Transferred seat
+    -- (counted once), so this seat is paid too, not "Not paid yet"
+    WHEN EXISTS (SELECT 1 FROM enrolment ts
+                 JOIN payment pay ON pay.enrolment_id = ts.id
+                 WHERE ts.transferred_to_enrolment_id = e.id
+                   AND pay.status IN ('succeeded', 'partially_refunded')) THEN 'paid_earlier'
     WHEN e.booker_person_id IS NOT NULL AND EXISTS (
            SELECT 1 FROM enrolment be
            JOIN payment pay ON pay.enrolment_id = be.id AND pay.status = 'succeeded'

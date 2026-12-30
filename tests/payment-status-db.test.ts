@@ -276,3 +276,22 @@ it("the single seat page reads the same word as the lists (24 Dec 2026)", async 
   assert.equal((await getEnrolment(later, viewer))?.paymentStatus, "unpaid");
   assert.equal((await getEnrolment(notFound, sales))?.paymentStatus, null);
 });
+
+it("a seat made by a transfer reads paid on the earlier class, not Not paid yet", async () => {
+  const viewer = await newUser();
+  const fromClass = await newClass({ capacity: 10 });
+  const toClass = await newClass({ capacity: 10 });
+  const personId = await newPerson("Moved Person", "+60120000031");
+  const oldSeat = await enrol(fromClass, "confirmed", { personId });
+  await db()`
+    INSERT INTO payment (enrolment_id, method, status, amount_myr, paid_at, notes)
+    VALUES (${oldSeat}, 'stripe_card', 'succeeded', 780, now(), 'test')`;
+  const newSeat = await enrol(toClass, "confirmed", { personId });
+  await db()`UPDATE enrolment SET status = 'transferred',
+    transferred_to_enrolment_id = ${newSeat} WHERE id = ${oldSeat}`;
+  const rows = await listRoster(toClass, viewer);
+  assert.equal(
+    rows.find((r) => r.id === newSeat)?.paymentStatus,
+    "paid_earlier",
+  );
+});
