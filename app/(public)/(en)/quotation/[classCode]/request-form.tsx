@@ -172,7 +172,7 @@ export function RequestForm({
         </Button>
         <p className="text-ink-muted text-sm">
           {staffAction
-            ? "Nothing is emailed until someone presses Check and send."
+            ? "Nothing is emailed until someone presses Confirm and send."
             : "We check it, then email your quotation. Pay later online or by bank transfer. Seats are confirmed once payment is received."}
         </p>
       </fieldset>

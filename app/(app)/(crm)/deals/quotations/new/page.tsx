@@ -8,6 +8,7 @@ import {
   quotationClass,
 } from "@/lib/quotations/service";
 import { startAction } from "../actions";
+import { PasteFill } from "./paste-fill";
 
 export const dynamic = "force-dynamic";
 
@@ -63,12 +64,13 @@ export default async function NewQuotationPage({
         </Button>
       </form>
       {cls && (
-        <RequestForm
-          key={cls.code}
-          classCode={cls.code}
-          unitSen={cls.unitSen}
-          staffAction={startAction}
-        />
+        <PasteFill key={cls.code}>
+          <RequestForm
+            classCode={cls.code}
+            unitSen={cls.unitSen}
+            staffAction={startAction}
+          />
+        </PasteFill>
       )}
     </div>
   );
