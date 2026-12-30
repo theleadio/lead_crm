@@ -15,9 +15,10 @@ import {
   payOnline,
   requestQuotation,
   saveAttendees,
+  saveCompanyIds,
   uploadSlip,
-  type Person,
 } from "../../../../lib/quotations/service.ts";
+import { attendeesInput, contactFields, requestInput } from "./input.ts";
 
 // A Server Action is a public POST endpoint: each one is rate limited and
 // every input is checked in lib/quotations.
@@ -67,41 +68,8 @@ export async function requestAction(
   const state = await run(values, async () => {
     const phone = normalizePhoneE164(text(form, "contactPhone"));
     if (await phoneLimited(phone)) return { error: BUSY };
-    const r = await requestQuotation({
-      classCode: text(form, "classCode"),
-      pax: Number(text(form, "pax")),
-      idempotencyKey: text(form, "idempotencyKey"),
-      contact: {
-        fullName: text(form, "contactName"),
-        email: text(form, "contactEmail"),
-        phone: text(form, "contactPhone"),
-      },
-      billing: {
-        companyName: text(form, "companyName"),
-        registrationNo: text(form, "registrationNo"),
-        tin: text(form, "tin"),
-        sstNo: text(form, "sstNo"),
-        street: text(form, "street"),
-        postcode: text(form, "postcode"),
-        city: text(form, "city"),
-        state: text(form, "state"),
-        billingEmail: text(form, "billingEmail"),
-      },
-    });
-    if (!r.ok) {
-      // The contact's fields are named apart from the company's on the form.
-      const rename: Record<string, string> = {
-        fullName: "contactName",
-        email: "contactEmail",
-        phone: "contactPhone",
-      };
-      return {
-        error: r.message,
-        fields: Object.fromEntries(
-          Object.entries(r.fields ?? {}).map(([k, v]) => [rename[k] ?? k, v]),
-        ),
-      };
-    }
+    const r = await requestQuotation(requestInput(form));
+    if (!r.ok) return { error: r.message, fields: contactFields(r.fields) };
     token = r.token;
     return {};
   });
@@ -116,19 +84,37 @@ export async function attendeesAction(
   const values = Object.fromEntries(
     [...form.keys()].map((k) => [k, text(form, k)]),
   );
-  const pax = Math.min(Number(text(form, "pax")) || 0, 1000);
-  const people: Person[] = Array.from({ length: pax }, (_, i) => ({
-    fullName: text(form, `fullName_${i}`),
-    email: text(form, `email_${i}`),
-    phone: text(form, `phone_${i}`),
-  }));
+  const people = attendeesInput(form);
   return run(values, async () => {
     const r = await saveAttendees(text(form, "token"), people);
     // The page shows the ways to pay once the names are in.
-    if (r.ok) revalidatePath("/quotation/view/[token]", "page");
+    if (r.ok) {
+      revalidatePath("/quotation/view/[token]", "page");
+      revalidatePath("/deals/quotations");
+    }
     return r.ok
       ? { done: "Attendees saved." }
       : { error: r.message, fields: r.fields };
+  });
+}
+
+export async function companyIdsAction(
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const values = Object.fromEntries(
+    [...form.keys()].map((k) => [k, text(form, k)]),
+  );
+  return run(values, async () => {
+    const r = await saveCompanyIds(text(form, "token"), {
+      registrationNo: text(form, "registrationNo"),
+      tin: text(form, "tin"),
+    });
+    if (r.ok) {
+      revalidatePath("/quotation/view/[token]", "page");
+      revalidatePath("/deals/quotations");
+    }
+    return r.ok ? { done: "Saved." } : { error: r.message, fields: r.fields };
   });
 }
 

@@ -571,11 +571,11 @@ it("edit: a Grant ID closes the reminder, and can be cleared again", async () =>
   assert.equal((await edit(id, { hrdcGrantRef: null })).kind, "ok");
 });
 
-it("edit: Finance edits HRDC deals, not Individual ones", async () => {
+it("edit: Finance edits HRDC and Individual deals", async () => {
   const hrdc = await insertDeal({ pipeline: "corporate", funding: "hrdc" });
   assert.equal((await edit(hrdc, { headcount: 4 }, finance)).kind, "ok");
   const ind = await insertDeal();
-  assert.equal((await edit(ind, { headcount: 4 }, finance)).kind, "forbidden");
+  assert.equal((await edit(ind, { headcount: 4 }, finance)).kind, "ok");
 });
 
 // ------------------------------------------------------ lost reason (6.5)

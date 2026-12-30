@@ -21,6 +21,7 @@ export function CheckAndSend({
   version,
   unit,
   product,
+  copyTo,
   products,
   label,
 }: {
@@ -28,6 +29,7 @@ export function CheckAndSend({
   version: number;
   unit: string;
   product: string;
+  copyTo: string;
   products: string[];
   label: string;
 }) {
@@ -49,6 +51,15 @@ export function CheckAndSend({
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           className="w-32"
+        />
+      </label>
+      <label className="text-xs font-medium">
+        Also copy to
+        <Input
+          name="copyTo"
+          type="email"
+          defaultValue={copyTo}
+          className="w-52"
         />
       </label>
       <label className="text-xs font-medium">

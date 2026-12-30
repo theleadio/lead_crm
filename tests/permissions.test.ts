@@ -473,7 +473,8 @@ test("finance: edits people, payments and enrolments, nothing admin", () => {
   assert.equal(canEditEnrolmentPrice(fin), true);
   assert.equal(canWriteDeal(fin), false);
   assert.equal(canWriteDealIn(fin, "corporate"), true);
-  assert.equal(canWriteDealIn(fin, "individual"), false);
+  // Since 30 Dec 2026 (Shawn), self-payment deals too.
+  assert.equal(canWriteDealIn(fin, "individual"), true);
   assert.equal(canConfirmHrdcMoney(fin), true);
   assert.equal(canAddPersonStandalone(fin), true);
   assert.equal(canWriteCompany(fin), true);

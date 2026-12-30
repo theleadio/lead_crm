@@ -12,7 +12,9 @@ import {
   quotationByToken,
   requestQuotation,
   saveAttendees,
+  saveCompanyIds,
   sendQuotation,
+  startQuotation,
   uploadSlip,
 } from "../lib/quotations/service.ts";
 import { processStripeEvent } from "../lib/sales/payments/stripe-webhook.ts";
@@ -437,4 +439,146 @@ it("Mark paid on a class that filled up changes nothing", async () => {
   assert.equal(out.ok, false);
   assert.equal((await quotationByToken(token))!.status, "sent");
   assert.equal((await seats(classId)).length, 0);
+});
+
+it("finance starts one in the CRM, names optional, and it waits for the send", async () => {
+  const classId = await newClass({ priceMyr: "3480" });
+  const [cls] = await db()`
+    UPDATE class SET code = code WHERE id = ${classId} RETURNING code, course_id`;
+  await db()`UPDATE course SET track = 'certification' WHERE id = ${cls.course_id}`;
+  const finance = await newUser("finance");
+  const t = tag();
+  const input = (attendees: ReturnType<typeof people>) => ({
+    classCode: cls.code as string,
+    pax: 2,
+    idempotencyKey: `s-${crypto.randomUUID()}`,
+    contact: {
+      fullName: `Contact ${t}`,
+      email: `contact-${t}@lead.test`,
+      phone: "+60123456789",
+    },
+    billing: {
+      companyName: `Staff ${t} Sdn Bhd`,
+      registrationNo: `REG${t}`,
+      tin: "C1234567890",
+      sstNo: "",
+      street: "1 Jalan Test",
+      postcode: "50000",
+      city: "Kuala Lumpur",
+      state: "KL",
+      billingEmail: `accounts-${t}@lead.test`,
+    },
+    attendees,
+  });
+  const empty = { fullName: "", email: "", phone: "" };
+
+  for (const role of ["operations", "marketing"] as const) {
+    const other = await newUser(role);
+    assert.equal(
+      (await startQuotation(input([empty, empty]), other)).ok,
+      false,
+    );
+  }
+
+  // A half-filled name list makes nothing.
+  const half = await startQuotation(input([people(t, 1)[0], empty]), finance);
+  assert.ok(!half.ok && half.fields?.fullName_1);
+  const [none] = await db()`
+    SELECT count(*)::int AS n FROM company WHERE legal_name = ${`Staff ${t} Sdn Bhd`}`;
+  assert.equal(none.n, 0);
+
+  const bare = await startQuotation(input([empty, empty]), finance);
+  assert.ok(bare.ok);
+  assert.equal((await quotationByToken(bare.token))!.attendees, null);
+  // Names can go in before the send; payment can't.
+  assert.ok((await saveAttendees(bare.token, people(t, 2))).ok);
+  const q = (await quotationByToken(bare.token))!;
+  assert.equal(q.status, "requested");
+  assert.equal(q.attendees?.length, 2);
+  assert.equal(
+    (await payOnline(bare.token, { checkout: undefined! })).ok,
+    false,
+  );
+});
+
+it("takes over a seat waiting for payment; SSM, TIN and phone may be left out", async () => {
+  const classId = await newClass({ priceMyr: "780" });
+  const [cls] = await db()`
+    UPDATE class SET code = code WHERE id = ${classId} RETURNING code`;
+  const finance = await newUser("finance");
+  const t = tag();
+  const someone = { ...people(t, 1)[0], phone: "" };
+  const r = await startQuotation(
+    {
+      classCode: cls.code as string,
+      pax: 1,
+      idempotencyKey: `s-${crypto.randomUUID()}`,
+      contact: someone,
+      copyTo: `pic-${t}@lead.test`,
+      billing: {
+        companyName: `Gov ${t}`,
+        registrationNo: "",
+        tin: "",
+        sstNo: "",
+        street: "1 Jalan Test",
+        postcode: "62100",
+        city: "Putrajaya",
+        state: "Putrajaya",
+        billingEmail: someone.email,
+      },
+      attendees: [someone],
+    },
+    finance,
+  );
+  assert.ok(r.ok);
+  // The sheet had already put them in the class, waiting for payment.
+  const [seat] = await db()`
+    INSERT INTO enrolment (person_id, class_id, status, payer_type, price_paid_myr)
+    SELECT contact_id, ${classId}, 'payment_pending', 'self', 0
+    FROM company_quotation WHERE token = ${r.token}
+    RETURNING id`;
+
+  const { bukku } = fakeBukku();
+  const mail = fakeResend();
+  const q = (await quotationByToken(r.token))!;
+  const out = await sendQuotation(
+    {
+      id: q.id,
+      version: q.version,
+      unitPrice: "780",
+      product: "Full Stack 360",
+    },
+    finance,
+    { bukku, env, fetchImpl: mail.fetchImpl },
+  );
+  assert.ok(out.ok);
+  assert.deepEqual(mail.sent[0].to, [someone.email, `pic-${t}@lead.test`]);
+
+  const pay = async () =>
+    markPaid(
+      {
+        id: q.id,
+        version: (await quotationByToken(r.token))!.version,
+        paidOn: "2026-01-02",
+      },
+      finance,
+    );
+  assert.ok((await pay()).ok);
+  const rows = await seats(classId);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, seat.id);
+  assert.equal(rows[0].status, "confirmed");
+  assert.equal(rows[0].price, "780.00");
+  // Added after the money came in, they reach the e-invoice details.
+  assert.ok(
+    (
+      await saveCompanyIds(r.token, {
+        registrationNo: `REG${t}`,
+        tin: "C1234567890",
+      })
+    ).ok,
+  );
+  const [bill] = await db()`
+    SELECT tin FROM enrolment_billing WHERE enrolment_id = ${seat.id}`;
+  assert.equal(bill.tin, "C1234567890");
 });

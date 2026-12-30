@@ -472,17 +472,17 @@ it("move: only Finance or a super admin moves an HRDC deal to Money in", async (
   assert.notEqual(d.won_at, null);
 });
 
-it("move: Finance moves HRDC deals, not Individual ones", async () => {
+it("move: Finance moves HRDC and Individual deals", async () => {
   const hrdc = await readyDeal("quotation_sent");
   assert.equal(
     (await moveDealStage(hrdc, { toStage: "approved" }, finance)).kind,
     "ok",
   );
   const ind = await insertDeal(await newCourse());
-  assert.deepEqual(await moveDealStage(ind, { toStage: "engaged" }, finance), {
-    kind: "forbidden",
-  });
-  assert.equal((await dealRow(ind)).stage, "new");
+  assert.equal(
+    (await moveDealStage(ind, { toStage: "engaged" }, finance)).kind,
+    "ok",
+  );
 });
 
 // §12.5 (v1.6): a won deal with live money can't leave won.

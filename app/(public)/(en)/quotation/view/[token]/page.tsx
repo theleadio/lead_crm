@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { bukkuFromEnv } from "@/lib/bukku/client";
 import { formatDateRange } from "@/lib/format/date";
 import { quotationByToken } from "@/lib/quotations/service";
-import { Attendees, PayOnline, Slip } from "./forms";
+import { Attendees, CompanyIds, PayOnline, Slip } from "./forms";
 
 // The company's private link: the quotation, attendee names and payment.
 export const metadata: Metadata = {
@@ -69,13 +69,26 @@ export default async function Page({
           a minute or two.
         </p>
       ) : (
-        sent && (
-          <>
+        <>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">Who is attending?</h2>
+            <Attendees token={q.token} pax={q.pax} saved={q.attendees} />
+          </section>
+          {q.idsMissing && (
             <section className="flex flex-col gap-3">
-              <h2 className="text-lg font-semibold">Who is attending?</h2>
-              <Attendees token={q.token} pax={q.pax} saved={q.attendees} />
+              <h2 className="text-lg font-semibold">For your e-invoice</h2>
+              <p className="text-ink-muted text-sm">
+                Add these so we can issue your e-invoice.
+              </p>
+              <CompanyIds
+                token={q.token}
+                registrationNo={q.billing.registrationNo}
+                tin={q.billing.tin}
+              />
             </section>
-            {q.attendees ? (
+          )}
+          {sent &&
+            (q.attendees ? (
               <section className="flex flex-col gap-4">
                 <h2 className="text-lg font-semibold">Pay when ready</h2>
                 {q.status === "slip_received" ? (
@@ -99,9 +112,8 @@ export default async function Page({
               <p className="text-ink-muted text-sm">
                 Save the attendees to see the ways to pay.
               </p>
-            )}
-          </>
-        )
+            ))}
+        </>
       )}
       <p className="text-ink-muted text-sm">
         Keep this page&apos;s link private. Questions: hi@thelead.io
