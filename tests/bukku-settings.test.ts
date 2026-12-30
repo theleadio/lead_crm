@@ -11,33 +11,9 @@ function fake(seen: string[], status = 200) {
     const path = url.replace("https://api.bukku.my", "");
     seen.push(`${init.method} ${path.split("?")[0]}`);
     let body: unknown;
-    if (path.startsWith("/sales/payments?"))
-      body = { transactions: [{ id: 7 }] };
-    else if (path === "/sales/payments/7")
+    if (path.startsWith("/sales/invoices?"))
       body = {
-        transaction: {
-          date: "2026-12-21",
-          status: "ready",
-          contact_name: "Secret Customer",
-          deposit_items: [{ payment_method_id: 3, account_id: 4 }],
-        },
-      };
-    else if (path.startsWith("/sales/invoices?"))
-      body = {
-        transactions: path.includes("cash") ? [{ id: 1 }, { id: 2 }] : [],
-      };
-    else if (path === "/v2/lists")
-      body = {
-        payment_methods: { items: [{ id: 3, name: "Stripe" }] },
-        accounts: {
-          items: [
-            {
-              id: 9,
-              name: "Assets",
-              children: [{ id: 4, name: "Maybank", system_type: "bank_cash" }],
-            },
-          ],
-        },
+        transactions: path.includes("credit") ? [{ id: 1 }, { id: 2 }] : [],
       };
     else
       body = {
@@ -58,7 +34,7 @@ function fake(seen: string[], status = 200) {
               description: "Secret Customer",
             },
           ],
-          deposit_items: [{ payment_method_id: 3, account_id: 4, amount: 1 }],
+          term_items: [{ term_id: 2, term_name: "NET30", payment_due: "100%" }],
         },
       };
     return new Response(JSON.stringify(body), { status });
@@ -71,10 +47,10 @@ test("groups how recent invoices are set up, reading only and naming no one", as
   assert.equal(r.kind, "ok");
   if (r.kind !== "ok") return;
   assert.equal(r.read, 2);
-  assert.equal(r.latestCashDate, "2026-12-20");
+  assert.equal(r.latestCashDate, null);
   assert.deepEqual(r.setups, [
     {
-      mode: "cash",
+      mode: "credit",
       hrd: false,
       lines: [
         {
@@ -83,33 +59,15 @@ test("groups how recent invoices are set up, reading only and naming no one", as
           classification: "008 e-Commerce",
         },
       ],
-      payments: [
-        {
-          method: { id: 3, name: "Stripe" },
-          account: { id: 4, name: "Maybank" },
-        },
-      ],
+      terms: [{ term: { id: 2, name: "NET30" }, days: null, due: "100%" }],
       count: 2,
       latestDate: "2026-12-20",
       latestNumber: "IV-2",
     },
   ]);
-  assert.deepEqual(r.receipts, [
-    {
-      method: { id: 3, name: "Stripe" },
-      account: { id: 4, name: "Maybank" },
-      count: 1,
-      latestDate: "2026-12-21",
-    },
-  ]);
-  assert.deepEqual(r.methods, [{ id: 3, name: "Stripe" }]);
-  assert.deepEqual(r.banks, [{ id: 4, name: "Maybank" }]);
   assert.doesNotMatch(JSON.stringify(r), /Secret/);
-  // The one POST reads lists; nothing else is anything but a GET.
-  assert.deepEqual(
-    seen.filter((s) => s.startsWith("POST")),
-    ["POST /v2/lists"],
-  );
+  // Only reads.
+  assert.ok(seen.every((s) => s.startsWith("GET ")));
 });
 
 test("says so when the key may not read invoices, or there is none", async () => {

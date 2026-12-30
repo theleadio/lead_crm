@@ -133,8 +133,6 @@ function Who({ row }: { row: PaymentRow }) {
 }
 
 const HELD: Record<string, string> = {
-  no_ic: "No IC on the person",
-  ic_not_nric: "IC isn't a Malaysian IC number",
   no_name: "No name on the person",
   no_person: "No person on the payment",
 };

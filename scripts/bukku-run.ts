@@ -1,4 +1,4 @@
-// Records new paid payments in Bukku (one cash invoice each), once. Runs with the
+// Records new paid payments in Bukku (one billed invoice each, no payment), once. Runs with the
 // sales jobs (.github/workflows/sales-jobs.yml, job "bukku"); does nothing until
 // the BUKKU_* settings are set (see lib/payments/bukku.ts).
 // Prints counts only: never a token, name, IC number or payment.

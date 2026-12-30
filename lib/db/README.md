@@ -335,8 +335,15 @@ Payments screen shows its "Bukku invoice" column once they have run and a
 listed payment has a row.
 
 The website sends the invoices itself after each card or FPX payment, using
-its own `BUKKU_SUBDOMAIN` and `BUKKU_ACCESS_TOKEN`. To switch it on, set
-`BUKKU_SINCE`, the four `BUKKU_*_ID`s, `BUKKU_API_BASE=https://api.bukku.my`
-and `BUKKU_PRODUCTION_OK=yes` in Netlify and deploy. For the first test also
-set `BUKKU_ONLY_PAYMENT_ID` and press "Send waiting invoices now" on
-/payments/bukku-settings, which also lists the values recent invoices use.
+its own `BUKKU_SUBDOMAIN` and `BUKKU_ACCESS_TOKEN`. Each is a billed invoice
+with no payment recorded (finance records it in Bukku), marked as already paid,
+and nothing is emailed. To switch it on, set
+`BUKKU_SINCE=2027-01-01T00:00:00+08:00`, `BUKKU_INCOME_ACCOUNT_ID`,
+`BUKKU_TAX_CODE_ID`, `BUKKU_TERM_ID`, `BUKKU_CLASSIFICATION_CODE`,
+`BUKKU_API_BASE=https://api.bukku.my` and `BUKKU_PRODUCTION_OK=yes` in Netlify
+and deploy. For the first test also set `BUKKU_ONLY_PAYMENT_ID` and press
+"Send waiting invoices now" on /payments/bukku-settings, which also lists the
+values recent invoices use. On that first invoice check that Bukku shows no
+email sent and the customer's invoice reminder is off. With a classification
+code set, a company's invoice is submitted to MyInvois at once; a person's
+never is, but it is picked up if finance submits a consolidated e-invoice.

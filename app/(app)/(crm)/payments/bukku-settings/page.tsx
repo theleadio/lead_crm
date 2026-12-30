@@ -67,8 +67,7 @@ export default async function BukkuSettingsPage() {
                   <th className={t.th}>Income account</th>
                   <th className={t.th}>Tax code</th>
                   <th className={t.th}>Classification</th>
-                  <th className={t.th}>Payment method</th>
-                  <th className={t.th}>Money goes to</th>
+                  <th className={t.th}>Payment term</th>
                   <th className={t.th}>Invoices</th>
                 </tr>
               </thead>
@@ -101,19 +100,15 @@ export default async function BukkuSettingsPage() {
                       ))}
                     </td>
                     <td className={t.td}>
-                      {s.payments.length
-                        ? s.payments.map((p, n) => (
+                      {s.terms.length
+                        ? s.terms.map((x, n) => (
                             <span key={n} className="block">
-                              {named(p.method)}
-                            </span>
-                          ))
-                        : "—"}
-                    </td>
-                    <td className={t.td}>
-                      {s.payments.length
-                        ? s.payments.map((p, n) => (
-                            <span key={n} className="block">
-                              {named(p.account)}
+                              {x.term.id !== null
+                                ? named(x.term)
+                                : x.days !== null
+                                  ? `No named term, due after ${x.days} days`
+                                  : "No named term"}
+                              {x.due && `, ${x.due}`}
                             </span>
                           ))
                         : "—"}
@@ -129,33 +124,6 @@ export default async function BukkuSettingsPage() {
               </tbody>
             </table>
           </div>
-
-          <h2 className="mt-8 text-[15px] font-semibold">
-            Money received on billed invoices
-          </h2>
-          {report.receipts.length ? (
-            <ul className="mt-2 text-sm">
-              {report.receipts.map((r, i) => (
-                <li key={i}>
-                  {named(r.method)} into {named(r.account)}: {r.count}, latest{" "}
-                  {r.latestDate}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-ink-muted mt-2 text-sm">None could be read.</p>
-          )}
-
-          <h2 className="mt-6 text-[15px] font-semibold">
-            Payment methods and bank accounts in Bukku
-          </h2>
-          <p className="mt-2 text-sm">
-            Methods: {report.methods.map(named).join(", ") || "none read"}
-          </p>
-          <p className="mt-1 text-sm">
-            Bank and cash accounts:{" "}
-            {report.banks.map(named).join(", ") || "none read"}
-          </p>
         </>
       )}
     </section>
