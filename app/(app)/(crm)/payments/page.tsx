@@ -189,7 +189,11 @@ function PaymentTable({
 }) {
   return (
     <div className={t.wrap}>
-      <table className={t.table}>
+      <table
+        className={t.table}
+        // The extra column would otherwise squeeze Who and For on a phone.
+        style={bukku ? { minWidth: 880 } : undefined}
+      >
         <thead>
           <tr>
             <SortTh
