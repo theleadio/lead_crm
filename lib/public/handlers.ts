@@ -24,6 +24,7 @@ import {
   type CaptchaVerifier,
   type Env,
 } from "./guard.ts";
+import { sendEventConfirmation } from "./event-email.ts";
 import { captureLead, cleanUrl, findReplay } from "./leads.ts";
 import { db, withTransaction } from "../sql.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
@@ -149,8 +150,22 @@ export const handleLead = (request: Request, d: PublicDeps = live()) =>
       const r = await findReplay(key);
       return r ? leadOk(d, ctx.origin, r) : null;
     },
-    finish: async (input, ctx) =>
-      leadOk(d, ctx.origin, await captureLead(input, ctx)),
+    finish: async (input, ctx) => {
+      const lead = await captureLead(input, ctx);
+      if (!lead.replayed)
+        // Best effort: a failed email never loses the sign-up.
+        await sendEventConfirmation({
+          to: input.email,
+          formName: input.formName,
+          message: input.message,
+          personId: lead.personId,
+        }).catch((e) =>
+          console.error(
+            `event email failed: ${e instanceof Error ? e.message : "error"}`,
+          ),
+        );
+      return leadOk(d, ctx.origin, lead);
+    },
     logName: "public lead failed",
   });
 
