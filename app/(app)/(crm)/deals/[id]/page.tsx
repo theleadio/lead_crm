@@ -9,7 +9,9 @@ import {
 } from "@/lib/auth/permissions";
 import { bukkuFromEnv } from "@/lib/bukku/client";
 import { watiFromEnv } from "@/lib/wati/send";
+import { dealSides } from "@/lib/quotations/clash";
 import { DealDetailView } from "./deal-detail";
+import { SidesNote } from "./sides-note";
 
 // Spec §9.6. Hiding the form is UX only — GET and PATCH re-check (§6).
 export default async function DealPage(props: PageProps<"/deals/[id]">) {
@@ -32,24 +34,28 @@ export default async function DealPage(props: PageProps<"/deals/[id]">) {
     );
 
   const taskWrite = permissionFor(user, "task", "write");
+  const sides = await dealSides(id, user);
   return (
-    <DealDetailView
-      id={id}
-      access={{
-        individual: canWriteDealIn(user, "individual"),
-        corporate: canWriteDealIn(user, "corporate"),
-        confirmMoney: canConfirmHrdcMoney(user),
-        brochure: canWriteBrochure(user),
-        enrol: canWriteEnrolment(user),
-        classWrite: canWriteClass(user),
-      }}
-      whatsappReady={Boolean(watiFromEnv())}
-      bukkuReady={Boolean(bukkuFromEnv())}
-      taskAccess={
-        taskWrite.allowed
-          ? { viewerId: user.id, assignedOnly: taskWrite.assignedOnly }
-          : null
-      }
-    />
+    <>
+      {sides && <SidesNote dealId={id} sides={sides} />}
+      <DealDetailView
+        id={id}
+        access={{
+          individual: canWriteDealIn(user, "individual"),
+          corporate: canWriteDealIn(user, "corporate"),
+          confirmMoney: canConfirmHrdcMoney(user),
+          brochure: canWriteBrochure(user),
+          enrol: canWriteEnrolment(user),
+          classWrite: canWriteClass(user),
+        }}
+        whatsappReady={Boolean(watiFromEnv())}
+        bukkuReady={Boolean(bukkuFromEnv())}
+        taskAccess={
+          taskWrite.allowed
+            ? { viewerId: user.id, assignedOnly: taskWrite.assignedOnly }
+            : null
+        }
+      />
+    </>
   );
 }

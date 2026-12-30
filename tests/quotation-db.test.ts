@@ -3,6 +3,11 @@
 import { after } from "node:test";
 import assert from "node:assert/strict";
 import type { Bukku } from "../lib/bukku/client.ts";
+import {
+  dealSides,
+  moveSide,
+  quotationStart,
+} from "../lib/quotations/clash.ts";
 import type { CheckoutInput } from "../lib/payments/checkout.ts";
 import { paxMetadata } from "../lib/payments/checkout.ts";
 import {
@@ -741,4 +746,92 @@ it("preview makes it in Bukku and emails nothing; confirm sends that one", async
     [q.status, q.number, q.preview, b.posted.length, mail.sent.length],
     ["sent", "QT-T2", null, 2, 1],
   );
+});
+
+it("a second one for the same company and class is warned, not made", async () => {
+  const { r, classId } = await ask(1);
+  assert.ok(r.ok);
+  const first = (await quotationByToken(r.token))!;
+  const staff = await newUser("finance");
+  const input = {
+    classCode: first.classCode,
+    pax: 1,
+    idempotencyKey: `q-${crypto.randomUUID()}`,
+    contact: {
+      fullName: "Second Person",
+      email: `second-${tag()}@lead.test`,
+      phone: "",
+    },
+    // The same company, written another way.
+    billing: {
+      ...first.billing,
+      companyName: first.billing.companyName.replace("Sdn Bhd", "SDN. BHD."),
+      sstNo: "",
+    },
+    attendees: [],
+  };
+  const warned = await startQuotation(input, staff);
+  assert.equal(warned.ok, false);
+  assert.ok(!warned.ok && warned.fields?.anyway);
+  assert.match(
+    warned.ok ? "" : warned.message,
+    /non-HRDC quotation, not sent yet/,
+  );
+  assert.ok((await startQuotation({ ...input, anyway: true }, staff)).ok);
+  // Pressed twice: the same one, not a warning about itself.
+  assert.ok((await startQuotation(input, staff)).ok);
+  const [n] = await db()`
+    SELECT count(*)::int AS n FROM company_quotation WHERE class_id = ${classId}`;
+  assert.equal(n.n, 2);
+});
+
+it("a deal on the wrong side moves over, unless something is already made", async () => {
+  const { r } = await ask(2);
+  assert.ok(r.ok);
+  const q = (await quotationByToken(r.token))!;
+  const staff = await newUser("finance");
+  const deal = async () =>
+    (
+      await db()`
+        SELECT pipeline, funding_type, stage FROM deal WHERE id = ${q.dealId}`
+    )[0];
+
+  // Company-paid, nothing in Bukku yet: to HRDC, and its request is dropped.
+  assert.deepEqual(await moveSide(q.dealId, staff), { ok: true, to: "HRDC" });
+  assert.deepEqual(
+    [(await deal()).pipeline, (await deal()).funding_type],
+    ["corporate", "hrdc"],
+  );
+  assert.equal((await quotationByToken(r.token))!.status, "void");
+
+  // And back: the form comes up filled, with no HRDC price on the deal.
+  assert.deepEqual(await moveSide(q.dealId, staff), {
+    ok: true,
+    to: "non-HRDC",
+  });
+  assert.equal((await deal()).pipeline, "individual");
+  const start = (await quotationStart(q.dealId, staff))!;
+  assert.equal(start.values.companyName, q.billing.companyName);
+  assert.equal(start.values.contactEmail, q.contactEmail);
+
+  await db()`
+    UPDATE deal SET pipeline = 'corporate', funding_type = 'hrdc',
+      hrdc_quote_id = 1, hrdc_quote_number = 'QT-X' WHERE id = ${q.dealId}`;
+  const held = await moveSide(q.dealId, staff);
+  assert.equal(held.ok, false);
+  assert.equal((await deal()).pipeline, "corporate");
+  assert.equal((await dealSides(q.dealId, staff))!.blocked !== null, true);
+
+  // Nor while somebody holds a seat on it.
+  await db()`
+    UPDATE deal SET hrdc_quote_id = NULL, hrdc_quote_number = NULL
+    WHERE id = ${q.dealId}`;
+  await db()`
+    INSERT INTO enrolment (person_id, class_id, deal_id, status)
+    SELECT person_id, ${q.classId}, id, 'reserved' FROM deal
+    WHERE id = ${q.dealId}`;
+  assert.deepEqual(await moveSide(q.dealId, staff), {
+    ok: false,
+    message: "People already hold seats on it.",
+  });
 });

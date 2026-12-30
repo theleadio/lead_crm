@@ -13,22 +13,27 @@ export function RequestForm({
   classCode,
   unitSen,
   staffAction,
+  start,
+  fromDeal,
 }: {
   classCode: string;
   unitSen: number[];
   // Given by the CRM's own page: staff type it in, names optional.
   staffAction?: (state: FormState, form: FormData) => Promise<FormState>;
+  // Filled in already, from a deal moved off the HRDC board.
+  start?: Record<string, string>;
+  fromDeal?: string;
 }) {
   const later = staffAction ? " (optional)" : "";
   const [state, action, pending] = useActionState<FormState, FormData>(
     staffAction ?? requestAction,
-    {},
+    start ? { values: start } : {},
   );
   // One per page load, so a double press asks once.
   const [key] = useState(() => crypto.randomUUID());
   // When this page opened, for the robot check (public form only).
   const [openedAt] = useState(() => String(Date.now()));
-  const [pax, setPax] = useState("1");
+  const [pax, setPax] = useState(start ? start.pax : "1");
   const n = Number(pax);
   const unit = Number.isInteger(n) && n > 0 ? unitSen[Math.min(n, 3) - 1] : 0;
 
@@ -40,6 +45,7 @@ export function RequestForm({
       noValidate
     >
       <input type="hidden" name="classCode" value={classCode} />
+      {fromDeal && <input type="hidden" name="fromDeal" value={fromDeal} />}
       <input type="hidden" name="idempotencyKey" value={key} />
       {!staffAction && (
         <>
@@ -163,6 +169,12 @@ export function RequestForm({
           </details>
         )}
         <Note state={state} />
+        {state.fields?.anyway && (
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" name="anyway" />
+            Make another one anyway
+          </label>
+        )}
         <Button type="submit" size="lg" disabled={pending}>
           {pending
             ? "Saving…"

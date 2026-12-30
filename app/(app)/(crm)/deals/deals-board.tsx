@@ -347,7 +347,7 @@ export function DealsBoard({
   return (
     <div className="space-y-4">
       <ListHeader title="Deals">
-        {canWrite && filters.pipeline === "individual" && (
+        {canWrite && (
           <Link
             href="/deals/quotations/new"
             className={buttonVariants({ variant: "outline" })}
