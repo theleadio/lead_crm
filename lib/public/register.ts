@@ -592,13 +592,8 @@ async function holdSeat(
 }
 
 // The company behind an order: its record (found by registration number, else
-// made; an existing record is never changed from a public form), the contact
-// person's link to it, and what the e-invoice needs, kept with the order.
-async function saveBilling(
-  enrolmentId: string,
-  contactId: string,
-  b: Billing,
-): Promise<void> {
+// made; an existing record is never changed from a public form).
+export async function findOrAddCompany(b: Billing): Promise<string> {
   const sql = db();
   const [have] = await sql`
     SELECT id FROM company
@@ -606,24 +601,33 @@ async function saveBilling(
       AND upper(regexp_replace(registration_no, '[^A-Za-z0-9]', '', 'g'))
           = ${b.registrationNo.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}
     ORDER BY created_at LIMIT 1`;
-  let companyId = have?.id as string | undefined;
-  if (!companyId) {
-    const [made] = await sql`
-      INSERT INTO company (legal_name, registration_no, billing_address, billing_email)
-      VALUES (${b.companyName}, ${b.registrationNo},
-              ${`${b.street}, ${b.postcode} ${b.city}, ${b.state}`},
-              ${b.billingEmail})
-      RETURNING id`;
-    companyId = made.id as string;
-    await writeAudit({
-      userId: null,
-      action: "create",
-      entity: "company",
-      entityId: companyId,
-      before: null,
-      after: { source: "public_register" },
-    });
-  }
+  if (have) return have.id as string;
+  const [made] = await sql`
+    INSERT INTO company (legal_name, registration_no, billing_address, billing_email)
+    VALUES (${b.companyName}, ${b.registrationNo},
+            ${`${b.street}, ${b.postcode} ${b.city}, ${b.state}`},
+            ${b.billingEmail})
+    RETURNING id`;
+  await writeAudit({
+    userId: null,
+    action: "create",
+    entity: "company",
+    entityId: made.id as string,
+    before: null,
+    after: { source: "public_register" },
+  });
+  return made.id as string;
+}
+
+// The order's company, the contact person's link to it, and what the
+// e-invoice needs, kept with the order.
+export async function saveBilling(
+  enrolmentId: string,
+  contactId: string,
+  b: Billing,
+): Promise<void> {
+  const sql = db();
+  const companyId = await findOrAddCompany(b);
   await sql`
     INSERT INTO company_membership (person_id, company_id, is_hr_contact, is_billing_contact)
     VALUES (${contactId}, ${companyId}, true, true)

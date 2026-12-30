@@ -1,0 +1,166 @@
+import Link from "next/link";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import { bukkuFromEnv, listProducts } from "@/lib/bukku/client";
+import { formatDate, formatDateTime } from "@/lib/format/date";
+import { canRecordPayment } from "@/lib/payments/service";
+import {
+  canSeeQuotations,
+  canSendQuotation,
+  listQuotations,
+  openClasses,
+} from "@/lib/quotations/service";
+import { CheckAndSend, CopyLink, MarkPaid } from "./row-actions";
+
+// Company quotations, inside Deals (Shawn, 29 Dec 2026). Each one has a deal.
+export const dynamic = "force-dynamic";
+
+const STATUS = {
+  requested: "Waiting for check",
+  sending: "Sending…",
+  sent: "Waiting for payment",
+  slip_received: "Slip received",
+  paid: "Paid",
+  void: "Void",
+};
+
+export default async function QuotationsPage() {
+  const user = await getCurrentUser();
+  if (!user || !canSeeQuotations(user))
+    return (
+      <p role="alert" className="text-sm">
+        You don&apos;t have access to deals. Ask a super admin if you need it.
+      </p>
+    );
+  const send = await canSendQuotation(user);
+  const pay = canRecordPayment(user);
+  const bukku = bukkuFromEnv();
+  const [list, classes, products] = await Promise.all([
+    listQuotations(user),
+    openClasses(),
+    send && bukku
+      ? listProducts(bukku)
+          .then((p) => p.map((x) => x.name))
+          .catch(() => null)
+      : null,
+  ]);
+  const money = (v: string) =>
+    Number(v).toLocaleString("en-MY", { minimumFractionDigits: 2 });
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+  }).format(new Date());
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <Link href="/deals" className="text-sm underline">
+          Deals
+        </Link>
+        <h1 className="text-xl font-semibold">Company quotations</h1>
+        <p className="text-ink-muted text-sm">
+          Nothing reaches the company until you press send.
+        </p>
+      </div>
+      <CopyLink classes={classes} />
+      {!send && (
+        <p className="text-sm">
+          Only finance and the named sender can set a price and send.
+        </p>
+      )}
+      {send && !products && (
+        <p role="alert" className="text-danger text-sm">
+          {bukku
+            ? "Bukku did not answer, so quotations can't be sent right now."
+            : "Bukku isn't connected on this site."}
+        </p>
+      )}
+      {!list.length && <p className="text-sm">No quotation requests yet.</p>}
+      <ul className="space-y-3">
+        {list.map((q) => (
+          <li
+            key={q.id}
+            className="border-line bg-surface-raised space-y-2 rounded-md border p-4"
+          >
+            <div className="flex flex-wrap justify-between gap-2">
+              <p className="font-medium">
+                {q.billing.companyName}{" "}
+                <span className="text-ink-muted font-normal">
+                  {q.number ?? "not sent yet"}
+                </span>
+              </p>
+              <span className="text-sm font-medium">{STATUS[q.status]}</span>
+            </div>
+            <p className="text-sm">
+              {q.course}, {formatDate(q.startDate)} · {q.pax} pax x RM
+              {money(q.unit)} = RM{money(q.total)}
+            </p>
+            <p className="text-ink-muted text-sm">
+              {q.contactName} · {q.contactEmail} · asked{" "}
+              {formatDateTime(q.createdAt)} ·{" "}
+              {q.attendees ? "names in" : "names missing"} ·{" "}
+              <Link href={`/deals/${q.dealId}`} className="underline">
+                Open deal
+              </Link>{" "}
+              ·{" "}
+              <Link href={`/quotation/view/${q.token}`} className="underline">
+                Company&apos;s page
+              </Link>
+              {q.hasSlip && pay && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <a
+                    href={`/api/quotations/${q.id}/slip`}
+                    className="underline"
+                  >
+                    Download slip
+                  </a>
+                </>
+              )}
+            </p>
+            {send &&
+              products &&
+              ["requested", "sending"].includes(q.status) && (
+                <CheckAndSend
+                  key={q.version}
+                  id={q.id}
+                  version={q.version}
+                  unit={q.unit}
+                  product={q.product}
+                  products={products}
+                  label="Check and send"
+                />
+              )}
+            {send && products && q.status === "sent" && (
+              <details>
+                <summary className="cursor-pointer text-sm underline">
+                  Change price
+                </summary>
+                <p className="text-ink-muted my-2 text-sm">
+                  A new quotation is made and sent. Void {q.number} in Bukku
+                  yourself.
+                </p>
+                <CheckAndSend
+                  key={q.version}
+                  id={q.id}
+                  version={q.version}
+                  unit={q.unit}
+                  product={q.product}
+                  products={products}
+                  label="Send new price"
+                />
+              </details>
+            )}
+            {pay && ["sent", "slip_received"].includes(q.status) && (
+              <MarkPaid
+                key={`pay-${q.version}`}
+                id={q.id}
+                version={q.version}
+                today={today}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
