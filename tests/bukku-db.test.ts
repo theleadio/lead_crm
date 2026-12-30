@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
   bukkuConfig,
+  bukkuStates,
   contactCodeOf,
   nricOf,
   runBukku,
@@ -69,7 +70,12 @@ async function fake(
           r = {
             status: 200,
             body: {
-              transaction: { id: ++invoiceSeq, number2: s.body.number2 },
+              transaction: {
+                id: ++invoiceSeq,
+                number2: s.body.number2,
+                number: `IV-${invoiceSeq}`,
+                short_link: `https://sub.bukku.my/v/${invoiceSeq}`,
+              },
             },
           };
         else if (s.method === "GET")
@@ -421,6 +427,43 @@ it("with BUKKU_ONLY_PAYMENT_ID only that one payment is sent", async () => {
     const n = srv.seen.length;
     await runBukku({ ...env(srv.base), BUKKU_ONLY_PAYMENT_ID: "all" });
     assert.equal(srv.seen.length, n);
+  } finally {
+    srv.close();
+  }
+});
+
+it("the invoice's number and link, or why it is held, are there for staff", async () => {
+  const srv = await fake();
+  try {
+    const made = await payment();
+    const held = await payment({ ic: null });
+    const skipped = await payment({ notes: "SalesProcess charge sp:1" });
+    await runBukku(env(srv.base));
+    const states = (await bukkuStates([
+      made.paymentId,
+      held.paymentId,
+      skipped.paymentId,
+    ]))!;
+    assert.deepEqual(states.get(made.paymentId), {
+      status: "sent",
+      number: "IV-501",
+      link: "https://sub.bukku.my/v/501",
+      reason: null,
+    });
+    assert.equal(states.get(held.paymentId)?.reason, "no_ic");
+    assert.equal(states.has(skipped.paymentId), false);
+  } finally {
+    srv.close();
+  }
+});
+
+it("held payments never crowd out newer ones", async () => {
+  const srv = await fake();
+  try {
+    for (let i = 0; i < 20; i++) await payment({ ic: null });
+    assert.equal((await runBukku(env(srv.base))).held, 20);
+    await payment();
+    assert.equal((await runBukku(env(srv.base))).sent, 1);
   } finally {
     srv.close();
   }
