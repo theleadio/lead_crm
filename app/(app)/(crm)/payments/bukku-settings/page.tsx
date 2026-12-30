@@ -129,6 +129,33 @@ export default async function BukkuSettingsPage() {
               </tbody>
             </table>
           </div>
+
+          <h2 className="mt-8 text-[15px] font-semibold">
+            Money received on billed invoices
+          </h2>
+          {report.receipts.length ? (
+            <ul className="mt-2 text-sm">
+              {report.receipts.map((r, i) => (
+                <li key={i}>
+                  {named(r.method)} into {named(r.account)}: {r.count}, latest{" "}
+                  {r.latestDate}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-ink-muted mt-2 text-sm">None could be read.</p>
+          )}
+
+          <h2 className="mt-6 text-[15px] font-semibold">
+            Payment methods and bank accounts in Bukku
+          </h2>
+          <p className="mt-2 text-sm">
+            Methods: {report.methods.map(named).join(", ") || "none read"}
+          </p>
+          <p className="mt-1 text-sm">
+            Bank and cash accounts:{" "}
+            {report.banks.map(named).join(", ") || "none read"}
+          </p>
         </>
       )}
     </section>
