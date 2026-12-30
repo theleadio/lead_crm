@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { judge, WATCHED, decide, keyOf } from "../scripts/ci/job-watch.mjs";
+import {
+  judge,
+  WATCHED,
+  activeWatched,
+  decide,
+  keyOf,
+} from "../scripts/ci/job-watch.mjs";
 
 const now = Date.parse("2026-12-23T12:00:00Z");
 const run = (conclusion: string, at: string, status = "completed") => ({
@@ -95,4 +101,35 @@ test("unreadable history is treated as new, and no problem never fails", () => {
     true,
   );
   assert.equal(decide([], [], null, now).fail, false);
+});
+
+test("the late limit allows for GitHub's real delays but a failure still alerts", () => {
+  const limit = (f: string) =>
+    (WATCHED as { file: string; maxHours: number }[]).find((w) => w.file === f)!
+      .maxHours;
+  assert.equal(limit("sales-jobs.yml"), 12);
+  assert.equal(limit("wati.yml"), 12);
+  // 7 hours late (seen on 30 Dec): no alarm. A failed run: alarm at once.
+  assert.equal(
+    judge("sales-jobs.yml", 12, [run("success", "2026-12-23T05:00:00Z")], now),
+    null,
+  );
+  assert.match(
+    String(
+      judge(
+        "sales-jobs.yml",
+        12,
+        [run("failure", "2026-12-23T11:55:00Z")],
+        now,
+      ),
+    ),
+    /last run failure/,
+  );
+});
+test("salesprocess-orders is not watched after it stops itself on 1 Jan", () => {
+  const names = (t: string) =>
+    activeWatched(Date.parse(t)).map((w: { file: string }) => w.file);
+  assert.ok(names("2026-12-31T12:00:00Z").includes("salesprocess-orders.yml"));
+  assert.ok(!names("2026-12-31T19:30:00Z").includes("salesprocess-orders.yml"));
+  assert.ok(names("2027-01-02T00:00:00Z").includes("daily-sync.yml"));
 });
