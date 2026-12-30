@@ -84,7 +84,7 @@ export function CheckAndSend({
     >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
-      <label className="text-xs font-medium">
+      <label className="flex flex-col gap-1 text-xs font-medium">
         Price per pax (RM)
         <Input
           name="unitPrice"
@@ -94,7 +94,7 @@ export function CheckAndSend({
           className="w-32"
         />
       </label>
-      <label className="text-xs font-medium">
+      <label className="flex flex-col gap-1 text-xs font-medium">
         Also copy to
         <Input
           name="copyTo"
@@ -104,7 +104,7 @@ export function CheckAndSend({
           className="w-52"
         />
       </label>
-      <label className="text-xs font-medium">
+      <label className="flex flex-col gap-1 text-xs font-medium">
         Bukku product
         <select
           name="product"
@@ -128,6 +128,8 @@ export function CheckAndSend({
         <>
           <Button
             type="submit"
+            size="lg"
+            className="w-full"
             name="intent"
             value="preview"
             disabled={!ready || pending}
@@ -147,10 +149,10 @@ export function CheckAndSend({
           </h3>
           <input type="hidden" name="expect" value={preview.number} />
           <iframe
-            // Fit to the width.
-            src={`${src}#view=FitH`}
+            // Fit to the width, without the thumbnail strip.
+            src={`${src}#view=FitH&navpanes=0`}
             title={`Quotation ${preview.number}`}
-            className="border-line h-[36rem] w-full rounded-md border"
+            className="border-line h-72 w-full rounded-md border sm:h-[36rem]"
           />
           <p>
             <a href={src} target="_blank" className="underline">
@@ -162,7 +164,7 @@ export function CheckAndSend({
             Nothing has been sent. To correct it, edit the company details or
             the price, preview again, and void {preview.number} in Bukku.
           </p>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" size="lg" className="w-full" disabled={pending}>
             {pending ? "Working…" : "Confirm and send"}
           </Button>
         </section>
@@ -189,7 +191,7 @@ export function MarkPaid({
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
-      <label className="text-xs font-medium">
+      <label className="flex flex-col gap-1 text-xs font-medium">
         Money arrived on
         <Input type="date" name="paidOn" defaultValue={today} max={today} />
       </label>
@@ -275,7 +277,7 @@ export function EditCompany({
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
       {fields.map(([key, label]) => (
-        <label key={key} className="text-xs font-medium">
+        <label key={key} className="flex flex-col gap-1 text-xs font-medium">
           {label}
           <Input
             name={key}
@@ -349,13 +351,19 @@ export function ChangeOrCancel({
   return (
     <div className="space-y-2">
       {!ask && (
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" onClick={() => setAsk("pax")}>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAsk("pax")}
+          >
             Change pax
           </Button>
           <Button
             type="button"
             variant="destructive"
+            size="sm"
             onClick={() => setAsk("cancel")}
           >
             Cancel quotation
@@ -368,7 +376,7 @@ export function ChangeOrCancel({
           className="border-line space-y-2 rounded-md border p-3 text-sm"
         >
           {hidden}
-          <label className="block font-medium">
+          <label className="flex flex-col gap-1 font-medium">
             New number of pax
             <Input
               name="pax"

@@ -15,6 +15,13 @@
   display: none;
 }
 
+/* A section with nothing to show takes no room either. */
+.steps[data-all="false"]
+  form
+  fieldset:not(:has([data-missing], [aria-invalid="true"], button)) {
+  display: none;
+}
+
 .steps[data-all="false"] form fieldset {
   border: 0;
   padding: 0;
