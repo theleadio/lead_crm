@@ -2,13 +2,29 @@
 // failed. A failed run makes GitHub email the people watching Actions, so this
 // is the alert. Uses only the built-in GITHUB_TOKEN (read on Actions).
 // Prints workflow names and ages only, never data.
+//
+// GitHub starts "every 5 minutes" schedules only a few times a day (23-30 Dec
+// 2026: sales-jobs and wati ran about 4 times a day, gaps of up to 7 hours), so
+// a 3 hour limit alarmed about 11 times a week with nothing wrong. 12 hours
+// still catches a job that has really stopped, and a FAILED latest run is
+// reported at once whatever the limit. `until`: the job stops by itself then,
+// so it is no longer watched (SalesProcess closes 31 Dec 2026; its hourly
+// import ends after the 02:50 MYT run on 1 Jan 2027 = 18:50Z on 31 Dec).
 export const WATCHED = [
-  { file: "sales-jobs.yml", maxHours: 3 },
-  { file: "wati.yml", maxHours: 3 },
+  { file: "sales-jobs.yml", maxHours: 12 },
+  { file: "wati.yml", maxHours: 12 },
   { file: "stripe-charges-nightly.yml", maxHours: 30 },
   { file: "daily-sync.yml", maxHours: 30 },
-  { file: "salesprocess-orders.yml", maxHours: 4 },
+  {
+    file: "salesprocess-orders.yml",
+    maxHours: 4,
+    until: "2026-12-31T19:00:00Z",
+  },
 ];
+
+export function activeWatched(now = Date.now(), list = WATCHED) {
+  return list.filter((w) => !w.until || now < Date.parse(w.until));
+}
 
 // runs: newest first, as the GitHub API returns them.
 export function judge(file, maxHours, runs, now = Date.now()) {
@@ -83,7 +99,7 @@ async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   const token = process.env.GITHUB_TOKEN;
   const problems = [];
-  for (const { file, maxHours } of WATCHED) {
+  for (const { file, maxHours } of activeWatched()) {
     const res = await fetch(
       `https://api.github.com/repos/${repo}/actions/workflows/${file}/runs?per_page=10`,
       {

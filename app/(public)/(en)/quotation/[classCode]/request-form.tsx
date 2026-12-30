@@ -15,6 +15,7 @@ export function RequestForm({
   staffAction,
   start,
   fromDeal,
+  preview,
 }: {
   classCode: string;
   unitSen: number[];
@@ -23,6 +24,8 @@ export function RequestForm({
   // Filled in already, from a deal moved off the HRDC board.
   start?: Record<string, string>;
   fromDeal?: string;
+  // Staff who may send: saving goes straight to the Bukku preview.
+  preview?: boolean;
 }) {
   const later = staffAction ? " (optional)" : "";
   const [state, action, pending] = useActionState<FormState, FormData>(
@@ -46,6 +49,7 @@ export function RequestForm({
     >
       <input type="hidden" name="classCode" value={classCode} />
       {fromDeal && <input type="hidden" name="fromDeal" value={fromDeal} />}
+      {preview && <input type="hidden" name="then" value="preview" />}
       <input type="hidden" name="idempotencyKey" value={key} />
       {!staffAction && (
         <>
@@ -90,7 +94,11 @@ export function RequestForm({
         <Field
           state={state}
           name="billingEmail"
-          label="Email for the invoice"
+          label={
+            staffAction
+              ? "Email for the invoice (empty = contact's email)"
+              : "Email for the invoice"
+          }
           type="email"
         />
         <Field state={state} name="sstNo" label="SST number (if any)" />
@@ -178,9 +186,11 @@ export function RequestForm({
         <Button type="submit" size="lg" disabled={pending}>
           {pending
             ? "Saving…"
-            : staffAction
-              ? "Save quotation"
-              : "Request quotation"}
+            : preview
+              ? "Preview the PDF"
+              : staffAction
+                ? "Save quotation"
+                : "Request quotation"}
         </Button>
         <p className="text-ink-muted text-sm">
           {staffAction

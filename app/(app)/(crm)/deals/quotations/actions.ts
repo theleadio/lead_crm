@@ -11,7 +11,11 @@ import {
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { bukkuFromEnv } from "@/lib/bukku/client";
 import {
+  cancelQuotation,
+  canSendQuotation,
+  changePax,
   markPaid,
+  quotationById,
   sendQuotation,
   saveStaffAttendees,
   startQuotation,
@@ -50,7 +54,7 @@ export async function sendAction(
     user,
     { bukku: bukkuFromEnv() },
   );
-  revalidatePath("/deals/quotations");
+  revalidatePath("/deals/quotations", "layout");
   if (!r.ok) return { error: r.message, existing: r.existing };
   if (preview)
     return {
@@ -77,7 +81,7 @@ export async function markPaidAction(
     },
     user,
   );
-  revalidatePath("/deals/quotations");
+  revalidatePath("/deals/quotations", "layout");
   return r.ok ? { done: "Marked paid." } : { error: r.message };
 }
 
@@ -102,8 +106,60 @@ export async function startAction(
   // Only the contact's fields are renamed; attendee fields keep their number.
   if (!r.ok)
     return { error: r.message, fields: contactFields(r.fields), values };
-  revalidatePath("/deals/quotations");
-  redirect("/deals/quotations");
+  // "Preview the PDF": whoever may send gets the Bukku document straight away.
+  // Nothing is emailed. If Bukku can't, the next screen offers Preview again.
+  if (form.get("then") === "preview" && (await canSendQuotation(user)))
+    try {
+      const q = await quotationById(r.id, user);
+      if (q?.status === "requested" && q.product && !q.preview)
+        await sendQuotation(
+          {
+            id: q.id,
+            version: q.version,
+            unitPrice: q.unit,
+            product: q.product,
+            preview: true,
+          },
+          user,
+          { bukku: bukkuFromEnv() },
+        );
+    } catch (e) {
+      console.error("quotation preview:", e instanceof Error ? e.message : e);
+    }
+  revalidatePath("/deals/quotations", "layout");
+  redirect(`/deals/quotations/${r.id}`);
+}
+
+export async function paxAction(
+  _prev: RowState,
+  form: FormData,
+): Promise<RowState> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Sign in again." };
+  const r = await changePax(
+    {
+      id: text(form, "id"),
+      version: Number(text(form, "version")),
+      pax: Number(text(form, "pax")),
+    },
+    user,
+  );
+  revalidatePath("/deals/quotations", "layout");
+  return r.ok ? {} : { error: r.message };
+}
+
+export async function cancelAction(
+  _prev: RowState,
+  form: FormData,
+): Promise<RowState> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Sign in again." };
+  const r = await cancelQuotation(
+    { id: text(form, "id"), version: Number(text(form, "version")) },
+    user,
+  );
+  revalidatePath("/deals/quotations", "layout");
+  return r.ok ? {} : { error: r.message };
 }
 
 export async function namesAction(
@@ -120,7 +176,7 @@ export async function namesAction(
     attendeesInput(form),
     user,
   );
-  revalidatePath("/deals/quotations");
+  revalidatePath("/deals/quotations", "layout");
   return r.ok
     ? { done: "Attendees saved.", values }
     : { error: r.message, fields: r.fields, values };
@@ -162,6 +218,6 @@ export async function companyAction(
     },
     user,
   );
-  revalidatePath("/deals/quotations");
+  revalidatePath("/deals/quotations", "layout");
   return r.ok ? { done: "Saved." } : { error: r.message };
 }

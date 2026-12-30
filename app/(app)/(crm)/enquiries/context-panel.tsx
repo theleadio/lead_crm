@@ -264,6 +264,16 @@ export function ConvertControl({
         const data = res ? await res.json().catch(() => null) : null;
         if (!res || !res.ok) {
           setBusy(false);
+          // Our own change a moment ago (assigning, say) moved the version
+          // on: reload the row and ask for one more press, rather than
+          // telling staff someone else changed it.
+          if (data?.error?.code === "stale_edit") {
+            setMessage(
+              "This enquiry was just updated. Press the button again.",
+            );
+            router.refresh();
+            return;
+          }
           setMessage(
             data?.error?.message ??
               "Couldn't convert — check your connection and try again.",

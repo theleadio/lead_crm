@@ -1,0 +1,28 @@
+/* One step at a time: paste, then check. The form stays in the page so the
+   paste can fill it and nothing typed is lost. */
+.steps[data-step="paste"] form {
+  display: none;
+}
+
+/* Only what still needs attention; the rest is one press away. A box with a
+   red message always shows. */
+.steps[data-all="false"]
+  :global([data-field]):not([data-missing]):not(:has([aria-invalid="true"])),
+.steps[data-all="false"] form legend,
+.steps[data-all="false"]
+  form
+  details:not([open]):not(:has([aria-invalid="true"])) {
+  display: none;
+}
+
+/* A section with nothing to show takes no room either. */
+.steps[data-all="false"]
+  form
+  fieldset:not(:has([data-missing], [aria-invalid="true"], button)) {
+  display: none;
+}
+
+.steps[data-all="false"] form fieldset {
+  border: 0;
+  padding: 0;
+}

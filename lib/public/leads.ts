@@ -110,10 +110,13 @@ const isReplayRace = (err: unknown) =>
 export async function captureLead(
   input: LeadInput,
   ctx: LeadContext,
+  // Company quotations: an open deal that has no course yet (from an ad or
+  // WhatsApp) is this sale, not a second one (Shawn, 30 Dec 2026).
+  opts: { adoptNoCourse?: boolean } = {},
 ): Promise<LeadResult & { replayed: boolean }> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return { ...(await insertLead(input, ctx)), replayed: false };
+      return { ...(await insertLead(input, ctx, opts)), replayed: false };
     } catch (err) {
       // Two calls with one idempotencyKey at once: the loser's transaction is
       // rolled back whole; answer with the winner's result.
@@ -133,6 +136,7 @@ export async function captureLead(
 async function insertLead(
   input: LeadInput,
   ctx: LeadContext,
+  opts: { adoptNoCourse?: boolean },
 ): Promise<LeadResult> {
   const emailNorm = input.email ? normalizeEmail(input.email) : null;
   const phoneE164 = input.phone ? normalizePhoneE164(input.phone) : null;
@@ -385,8 +389,12 @@ async function insertLead(
         -- Past its quotation, an HRDC deal is a grant already under way: a new
         -- request is a new deal, or it would be buried there.
         AND (pipeline <> 'corporate' OR stage IN ('new', 'quotation_sent'))
-        AND course_id IS NOT DISTINCT FROM ${courseId}::uuid
-      ORDER BY created_at DESC LIMIT 1`
+        AND (course_id IS NOT DISTINCT FROM ${courseId}::uuid
+             OR (${opts.adoptNoCourse === true} AND course_id IS NULL
+                 AND class_id IS NULL))
+      -- The same course first; only then one with none.
+      ORDER BY (course_id IS NOT DISTINCT FROM ${courseId}::uuid) DESC,
+               created_at DESC LIMIT 1`
       : [];
     let dealId: string | null = null;
     if (!wantDeal) {
@@ -398,6 +406,7 @@ async function insertLead(
       const [filled] = await sql`
         UPDATE deal d SET
           class_id = coalesce(d.class_id, ${cls?.id ?? null}::uuid),
+          course_id = coalesce(d.course_id, ${courseId}::uuid),
           funding_type = coalesce(d.funding_type, ${fundingType}),
           headcount = coalesce(d.headcount, ${input.headcount}::int),
           company_id = coalesce(d.company_id, ${companyId}::uuid),
@@ -405,13 +414,16 @@ async function insertLead(
         FROM deal o
         WHERE d.id = ${dealId} AND o.id = d.id
           AND ((o.class_id IS NULL AND ${cls?.id ?? null}::uuid IS NOT NULL)
+            OR (o.course_id IS NULL AND ${courseId}::uuid IS NOT NULL)
             OR (o.funding_type IS NULL AND ${fundingType}::text IS NOT NULL)
             OR (o.headcount IS NULL AND ${input.headcount}::int IS NOT NULL)
             OR (o.company_id IS NULL AND ${companyId}::uuid IS NOT NULL))
         RETURNING json_build_object('class_id', o.class_id,
+                    'course_id', o.course_id,
                     'funding_type', o.funding_type, 'headcount', o.headcount,
                     'company_id', o.company_id) AS before,
                   json_build_object('class_id', d.class_id,
+                    'course_id', d.course_id,
                     'funding_type', d.funding_type, 'headcount', d.headcount,
                     'company_id', d.company_id) AS after`;
       if (filled)

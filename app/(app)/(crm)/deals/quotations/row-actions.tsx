@@ -4,8 +4,10 @@ import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  cancelAction,
   companyAction,
   markPaidAction,
+  paxAction,
   sendAction,
   type RowState,
 } from "./actions";
@@ -82,7 +84,7 @@ export function CheckAndSend({
     >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
-      <label className="text-xs font-medium">
+      <label className="flex flex-col gap-1 text-xs font-medium">
         Price per pax (RM)
         <Input
           name="unitPrice"
@@ -92,7 +94,7 @@ export function CheckAndSend({
           className="w-32"
         />
       </label>
-      <label className="text-xs font-medium">
+      <label className="flex flex-col gap-1 text-xs font-medium">
         Also copy to
         <Input
           name="copyTo"
@@ -102,7 +104,7 @@ export function CheckAndSend({
           className="w-52"
         />
       </label>
-      <label className="text-xs font-medium">
+      <label className="flex flex-col gap-1 text-xs font-medium">
         Bukku product
         <select
           name="product"
@@ -126,6 +128,8 @@ export function CheckAndSend({
         <>
           <Button
             type="submit"
+            size="lg"
+            className="w-full"
             name="intent"
             value="preview"
             disabled={!ready || pending}
@@ -145,10 +149,10 @@ export function CheckAndSend({
           </h3>
           <input type="hidden" name="expect" value={preview.number} />
           <iframe
-            // Fit to the width.
-            src={`${src}#view=FitH`}
+            // Fit to the width, without the thumbnail strip.
+            src={`${src}#view=FitH&navpanes=0`}
             title={`Quotation ${preview.number}`}
-            className="border-line h-[36rem] w-full rounded-md border"
+            className="border-line h-72 w-full rounded-md border sm:h-[36rem]"
           />
           <p>
             <a href={src} target="_blank" className="underline">
@@ -160,7 +164,7 @@ export function CheckAndSend({
             Nothing has been sent. To correct it, edit the company details or
             the price, preview again, and void {preview.number} in Bukku.
           </p>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" size="lg" className="w-full" disabled={pending}>
             {pending ? "Working…" : "Confirm and send"}
           </Button>
         </section>
@@ -187,7 +191,7 @@ export function MarkPaid({
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
-      <label className="text-xs font-medium">
+      <label className="flex flex-col gap-1 text-xs font-medium">
         Money arrived on
         <Input type="date" name="paidOn" defaultValue={today} max={today} />
       </label>
@@ -273,7 +277,7 @@ export function EditCompany({
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
       {fields.map(([key, label]) => (
-        <label key={key} className="text-xs font-medium">
+        <label key={key} className="flex flex-col gap-1 text-xs font-medium">
           {label}
           <Input
             name={key}
@@ -287,5 +291,149 @@ export function EditCompany({
       </Button>
       <Say state={state} />
     </form>
+  );
+}
+
+export function CopyPayLink({ token }: { token: string }) {
+  const [said, setSaid] = useState("");
+  const copy = async () => {
+    const url = `${location.origin}/quotation/view/${token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setSaid("Link copied.");
+    } catch {
+      setSaid(url);
+    }
+  };
+  return (
+    <div className="space-y-1">
+      <Button type="button" size="lg" className="w-full" onClick={copy}>
+        Copy payment link
+      </Button>
+      <p role="status" className="text-sm break-all">
+        {said}
+      </p>
+    </div>
+  );
+}
+
+// Both open a box first: nothing changes on the first press.
+export function ChangeOrCancel({
+  id,
+  version,
+  pax,
+  number,
+  bukkuNumber,
+}: {
+  id: string;
+  version: number;
+  pax: number;
+  // The one the company has, if any.
+  number: string | null;
+  bukkuNumber: string | null;
+}) {
+  const [ask, setAsk] = useState<"pax" | "cancel" | null>(null);
+  const [value, setValue] = useState(String(pax));
+  const [paxState, changePax, changing] = useActionState<RowState, FormData>(
+    paxAction,
+    {},
+  );
+  const [cancelState, cancel, cancelling] = useActionState<RowState, FormData>(
+    cancelAction,
+    {},
+  );
+  const hidden = (
+    <>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="version" value={version} />
+    </>
+  );
+  return (
+    <div className="space-y-2">
+      {!ask && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAsk("pax")}
+          >
+            Change pax
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={() => setAsk("cancel")}
+          >
+            Cancel quotation
+          </Button>
+        </div>
+      )}
+      {ask === "pax" && (
+        <form
+          action={changePax}
+          className="border-line space-y-2 rounded-md border p-3 text-sm"
+        >
+          {hidden}
+          <label className="flex flex-col gap-1 font-medium">
+            New number of pax
+            <Input
+              name="pax"
+              inputMode="numeric"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              className="w-32"
+            />
+          </label>
+          <p className="text-ink-muted">
+            The price follows our usual price for that number. You preview the
+            new quotation before anything is sent, and the company can&apos;t
+            pay until then.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={changing}>
+              {changing ? "Changing…" : "Change the pax"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAsk(null)}
+            >
+              Keep it as it is
+            </Button>
+          </div>
+          <Say state={paxState} />
+        </form>
+      )}
+      {ask === "cancel" && (
+        <form
+          action={cancel}
+          className="border-line space-y-2 rounded-md border p-3 text-sm"
+        >
+          {hidden}
+          <p className="font-medium">
+            Cancel {number ?? bukkuNumber ?? "this quotation"}?
+          </p>
+          <p className="text-ink-muted">
+            The company&apos;s link stops working. Nothing is emailed.
+            {(number || bukkuNumber) && " You still void it in Bukku by hand."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="destructive" disabled={cancelling}>
+              {cancelling ? "Cancelling…" : "Yes, cancel it"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAsk(null)}
+            >
+              Keep it
+            </Button>
+          </div>
+          <Say state={cancelState} />
+        </form>
+      )}
+    </div>
   );
 }
