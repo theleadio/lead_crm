@@ -17,6 +17,7 @@ import { adColumnsSql, adJoinSql, toDealAd } from "./ad-info.ts";
 import { linkParticipants } from "./company-link.ts";
 import { NO_QUOTATION } from "./hrdc-files.ts";
 import { syncHrdcDeadlineTask } from "./hrdc-task.ts";
+import { sideLock } from "./side-lock.ts";
 import { fillHrdcValue, hrdcValue } from "./hrdc-value.ts";
 import {
   CORPORATE_GATED_STAGES,
@@ -364,6 +365,10 @@ export async function updateDeal(
         else if (deal.stage !== "lost")
           return refuse("Move the deal back to New first.");
       }
+      // Changing sides leaves a quotation, payment or seat behind.
+      const why = board === deal.pipeline ? null : await sideLock(id);
+      if (why)
+        return refuse(`The funding type can't change. ${why} Ask Shawn.`);
     }
 
     const classError = await checkClass(id, body, deal);

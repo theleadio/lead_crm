@@ -78,7 +78,7 @@ function filterSql(sql: postgres.Sql, q: DealListQuery, viewer: Viewer) {
     ${q.createdTo ? sql`AND d.created_at < ((${q.createdTo}::date + 1)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur')` : sql``}`;
 }
 
-// GET /api/deals — spec §7 + §7.1 stageTotals. Oldest in stage first.
+// GET /api/deals — spec §7 + §7.1 stageTotals. Newest in stage first (30 Dec 2026, Dr Lau).
 export async function listDeals(
   q: DealListQuery,
   viewer: Viewer,
@@ -90,7 +90,7 @@ export async function listDeals(
   const [[{ total }], rows, totals] = await Promise.all([
     sql`SELECT count(*)::int AS total FROM deal d WHERE ${cardWhere}`,
     sql`SELECT ${cardSql(sql)} WHERE ${cardWhere}
-        ORDER BY d.stage_changed_at, d.id
+        ORDER BY d.stage_changed_at DESC, d.id
         LIMIT ${q.limit} OFFSET ${(q.page - 1) * q.limit}`,
     // Summed in SQL, never by adding JS numbers (spec §12.7).
     sql`SELECT d.stage, count(*)::int AS count,

@@ -18,8 +18,12 @@ export function bukkuFromEnv(
 ): Bukku | null {
   const subdomain = env.BUKKU_SUBDOMAIN?.trim();
   const token = env.BUKKU_ACCESS_TOKEN?.trim();
-  // One line in the settings page: "\n" stands for a new line.
-  const remarks = env.BUKKU_QUOTATION_REMARKS?.trim().replace(/\\n/g, "\n");
+  // One line in the settings page: "\n" stands for a new line. The email, the
+  // company's page and Bukku all get it as plain text, so "**bold**" marks
+  // typed there would reach customers as asterisks.
+  const remarks = env.BUKKU_QUOTATION_REMARKS?.replace(/\\n/g, "\n")
+    .replace(/\*+|__/g, "")
+    .trim();
   if (!subdomain || !token || !remarks) return null;
   return {
     api: env.BUKKU_API_URL?.trim() || "https://api.bukku.my",

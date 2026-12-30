@@ -25,7 +25,7 @@ import { emailConfirmedSeat } from "../classes/onboarding.ts";
 import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { BUKKU_PRODUCTS } from "../deals/hrdc-bukku.ts";
 import { isValidEmail } from "../format/email.ts";
-import { formatDate } from "../format/date.ts";
+import { formatDate, formatDateRange } from "../format/date.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
 import {
   appBase,
@@ -48,6 +48,7 @@ import {
 } from "../validation/billing.ts";
 import { leadSchema } from "../validation/public.ts";
 import { billingLines, bracketsOpen } from "./address.ts";
+import { classClashes, offerText, pointAtCourse } from "./clash.ts";
 import { standardUnitSen } from "./price.ts";
 
 type Env = Record<string, string | undefined>;
@@ -211,6 +212,7 @@ const rows = (where: { id?: string; token?: string } = {}) => db()`
          q.unit_price_myr::text AS unit, (q.unit_price_myr * q.pax)::text AS total,
          q.sent_number, q.sent_link, q.bukku_quote_number, q.slip_key,
          q.deal_id, q.contact_id, q.company_id, q.class_id, q.enrolment_ids,
+         c.course_id,
          q.bukku_quote_id::float8 AS bukku_quote_id,
          q.bukku_quote_unit_myr::text AS quote_unit,
          q.created_at, q.updated_at,
@@ -264,6 +266,8 @@ function view(r: Record<string, unknown>) {
     quoteProduct: (r.contact as { quoteProduct?: string }).quoteProduct ?? "",
     hasSlip: Boolean(r.slip_key),
     dealId: r.deal_id as string,
+    classId: r.class_id as string,
+    courseId: r.course_id as string,
     classCode: r.class_code as string,
     course: r.course as string,
     startDate: r.start_date as string,
@@ -490,7 +494,7 @@ export async function sendQuotation(
           // The address just typed, not the one Bukku may have saved.
           billingParty: billingLines(b).join("\n"),
           date: today.d as string,
-          title: `${q.course} (${formatDate(q.startDate)})`,
+          title: `${q.course} (${formatDateRange(q.startDate, q.endDate)})`,
           product,
           quantity: q.pax,
           unitPrice: unitSen / 100,
@@ -516,7 +520,7 @@ export async function sendQuotation(
       `Hi ${q.contactName},`,
       ``,
       `Here is your quotation ${quote.number} for ${b.companyName}.`,
-      `${q.course}, ${formatDate(q.startDate)}`,
+      `${q.course}, ${formatDateRange(q.startDate, q.endDate)}`,
       `${q.pax} pax x ${rm(myr(unitSen))} = ${rm(total)}`,
       ...(!pdf && quote.short_link ? [``, `View it: ${quote.short_link}`] : []),
       ``,
@@ -785,7 +789,13 @@ const noPhone = (people: Person[]) =>
 // The same rules as the company's own form; it still waits for Check and send.
 // Names are all or none.
 export async function startQuotation(
-  input: Parameters<typeof requestQuotation>[0] & { attendees: Person[] },
+  input: Parameters<typeof requestQuotation>[0] & {
+    attendees: Person[];
+    // Staff were told of the other quotation and want this one as well.
+    anyway?: boolean;
+    // Moved off the HRDC board: its quotation belongs on the same deal.
+    fromDeal?: string;
+  },
   viewer: Viewer,
 ): Promise<Result<{ token: string }>> {
   if (!canStartQuotation(viewer))
@@ -810,6 +820,25 @@ export async function startQuotation(
     const { error, fields } = checkAttendees(input.attendees, input.pax, true);
     if (error) return no(error, fields);
   }
+  const company = (input.billing as Record<string, string>).companyName ?? "";
+  // A second press of the same form finds its own first one: not a clash.
+  const [saved] = await db()`
+    SELECT 1 FROM company_quotation
+    WHERE idempotency_key = ${input.idempotencyKey}`;
+  const others = saved
+    ? []
+    : await classClashes(
+        company,
+        input.classCode,
+        (input.billing as Record<string, string>).registrationNo,
+      );
+  if (others.length && !input.anyway)
+    return no(
+      `${company.trim()} already has, for this class: ${others.map(offerText).join("; ")}. Tick the box to make another one anyway.`,
+      { anyway: "Already has one" },
+    );
+  if (input.fromDeal)
+    await pointAtCourse(input.fromDeal, input.classCode, input.contact.email);
   const r = await requestQuotation({ ...input, draft: true });
   if (!r.ok) return r;
   if (named) {

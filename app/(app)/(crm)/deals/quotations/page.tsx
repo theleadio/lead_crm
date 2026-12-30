@@ -16,6 +16,8 @@ import {
   openClasses,
   recipients,
 } from "@/lib/quotations/service";
+import { clashes, companyOffers } from "@/lib/quotations/clash";
+import { OtherSide } from "./other-side";
 import { namesAction } from "./actions";
 import { CheckAndSend, CopyLink, EditCompany, MarkPaid } from "./row-actions";
 
@@ -42,7 +44,8 @@ export default async function QuotationsPage() {
   const send = await canSendQuotation(user);
   const pay = canRecordPayment(user);
   const bukku = bukkuFromEnv();
-  const [list, classes, products] = await Promise.all([
+  const [offers, list, classes, products] = await Promise.all([
+    companyOffers(),
     listQuotations(user),
     openClasses(),
     send && bukku
@@ -106,6 +109,19 @@ export default async function QuotationsPage() {
               {q.course}, {formatDate(q.startDate)} · {q.pax} pax x RM
               {money(q.unit)} = RM{money(q.total)}
             </p>
+            <OtherSide
+              others={
+                q.status === "paid" || q.status === "void"
+                  ? []
+                  : clashes(offers, {
+                      company: q.billing.companyName,
+                      registrationNo: q.billing.registrationNo,
+                      classId: q.classId,
+                      courseId: q.courseId,
+                      dealId: q.dealId,
+                    })
+              }
+            />
             <p className="text-ink-muted text-sm">
               {q.contactName} · {q.contactEmail} · asked{" "}
               {formatDateTime(q.createdAt)} ·{" "}

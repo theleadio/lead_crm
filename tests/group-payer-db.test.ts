@@ -44,3 +44,31 @@ it("an RM0 seat covered by the buyer's payment names the buyer; the stored price
     null,
   );
 });
+
+it("a class roster has the newest sign-up on top, and a group payment stays together, buyer first", async () => {
+  const ops = await newUser("operations");
+  const cls = await newClass();
+  const mk = async (name: string, signedUp: string, booker?: string) => {
+    const person = await newPerson(name);
+    const [e] = await db()`
+      INSERT INTO enrolment (person_id, class_id, status, booker_person_id, signed_up_at)
+      VALUES (${person}, ${cls}, 'confirmed', ${booker ?? null}, ${signedUp}::timestamptz)
+      RETURNING id`;
+    return { person, id: e.id as string };
+  };
+  const oldSolo = await mk("Roster Old Solo", "2026-12-01T10:00:00Z");
+  const buyer = await mk("Roster Buyer", "2026-12-10T10:00:00Z");
+  const guest = await mk("Roster Guest", "2026-12-29T10:00:00Z", buyer.person);
+  const newSolo = await mk("Roster New Solo", "2026-12-20T10:00:00Z");
+
+  const rows = await listRoster(cls, ops);
+  const ids = rows.map((r) => r.id);
+  // The Enrolled column shows the sign-up date, the date the order follows.
+  assert.equal(
+    rows.find((r) => r.id === oldSolo.id)?.createdAt,
+    "2026-12-01T10:00:00.000Z",
+  );
+  // The group's newest sign-up (29 Dec) puts it first; buyer before guest;
+  // then the 20 Dec solo, then the 1 Dec solo.
+  assert.deepEqual(ids, [buyer.id, guest.id, newSolo.id, oldSolo.id]);
+});

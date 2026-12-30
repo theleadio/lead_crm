@@ -26,11 +26,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CompanyFormDialog, EMPTY_COMPANY } from "./company-form-dialog";
+import { formatDate } from "@/lib/format/date";
 import type { CompanyListItem } from "@/lib/companies/types";
 import type { ListResponse } from "@/lib/people/types";
 
 const LIMIT = 25;
-const COLUMNS = 4;
+const COLUMNS = 5;
 
 type State =
   | { status: "loading" }
@@ -50,7 +51,7 @@ export function CompaniesList({
   const [hrdc, setHrdc] = useState("");
   const [openDeal, setOpenDeal] = useState("");
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState("name");
+  const [sort, setSort] = useState("-created");
   const [state, setState] = useState<State>(
     initial ? { status: "ready", result: initial } : { status: "loading" },
   );
@@ -84,7 +85,7 @@ export function CompaniesList({
       !search &&
       !hrdc &&
       !openDeal &&
-      sort === "name" &&
+      sort === "-created" &&
       page === 1
     )
       return;
@@ -235,6 +236,15 @@ export function CompaniesList({
                     setPage(1);
                   }}
                 />
+                <SortableHead
+                  label="Added"
+                  column="created"
+                  sort={sort}
+                  onSort={(s) => {
+                    setSort(s);
+                    setPage(1);
+                  }}
+                />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -316,6 +326,9 @@ function CompanyRow({ company: c }: { company: CompanyListItem }) {
       <TableCell>{c.hrdcDeal ? <Badge>Yes</Badge> : "—"}</TableCell>
       <TableCell>{c.peopleCount}</TableCell>
       <TableCell>{c.openDeals}</TableCell>
+      <TableCell className="text-ink-muted">
+        {formatDate(c.createdAt)}
+      </TableCell>
     </TableRow>
   );
 }

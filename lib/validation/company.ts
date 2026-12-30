@@ -55,6 +55,8 @@ export const companyListQuerySchema = z.object({
     .enum([
       "name",
       "-name",
+      "created",
+      "-created",
       "hrdc",
       "-hrdc",
       "people",

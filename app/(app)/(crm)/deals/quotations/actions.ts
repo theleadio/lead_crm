@@ -17,6 +17,7 @@ import {
   startQuotation,
   updateCompany,
 } from "@/lib/quotations/service";
+import { moveSide } from "@/lib/quotations/clash";
 
 // lib/quotations checks the role on every call; these only find the user.
 
@@ -90,7 +91,12 @@ export async function startAction(
   const user = await getCurrentUser();
   if (!user) return { error: "Sign in again.", values };
   const r = await startQuotation(
-    { ...requestInput(form), attendees: attendeesInput(form) },
+    {
+      ...requestInput(form),
+      attendees: attendeesInput(form),
+      anyway: form.get("anyway") === "on",
+      fromDeal: text(form, "fromDeal") || undefined,
+    },
     user,
   );
   // Only the contact's fields are renamed; attendee fields keep their number.
@@ -118,6 +124,23 @@ export async function namesAction(
   return r.ok
     ? { done: "Attendees saved.", values }
     : { error: r.message, fields: r.fields, values };
+}
+
+export async function moveAction(
+  _prev: RowState,
+  form: FormData,
+): Promise<RowState> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Sign in again." };
+  const id = text(form, "id");
+  const r = await moveSide(id, user);
+  if (!r.ok) return { error: r.message };
+  revalidatePath("/deals");
+  redirect(
+    r.to === "non-HRDC"
+      ? `/deals/quotations/new?deal=${encodeURIComponent(id)}`
+      : `/deals/${encodeURIComponent(id)}`,
+  );
 }
 
 export async function companyAction(

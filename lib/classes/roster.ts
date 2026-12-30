@@ -39,7 +39,7 @@ export async function listRoster(
   const lcPending = lmsLeadersClubEnrollmentIds().catch(() => null);
   const rows = await sql`
     SELECT e.id, e.person_id, e.status, e.payer_type, e.price_paid_myr,
-           e.seat_reserved_until, e.created_at,
+           e.seat_reserved_until, e.created_at, e.signed_up_at,
            e.remark, e.version, e.funding_type,
            coalesce(dc.legal_name, cur.legal_name) AS company_name,
            p.ic_number, p.email, p.phone AS contact_phone,
@@ -47,6 +47,10 @@ export async function listRoster(
            -- never reported: displayName() below decides what leaves here.
            p.full_name, p.phone, b.full_name AS booker_full_name, b.phone AS booker_phone,
            ${seatTakenSql(sql)} AS holds_seat,
+           -- Newest sign-up of the group payment this seat belongs to (the buyer
+           -- and the people they booked), so a group stays together.
+           max(coalesce(e.signed_up_at, e.created_at))
+             OVER (PARTITION BY coalesce(e.booker_person_id, e.person_id)) AS group_at,
            ${mayReadPaymentStatus(viewer) ? paymentStatusSql(sql) : sql`NULL`} AS payment_status,
            prior.any_track, prior.mastery, prior.certification,
            ARRAY(SELECT x.id FROM enrolment x
@@ -76,8 +80,13 @@ export async function listRoster(
         AND pk.start_date < k.start_date
     ) prior
     WHERE e.class_id = ${classId}
-    -- Seat-holders first (§9.10), then by name so the list is stable.
-    ORDER BY (${seatTakenSql(sql)}) DESC, lower(coalesce(p.full_name, '')), e.id`;
+    -- Seat-holders first (§9.10), then newest sign-up on top (30 Dec 2026, Dr
+    -- Lau). People of one group payment stay together, the buyer first; ties
+    -- break on id so the list is stable.
+    ORDER BY (${seatTakenSql(sql)}) DESC, group_at DESC,
+             coalesce(e.booker_person_id, e.person_id),
+             (e.booker_person_id IS NOT NULL),
+             coalesce(e.signed_up_at, e.created_at) DESC, e.id`;
 
   const lcList = await lcPending;
   const lcIds = lcList === null ? null : new Set(lcList);
@@ -103,7 +112,11 @@ export async function listRoster(
       r.seat_reserved_until === null
         ? null
         : new Date(r.seat_reserved_until as string).toISOString(),
-    createdAt: new Date(r.created_at as string).toISOString(),
+    // The sign-up date when known, else the row's creation: the same date the
+    // list is ordered by and the Enrolled column shows (30 Dec 2026).
+    createdAt: new Date(
+      (r.signed_up_at ?? r.created_at) as string,
+    ).toISOString(),
     holdsSeat: r.holds_seat as boolean,
     paymentStatus: r.payment_status as PaymentStatus | null,
     firstTimer: !(r.any_track as boolean),

@@ -52,6 +52,10 @@ const hrdcDealSql = (sql: postgres.Sql) => sql`EXISTS (
 function companyOrderSql(sql: postgres.Sql, sort: CompanyListQuery["sort"]) {
   const dir = sort?.startsWith("-") ? sql`DESC` : sql`ASC`;
   switch (sort?.replace("-", "")) {
+    case "name":
+      return sql`lower(c.legal_name) ${dir}, c.id`;
+    case "created":
+      return sql`c.created_at ${dir}, c.id`;
     case "hrdc":
       return sql`hrdc_deal ${dir}, lower(c.legal_name), c.id`;
     case "people":
@@ -59,7 +63,8 @@ function companyOrderSql(sql: postgres.Sql, sort: CompanyListQuery["sort"]) {
     case "openDeals":
       return sql`open_deals ${dir}, lower(c.legal_name), c.id`;
     default:
-      return sql`lower(c.legal_name) ${dir}, c.id`;
+      // No sort: newest company first (30 Dec 2026, Dr Lau).
+      return sql`c.created_at DESC, c.id`;
   }
 }
 
@@ -101,7 +106,7 @@ export async function listCompanies(
   const [{ total }] = await sql`
     SELECT count(*)::int AS total FROM company c WHERE ${where}`;
   const rows = await sql`
-    SELECT c.id, c.legal_name, c.industry, c.size_band,
+    SELECT c.id, c.legal_name, c.industry, c.size_band, c.created_at,
            ${hrdcDealSql(sql)} AS hrdc_deal,
            (SELECT count(*)::int FROM company_membership m
               JOIN person p ON p.id = m.person_id
@@ -123,6 +128,7 @@ export async function listCompanies(
       hrdcDeal: r.hrdc_deal,
       peopleCount: r.people_count,
       openDeals: r.open_deals,
+      createdAt: new Date(r.created_at).toISOString(),
     })),
     page: { total, page: query.page, limit: query.limit },
   };
