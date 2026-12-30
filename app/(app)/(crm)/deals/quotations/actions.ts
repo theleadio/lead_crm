@@ -15,6 +15,7 @@ import {
   sendQuotation,
   saveStaffAttendees,
   startQuotation,
+  updateCompany,
 } from "@/lib/quotations/service";
 
 // lib/quotations checks the role on every call; these only find the user.
@@ -33,6 +34,7 @@ export async function sendAction(
 ): Promise<RowState> {
   const user = await getCurrentUser();
   if (!user) return { error: "Sign in again." };
+  const preview = form.get("intent") === "preview";
   const r = await sendQuotation(
     {
       id: text(form, "id"),
@@ -41,14 +43,23 @@ export async function sendAction(
       product: text(form, "product"),
       copyTo: text(form, "copyTo"),
       useQuoteId: Number(text(form, "useQuoteId")) || null,
+      preview,
+      expect: text(form, "expect") || undefined,
     },
     user,
     { bukku: bukkuFromEnv() },
   );
   revalidatePath("/deals/quotations");
-  return r.ok
-    ? { done: `${r.number} sent${r.pdf ? " with its PDF" : " with a link"}.` }
-    : { error: r.message, existing: r.existing };
+  if (!r.ok) return { error: r.message, existing: r.existing };
+  if (preview)
+    return {
+      done: r.stale
+        ? `${r.stale} is no longer used. Void it in Bukku.`
+        : undefined,
+    };
+  return {
+    done: `${r.number} sent${r.pdf ? " with its PDF" : " with a link"}.`,
+  };
 }
 
 export async function markPaidAction(
@@ -107,4 +118,27 @@ export async function namesAction(
   return r.ok
     ? { done: "Attendees saved.", values }
     : { error: r.message, fields: r.fields, values };
+}
+
+export async function companyAction(
+  _prev: RowState,
+  form: FormData,
+): Promise<RowState> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Sign in again." };
+  const r = await updateCompany(
+    {
+      id: text(form, "id"),
+      version: Number(text(form, "version")),
+      companyName: text(form, "companyName"),
+      street: text(form, "street"),
+      postcode: text(form, "postcode"),
+      city: text(form, "city"),
+      state: text(form, "state"),
+      billingEmail: text(form, "billingEmail"),
+    },
+    user,
+  );
+  revalidatePath("/deals/quotations");
+  return r.ok ? { done: "Saved." } : { error: r.message };
 }

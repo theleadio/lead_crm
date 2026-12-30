@@ -47,6 +47,7 @@ import {
   type Billing,
 } from "../validation/billing.ts";
 import { leadSchema } from "../validation/public.ts";
+import { billingLines, bracketsOpen } from "./address.ts";
 import { standardUnitSen } from "./price.ts";
 
 type Env = Record<string, string | undefined>;
@@ -136,6 +137,8 @@ export async function requestQuotation(input: {
   const b = (input.draft ? draftBillingSchema : billingSchema).safeParse(
     input.billing,
   );
+  if (b.success && bracketsOpen(b.data.companyName))
+    fields.companyName = "A bracket is not closed";
   if (!b.success)
     for (const i of b.error.issues)
       fields[String(i.path[0])] =
@@ -246,6 +249,19 @@ function view(r: Record<string, unknown>) {
     number: (r.sent_number as string | null) ?? null,
     link: (r.sent_link as string | null) ?? null,
     bukkuNumber: (r.bukku_quote_number as string | null) ?? null,
+    // Set while a quotation made for preview waits for Confirm and send.
+    preview:
+      r.bukku_quote_number &&
+      r.bukku_quote_number !== r.sent_number &&
+      r.quote_unit
+        ? {
+            number: r.bukku_quote_number as string,
+            unit: r.quote_unit as string,
+            product:
+              (r.contact as { quoteProduct?: string }).quoteProduct ?? "",
+          }
+        : null,
+    quoteProduct: (r.contact as { quoteProduct?: string }).quoteProduct ?? "",
     hasSlip: Boolean(r.slip_key),
     dealId: r.deal_id as string,
     classCode: r.class_code as string,
@@ -323,9 +339,6 @@ export const recipients = (q: {
 
 export type SendResult = Result<{ number: string; pdf: boolean }>;
 
-const billingParty = (b: Billing) =>
-  `${b.street}\n${b.postcode} ${b.city}\n${b.state}`;
-
 export async function sendQuotation(
   input: {
     id: string;
@@ -336,10 +349,20 @@ export async function sendQuotation(
     copyTo?: string;
     // A quotation Bukku already has, confirmed by staff.
     useQuoteId?: number | null;
+    // Make it in Bukku to look at; nothing is emailed.
+    preview?: boolean;
+    // The previewed number staff confirmed: that one goes, or nothing does.
+    expect?: string;
   },
   viewer: Viewer,
   deps: { bukku: Bukku | null; env?: Env; fetchImpl?: typeof fetch },
-): Promise<SendResult & { existing?: { id: number; number: string } }> {
+): Promise<
+  SendResult & {
+    existing?: { id: number; number: string };
+    // Made for an earlier preview and now unused.
+    stale?: string;
+  }
+> {
   if (!(await canSendQuotation(viewer)))
     return no("Only finance and the named sender can send quotations.");
   if (!isUuid(input.id)) return no("Quotation not found.");
@@ -393,11 +416,21 @@ export async function sendQuotation(
     const unsent =
       r.bukku_quote_id &&
       r.bukku_quote_number !== r.sent_number &&
-      senFromMyr(String(r.quote_unit)) === unitSen;
+      senFromMyr(String(r.quote_unit)) === unitSen &&
+      (!q.quoteProduct || q.quoteProduct === input.product);
     let quote = unsent
       ? await getQuote(bukku, r.bukku_quote_id as number)
       : null;
     if (quote?.status === "void") quote = null;
+    if (!input.preview && input.expect && quote?.number !== input.expect) {
+      await release();
+      return no("Something changed since the preview. Preview it again.");
+    }
+    // An earlier preview about to be replaced.
+    const stale =
+      !quote && r.bukku_quote_number !== r.sent_number
+        ? ((r.bukku_quote_number as string | null) ?? undefined)
+        : undefined;
     if (!quote) {
       const contacts = await findContacts(bukku, b.companyName);
       if (contacts.length > 1) {
@@ -430,13 +463,14 @@ export async function sendQuotation(
             (x) =>
               x.date === today.d &&
               Math.round(x.amount * 100) === unitSen * q.pax &&
-              x.number !== r.sent_number,
+              x.number !== r.sent_number &&
+              x.number !== r.bukku_quote_number,
           );
           if (same) {
             await release();
             return {
               ...no(
-                `Bukku already has ${same.number} for this company with this total today. Check it in Bukku.`,
+                `Bukku already has ${same.number} for this company with this total today. Void it in Bukku and press again, or tick the box to use it.`,
               ),
               existing: { id: same.id, number: same.number },
             };
@@ -454,7 +488,7 @@ export async function sendQuotation(
         quote = await addQuote(bukku, {
           contactId: contact.id,
           // The address just typed, not the one Bukku may have saved.
-          billingParty: billingParty(b),
+          billingParty: billingLines(b).join("\n"),
           date: today.d as string,
           title: `${q.course} (${formatDate(q.startDate)})`,
           product,
@@ -467,8 +501,13 @@ export async function sendQuotation(
       UPDATE company_quotation
       SET bukku_quote_id = ${quote.id}, bukku_quote_number = ${quote.number},
           bukku_quote_link = ${quote.short_link},
-          bukku_quote_unit_myr = ${myr(unitSen)}
+          bukku_quote_unit_myr = ${myr(unitSen)},
+          contact = contact || ${db().json({ quoteProduct: input.product, copyTo: typed ?? q.copyTo })}
       WHERE id = ${q.id}`;
+    if (input.preview) {
+      await release();
+      return { ok: true, number: quote.number, pdf: false, stale };
+    }
 
     const pdf = await quotePdf(bukku, quote);
     const total = myr(unitSen * q.pax);
@@ -561,6 +600,26 @@ export async function sendQuotation(
   }
 }
 
+// The Bukku document itself, for staff to read before (and after) sending.
+// Without the PDF, the link to Bukku's own page of it.
+export async function quotationPdf(
+  id: string,
+  viewer: Viewer,
+  bukku: Bukku | null,
+): Promise<{ pdf: Uint8Array | null; link: string | null } | null> {
+  if (!bukku || !isUuid(id) || !(await canSendQuotation(viewer))) return null;
+  const [r] = await rows({ id });
+  if (!r?.bukku_quote_id) return null;
+  try {
+    const quote = await getQuote(bukku, r.bukku_quote_id as number);
+    return { pdf: await quotePdf(bukku, quote), link: quote.short_link };
+  } catch (e) {
+    if (!(e instanceof BukkuError)) throw e;
+    console.error(e.message);
+    return null;
+  }
+}
+
 // ---- The company pays ------------------------------------------------------
 
 // Every pax, each with their own email and phone.
@@ -622,6 +681,58 @@ export async function saveStaffAttendees(
   if (!canStartQuotation(viewer))
     return no("Your role can't change quotations.");
   return saveAttendees(token, noPhone(people), true);
+}
+
+// The company's name and address put right before (or after) sending. A
+// quotation already made in Bukku is not reused: the next send makes a new one.
+export async function updateCompany(
+  input: { id: string; version: number } & Record<
+    "companyName" | "street" | "postcode" | "city" | "state" | "billingEmail",
+    string
+  >,
+  viewer: Viewer,
+): Promise<Result> {
+  if (!(await canSendQuotation(viewer)))
+    return no("Only finance and the named sender can change company details.");
+  if (!isUuid(input.id)) return no("Quotation not found.");
+  const [r] = await rows({ id: input.id });
+  if (!r) return no("Quotation not found.");
+  const q = view(r);
+  if (q.status !== "requested" && q.status !== "sent")
+    return no("This quotation can't be changed right now.");
+  const p = draftBillingSchema.safeParse({ ...q.billing, ...input });
+  if (!p.success)
+    return no(
+      `Please check: ${p.error.issues.map((i) => String(i.path[0])).join(", ")}.`,
+    );
+  if (bracketsOpen(p.data.companyName))
+    return no("A bracket in the company name is not closed.");
+  const address = billingLines(p.data).join(", ");
+  return withTransaction(async (): Promise<Result> => {
+    const sql = db();
+    const [mine] = await sql`
+      UPDATE company_quotation
+      SET billing = ${sql.json(p.data)}, bukku_quote_unit_myr = NULL,
+          updated_at = now(), version = version + 1
+      WHERE id = ${q.id} AND version = ${input.version}
+      RETURNING company_id`;
+    if (!mine) return no("Someone else changed this. Reload the page.");
+    // The CRM's company record follows only if it still carries the old name.
+    await sql`
+      UPDATE company
+      SET legal_name = ${p.data.companyName}, billing_address = ${address},
+          billing_email = ${p.data.billingEmail}
+      WHERE id = ${mine.company_id} AND legal_name = ${q.billing.companyName}`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "deal",
+      entityId: q.dealId,
+      before: { billing: q.billing },
+      after: { billing: p.data },
+    });
+    return { ok: true };
+  });
 }
 
 // SSM and TIN filled in later, by the company or by staff.

@@ -153,6 +153,9 @@ export const leadSchema = z
       .nullish()
       .transform((v) => v !== false),
     attribution: attributionSchema.nullish(),
+    // When a relayed sign-up was really made (the Facebook lead form time, sent
+    // by n8n). Only used for free workshop forms.
+    submittedAt: text(40),
     captchaToken: z.string().max(4096).nullish(),
   })
   .superRefine((v, ctx) => {

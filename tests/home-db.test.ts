@@ -16,6 +16,8 @@ import {
   workshopSignups,
 } from "../lib/home/workshops.ts";
 import { parseWorkshopForm } from "../lib/import/ghl-forms.ts";
+import { captureLead } from "../lib/public/leads.ts";
+import { leadSchema } from "../lib/validation/public.ts";
 import { listClasses } from "../lib/classes/service.ts";
 import { classListQuerySchema } from "../lib/validation/class-query.ts";
 import { closeDb, db, rollbackAfter } from "../lib/sql.ts";
@@ -737,4 +739,48 @@ it("the list behind a count has the same people, masked for marketing", async ()
     workshopSignups(await newUser("part_time"), card),
     PermissionError,
   );
+});
+
+it("a relayed Facebook sign-up shows its ad name and real time", async () => {
+  const user = await newUser("sales");
+  const title = uniqueTitle();
+  const formName = workshopForm(title, 5).replace(/^\.02 /, "");
+  const real = new Date(Date.now() - 3 * 86_400_000);
+  const send = async (submittedAt: string | null, utmContent: string) =>
+    (
+      await captureLead(
+        leadSchema.parse({
+          idempotencyKey: `fb:${crypto.randomUUID()}`,
+          formName,
+          fullName: `Lead ${crypto.randomUUID()}`,
+          email: `${crypto.randomUUID()}@example.com`,
+          attribution: {
+            utmSource: "leadform",
+            utmMedium: "paid",
+            utmContent,
+            utmAdId: "52519227809001",
+          },
+          submittedAt,
+        }),
+        { landingUrl: null, referrer: null },
+      )
+    ).personId;
+  const named = await send(real.toISOString(), "Reel 2");
+  // A bare ad id is not a name; a time in the future or long ago is ignored.
+  const unnamed = await send(
+    new Date(Date.now() + 86_400_000).toISOString(),
+    "52519227809001",
+  );
+  const old = await send("2020-01-01T00:00:00Z", "");
+
+  const card = await upcomingOne(user, title);
+  assert.ok(card);
+  const list = await workshopSignups(user, card);
+  const row = (id: string) => list!.people.find((p) => p.id === id)!;
+  assert.equal(row(named).adName, "Reel 2");
+  assert.equal(row(named).source, "ad");
+  assert.equal(row(named).signedUpAt.getTime(), real.getTime());
+  assert.equal(row(unnamed).adName, null);
+  for (const id of [unnamed, old])
+    assert.ok(Math.abs(Date.now() - row(id).signedUpAt.getTime()) < 3_600_000);
 });

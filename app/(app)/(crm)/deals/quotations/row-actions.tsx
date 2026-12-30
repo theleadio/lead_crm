@@ -1,9 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { markPaidAction, sendAction, type RowState } from "./actions";
+import {
+  companyAction,
+  markPaidAction,
+  sendAction,
+  type RowState,
+} from "./actions";
 
 const Say = ({ state }: { state: RowState }) =>
   state.error ? (
@@ -16,6 +21,8 @@ const Say = ({ state }: { state: RowState }) =>
     </p>
   ) : null;
 
+// Preview makes the quotation in Bukku and shows that document; only Confirm
+// and send, under it, emails it.
 export function CheckAndSend({
   id,
   version,
@@ -23,7 +30,8 @@ export function CheckAndSend({
   product,
   copyTo,
   products,
-  label,
+  emails,
+  preview,
 }: {
   id: string;
   version: number;
@@ -31,16 +39,47 @@ export function CheckAndSend({
   product: string;
   copyTo: string;
   products: string[];
-  label: string;
+  emails: string[];
+  preview: { number: string; unit: string; product: string } | null;
 }) {
   const [state, action, pending] = useActionState<RowState, FormData>(
     sendAction,
     {},
   );
-  const [price, setPrice] = useState(unit);
-  const [name, setName] = useState(products.includes(product) ? product : "");
+  const [price, setPrice] = useState(preview?.unit ?? unit);
+  const first = preview?.product || product;
+  const [name, setName] = useState(products.includes(first) ? first : "");
+  const [copy, setCopy] = useState(copyTo);
+  // A changed price or product needs a new document, so a new preview.
+  const open =
+    preview !== null &&
+    Number(price) === Number(preview.unit) &&
+    name === preview.product;
+  const ready = Number(price) > 0 && name !== "";
+  const to = [...new Set([...emails, copy.trim().toLowerCase()])].filter(
+    Boolean,
+  );
+  const src = `/api/quotations/${id}/pdf?n=${encodeURIComponent(preview?.number ?? "")}`;
+
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <form
+      // Not `action`: React resets the form after one, which left the product
+      // list showing "Choose…" and Confirm without a product.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(
+          e.currentTarget,
+          (e.nativeEvent as SubmitEvent).submitter,
+        );
+        startTransition(() => action(data));
+      }}
+      // Enter in a box must neither send nor make a quotation in Bukku.
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement)
+          e.preventDefault();
+      }}
+      className="flex flex-wrap items-end gap-2"
+    >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
       <label className="text-xs font-medium">
@@ -58,7 +97,8 @@ export function CheckAndSend({
         <Input
           name="copyTo"
           type="email"
-          defaultValue={copyTo}
+          value={copy}
+          onChange={(e) => setCopy(e.target.value)}
           className="w-52"
         />
       </label>
@@ -79,12 +119,52 @@ export function CheckAndSend({
       {state.existing && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="useQuoteId" value={state.existing.id} />
-          Send {state.existing.number} instead of making a new one
+          Use {state.existing.number} instead of making a new one
         </label>
       )}
-      <Button type="submit" disabled={pending}>
-        {pending ? "Sending…" : label}
-      </Button>
+      {!open && (
+        <>
+          <Button
+            type="submit"
+            name="intent"
+            value="preview"
+            disabled={!ready || pending}
+          >
+            {pending ? "Making…" : "Preview"}
+          </Button>
+          <p className="text-ink-muted w-full text-sm">
+            Preview makes the quotation in Bukku. Nothing is emailed.
+            {preview && ` Void ${preview.number} in Bukku afterwards.`}
+          </p>
+        </>
+      )}
+      {open && (
+        <section className="border-line w-full space-y-3 rounded-md border p-4 text-sm">
+          <h3 className="font-semibold">
+            Check {preview.number} before sending
+          </h3>
+          <input type="hidden" name="expect" value={preview.number} />
+          <iframe
+            // Fit to the width.
+            src={`${src}#view=FitH`}
+            title={`Quotation ${preview.number}`}
+            className="border-line h-[36rem] w-full rounded-md border"
+          />
+          <p>
+            <a href={src} target="_blank" className="underline">
+              Open the quotation in a new tab
+            </a>
+          </p>
+          <p>Email to: {to.join(", ")}</p>
+          <p className="text-ink-muted">
+            Nothing has been sent. To correct it, edit the company details or
+            the price, preview again, and void {preview.number} in Bukku.
+          </p>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Working…" : "Confirm and send"}
+          </Button>
+        </section>
+      )}
       <Say state={state} />
     </form>
   );
@@ -160,5 +240,52 @@ export function CopyLink({
         {copied}
       </span>
     </div>
+  );
+}
+
+export function EditCompany({
+  id,
+  version,
+  billing,
+}: {
+  id: string;
+  version: number;
+  billing: Record<
+    "companyName" | "street" | "postcode" | "city" | "state" | "billingEmail",
+    string
+  >;
+}) {
+  const [state, action, pending] = useActionState<RowState, FormData>(
+    companyAction,
+    {},
+  );
+  const [values, setValues] = useState(billing);
+  const fields = [
+    ["companyName", "Company name"],
+    ["street", "Billing address"],
+    ["postcode", "Postcode"],
+    ["city", "City"],
+    ["state", "State"],
+    ["billingEmail", "Email for the invoice"],
+  ] as const;
+  return (
+    <form action={action} className="flex max-w-md flex-col gap-2">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="version" value={version} />
+      {fields.map(([key, label]) => (
+        <label key={key} className="text-xs font-medium">
+          {label}
+          <Input
+            name={key}
+            value={values[key]}
+            onChange={(e) => setValues({ ...values, [key]: e.target.value })}
+          />
+        </label>
+      ))}
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? "Saving…" : "Save company details"}
+      </Button>
+      <Say state={state} />
+    </form>
   );
 }

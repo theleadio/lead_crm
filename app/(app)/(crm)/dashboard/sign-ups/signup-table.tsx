@@ -21,6 +21,9 @@ const SOURCE: Record<SignupSource, string> = {
   unknown: "Unknown",
 };
 
+const sourceLabel = (p: WorkshopSignup) =>
+  p.adName ? `${SOURCE[p.source]} · ${p.adName}` : SOURCE[p.source];
+
 // What each heading sorts by. A session sorts by time of day, not by name.
 const KEYS: Record<
   string,
@@ -31,7 +34,7 @@ const KEYS: Record<
   email: (p) => p.email,
   session: (p) =>
     p.session && `${/^(morning|上午)/i.test(p.session) ? 0 : 1} ${p.session}`,
-  source: (p) => SOURCE[p.source],
+  source: sourceLabel,
   signedUp: (p) => new Date(p.signedUpAt).getTime(),
 };
 
@@ -71,7 +74,7 @@ export function SignupTable({ people }: { people: WorkshopSignup[] }) {
                 {p.session ?? "—"}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {SOURCE[p.source]}
+                {sourceLabel(p)}
               </TableCell>
               <TableCell className="text-ink-muted whitespace-nowrap">
                 {formatDateTime(p.signedUpAt)}
