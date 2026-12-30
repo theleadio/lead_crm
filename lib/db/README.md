@@ -333,3 +333,10 @@ yet. Both are safe to run again, and must run before the `BUKKU_*` settings of
 the `bukku` job (`.github/workflows/sales-jobs.yml`) are filled in. The
 Payments screen shows its "Bukku invoice" column once they have run and a
 listed payment has a row.
+
+The website sends the invoices itself after each card or FPX payment, using
+its own `BUKKU_SUBDOMAIN` and `BUKKU_ACCESS_TOKEN`. To switch it on, set
+`BUKKU_SINCE`, the four `BUKKU_*_ID`s, `BUKKU_API_BASE=https://api.bukku.my`
+and `BUKKU_PRODUCTION_OK=yes` in Netlify and deploy. For the first test also
+set `BUKKU_ONLY_PAYMENT_ID` and press "Send waiting invoices now" on
+/payments/bukku-settings, which also lists the values recent invoices use.

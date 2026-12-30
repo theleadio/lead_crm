@@ -522,6 +522,14 @@ export default async function PaymentsPage({
             The latest payments, newest first. Payments the CRM recorded{" "}
             {sinceLabel} are at the top.
             {user.role === "sales" && " You see payments on your own deals."}
+            {(user.role === "super_admin" || user.role === "finance") && (
+              <>
+                {" "}
+                <Link href="/payments/bukku-settings" className="underline">
+                  Bukku invoice settings
+                </Link>
+              </>
+            )}
           </>
         }
       />

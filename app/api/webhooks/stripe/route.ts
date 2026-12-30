@@ -1,4 +1,5 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
+import { bukkuConfig, runBukku } from "@/lib/payments/bukku";
 import { apiError } from "@/lib/sales/api/errors";
 import {
   processStripeEvent,
@@ -47,6 +48,17 @@ export async function POST(request: NextRequest) {
     const result = await processStripeEvent(event, {
       secretKey: (process.env.STRIPE_SECRET_KEY ?? "").trim() || null,
     });
+    // Off until the BUKKU_* settings are set. After the answer, so Stripe is
+    // never kept waiting; each run also retries what is still waiting.
+    if (result.kind === "recorded" && bukkuConfig(process.env))
+      after(async () => {
+        try {
+          const r = await runBukku(process.env, undefined, { limit: 5 });
+          console.log(`bukku: ${JSON.stringify(r)}`);
+        } catch (e) {
+          console.error(`bukku: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      });
     return Response.json({ received: true, result: result.kind });
   } catch (e) {
     console.error(
