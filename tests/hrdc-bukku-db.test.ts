@@ -466,5 +466,13 @@ test("the PDF is only fetched from Bukku itself; settings need all three", async
     BUKKU_QUOTATION_REMARKS: "One\\nTwo",
   };
   assert.equal(bukkuFromEnv(env)!.remarks, "One\nTwo");
+  // Marks typed for bold must not reach a customer.
+  assert.equal(
+    bukkuFromEnv({
+      ...env,
+      BUKKU_QUOTATION_REMARKS: "**Bank :** Test\\n*Account* __Name__ : X",
+    })!.remarks,
+    "Bank : Test\nAccount Name : X",
+  );
   assert.equal(bukkuFromEnv({ ...env, BUKKU_QUOTATION_REMARKS: "" }), null);
 });

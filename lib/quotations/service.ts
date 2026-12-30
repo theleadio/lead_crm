@@ -25,7 +25,7 @@ import { emailConfirmedSeat } from "../classes/onboarding.ts";
 import { autoWonForEnrolment } from "../deals/auto-won.ts";
 import { BUKKU_PRODUCTS } from "../deals/hrdc-bukku.ts";
 import { isValidEmail } from "../format/email.ts";
-import { formatDate } from "../format/date.ts";
+import { formatDate, formatDateRange } from "../format/date.ts";
 import { normalizePhoneE164 } from "../format/phone.ts";
 import {
   appBase,
@@ -490,7 +490,7 @@ export async function sendQuotation(
           // The address just typed, not the one Bukku may have saved.
           billingParty: billingLines(b).join("\n"),
           date: today.d as string,
-          title: `${q.course} (${formatDate(q.startDate)})`,
+          title: `${q.course} (${formatDateRange(q.startDate, q.endDate)})`,
           product,
           quantity: q.pax,
           unitPrice: unitSen / 100,
@@ -516,7 +516,7 @@ export async function sendQuotation(
       `Hi ${q.contactName},`,
       ``,
       `Here is your quotation ${quote.number} for ${b.companyName}.`,
-      `${q.course}, ${formatDate(q.startDate)}`,
+      `${q.course}, ${formatDateRange(q.startDate, q.endDate)}`,
       `${q.pax} pax x ${rm(myr(unitSen))} = ${rm(total)}`,
       ...(!pdf && quote.short_link ? [``, `View it: ${quote.short_link}`] : []),
       ``,
