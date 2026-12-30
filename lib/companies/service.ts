@@ -106,7 +106,7 @@ export async function listCompanies(
   const [{ total }] = await sql`
     SELECT count(*)::int AS total FROM company c WHERE ${where}`;
   const rows = await sql`
-    SELECT c.id, c.legal_name, c.industry, c.size_band,
+    SELECT c.id, c.legal_name, c.industry, c.size_band, c.created_at,
            ${hrdcDealSql(sql)} AS hrdc_deal,
            (SELECT count(*)::int FROM company_membership m
               JOIN person p ON p.id = m.person_id
@@ -128,6 +128,7 @@ export async function listCompanies(
       hrdcDeal: r.hrdc_deal,
       peopleCount: r.people_count,
       openDeals: r.open_deals,
+      createdAt: new Date(r.created_at).toISOString(),
     })),
     page: { total, page: query.page, limit: query.limit },
   };

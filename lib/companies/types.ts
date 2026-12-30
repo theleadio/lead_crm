@@ -10,6 +10,8 @@ export type CompanyListItem = {
   hrdcDeal: boolean;
   peopleCount: number;
   openDeals: number;
+  // When the company was added; the list opens newest first.
+  createdAt: string;
 };
 
 export type CompanyListQuery = {

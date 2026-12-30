@@ -39,7 +39,7 @@ export async function listRoster(
   const lcPending = lmsLeadersClubEnrollmentIds().catch(() => null);
   const rows = await sql`
     SELECT e.id, e.person_id, e.status, e.payer_type, e.price_paid_myr,
-           e.seat_reserved_until, e.created_at,
+           e.seat_reserved_until, e.created_at, e.signed_up_at,
            e.remark, e.version, e.funding_type,
            coalesce(dc.legal_name, cur.legal_name) AS company_name,
            p.ic_number, p.email, p.phone AS contact_phone,
@@ -112,7 +112,11 @@ export async function listRoster(
       r.seat_reserved_until === null
         ? null
         : new Date(r.seat_reserved_until as string).toISOString(),
-    createdAt: new Date(r.created_at as string).toISOString(),
+    // The sign-up date when known, else the row's creation: the same date the
+    // list is ordered by and the Enrolled column shows (30 Dec 2026).
+    createdAt: new Date(
+      (r.signed_up_at ?? r.created_at) as string,
+    ).toISOString(),
     holdsSeat: r.holds_seat as boolean,
     paymentStatus: r.payment_status as PaymentStatus | null,
     firstTimer: !(r.any_track as boolean),

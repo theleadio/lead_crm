@@ -61,7 +61,13 @@ it("a class roster has the newest sign-up on top, and a group payment stays toge
   const guest = await mk("Roster Guest", "2026-12-29T10:00:00Z", buyer.person);
   const newSolo = await mk("Roster New Solo", "2026-12-20T10:00:00Z");
 
-  const ids = (await listRoster(cls, ops)).map((r) => r.id);
+  const rows = await listRoster(cls, ops);
+  const ids = rows.map((r) => r.id);
+  // The Enrolled column shows the sign-up date, the date the order follows.
+  assert.equal(
+    rows.find((r) => r.id === oldSolo.id)?.createdAt,
+    "2026-12-01T10:00:00.000Z",
+  );
   // The group's newest sign-up (29 Dec) puts it first; buyer before guest;
   // then the 20 Dec solo, then the 1 Dec solo.
   assert.deepEqual(ids, [buyer.id, guest.id, newSolo.id, oldSolo.id]);
