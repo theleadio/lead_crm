@@ -32,6 +32,8 @@ type Group = {
   forms: Set<string>;
   ad: Set<string>;
   organic: Set<string>;
+  // The ad's name, when an ad sign-up carried one.
+  adNames: Map<string, string>;
   // Each person's first sign-up for this workshop.
   at: Map<string, Date>;
 };
@@ -53,7 +55,11 @@ async function workshopGroups(
     SELECT t.form_name, t.person_id, min(t.occurred_at) AS at,
            bool_or(${adTouchSql(sql)}
                    OR (f.id IS NOT NULL AND ${adTouchSql(sql, "f")})) AS ad,
-           bool_or(${organicTouchSql(sql)}) AS organic
+           bool_or(${organicTouchSql(sql)}) AS organic,
+           -- utm_content is the ad's name; a bare number is Meta's ad id.
+           (array_agg(t.utm_content ORDER BY t.occurred_at)
+              FILTER (WHERE ${adTouchSql(sql)}
+                      AND btrim(t.utm_content) !~ '^[0-9]*$'))[1] AS ad_name
     FROM touchpoint t
     JOIN person p ON p.id = t.person_id
     LEFT JOIN touchpoint f
@@ -77,11 +83,14 @@ async function workshopGroups(
       forms: new Set(),
       ad: new Set(),
       organic: new Set(),
+      adNames: new Map(),
       at: new Map(),
     };
     const person = r.person_id as string;
     if (r.ad) g.ad.add(person);
     if (r.organic) g.organic.add(person);
+    if (r.ad_name && !g.adNames.has(person))
+      g.adNames.set(person, r.ad_name as string);
     const at = r.at as Date;
     if (!g.at.has(person) || at < g.at.get(person)!) g.at.set(person, at);
     g.people.add(person);
@@ -213,6 +222,7 @@ export type WorkshopSignup = {
   phone: string | null;
   session: string | null;
   source: SignupSource;
+  adName: string | null;
   signedUpAt: Date;
 };
 
@@ -243,6 +253,7 @@ export async function workshopSignups(
       phone: masked ? maskPhone(phone) : phone,
       session: sessionOf(notes.get(r.id as string), g.forms),
       source: sourceOf(g, r.id as string),
+      adName: g.adNames.get(r.id as string) ?? null,
       signedUpAt: g.at.get(r.id as string)!,
     };
   });

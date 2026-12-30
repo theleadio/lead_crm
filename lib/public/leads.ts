@@ -147,6 +147,16 @@ async function insertLead(
     ? parseWorkshopForm(input.formName) !== null
     : false;
   const wantDeal = input.createDeal && !workshop;
+  // Believed for workshop forms only, and only if in the last 90 days: a relay
+  // (n8n) sends it, and it must not move a deal's clock.
+  const at = input.submittedAt ? new Date(input.submittedAt) : null;
+  const submittedAt =
+    workshop &&
+    at &&
+    at.getTime() <= Date.now() &&
+    at.getTime() >= Date.now() - 90 * 86_400_000
+      ? at
+      : null;
 
   return withTransaction(async () => {
     const sql = db();
@@ -249,7 +259,7 @@ async function insertLead(
                               gbraid, wbraid, li_fat_id, ttclid,
                               utm_campaign_id, utm_ad_id,
                               landing_url, referrer, form_name, is_first_touch,
-                              external_ref)
+                              external_ref, occurred_at)
       VALUES (${personId}, 'web_form', ${resolveSource(a ?? {})},
               ${a?.utmMedium ?? null}, ${a?.utmCampaign ?? null},
               ${a?.utmContent ?? null}, ${a?.utmTerm ?? null},
@@ -258,7 +268,8 @@ async function insertLead(
               ${a?.liFatId ?? null}, ${a?.ttclid ?? null},
               ${a?.utmId ?? null}, ${a?.utmAdId ?? null}, ${ctx.landingUrl},
               ${ctx.referrer}, ${input.formName},
-              ${priorTouches === 0 && !cookieFirst}, ${input.idempotencyKey})
+              ${priorTouches === 0 && !cookieFirst}, ${input.idempotencyKey},
+              coalesce(${submittedAt}::timestamptz, now()))
       RETURNING id`;
     let firstId: string | null = priorTouches === 0 ? tp.id : null;
     if (cookieFirst) {
