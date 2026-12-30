@@ -17,7 +17,8 @@ import {
   recipients,
 } from "@/lib/quotations/service";
 import { namesAction } from "./actions";
-import { CheckAndSend, CopyLink, MarkPaid } from "./row-actions";
+import { billingLines } from "@/lib/quotations/address";
+import { CheckAndSend, CopyLink, EditCompany, MarkPaid } from "./row-actions";
 
 // Company quotations, inside Deals (Shawn, 29 Dec 2026). Each one has a deal.
 export const dynamic = "force-dynamic";
@@ -149,6 +150,20 @@ export default async function QuotationsPage() {
                   </div>
                 </details>
               )}
+            {send && ["requested", "sent"].includes(q.status) && (
+              <details>
+                <summary className="cursor-pointer text-sm underline">
+                  Edit company details
+                </summary>
+                <div className="mt-2">
+                  <EditCompany
+                    id={q.id}
+                    version={q.version}
+                    billing={q.billing}
+                  />
+                </div>
+              </details>
+            )}
             {send &&
               products &&
               ["requested", "sending"].includes(q.status) && (
@@ -160,13 +175,18 @@ export default async function QuotationsPage() {
                   product={q.product}
                   copyTo={q.copyTo}
                   products={products}
-                  label="Check and send"
+                  company={q.billing.companyName}
+                  billTo={billingLines(q.billing)}
+                  emails={recipients({ ...q, copyTo: "" })}
+                  course={`${q.course}, ${formatDate(q.startDate)}`}
+                  pax={q.pax}
+                  label="Confirm and send"
                 />
               )}
             {send && products && q.status === "sent" && (
               <details>
                 <summary className="cursor-pointer text-sm underline">
-                  Change price
+                  Change price or send again
                 </summary>
                 <p className="text-ink-muted my-2 text-sm">
                   A new quotation is made and sent. Void {q.number} in Bukku
@@ -180,7 +200,12 @@ export default async function QuotationsPage() {
                   product={q.product}
                   copyTo={q.copyTo}
                   products={products}
-                  label="Send new price"
+                  company={q.billing.companyName}
+                  billTo={billingLines(q.billing)}
+                  emails={recipients({ ...q, copyTo: "" })}
+                  course={`${q.course}, ${formatDate(q.startDate)}`}
+                  pax={q.pax}
+                  label="Confirm and send"
                 />
               </details>
             )}

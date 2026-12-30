@@ -3,7 +3,12 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { markPaidAction, sendAction, type RowState } from "./actions";
+import {
+  companyAction,
+  markPaidAction,
+  sendAction,
+  type RowState,
+} from "./actions";
 
 const Say = ({ state }: { state: RowState }) =>
   state.error ? (
@@ -24,6 +29,11 @@ export function CheckAndSend({
   copyTo,
   products,
   label,
+  company,
+  billTo,
+  emails,
+  course,
+  pax,
 }: {
   id: string;
   version: number;
@@ -32,6 +42,12 @@ export function CheckAndSend({
   copyTo: string;
   products: string[];
   label: string;
+  // Shown in the preview, as the quotation will carry them.
+  company: string;
+  billTo: string[];
+  emails: string[];
+  course: string;
+  pax: number;
 }) {
   const [state, action, pending] = useActionState<RowState, FormData>(
     sendAction,
@@ -39,8 +55,37 @@ export function CheckAndSend({
   );
   const [price, setPrice] = useState(unit);
   const [name, setName] = useState(products.includes(product) ? product : "");
+  const [copy, setCopy] = useState(copyTo);
+  // The values the preview was opened with; any change closes it again.
+  const [seen, setSeen] = useState("");
+  const now = JSON.stringify([price, name, copy]);
+  const open = seen === now;
+  const rm = (v: number) =>
+    `RM${v.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
+  const amount = Number(price);
+  const ready = amount > 0 && name !== "";
+  const to = [...new Set([...emails, copy.trim().toLowerCase()])].filter(
+    Boolean,
+  );
+  const row = (a: string, b: string) => (
+    <div className="grid grid-cols-[7rem_1fr] gap-2">
+      <dt className="text-ink-muted">{a}</dt>
+      <dd className="break-words whitespace-pre-line">{b}</dd>
+    </div>
+  );
+
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <form
+      action={action}
+      // Enter in a box must not send: only the button in the preview does.
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+          e.preventDefault();
+          if (ready) setSeen(now);
+        }
+      }}
+      className="flex flex-wrap items-end gap-2"
+    >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
       <label className="text-xs font-medium">
@@ -58,7 +103,8 @@ export function CheckAndSend({
         <Input
           name="copyTo"
           type="email"
-          defaultValue={copyTo}
+          value={copy}
+          onChange={(e) => setCopy(e.target.value)}
           className="w-52"
         />
       </label>
@@ -82,9 +128,41 @@ export function CheckAndSend({
           Send {state.existing.number} instead of making a new one
         </label>
       )}
-      <Button type="submit" disabled={pending}>
-        {pending ? "Sending…" : label}
-      </Button>
+      {!open && (
+        <Button type="button" disabled={!ready} onClick={() => setSeen(now)}>
+          Preview
+        </Button>
+      )}
+      {open && (
+        <section className="border-line w-full space-y-3 rounded-md border p-4 text-sm">
+          <h3 className="font-semibold">Check before sending</h3>
+          <dl className="space-y-1">
+            {row("Email to", to.join(", "))}
+            {row("Company", company)}
+            {row("Bill to", billTo.join("\n"))}
+            {row("Course", course)}
+            {row("Amount", `${pax} pax x ${rm(amount)} = ${rm(amount * pax)}`)}
+            {row("Bukku product", name)}
+          </dl>
+          <p className="text-ink-muted">
+            Nothing has been sent. Confirm makes the quotation in Bukku and
+            emails it at once.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={pending}>
+              {pending ? "Sending…" : label}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setSeen("")}
+            >
+              Back
+            </Button>
+          </div>
+        </section>
+      )}
       <Say state={state} />
     </form>
   );
@@ -160,5 +238,52 @@ export function CopyLink({
         {copied}
       </span>
     </div>
+  );
+}
+
+export function EditCompany({
+  id,
+  version,
+  billing,
+}: {
+  id: string;
+  version: number;
+  billing: Record<
+    "companyName" | "street" | "postcode" | "city" | "state" | "billingEmail",
+    string
+  >;
+}) {
+  const [state, action, pending] = useActionState<RowState, FormData>(
+    companyAction,
+    {},
+  );
+  const [values, setValues] = useState(billing);
+  const fields = [
+    ["companyName", "Company name"],
+    ["street", "Billing address"],
+    ["postcode", "Postcode"],
+    ["city", "City"],
+    ["state", "State"],
+    ["billingEmail", "Email for the invoice"],
+  ] as const;
+  return (
+    <form action={action} className="flex max-w-md flex-col gap-2">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="version" value={version} />
+      {fields.map(([key, label]) => (
+        <label key={key} className="text-xs font-medium">
+          {label}
+          <Input
+            name={key}
+            value={values[key]}
+            onChange={(e) => setValues({ ...values, [key]: e.target.value })}
+          />
+        </label>
+      ))}
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? "Saving…" : "Save company details"}
+      </Button>
+      <Say state={state} />
+    </form>
   );
 }

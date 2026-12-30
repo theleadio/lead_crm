@@ -15,6 +15,7 @@ import {
   saveCompanyIds,
   sendQuotation,
   startQuotation,
+  updateCompany,
   uploadSlip,
 } from "../lib/quotations/service.ts";
 import { processStripeEvent } from "../lib/sales/payments/stripe-webhook.ts";
@@ -664,4 +665,34 @@ it("takes over a seat waiting for payment; SSM, TIN and phone may be left out", 
   const [bill] = await db()`
     SELECT tin FROM enrolment_billing WHERE enrolment_id = ${seat.id}`;
   assert.equal(bill.tin, "C1234567890");
+});
+
+it("finance corrects the company before sending; others can't", async () => {
+  const { token } = await (async () => {
+    const { r } = await ask(1);
+    assert.ok(r.ok);
+    return r;
+  })();
+  const q = (await quotationByToken(token))!;
+  const input = {
+    id: q.id,
+    version: q.version,
+    companyName: "Fixed (Name)",
+    street: "2 Jalan Test, 50000 Kuala Lumpur",
+    postcode: "50000",
+    city: "Kuala Lumpur",
+    state: "KL",
+    billingEmail: q.billing.billingEmail,
+  };
+  const sales = await newUser("sales");
+  assert.equal((await updateCompany(input, sales)).ok, false);
+  const finance = await newUser("finance");
+  const open = { ...input, companyName: "Fixed (Name" };
+  assert.equal((await updateCompany(open, finance)).ok, false);
+  assert.ok((await updateCompany(input, finance)).ok);
+  const after = (await quotationByToken(token))!;
+  assert.equal(after.billing.companyName, "Fixed (Name)");
+  assert.equal(after.billing.tin, q.billing.tin);
+  // A stale screen changes nothing.
+  assert.equal((await updateCompany(input, finance)).ok, false);
 });

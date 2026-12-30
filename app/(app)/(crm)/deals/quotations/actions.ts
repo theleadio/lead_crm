@@ -15,6 +15,7 @@ import {
   sendQuotation,
   saveStaffAttendees,
   startQuotation,
+  updateCompany,
 } from "@/lib/quotations/service";
 
 // lib/quotations checks the role on every call; these only find the user.
@@ -107,4 +108,27 @@ export async function namesAction(
   return r.ok
     ? { done: "Attendees saved.", values }
     : { error: r.message, fields: r.fields, values };
+}
+
+export async function companyAction(
+  _prev: RowState,
+  form: FormData,
+): Promise<RowState> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Sign in again." };
+  const r = await updateCompany(
+    {
+      id: text(form, "id"),
+      version: Number(text(form, "version")),
+      companyName: text(form, "companyName"),
+      street: text(form, "street"),
+      postcode: text(form, "postcode"),
+      city: text(form, "city"),
+      state: text(form, "state"),
+      billingEmail: text(form, "billingEmail"),
+    },
+    user,
+  );
+  revalidatePath("/deals/quotations");
+  return r.ok ? { done: "Saved." } : { error: r.message };
 }

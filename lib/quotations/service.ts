@@ -47,6 +47,7 @@ import {
   type Billing,
 } from "../validation/billing.ts";
 import { leadSchema } from "../validation/public.ts";
+import { billingLines, bracketsOpen } from "./address.ts";
 import { standardUnitSen } from "./price.ts";
 
 type Env = Record<string, string | undefined>;
@@ -136,6 +137,8 @@ export async function requestQuotation(input: {
   const b = (input.draft ? draftBillingSchema : billingSchema).safeParse(
     input.billing,
   );
+  if (b.success && bracketsOpen(b.data.companyName))
+    fields.companyName = "A bracket is not closed";
   if (!b.success)
     for (const i of b.error.issues)
       fields[String(i.path[0])] =
@@ -323,9 +326,6 @@ export const recipients = (q: {
 
 export type SendResult = Result<{ number: string; pdf: boolean }>;
 
-const billingParty = (b: Billing) =>
-  `${b.street}\n${b.postcode} ${b.city}\n${b.state}`;
-
 export async function sendQuotation(
   input: {
     id: string;
@@ -454,7 +454,7 @@ export async function sendQuotation(
         quote = await addQuote(bukku, {
           contactId: contact.id,
           // The address just typed, not the one Bukku may have saved.
-          billingParty: billingParty(b),
+          billingParty: billingLines(b).join("\n"),
           date: today.d as string,
           title: `${q.course} (${formatDate(q.startDate)})`,
           product,
@@ -622,6 +622,58 @@ export async function saveStaffAttendees(
   if (!canStartQuotation(viewer))
     return no("Your role can't change quotations.");
   return saveAttendees(token, noPhone(people), true);
+}
+
+// The company's name and address put right before (or after) sending. A
+// quotation already made in Bukku is not reused: the next send makes a new one.
+export async function updateCompany(
+  input: { id: string; version: number } & Record<
+    "companyName" | "street" | "postcode" | "city" | "state" | "billingEmail",
+    string
+  >,
+  viewer: Viewer,
+): Promise<Result> {
+  if (!(await canSendQuotation(viewer)))
+    return no("Only finance and the named sender can change company details.");
+  if (!isUuid(input.id)) return no("Quotation not found.");
+  const [r] = await rows({ id: input.id });
+  if (!r) return no("Quotation not found.");
+  const q = view(r);
+  if (q.status !== "requested" && q.status !== "sent")
+    return no("This quotation can't be changed right now.");
+  const p = draftBillingSchema.safeParse({ ...q.billing, ...input });
+  if (!p.success)
+    return no(
+      `Please check: ${p.error.issues.map((i) => String(i.path[0])).join(", ")}.`,
+    );
+  if (bracketsOpen(p.data.companyName))
+    return no("A bracket in the company name is not closed.");
+  const address = billingLines(p.data).join(", ");
+  return withTransaction(async (): Promise<Result> => {
+    const sql = db();
+    const [mine] = await sql`
+      UPDATE company_quotation
+      SET billing = ${sql.json(p.data)}, bukku_quote_unit_myr = NULL,
+          updated_at = now(), version = version + 1
+      WHERE id = ${q.id} AND version = ${input.version}
+      RETURNING company_id`;
+    if (!mine) return no("Someone else changed this. Reload the page.");
+    // The CRM's company record follows only if it still carries the old name.
+    await sql`
+      UPDATE company
+      SET legal_name = ${p.data.companyName}, billing_address = ${address},
+          billing_email = ${p.data.billingEmail}
+      WHERE id = ${mine.company_id} AND legal_name = ${q.billing.companyName}`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "deal",
+      entityId: q.dealId,
+      before: { billing: q.billing },
+      after: { billing: p.data },
+    });
+    return { ok: true };
+  });
 }
 
 // SSM and TIN filled in later, by the company or by staff.
