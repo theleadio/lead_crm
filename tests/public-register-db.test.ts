@@ -192,6 +192,29 @@ it("a two-person ticket holds two seats and passes the second seat to the paymen
   assert.equal(stripe.calls[0].enrolmentId, buyer.id);
 });
 
+it("a person first held beside someone else's order, then buying alone, gets their own price on the seat", async () => {
+  const classId = await newClass({ capacity: 5, priceMyr: "368.00" });
+  const code = await classCode(classId);
+  const pal2 = pal();
+  // A books for themself and pal2 (pal2's seat is held at RM0).
+  await created(await post(form(code, { companion: pal2 })));
+  // pal2 then buys alone: the held seat is reused and must record the price.
+  const mine = await created(
+    await post(
+      form(code, {
+        fullName: pal2.fullName,
+        email: pal2.email,
+        phone: pal2.phone,
+      }),
+    ),
+  );
+  const [seat] = await db()`
+    SELECT price_paid_myr, booker_person_id FROM enrolment
+    WHERE class_id = ${classId} AND person_id = ${mine.personId}`;
+  assert.equal(String(seat.price_paid_myr), "368.00");
+  assert.equal(seat.booker_person_id, null);
+});
+
 it("a two-person ticket needs two free seats", async () => {
   const classId = await newClass({ capacity: 1, priceMyr: "368.00" });
   const res = await post(form(await classCode(classId), { companion: pal() }));
