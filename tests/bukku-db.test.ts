@@ -283,6 +283,28 @@ it("no IC number, or one that is not an NRIC: an invoice in their name, never su
   }
 });
 
+it("AI365's money is never invoiced from these books, even if its note is gone", async () => {
+  const srv = await fake();
+  try {
+    // As the import leaves a row: the charge id as the session id, and the note.
+    const a = await payment({
+      notes: "AI365 charge ch_a. Order 1, 1 ticket(s). ",
+    });
+    const b = await payment({ notes: "Matched by hand" });
+    await db()`UPDATE payment SET stripe_checkout_session_id = ${"ch_" + crypto.randomUUID()} WHERE id = ${b.paymentId}`;
+    const c = await payment();
+    await db()`UPDATE payment SET stripe_checkout_session_id = ${"cs_" + crypto.randomUUID()} WHERE id = ${c.paymentId}`;
+    for (const only of [a.paymentId, b.paymentId])
+      await runBukku({ ...env(srv.base), BUKKU_ONLY_PAYMENT_ID: only });
+    assert.equal(srv.seen.length, 0);
+    assert.equal((await runBukku(env(srv.base))).sent, 1);
+    const inv = srv.seen.filter((s) => s.url === "/sales/invoices");
+    assert.equal(inv[0].body.number2, c.paymentId);
+  } finally {
+    srv.close();
+  }
+});
+
 it("starts from when the money was paid, not when the CRM recorded it", async () => {
   const srv = await fake();
   try {

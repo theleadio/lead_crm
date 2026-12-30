@@ -184,6 +184,11 @@ const BASE_WHERE = (cfg: BukkuConfig) => db()`
   AND COALESCE(p.paid_at, p.created_at) >= ${cfg.since}
   AND p.method = ANY(${cfg.methods})
   AND COALESCE(p.notes, '') NOT LIKE 'SalesProcess charge%'
+  -- AI365 is a separate company with its own Stripe account: its money is never
+  -- in these books. Its import (scripts/ai365) keeps the charge id (ch_...)
+  -- where LEAD's checkout keeps a session id (cs_...), and marks the notes.
+  AND left(COALESCE(p.stripe_checkout_session_id, ''), 3) <> 'ch_'
+  AND COALESCE(p.notes, '') NOT LIKE '%AI365 charge %'
   AND COALESCE(c.code, '') NOT ILIKE 'test-%'`;
 
 export async function pendingPayments(
