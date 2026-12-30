@@ -17,7 +17,6 @@ import {
   recipients,
 } from "@/lib/quotations/service";
 import { namesAction } from "./actions";
-import { billingLines } from "@/lib/quotations/address";
 import { CheckAndSend, CopyLink, EditCompany, MarkPaid } from "./row-actions";
 
 // Company quotations, inside Deals (Shawn, 29 Dec 2026). Each one has a deal.
@@ -168,19 +167,14 @@ export default async function QuotationsPage() {
               products &&
               ["requested", "sending"].includes(q.status) && (
                 <CheckAndSend
-                  key={q.version}
                   id={q.id}
                   version={q.version}
                   unit={q.unit}
                   product={q.product}
                   copyTo={q.copyTo}
                   products={products}
-                  company={q.billing.companyName}
-                  billTo={billingLines(q.billing)}
                   emails={recipients({ ...q, copyTo: "" })}
-                  course={`${q.course}, ${formatDate(q.startDate)}`}
-                  pax={q.pax}
-                  label="Confirm and send"
+                  preview={q.preview}
                 />
               )}
             {send && products && q.status === "sent" && (
@@ -193,19 +187,14 @@ export default async function QuotationsPage() {
                   yourself.
                 </p>
                 <CheckAndSend
-                  key={q.version}
                   id={q.id}
                   version={q.version}
                   unit={q.unit}
                   product={q.product}
                   copyTo={q.copyTo}
                   products={products}
-                  company={q.billing.companyName}
-                  billTo={billingLines(q.billing)}
                   emails={recipients({ ...q, copyTo: "" })}
-                  course={`${q.course}, ${formatDate(q.startDate)}`}
-                  pax={q.pax}
-                  label="Confirm and send"
+                  preview={q.preview}
                 />
               </details>
             )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -21,6 +21,8 @@ const Say = ({ state }: { state: RowState }) =>
     </p>
   ) : null;
 
+// Preview makes the quotation in Bukku and shows that document; only Confirm
+// and send, under it, emails it.
 export function CheckAndSend({
   id,
   version,
@@ -28,12 +30,8 @@ export function CheckAndSend({
   product,
   copyTo,
   products,
-  label,
-  company,
-  billTo,
   emails,
-  course,
-  pax,
+  preview,
 }: {
   id: string;
   version: number;
@@ -41,48 +39,44 @@ export function CheckAndSend({
   product: string;
   copyTo: string;
   products: string[];
-  label: string;
-  // Shown in the preview, as the quotation will carry them.
-  company: string;
-  billTo: string[];
   emails: string[];
-  course: string;
-  pax: number;
+  preview: { number: string; unit: string; product: string } | null;
 }) {
   const [state, action, pending] = useActionState<RowState, FormData>(
     sendAction,
     {},
   );
-  const [price, setPrice] = useState(unit);
-  const [name, setName] = useState(products.includes(product) ? product : "");
+  const [price, setPrice] = useState(preview?.unit ?? unit);
+  const first = preview?.product || product;
+  const [name, setName] = useState(products.includes(first) ? first : "");
   const [copy, setCopy] = useState(copyTo);
-  // The values the preview was opened with; any change closes it again.
-  const [seen, setSeen] = useState("");
-  const now = JSON.stringify([price, name, copy]);
-  const open = seen === now;
-  const rm = (v: number) =>
-    `RM${v.toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
-  const amount = Number(price);
-  const ready = amount > 0 && name !== "";
+  // A changed price or product needs a new document, so a new preview.
+  const open =
+    preview !== null &&
+    Number(price) === Number(preview.unit) &&
+    name === preview.product;
+  const ready = Number(price) > 0 && name !== "";
   const to = [...new Set([...emails, copy.trim().toLowerCase()])].filter(
     Boolean,
   );
-  const row = (a: string, b: string) => (
-    <div className="grid grid-cols-[7rem_1fr] gap-2">
-      <dt className="text-ink-muted">{a}</dt>
-      <dd className="break-words whitespace-pre-line">{b}</dd>
-    </div>
-  );
+  const src = `/api/quotations/${id}/pdf?n=${encodeURIComponent(preview?.number ?? "")}`;
 
   return (
     <form
-      action={action}
-      // Enter in a box must not send: only the button in the preview does.
+      // Not `action`: React resets the form after one, which left the product
+      // list showing "Choose…" and Confirm without a product.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(
+          e.currentTarget,
+          (e.nativeEvent as SubmitEvent).submitter,
+        );
+        startTransition(() => action(data));
+      }}
+      // Enter in a box must neither send nor make a quotation in Bukku.
       onKeyDown={(e) => {
-        if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement)
           e.preventDefault();
-          if (ready) setSeen(now);
-        }
       }}
       className="flex flex-wrap items-end gap-2"
     >
@@ -125,42 +119,50 @@ export function CheckAndSend({
       {state.existing && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="useQuoteId" value={state.existing.id} />
-          Send {state.existing.number} instead of making a new one
+          Use {state.existing.number} instead of making a new one
         </label>
       )}
       {!open && (
-        <Button type="button" disabled={!ready} onClick={() => setSeen(now)}>
-          Preview
-        </Button>
+        <>
+          <Button
+            type="submit"
+            name="intent"
+            value="preview"
+            disabled={!ready || pending}
+          >
+            {pending ? "Making…" : "Preview"}
+          </Button>
+          <p className="text-ink-muted w-full text-sm">
+            Preview makes the quotation in Bukku. Nothing is emailed.
+            {preview && ` Void ${preview.number} in Bukku afterwards.`}
+          </p>
+        </>
       )}
       {open && (
         <section className="border-line w-full space-y-3 rounded-md border p-4 text-sm">
-          <h3 className="font-semibold">Check before sending</h3>
-          <dl className="space-y-1">
-            {row("Email to", to.join(", "))}
-            {row("Company", company)}
-            {row("Bill to", billTo.join("\n"))}
-            {row("Course", course)}
-            {row("Amount", `${pax} pax x ${rm(amount)} = ${rm(amount * pax)}`)}
-            {row("Bukku product", name)}
-          </dl>
-          <p className="text-ink-muted">
-            Nothing has been sent. Confirm makes the quotation in Bukku and
-            emails it at once.
+          <h3 className="font-semibold">
+            Check {preview.number} before sending
+          </h3>
+          <input type="hidden" name="expect" value={preview.number} />
+          <iframe
+            // Fit to the width.
+            src={`${src}#view=FitH`}
+            title={`Quotation ${preview.number}`}
+            className="border-line h-[36rem] w-full rounded-md border"
+          />
+          <p>
+            <a href={src} target="_blank" className="underline">
+              Open the quotation in a new tab
+            </a>
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={pending}>
-              {pending ? "Sending…" : label}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => setSeen("")}
-            >
-              Back
-            </Button>
-          </div>
+          <p>Email to: {to.join(", ")}</p>
+          <p className="text-ink-muted">
+            Nothing has been sent. To correct it, edit the company details or
+            the price, preview again, and void {preview.number} in Bukku.
+          </p>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Working…" : "Confirm and send"}
+          </Button>
         </section>
       )}
       <Say state={state} />

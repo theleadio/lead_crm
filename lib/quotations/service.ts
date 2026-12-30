@@ -249,6 +249,19 @@ function view(r: Record<string, unknown>) {
     number: (r.sent_number as string | null) ?? null,
     link: (r.sent_link as string | null) ?? null,
     bukkuNumber: (r.bukku_quote_number as string | null) ?? null,
+    // Set while a quotation made for preview waits for Confirm and send.
+    preview:
+      r.bukku_quote_number &&
+      r.bukku_quote_number !== r.sent_number &&
+      r.quote_unit
+        ? {
+            number: r.bukku_quote_number as string,
+            unit: r.quote_unit as string,
+            product:
+              (r.contact as { quoteProduct?: string }).quoteProduct ?? "",
+          }
+        : null,
+    quoteProduct: (r.contact as { quoteProduct?: string }).quoteProduct ?? "",
     hasSlip: Boolean(r.slip_key),
     dealId: r.deal_id as string,
     classCode: r.class_code as string,
@@ -336,10 +349,20 @@ export async function sendQuotation(
     copyTo?: string;
     // A quotation Bukku already has, confirmed by staff.
     useQuoteId?: number | null;
+    // Make it in Bukku to look at; nothing is emailed.
+    preview?: boolean;
+    // The previewed number staff confirmed: that one goes, or nothing does.
+    expect?: string;
   },
   viewer: Viewer,
   deps: { bukku: Bukku | null; env?: Env; fetchImpl?: typeof fetch },
-): Promise<SendResult & { existing?: { id: number; number: string } }> {
+): Promise<
+  SendResult & {
+    existing?: { id: number; number: string };
+    // Made for an earlier preview and now unused.
+    stale?: string;
+  }
+> {
   if (!(await canSendQuotation(viewer)))
     return no("Only finance and the named sender can send quotations.");
   if (!isUuid(input.id)) return no("Quotation not found.");
@@ -393,11 +416,21 @@ export async function sendQuotation(
     const unsent =
       r.bukku_quote_id &&
       r.bukku_quote_number !== r.sent_number &&
-      senFromMyr(String(r.quote_unit)) === unitSen;
+      senFromMyr(String(r.quote_unit)) === unitSen &&
+      (!q.quoteProduct || q.quoteProduct === input.product);
     let quote = unsent
       ? await getQuote(bukku, r.bukku_quote_id as number)
       : null;
     if (quote?.status === "void") quote = null;
+    if (!input.preview && input.expect && quote?.number !== input.expect) {
+      await release();
+      return no("Something changed since the preview. Preview it again.");
+    }
+    // An earlier preview about to be replaced.
+    const stale =
+      !quote && r.bukku_quote_number !== r.sent_number
+        ? ((r.bukku_quote_number as string | null) ?? undefined)
+        : undefined;
     if (!quote) {
       const contacts = await findContacts(bukku, b.companyName);
       if (contacts.length > 1) {
@@ -430,13 +463,14 @@ export async function sendQuotation(
             (x) =>
               x.date === today.d &&
               Math.round(x.amount * 100) === unitSen * q.pax &&
-              x.number !== r.sent_number,
+              x.number !== r.sent_number &&
+              x.number !== r.bukku_quote_number,
           );
           if (same) {
             await release();
             return {
               ...no(
-                `Bukku already has ${same.number} for this company with this total today. Check it in Bukku.`,
+                `Bukku already has ${same.number} for this company with this total today. Void it in Bukku and press again, or tick the box to use it.`,
               ),
               existing: { id: same.id, number: same.number },
             };
@@ -467,8 +501,13 @@ export async function sendQuotation(
       UPDATE company_quotation
       SET bukku_quote_id = ${quote.id}, bukku_quote_number = ${quote.number},
           bukku_quote_link = ${quote.short_link},
-          bukku_quote_unit_myr = ${myr(unitSen)}
+          bukku_quote_unit_myr = ${myr(unitSen)},
+          contact = contact || ${db().json({ quoteProduct: input.product, copyTo: typed ?? q.copyTo })}
       WHERE id = ${q.id}`;
+    if (input.preview) {
+      await release();
+      return { ok: true, number: quote.number, pdf: false, stale };
+    }
 
     const pdf = await quotePdf(bukku, quote);
     const total = myr(unitSen * q.pax);
@@ -558,6 +597,26 @@ export async function sendQuotation(
         ? `Bukku refused it${e.fields.length ? ` (${e.fields.join(", ")})` : ""}. Nothing was sent.`
         : "Bukku did not answer. Nothing was sent. Check in Bukku before trying again.",
     );
+  }
+}
+
+// The Bukku document itself, for staff to read before (and after) sending.
+// Without the PDF, the link to Bukku's own page of it.
+export async function quotationPdf(
+  id: string,
+  viewer: Viewer,
+  bukku: Bukku | null,
+): Promise<{ pdf: Uint8Array | null; link: string | null } | null> {
+  if (!bukku || !isUuid(id) || !(await canSendQuotation(viewer))) return null;
+  const [r] = await rows({ id });
+  if (!r?.bukku_quote_id) return null;
+  try {
+    const quote = await getQuote(bukku, r.bukku_quote_id as number);
+    return { pdf: await quotePdf(bukku, quote), link: quote.short_link };
+  } catch (e) {
+    if (!(e instanceof BukkuError)) throw e;
+    console.error(e.message);
+    return null;
   }
 }
 

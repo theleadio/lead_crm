@@ -34,6 +34,7 @@ export async function sendAction(
 ): Promise<RowState> {
   const user = await getCurrentUser();
   if (!user) return { error: "Sign in again." };
+  const preview = form.get("intent") === "preview";
   const r = await sendQuotation(
     {
       id: text(form, "id"),
@@ -42,14 +43,23 @@ export async function sendAction(
       product: text(form, "product"),
       copyTo: text(form, "copyTo"),
       useQuoteId: Number(text(form, "useQuoteId")) || null,
+      preview,
+      expect: text(form, "expect") || undefined,
     },
     user,
     { bukku: bukkuFromEnv() },
   );
   revalidatePath("/deals/quotations");
-  return r.ok
-    ? { done: `${r.number} sent${r.pdf ? " with its PDF" : " with a link"}.` }
-    : { error: r.message, existing: r.existing };
+  if (!r.ok) return { error: r.message, existing: r.existing };
+  if (preview)
+    return {
+      done: r.stale
+        ? `${r.stale} is no longer used. Void it in Bukku.`
+        : undefined,
+    };
+  return {
+    done: `${r.number} sent${r.pdf ? " with its PDF" : " with a link"}.`,
+  };
 }
 
 export async function markPaidAction(

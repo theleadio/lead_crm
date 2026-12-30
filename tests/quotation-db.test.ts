@@ -696,3 +696,49 @@ it("finance corrects the company before sending; others can't", async () => {
   // A stale screen changes nothing.
   assert.equal((await updateCompany(input, finance)).ok, false);
 });
+
+it("preview makes it in Bukku and emails nothing; confirm sends that one", async () => {
+  const { r } = await ask(1);
+  assert.ok(r.ok);
+  const staff = await newUser("finance");
+  const b = fakeBukku();
+  const mail = fakeResend();
+  const deps = { bukku: b.bukku, env, fetchImpl: mail.fetchImpl };
+  const press = async (over: {
+    unitPrice?: string;
+    preview?: boolean;
+    expect?: string;
+  }) => {
+    const q = (await quotationByToken(r.token))!;
+    return sendQuotation(
+      {
+        id: q.id,
+        version: q.version,
+        unitPrice: "3480",
+        product: "Full Stack 360",
+        ...over,
+      },
+      staff,
+      deps,
+    );
+  };
+  assert.ok((await press({ preview: true })).ok);
+  let q = (await quotationByToken(r.token))!;
+  assert.deepEqual(
+    [q.status, q.number, q.preview?.number, mail.sent.length],
+    ["requested", null, "QT-T1", 0],
+  );
+  // A new price: a second document, and the first is named for voiding.
+  const second = await press({ unitPrice: "3000", preview: true });
+  assert.equal(second.ok && second.stale, "QT-T1");
+  // Confirming the old preview, or another price, sends nothing.
+  assert.equal((await press({ expect: "QT-T1" })).ok, false);
+  assert.equal((await press({ unitPrice: "2900", expect: "QT-T2" })).ok, false);
+  assert.equal(mail.sent.length, 0);
+  assert.ok((await press({ unitPrice: "3000", expect: "QT-T2" })).ok);
+  q = (await quotationByToken(r.token))!;
+  assert.deepEqual(
+    [q.status, q.number, q.preview, b.posted.length, mail.sent.length],
+    ["sent", "QT-T2", null, 2, 1],
+  );
+});
