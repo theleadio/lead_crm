@@ -5,11 +5,7 @@
 // held until the company starts paying.
 import { randomBytes } from "node:crypto";
 import { writeAudit } from "../audit.ts";
-import {
-  canWriteDeal,
-  permissionFor,
-  type Viewer,
-} from "../auth/permissions.ts";
+import { permissionFor, type Viewer } from "../auth/permissions.ts";
 import {
   addContact,
   addQuote,
@@ -251,10 +247,17 @@ export async function quotationByToken(
   return r ? view(r) : null;
 }
 
-// Who works the list: whoever writes deals, and the people who handle seats
-// and money. Marking paid stays with those who record payments.
-export const canSendQuotation = (v: Viewer) =>
-  canWriteDeal(v) || v.role === "operations" || v.role === "finance";
+// Who may set the price and send (Shawn, 30 Dec 2026): the finance role, and
+// the people named in app_setting 'quotation_senders' (a JSON list of app_user
+// ids, so no name sits in the code). No other role, super admin included.
+// Marking paid stays with those who record payments.
+export async function canSendQuotation(v: Viewer): Promise<boolean> {
+  if (v.role === "finance") return true;
+  const [named] = await db()`
+    SELECT 1 FROM app_setting
+    WHERE key = 'quotation_senders' AND value ? ${v.id}`;
+  return Boolean(named);
+}
 export const canSeeQuotations = (v: Viewer) =>
   permissionFor(v, "deal", "read").allowed;
 
@@ -296,7 +299,8 @@ export async function sendQuotation(
   viewer: Viewer,
   deps: { bukku: Bukku | null; env?: Env; fetchImpl?: typeof fetch },
 ): Promise<SendResult & { existing?: { id: number; number: string } }> {
-  if (!canSendQuotation(viewer)) return no("Your role can't send quotations.");
+  if (!(await canSendQuotation(viewer)))
+    return no("Only finance and the named sender can send quotations.");
   if (!isUuid(input.id)) return no("Quotation not found.");
   const env = deps.env ?? process.env;
   const bukku = deps.bukku;

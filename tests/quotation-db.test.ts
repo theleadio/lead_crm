@@ -2,7 +2,6 @@
 // Stripe are faked; each test rolls back. Skipped without DATABASE_URL.
 import { after } from "node:test";
 import assert from "node:assert/strict";
-import { permissionFor } from "../lib/auth/permissions.ts";
 import type { Bukku } from "../lib/bukku/client.ts";
 import type { CheckoutInput } from "../lib/payments/checkout.ts";
 import { paxMetadata } from "../lib/payments/checkout.ts";
@@ -156,7 +155,7 @@ async function sent(pax: number, unitPrice = "3280.00") {
   assert.ok(asked.r.ok);
   const token = asked.r.token;
   const q = (await quotationByToken(token))!;
-  const staff = await newUser("super_admin");
+  const staff = await newUser("finance");
   const b = fakeBukku();
   const mail = fakeResend();
   const out = await sendQuotation(
@@ -215,12 +214,18 @@ it("staff send it at their own price, once", async () => {
     unitPrice: "3000",
     product: "Full Stack 360",
   };
-  const marketing = await newUser("marketing");
-  assert.equal(permissionFor(marketing, "deal", "write").allowed, false);
-  assert.equal((await sendQuotation(input, marketing, deps)).ok, false);
+  // Not sales, operations or a super admin who isn't named.
+  for (const role of ["sales", "operations", "super_admin"] as const) {
+    const other = await newUser(role);
+    assert.equal((await sendQuotation(input, other, deps)).ok, false);
+  }
   assert.equal(mail.sent.length, 0);
 
-  const staff = await newUser("operations");
+  const staff = await newUser("super_admin");
+  await db()`
+    INSERT INTO app_setting (key, value)
+    VALUES ('quotation_senders', ${db().json([staff.id])})
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
   assert.ok((await sendQuotation(input, staff, deps)).ok);
   // The same screen pressed again is stale.
   assert.equal((await sendQuotation(input, staff, deps)).ok, false);
@@ -248,7 +253,7 @@ it("when the email fails nothing counts as sent, and the retry makes no second q
   const { r } = await ask(1);
   assert.ok(r.ok);
   const q = (await quotationByToken(r.token))!;
-  const staff = await newUser("sales");
+  const staff = await newUser("finance");
   const b = fakeBukku();
   const input = {
     id: q.id,

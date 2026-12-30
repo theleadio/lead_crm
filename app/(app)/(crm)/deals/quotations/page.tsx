@@ -31,7 +31,7 @@ export default async function QuotationsPage() {
         You don&apos;t have access to deals. Ask a super admin if you need it.
       </p>
     );
-  const send = canSendQuotation(user);
+  const send = await canSendQuotation(user);
   const pay = canRecordPayment(user);
   const bukku = bukkuFromEnv();
   const [list, classes, products] = await Promise.all([
@@ -61,6 +61,11 @@ export default async function QuotationsPage() {
         </p>
       </div>
       <CopyLink classes={classes} />
+      {!send && (
+        <p className="text-sm">
+          Only finance and the named sender can set a price and send.
+        </p>
+      )}
       {send && !products && (
         <p role="alert" className="text-danger text-sm">
           {bukku
