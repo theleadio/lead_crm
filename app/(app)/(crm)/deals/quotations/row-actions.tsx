@@ -34,7 +34,10 @@ export function CheckAndSend({
   products,
   emails,
   preview,
+  canSend,
 }: {
+  // False: may preview and read, not set the price or send.
+  canSend: boolean;
   id: string;
   version: number;
   unit: string;
@@ -55,8 +58,8 @@ export function CheckAndSend({
   // A changed price or product needs a new document, so a new preview.
   const open =
     preview !== null &&
-    Number(price) === Number(preview.unit) &&
-    name === preview.product;
+    (!canSend ||
+      (Number(price) === Number(preview.unit) && name === preview.product));
   const ready = Number(price) > 0 && name !== "";
   const to = [...new Set([...emails, copy.trim().toLowerCase()])].filter(
     Boolean,
@@ -84,40 +87,48 @@ export function CheckAndSend({
     >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="version" value={version} />
-      <label className="flex flex-col gap-1 text-xs font-medium">
-        Price per pax (RM)
-        <Input
-          name="unitPrice"
-          inputMode="decimal"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          className="w-32"
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs font-medium">
-        Also copy to
-        <Input
-          name="copyTo"
-          type="email"
-          value={copy}
-          onChange={(e) => setCopy(e.target.value)}
-          className="w-52"
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs font-medium">
-        Bukku product
-        <select
-          name="product"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="border-line-strong bg-surface block h-9 rounded-md border px-2 text-sm"
-        >
-          <option value="">Choose…</option>
-          {products.map((p) => (
-            <option key={p}>{p}</option>
-          ))}
-        </select>
-      </label>
+      {canSend ? (
+        <>
+          <label className="flex flex-col gap-1 text-xs font-medium">
+            Price per pax (RM)
+            <Input
+              name="unitPrice"
+              inputMode="decimal"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              className="w-32"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium">
+            Also copy to
+            <Input
+              name="copyTo"
+              type="email"
+              value={copy}
+              onChange={(e) => setCopy(e.target.value)}
+              className="w-52"
+            />
+          </label>
+        </>
+      ) : (
+        <input type="hidden" name="unitPrice" value={unit} />
+      )}
+      {(canSend || !preview) && (
+        <label className="flex flex-col gap-1 text-xs font-medium">
+          Bukku product
+          <select
+            name="product"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="border-line-strong bg-surface block h-9 rounded-md border px-2 text-sm"
+          >
+            <option value="">Choose…</option>
+            {products.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {state.existing && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="useQuoteId" value={state.existing.id} />
@@ -145,7 +156,9 @@ export function CheckAndSend({
       {open && (
         <section className="border-line w-full space-y-3 rounded-md border p-4 text-sm">
           <h3 className="font-semibold">
-            Check {preview.number} before sending
+            {canSend
+              ? `Check ${preview.number} before sending`
+              : `${preview.number}, not sent yet`}
           </h3>
           <input type="hidden" name="expect" value={preview.number} />
           <iframe
@@ -160,13 +173,26 @@ export function CheckAndSend({
             </a>
           </p>
           <p>Email to: {to.join(", ")}</p>
-          <p className="text-ink-muted">
-            Nothing has been sent. To correct it, edit the company details or
-            the price, preview again, and void {preview.number} in Bukku.
-          </p>
-          <Button type="submit" size="lg" className="w-full" disabled={pending}>
-            {pending ? "Working…" : "Confirm and send"}
-          </Button>
+          {canSend ? (
+            <>
+              <p className="text-ink-muted">
+                Nothing has been sent. To correct it, edit the company details
+                or the price, preview again, and void {preview.number} in Bukku.
+              </p>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                disabled={pending}
+              >
+                {pending ? "Working…" : "Confirm and send"}
+              </Button>
+            </>
+          ) : (
+            <p className="text-ink-muted">
+              Nothing has been sent. Finance or the named sender sends it.
+            </p>
+          )}
         </section>
       )}
       <Say state={state} />

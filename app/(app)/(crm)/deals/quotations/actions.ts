@@ -12,7 +12,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { bukkuFromEnv } from "@/lib/bukku/client";
 import {
   cancelQuotation,
-  canSendQuotation,
+  canPreviewQuotation,
   changePax,
   markPaid,
   quotationById,
@@ -106,11 +106,11 @@ export async function startAction(
   // Only the contact's fields are renamed; attendee fields keep their number.
   if (!r.ok)
     return { error: r.message, fields: contactFields(r.fields), values };
-  // "Preview the PDF": whoever may send gets the Bukku document straight away.
+  // "Preview the PDF": whoever may preview gets the Bukku document straight away.
   // Nothing is emailed. If Bukku can't, the next screen offers Preview again.
   // The next screen says why there is no PDF, if there isn't one.
   let preview = "";
-  if (form.get("then") === "preview" && (await canSendQuotation(user)))
+  if (form.get("then") === "preview" && (await canPreviewQuotation(user)))
     try {
       const q = await quotationById(r.id, user);
       if (q?.status === "requested" && !q.preview) {

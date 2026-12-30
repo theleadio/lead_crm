@@ -7,7 +7,7 @@ import {
 } from "@/lib/auth/permissions";
 import { quotationStart } from "@/lib/quotations/clash";
 import {
-  canSendQuotation,
+  canPreviewQuotation,
   canStartQuotation,
   openClasses,
   quotationClass,
@@ -38,10 +38,10 @@ export default async function NewQuotationPage({
   const dealId = typeof query.deal === "string" ? query.deal : null;
   const from = dealId ? await quotationStart(dealId, user) : null;
   const code = typeof query.class === "string" ? query.class : from?.classCode;
-  const [classes, cls, sender] = await Promise.all([
+  const [classes, cls, previewer] = await Promise.all([
     openClasses(),
     code ? quotationClass(code) : null,
-    canSendQuotation(user),
+    canPreviewQuotation(user),
   ]);
 
   return (
@@ -84,7 +84,7 @@ export default async function NewQuotationPage({
             staffAction={startAction}
             start={from?.values}
             fromDeal={from ? dealId! : undefined}
-            preview={sender}
+            preview={previewer}
           />
         </PasteFill>
       )}

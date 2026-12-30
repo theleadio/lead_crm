@@ -16,6 +16,7 @@ import type { CheckoutInput } from "../lib/payments/checkout.ts";
 import { paxMetadata } from "../lib/payments/checkout.ts";
 import {
   cancelQuotation,
+  canSendQuotation,
   changePax,
   listQuotations,
   markPaid,
@@ -1190,4 +1191,46 @@ it("a full class at Mark paid is worded for staff", async () => {
     !r.ok && r.message.startsWith("The class is full, so"),
     JSON.stringify(r),
   );
+});
+
+it("a super admin previews once at the set price, and can't send", async () => {
+  const { r } = await ask(1);
+  assert.ok(r.ok);
+  const boss = await newUser("super_admin");
+  const b = fakeBukku();
+  const mail = fakeResend();
+  const deps = { bukku: b.bukku, env, fetchImpl: mail.fetchImpl };
+  const q = (await quotationByToken(r.token))!;
+  const press = (over: { version?: number; preview?: boolean } = {}) =>
+    sendQuotation(
+      {
+        id: q.id,
+        version: q.version,
+        unitPrice: "1.00",
+        product: "Full Stack 360",
+        copyTo: "elsewhere@lead.test",
+        preview: true,
+        ...over,
+      },
+      boss,
+      deps,
+    );
+  // Two presses at once make one document.
+  const both = await Promise.all([press(), press()]);
+  assert.equal(both.filter((x) => x.ok).length, 1);
+  const now = (await quotationByToken(r.token))!;
+  assert.deepEqual(
+    [now.status, now.preview?.unit, now.copyTo, b.posted.length],
+    ["requested", q.unit, q.copyTo, 1],
+  );
+  // Again, on a fresh screen: the same one.
+  const again = await press({ version: now.version });
+  assert.equal(again.ok && again.number, now.preview?.number);
+  assert.equal(
+    (await press({ version: now.version, preview: false })).ok,
+    false,
+  );
+  assert.equal(b.posted.length, 1);
+  assert.equal(mail.sent.length, 0);
+  assert.equal(await canSendQuotation(boss), false);
 });

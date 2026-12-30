@@ -286,12 +286,18 @@ export async function quotePdf(
     const hash = (await page.text()).match(
       /\\*"hash\\*":\s*\\*"([0-9a-f]{10,64})\\*"/,
     )?.[1];
-    if (!page.ok || !hash) return null;
+    if (!page.ok || !hash) {
+      console.warn(`bukku pdf: link page gave ${page.status}, no hash`);
+      return null;
+    }
     const file = encodeURIComponent(`Quotation - ${quote.number}.pdf`);
     const pdf = await get(
       `${b.api}/public/transactions/${hash}/pdf/${file}?subdomain=${encodeURIComponent(b.subdomain)}`,
     );
-    if (!pdf.ok) return null;
+    if (!pdf.ok) {
+      console.warn(`bukku pdf: file gave ${pdf.status}`);
+      return null;
+    }
     const bytes = new Uint8Array(await pdf.arrayBuffer());
     const checked = verifyProof(bytes);
     return checked.ok && checked.contentType === "application/pdf"
