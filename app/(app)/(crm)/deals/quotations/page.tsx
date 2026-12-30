@@ -133,6 +133,20 @@ export default async function QuotationsPage() {
               <Link href={`/quotation/view/${q.token}`} className="underline">
                 Company&apos;s page
               </Link>
+              {q.link && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <a
+                    href={q.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    View quotation
+                  </a>
+                </>
+              )}
               {q.hasSlip && pay && (
                 <>
                   {" "}
