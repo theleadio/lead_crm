@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { requestAction, type FormState } from "../actions";
 import { Field, Note } from "../fields";
+import { OPENED_FIELD, TRAP_FIELD } from "@/lib/public/bot-check";
 
 const rm = (sen: number) =>
   `RM${(sen / 100).toLocaleString("en-MY", { minimumFractionDigits: 2 })}`;
@@ -25,6 +26,8 @@ export function RequestForm({
   );
   // One per page load, so a double press asks once.
   const [key] = useState(() => crypto.randomUUID());
+  // When this page opened, for the robot check (public form only).
+  const [openedAt] = useState(() => String(Date.now()));
   const [pax, setPax] = useState("1");
   const n = Number(pax);
   const unit = Number.isInteger(n) && n > 0 ? unitSen[Math.min(n, 3) - 1] : 0;
@@ -38,6 +41,26 @@ export function RequestForm({
     >
       <input type="hidden" name="classCode" value={classCode} />
       <input type="hidden" name="idempotencyKey" value={key} />
+      {!staffAction && (
+        <>
+          <input type="hidden" name={OPENED_FIELD} value={openedAt} />
+          {/* The trap: off-screen, out of the tab order, hidden from screen
+              readers. A person never fills it; a robot does. */}
+          <div
+            aria-hidden="true"
+            className="absolute -left-[9999px] w-px overflow-hidden"
+          >
+            <label htmlFor="quotation-trap">Leave this empty</label>
+            <input
+              id="quotation-trap"
+              name={TRAP_FIELD}
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </div>
+        </>
+      )}
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-lg font-semibold">Company details</legend>
         <Field state={state} name="companyName" label="Company name" />

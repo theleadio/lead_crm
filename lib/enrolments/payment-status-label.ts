@@ -95,3 +95,19 @@ export function noPriceLabel(
   if (startDate && startDate < today) return PAYMENT_STATUS_LABEL.not_found;
   return PAYMENT_STATUS_LABEL.unpaid;
 }
+
+// Display only (30 Dec 2026, Shawn): the other people in a paid group have a
+// stored price of 0 because the buyer's seat carries the whole payment. Show
+// that, not "RM0.00". Nothing stored or counted changes.
+export const GROUP_INCLUDED = "Included in group payment";
+
+export function groupIncludedText(
+  pricePaidMyr: string | number | null | undefined,
+  paymentStatus: string | null | undefined,
+  payerName?: string | null,
+): string | null {
+  if (paymentStatus !== "covered") return null;
+  if (pricePaidMyr === null || pricePaidMyr === undefined) return null;
+  if (Number(pricePaidMyr) !== 0) return null;
+  return payerName ? `${GROUP_INCLUDED} (${payerName})` : GROUP_INCLUDED;
+}

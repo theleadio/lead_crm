@@ -25,6 +25,14 @@ export function otherCopySql(sql: postgres.Sql, e = "e", cl = "cl") {
                       AND op.status IN ('succeeded', 'partially_refunded'))))`;
 }
 
+// Display only: for a seat with price 0 that the buyer's payment covers, the
+// buyer's name (else NULL). Over an `enrolment` aliased as `e`.
+export function groupPayerSql(sql: postgres.Sql) {
+  return sql`(CASE WHEN e.price_paid_myr = 0 AND ${paymentStatusSql(sql)} = 'covered'
+    THEN (SELECT coalesce(nullif(b.full_name, ''), b.phone)
+          FROM person b WHERE b.id = e.booker_person_id) END)`;
+}
+
 // SQL over an `enrolment` aliased as `e`.
 export function paymentStatusSql(sql: postgres.Sql) {
   return sql`CASE

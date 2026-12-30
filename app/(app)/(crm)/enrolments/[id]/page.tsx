@@ -17,7 +17,10 @@ import {
   ENROLMENT_STATUS_BADGE,
   type EnrolmentDetail,
 } from "@/lib/enrolments/types";
-import { PAYMENT_STATUS_LABEL } from "@/lib/enrolments/payment-status-label";
+import {
+  PAYMENT_STATUS_LABEL,
+  groupIncludedText,
+} from "@/lib/enrolments/payment-status-label";
 import { statusMoves } from "@/lib/enrolments/status-rules";
 import { signedUpText } from "@/lib/enrolments/signed-up-text";
 import { formatDate, formatDateRange, formatDateTime } from "@/lib/format/date";
@@ -212,9 +215,14 @@ export default async function EnrolmentDetailPage(
             <span className="text-ink-muted">Price (MYR)</span>
             {/* §12.7: the snapshot taken at purchase, not the class's price. */}
             <span>
-              {enrolment.pricePaidMyr
-                ? formatMoneyMyr(enrolment.pricePaidMyr)
-                : "Not recorded"}
+              {groupIncludedText(
+                enrolment.pricePaidMyr,
+                enrolment.coveredByName ? "covered" : null,
+                enrolment.coveredByName,
+              ) ??
+                (enrolment.pricePaidMyr
+                  ? formatMoneyMyr(enrolment.pricePaidMyr)
+                  : "Not recorded")}
             </span>
           </Row>
           {enrolment.payments && (
