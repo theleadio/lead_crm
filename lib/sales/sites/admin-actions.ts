@@ -43,6 +43,12 @@ export async function act(
     if (r?.kind === "conflict") return { error: CONFLICT_MESSAGE };
     if (r?.kind === "refused")
       return { error: `Not published: ${r.reasons?.join("; ")}` };
+    const skipped = (r as { kind?: string; skipped?: number } | undefined)
+      ?.skipped;
+    if (r?.kind === "ok" && skipped)
+      return {
+        ok: `${ok} ${skipped} empty ${skipped === 1 ? "step was" : "steps were"} left out (nothing changed on it).`,
+      };
     return { ok };
   } catch (e) {
     if (e instanceof SitesPermissionError) return { error: FORBIDDEN_MESSAGE };

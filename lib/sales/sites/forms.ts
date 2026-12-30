@@ -45,6 +45,7 @@ export type FormResult =
     }
   | { kind: "invalid"; fields: Record<string, string> }
   | { kind: "limited" }
+  | { kind: "already_registered"; message: string }
   | { kind: "captcha" }
   | { kind: "not_found" }
   | { kind: "error"; whatsapp: string | null };

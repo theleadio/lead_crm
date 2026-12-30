@@ -2000,3 +2000,51 @@ it("lead: a new HRDC request opens its own deal once the last one's grant is app
     UPDATE deal SET stage = 'claim', company_id = ${co.id} WHERE id = ${first}`;
   assert.notEqual(await send(), first);
 });
+
+it("grand opening: one sign-up per phone number, in any format", async () => {
+  const formName = "LEAD - AI365 Space Grand Opening 11 Jan 2027";
+  const phone = uniquePhone();
+  const send = (o: Record<string, unknown>) =>
+    lead(form({ formName, message: "Choose one session only: Morning", ...o }));
+  const first = await ok(await send({ phone }));
+  for (const again of [phone, `6${phone}`, `+6${phone}`]) {
+    const res = await send({ phone: again });
+    assert.equal(res.status, 409);
+    assert.match(await res.text(), /already_registered.*already registered\./);
+  }
+  assert.equal(await count("touchpoint", "person_id = $1", first.personId), 1);
+  await ok(await send({ phone: uniquePhone() }));
+
+  // Matched by email to someone whose record has another number: the number
+  // typed on the sign-up is still the one that counts.
+  const email = uniqueEmail();
+  await ok(await lead(form({ email, phone: uniquePhone() })));
+  const typed = uniquePhone();
+  await ok(await send({ email, phone: typed }));
+  assert.equal((await send({ phone: typed })).status, 409);
+});
+
+it("grand opening phone rule: other workshops and other forms still take a repeat phone number", async () => {
+  const phone = uniquePhone();
+  const opening = "LEAD - AI365 Space Grand Opening 11 Jan 2027";
+  await ok(await lead(form({ formName: opening, phone })));
+  // Same number, another workshop and a plain form: both sign up as usual.
+  await ok(
+    await lead(
+      form({ formName: "LEAD - Claude AI Workshop 20 Jan 2027", phone }),
+    ),
+  );
+  await ok(await lead(form({ phone })));
+  // Same number, another workshop twice: never refused.
+  await ok(
+    await lead(
+      form({ formName: "LEAD - Claude AI Workshop 20 Jan 2027", phone }),
+    ),
+  );
+  // A grand opening on another date is not covered by the rule.
+  await ok(
+    await lead(
+      form({ formName: "LEAD - AI365 Space Grand Opening 12 Jan 2027", phone }),
+    ),
+  );
+});

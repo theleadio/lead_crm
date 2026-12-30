@@ -9,8 +9,10 @@ import { writeAudit } from "../audit.ts";
 import { PermissionError, type Viewer } from "../auth/permissions.ts";
 import { parseWorkshopForm, type WorkshopKey } from "../import/ghl-forms.ts";
 import { livePersonSql } from "../reports/ads.ts";
+import { COOKIE_TOUCH_REF } from "../public/leads.ts";
 import { db, withTransaction } from "../sql.ts";
 import { canSeeLeadCounts } from "./service.ts";
+import { adTouchSql, organicTouchSql } from "./signup-source.ts";
 import { HOME_WINDOW_DAYS, type HomeWorkshop } from "./types.ts";
 
 export type { WorkshopKey };
@@ -28,15 +30,23 @@ export async function upcomingWorkshops(
   const sql = db();
   // shortcut: groups in TypeScript over every imported registration (299 on
   // 12 Nov); move into SQL if they pass ~50k.
+  // `f` is the person's first visit from the same sign-up, when the browser
+  // remembered an earlier one: an ad there counts as an ad.
   const rows = await sql`
-    SELECT DISTINCT t.form_name, t.person_id
+    SELECT t.form_name, t.person_id,
+           bool_or(${adTouchSql(sql)}
+                   OR (f.id IS NOT NULL AND ${adTouchSql(sql, "f")})) AS ad,
+           bool_or(${organicTouchSql(sql)}) AS organic
     FROM touchpoint t
     JOIN person p ON p.id = t.person_id
+    LEFT JOIN touchpoint f
+      ON f.external_ref = ${COOKIE_TOUCH_REF} || ' ' || t.id::text
     WHERE (
         (t.channel = 'import' AND t.external_ref LIKE 'ghl-form:%')
         OR (t.channel = 'web_form' AND t.form_name LIKE 'LEAD - %')
       )
-      AND ${livePersonSql(sql)}`;
+      AND ${livePersonSql(sql)}
+    GROUP BY t.form_name, t.person_id`;
 
   const goals = new Map(
     (
@@ -64,6 +74,8 @@ export async function upcomingWorkshops(
       // People per spelling, to show the most-used one.
       titles: Map<string, Set<string>>;
       forms: Set<string>;
+      ad: Set<string>;
+      organic: Set<string>;
     }
   >();
   for (const r of rows) {
@@ -75,7 +87,11 @@ export async function upcomingWorkshops(
       people: new Set(),
       titles: new Map(),
       forms: new Set(),
+      ad: new Set(),
+      organic: new Set(),
     };
+    if (r.ad) g.ad.add(r.person_id as string);
+    if (r.organic) g.organic.add(r.person_id as string);
     g.people.add(r.person_id as string);
     g.forms.add(r.form_name as string);
     const spelled = g.titles.get(key.title) ?? new Set<string>();
@@ -83,6 +99,17 @@ export async function upcomingWorkshops(
     g.titles.set(key.title, spelled);
     groups.set(id, g);
   }
+
+  // A session question's answer is only in the person's note, under the line
+  // "[Web form <name>]" (lib/public/leads.ts). The first sign-up counts.
+  const ids = [...new Set([...groups.values()].flatMap((g) => [...g.people]))];
+  const notes = new Map(
+    (
+      await sql`
+        SELECT id, notes FROM person
+        WHERE id = ANY(${ids}::uuid[]) AND notes ILIKE '%session%'`
+    ).map((r) => [r.id as string, r.notes as string]),
+  );
 
   return [...groups.values()]
     .map((g) => {
@@ -92,6 +119,14 @@ export async function upcomingWorkshops(
         language: g.key.language,
         date: g.key.date,
         signups: g.people.size,
+        sources: {
+          ad: g.ad.size,
+          organic: [...g.organic].filter((id) => !g.ad.has(id)).length,
+          unknown: [...g.people].filter(
+            (id) => !g.ad.has(id) && !g.organic.has(id),
+          ).length,
+        },
+        sessions: sessionCounts(g.people, g.forms, notes),
         forms: g.forms.size,
         goal: goal?.goal ?? null,
         goalVersion: goal?.version ?? null,
@@ -99,6 +134,33 @@ export async function upcomingWorkshops(
     })
     .sort(
       (a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title),
+    );
+}
+
+function sessionCounts(
+  people: Set<string>,
+  forms: Set<string>,
+  notes: Map<string, string>,
+): HomeWorkshop["sessions"] {
+  const counts = new Map<string, number>();
+  for (const id of people) {
+    // Each "[Web form …]" line starts that form's answers.
+    for (const block of (notes.get(id) ?? "").split(/^(?=\[Web form )/m)) {
+      if (![...forms].some((f) => block.startsWith(`[Web form ${f}]`)))
+        continue;
+      const answer = /session[^:\n]*: *(.+)$/im.exec(block)?.[1].trim();
+      if (!answer) continue;
+      counts.set(answer, (counts.get(answer) ?? 0) + 1);
+      break;
+    }
+  }
+  // "Morning, …" before "Afternoon, …": by start of day, not the alphabet.
+  const order = (l: string) => (/^(morning|上午)/i.test(l) ? 0 : 1);
+  return [...counts]
+    .map(([label, n]) => ({ label, people: n }))
+    .sort(
+      (a, b) =>
+        order(a.label) - order(b.label) || a.label.localeCompare(b.label),
     );
 }
 

@@ -66,6 +66,21 @@ export function WorkshopsPanel({
                     </span>
                   </span>
                 )}
+                {w.sessions.length > 0 && (
+                  <dl className="flex flex-col gap-1 text-[13px]">
+                    {w.sessions.map((s) => (
+                      <div key={s.label} className="flex justify-between gap-3">
+                        <dt className="text-ink-muted truncate">{s.label}</dt>
+                        <dd className="font-bold tabular-nums">{s.people}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                <p className="text-ink-muted text-[13px]">
+                  Ad <b className="text-ink">{w.sources.ad}</b> · Website, not
+                  an ad <b className="text-ink">{w.sources.organic}</b> ·
+                  Unknown <b className="text-ink">{w.sources.unknown}</b>
+                </p>
                 <span className="mt-auto flex flex-col gap-3">
                   {canSetGoal && <WorkshopGoal workshop={w} />}
                   <span className="text-ink-muted text-xs">

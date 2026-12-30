@@ -6,6 +6,11 @@ import { normalizePhoneE164 } from "../format/phone.ts";
 import { holdRequest } from "../deals/hrdc-request.ts";
 import { fillHrdcValue } from "../deals/hrdc-value.ts";
 import { parseWorkshopForm } from "../import/ghl-forms.ts";
+import {
+  AlreadyRegisteredError,
+  oneSignUpOnly,
+  typedPhoneNote,
+} from "./one-session.ts";
 import { findDuplicate } from "../people/dedupe.ts";
 import { raiseDuplicateTask } from "../people/duplicate-review.ts";
 import { dedupeCandidates, normaliseCompanyName } from "../people/service.ts";
@@ -146,6 +151,22 @@ async function insertLead(
   return withTransaction(async () => {
     const sql = db();
 
+    // One sign-up per phone number for some events. Matched in one form
+    // (+60...), so 012-, 6012- and +60 12- are the same. The lock makes two
+    // sign-ups sent at the same moment queue up.
+    const onePhone =
+      input.formName && oneSignUpOnly(input.formName) ? phoneE164 : null;
+    if (onePhone) {
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${`${input.formName} ${onePhone}`}))`;
+      const [seen] = await sql`
+        SELECT 1 FROM touchpoint t JOIN person p ON p.id = t.person_id
+        WHERE t.channel = 'web_form' AND t.form_name = ${input.formName}
+          AND (p.phone_e164 = ${onePhone} OR p.whatsapp_e164 = ${onePhone}
+               OR position(${typedPhoneNote(onePhone)} in p.notes) > 0)
+        LIMIT 1`;
+      if (seen) throw new AlreadyRegisteredError();
+    }
+
     // 3. Find by email_norm / phone_e164 (§12.2 hard match) or create. A soft
     // match still creates, flagged for review. Same code as the CRM's create.
     const candidate = {
@@ -271,11 +292,14 @@ async function insertLead(
 
     // The visitor's message has no column of its own (O41): it is appended to
     // the person's notes, never overwriting what staff wrote.
-    if (input.message)
+    const note = [input.message, onePhone && typedPhoneNote(onePhone)]
+      .filter(Boolean)
+      .join("\n");
+    if (note)
       await sql`
         UPDATE person
         SET notes = left(coalesce(notes || E'\n', '') ||
-              ${`[Web form ${input.formName ?? ""}] ${input.message}`}, 10000)
+              ${`[Web form ${input.formName ?? ""}] ${note}`}, 10000)
         WHERE id = ${personId}`;
 
     // 5. Consent. A ticked box grants email and WhatsApp marketing (the form's
