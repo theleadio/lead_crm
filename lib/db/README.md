@@ -324,3 +324,19 @@ Two tables for the ops team's Google Sheet "LEAD Participant List 2026", which h
 ## Migration 033 — browser roles closed on everything (12 Dec 2026)
 
 RLS on (no policies) for every CRM table and every `sales` table, all privileges revoked from `anon` and `authenticated` on those tables and views, EXECUTE revoked from them (and PUBLIC) on the CRM's own functions, and Supabase's default grants turned off for new tables and functions in `public`. The app is not affected: it connects as the table owner, which RLS does not limit; the migration skips RLS on any table the running role neither owns nor bypasses. Run the read-only check first (`/mnt/project-files/security-review/1-check-browser-access-READ-ONLY.sql`). CI applies it to its throwaway database with the rest (`scripts/ci/setup-test-db.sh`).
+
+## Migration 057 — Bukku invoice number and link (30 Dec 2026)
+
+`057_bukku_invoice_link.sql` adds `payment_bukku.bukku_number` and
+`bukku_link`. Run `044_bukku_sync.sql` first if `payment_bukku` does not exist
+yet. Both are safe to run again, and must run before the `BUKKU_*` settings of
+the `bukku` job (`.github/workflows/sales-jobs.yml`) are filled in. The
+Payments screen shows its "Bukku invoice" column once they have run and a
+listed payment has a row.
+
+The website sends the invoices itself after each card or FPX payment, using
+its own `BUKKU_SUBDOMAIN` and `BUKKU_ACCESS_TOKEN`. To switch it on, set
+`BUKKU_SINCE`, the four `BUKKU_*_ID`s, `BUKKU_API_BASE=https://api.bukku.my`
+and `BUKKU_PRODUCTION_OK=yes` in Netlify and deploy. For the first test also
+set `BUKKU_ONLY_PAYMENT_ID` and press "Send waiting invoices now" on
+/payments/bukku-settings, which also lists the values recent invoices use.

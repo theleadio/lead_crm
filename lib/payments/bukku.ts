@@ -15,6 +15,10 @@
 //    the CRM payment id, and after an unknown outcome the invoice list is
 //    searched for that id before anything is sent again.
 //
+// Runs from the website after a card or FPX payment (the Stripe webhook), with
+// the Bukku connection the website already has; the `bukku` job in
+// sales-jobs.yml is a second way, off while GitHub has no Bukku secrets.
+//
 // OFF unless BUKKU_ACCESS_TOKEN (or BUKKU_TOKEN), BUKKU_SUBDOMAIN, BUKKU_SINCE and the 4 ids are set.
 // The production address is refused unless BUKKU_PRODUCTION_OK=yes. Nothing
 // here prints a token, a name or an IC number.
@@ -60,7 +64,9 @@ export function bukkuConfig(env: BukkuEnv): BukkuConfig | null {
   const subdomain = env.BUKKU_SUBDOMAIN?.trim();
   const since = env.BUKKU_SINCE ? new Date(env.BUKKU_SINCE) : null;
   const base = (
-    env.BUKKU_API_BASE?.trim() || "https://api.staging.bukku.dev"
+    env.BUKKU_API_BASE?.trim() ||
+    env.BUKKU_API_URL?.trim() || // the website's name for it
+    "https://api.staging.bukku.dev"
   ).replace(/\/+$/, "");
   const income = int(env.BUKKU_INCOME_ACCOUNT_ID);
   const tax = int(env.BUKKU_TAX_CODE_ID);
@@ -208,7 +214,9 @@ export async function pendingPayments(
                AND (COALESCE(b.held_reason, '') NOT LIKE 'contact_%' OR b.attempts < 3))
            OR (b.status = 'failed' AND b.attempts < 3)
            OR (b.status = 'sending' AND b.updated_at < now() - interval '10 minutes'))
-    ORDER BY p.created_at
+    -- Never-tried payments first: held ones are retried every run and would
+    -- otherwise fill the whole batch.
+    ORDER BY b.updated_at NULLS FIRST, p.created_at
     LIMIT ${limit}`;
   return rows.map((r) => ({
     id: r.id as string,
@@ -247,6 +255,27 @@ export type BukkuResult = {
   unknown: number;
 };
 
+type Invoice = { id: number; number: string | null; link: string | null };
+
+// The number and the customer's link of an invoice, when Bukku sends them.
+// Only an https link is kept: it is shown to staff as a link to open.
+function invoiceOf(o: unknown): Invoice | null {
+  const t = (o ?? {}) as {
+    id?: unknown;
+    number?: unknown;
+    short_link?: unknown;
+  };
+  if (!Number.isInteger(t.id)) return null;
+  return {
+    id: t.id as number,
+    number: typeof t.number === "string" ? t.number : null,
+    link:
+      typeof t.short_link === "string" && t.short_link.startsWith("https://")
+        ? t.short_link
+        : null,
+  };
+}
+
 const idOf = (
   data: Record<string, unknown>,
   key: "contact" | "transaction",
@@ -259,14 +288,16 @@ async function setStatus(
   id: string,
   status: "sent" | "failed" | "held" | "sending",
   extra: {
-    invoiceId?: number | null;
+    invoice?: Invoice | null;
     reason?: string | null;
     http?: number | null;
   } = {},
 ) {
   await db()`
     UPDATE payment_bukku
-    SET status = ${status}, bukku_invoice_id = COALESCE(${extra.invoiceId ?? null}, bukku_invoice_id),
+    SET status = ${status}, bukku_invoice_id = COALESCE(${extra.invoice?.id ?? null}, bukku_invoice_id),
+        bukku_number = COALESCE(${extra.invoice?.number ?? null}, bukku_number),
+        bukku_link = COALESCE(${extra.invoice?.link ?? null}, bukku_link),
         held_reason = ${extra.reason ?? null}, http_status = ${extra.http ?? null}, updated_at = now()
     WHERE payment_id = ${id}`;
 }
@@ -364,7 +395,7 @@ async function existingInvoice(
   cfg: BukkuConfig,
   f: HttpFetch,
   paymentId: string,
-): Promise<number | null> {
+): Promise<Invoice | null> {
   const r = await call(
     cfg,
     f,
@@ -372,17 +403,16 @@ async function existingInvoice(
     `/sales/invoices?search=${encodeURIComponent(paymentId)}&payment_mode=cash`,
   );
   if (r.status !== 200) throw new Unknown("search failed");
-  const list = (r.data.transactions ?? []) as {
-    id?: number;
-    number2?: string;
-  }[];
-  const hit = list.find((t) => t.number2 === paymentId);
-  return hit && Number.isInteger(hit.id) ? (hit.id as number) : null;
+  const list = (r.data.transactions ?? []) as { number2?: string }[];
+  return invoiceOf(list.find((t) => t.number2 === paymentId));
 }
 
 export async function runBukku(
   env: BukkuEnv,
-  f: HttpFetch = (u, i) => fetch(u, i),
+  f: HttpFetch = (u, i) =>
+    fetch(u, { ...i, signal: AbortSignal.timeout(8_000) }),
+  // A web request takes a few at a time, so it ends in time.
+  { limit = 20 }: { limit?: number } = {},
 ): Promise<BukkuResult> {
   const cfg = bukkuConfig(env);
   const out: BukkuResult = {
@@ -398,7 +428,7 @@ export async function runBukku(
   // (for the first real send, checked by finance).
   const only = env.BUKKU_ONLY_PAYMENT_ID?.trim() || null;
   if (only && !/^[0-9a-f-]{36}$/i.test(only)) return out;
-  for (const p of await pendingPayments(cfg, 20, only)) {
+  for (const p of await pendingPayments(cfg, limit, only)) {
     // Take the payment's turn first: one statement decides.
     let taken: readonly unknown[];
     if (p.priorStatus === null) {
@@ -408,7 +438,10 @@ export async function runBukku(
     } else {
       taken = await sql`
         UPDATE payment_bukku SET status = 'sending', attempts = attempts + 1, updated_at = now()
-        WHERE payment_id = ${p.id} AND status = ${p.priorStatus} RETURNING payment_id`;
+        WHERE payment_id = ${p.id} AND status = ${p.priorStatus}
+          -- two runs at once must not both take over a stale 'sending' row
+          AND (status <> 'sending' OR updated_at < now() - interval '10 minutes')
+        RETURNING payment_id`;
     }
     if (taken.length !== 1) continue;
     try {
@@ -421,7 +454,7 @@ export async function runBukku(
       if (p.priorStatus === "sending" || p.priorAttempts > 0) {
         const found = await existingInvoice(cfg, f, p.id);
         if (found) {
-          await setStatus(p.id, "sent", { invoiceId: found });
+          await setStatus(p.id, "sent", { invoice: found });
           out.sent++;
           continue;
         }
@@ -485,9 +518,9 @@ export async function runBukku(
         status: "ready",
         ...(action ? { myinvois_action: action } : {}),
       });
-      const invId = idOf(r.data, "transaction");
-      if (r.status >= 200 && r.status < 300 && invId) {
-        await setStatus(p.id, "sent", { invoiceId: invId, http: r.status });
+      const invoice = invoiceOf(r.data.transaction);
+      if (r.status >= 200 && r.status < 300 && invoice) {
+        await setStatus(p.id, "sent", { invoice, http: r.status });
         out.sent++;
       } else {
         await setStatus(p.id, "failed", { http: r.status });
@@ -503,4 +536,43 @@ export async function runBukku(
     }
   }
   return out;
+}
+
+// ---- The Payments screen -----------------------------------------------------
+
+export type BukkuState = {
+  status: "sent" | "held" | "failed" | "sending";
+  number: string | null;
+  link: string | null;
+  reason: string | null;
+};
+
+// What the sender has done with these payments. null until migrations 044 and
+// 057 have run, so the screen works before them; it needs no Bukku settings.
+export async function bukkuStates(
+  paymentIds: string[],
+): Promise<Map<string, BukkuState> | null> {
+  const sql = db();
+  const [ready] = await sql`
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'payment_bukku'
+      AND column_name = 'bukku_link'`;
+  if (!ready) return null;
+  const rows = paymentIds.length
+    ? await sql`
+        SELECT payment_id, status, bukku_number, bukku_link, held_reason
+        FROM payment_bukku
+        WHERE payment_id = ANY(${[...new Set(paymentIds)]})`
+    : [];
+  return new Map(
+    rows.map((r) => [
+      r.payment_id as string,
+      {
+        status: r.status as BukkuState["status"],
+        number: (r.bukku_number as string | null) ?? null,
+        link: (r.bukku_link as string | null) ?? null,
+        reason: (r.held_reason as string | null) ?? null,
+      },
+    ]),
+  );
 }

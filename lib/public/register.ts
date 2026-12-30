@@ -480,7 +480,8 @@ async function holdSeat(
       // get their seat, not a constraint name. Anything further along means
       // they are already registered.
       const [mine] = await sql`
-        SELECT id, status, seat_reserved_until, booker_person_id FROM enrolment
+        SELECT id, status, seat_reserved_until, booker_person_id,
+               price_paid_myr FROM enrolment
         WHERE person_id = ${primaryId} AND class_id = ${classId}
           AND status NOT IN ('cancelled', 'refunded', 'transferred')`;
       if (mine && PAST_RESERVED.includes(mine.status as string))
@@ -492,8 +493,10 @@ async function holdSeat(
         return { kind: "companion_enrolled" };
       // A buyer back with a 2-pax ticket: their held seat records the 2-pax
       // price. A one-person retry leaves the row as it was.
-      if (mine && pairPriceMyr)
-        await sql`UPDATE enrolment SET price_paid_myr = ${pairPriceMyr} WHERE id = ${mine.id}`;
+      // A seat that was first held beside someone else's order carries no
+      // price (RM0); when its person now buys their own, it takes the price.
+      if (mine && (pairPriceMyr || Number(mine.price_paid_myr) === 0))
+        await sql`UPDATE enrolment SET price_paid_myr = ${price} WHERE id = ${mine.id}`;
       if (mine)
         await sql`UPDATE enrolment SET booker_person_id = ${booker}, payer_type = ${payerType} WHERE id = ${mine.id}`;
       if (mine) {
@@ -589,13 +592,8 @@ async function holdSeat(
 }
 
 // The company behind an order: its record (found by registration number, else
-// made; an existing record is never changed from a public form), the contact
-// person's link to it, and what the e-invoice needs, kept with the order.
-async function saveBilling(
-  enrolmentId: string,
-  contactId: string,
-  b: Billing,
-): Promise<void> {
+// made; an existing record is never changed from a public form).
+export async function findOrAddCompany(b: Billing): Promise<string> {
   const sql = db();
   const [have] = await sql`
     SELECT id FROM company
@@ -603,24 +601,33 @@ async function saveBilling(
       AND upper(regexp_replace(registration_no, '[^A-Za-z0-9]', '', 'g'))
           = ${b.registrationNo.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}
     ORDER BY created_at LIMIT 1`;
-  let companyId = have?.id as string | undefined;
-  if (!companyId) {
-    const [made] = await sql`
-      INSERT INTO company (legal_name, registration_no, billing_address, billing_email)
-      VALUES (${b.companyName}, ${b.registrationNo},
-              ${`${b.street}, ${b.postcode} ${b.city}, ${b.state}`},
-              ${b.billingEmail})
-      RETURNING id`;
-    companyId = made.id as string;
-    await writeAudit({
-      userId: null,
-      action: "create",
-      entity: "company",
-      entityId: companyId,
-      before: null,
-      after: { source: "public_register" },
-    });
-  }
+  if (have) return have.id as string;
+  const [made] = await sql`
+    INSERT INTO company (legal_name, registration_no, billing_address, billing_email)
+    VALUES (${b.companyName}, ${b.registrationNo},
+            ${`${b.street}, ${b.postcode} ${b.city}, ${b.state}`},
+            ${b.billingEmail})
+    RETURNING id`;
+  await writeAudit({
+    userId: null,
+    action: "create",
+    entity: "company",
+    entityId: made.id as string,
+    before: null,
+    after: { source: "public_register" },
+  });
+  return made.id as string;
+}
+
+// The order's company, the contact person's link to it, and what the
+// e-invoice needs, kept with the order.
+export async function saveBilling(
+  enrolmentId: string,
+  contactId: string,
+  b: Billing,
+): Promise<void> {
+  const sql = db();
+  const companyId = await findOrAddCompany(b);
   await sql`
     INSERT INTO company_membership (person_id, company_id, is_hr_contact, is_billing_contact)
     VALUES (${contactId}, ${companyId}, true, true)

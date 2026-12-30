@@ -3,6 +3,7 @@ import { NoAccess } from "../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
+import { bukkuStates, type BukkuState } from "@/lib/payments/bukku";
 import { secretKey } from "@/lib/payments/checkout";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
 import {
@@ -131,13 +132,53 @@ function Who({ row }: { row: PaymentRow }) {
   );
 }
 
+const HELD: Record<string, string> = {
+  no_ic: "No IC on the person",
+  ic_not_nric: "IC isn't a Malaysian IC number",
+  no_name: "No name on the person",
+  no_person: "No person on the payment",
+};
+
+// A payment's Bukku invoice (lib/payments/bukku.ts), else why there is none.
+function Invoice({ state }: { state: BukkuState | undefined }) {
+  if (!state) return <span className="text-ink-muted">—</span>;
+  if (state.status === "sent") {
+    const label = state.number ?? "Made";
+    return state.link ? (
+      <a
+        href={state.link}
+        target="_blank"
+        rel="noreferrer"
+        className="text-lead-blue inline-flex items-center gap-1 text-[13px] font-medium hover:underline"
+      >
+        {label}
+        <ExternalLink aria-hidden="true" className="size-3.5" />
+      </a>
+    ) : (
+      <span>{label}</span>
+    );
+  }
+  return (
+    <span className="text-ink-muted text-xs">
+      {state.status === "held"
+        ? `Held: ${HELD[state.reason ?? ""] ?? "check the customer in Bukku"}`
+        : state.status === "failed"
+          ? "Bukku refused it"
+          : "Sent, no answer yet"}
+    </span>
+  );
+}
+
 function PaymentTable({
   rows,
   newSince,
   recordedFirst,
   sort,
   sortHref,
+  bukku,
 }: {
+  // Set once the Bukku tables exist and a listed payment is in them.
+  bukku?: Map<string, BukkuState>;
   sort?: string;
   sortHref?: (sort: string) => string;
   rows: PaymentRow[];
@@ -148,7 +189,11 @@ function PaymentTable({
 }) {
   return (
     <div className={t.wrap}>
-      <table className={t.table}>
+      <table
+        className={t.table}
+        // The extra column would otherwise squeeze Who and For on a phone.
+        style={bukku ? { minWidth: 880 } : undefined}
+      >
         <thead>
           <tr>
             <SortTh
@@ -193,6 +238,7 @@ function PaymentTable({
               hrefFor={sortHref}
               className={`${t.th} w-[110px] text-right`}
             />
+            {bukku && <th className={`${t.th} w-[140px]`}>Bukku invoice</th>}
           </tr>
         </thead>
         <tbody>
@@ -266,6 +312,11 @@ function PaymentTable({
                     <span className={t.sub}>{rm(r.refundedMyr)} refunded</span>
                   )}
                 </td>
+                {bukku && (
+                  <td className={t.td}>
+                    <Invoice state={bukku.get(r.id)} />
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -423,6 +474,12 @@ export default async function PaymentsPage({
     ...rows.map((r) => r.id),
   ]);
 
+  const invoices = await bukkuStates(
+    [...(fresh?.rows ?? []), ...rows].map((r) => r.id),
+  );
+  // No column while the sender has nothing to show.
+  const bukku = invoices?.size ? invoices : undefined;
+
   let gap: GapResult | null = null;
   if (front && canSeeStripeGap(user.role)) {
     const got = charges ? await charges : null;
@@ -465,6 +522,14 @@ export default async function PaymentsPage({
             The latest payments, newest first. Payments the CRM recorded{" "}
             {sinceLabel} are at the top.
             {user.role === "sales" && " You see payments on your own deals."}
+            {(user.role === "super_admin" || user.role === "finance") && (
+              <>
+                {" "}
+                <Link href="/payments/bukku-settings" className="underline">
+                  Bukku invoice settings
+                </Link>
+              </>
+            )}
           </>
         }
       />
@@ -541,7 +606,12 @@ export default async function PaymentsPage({
             </Calm>
           ) : (
             <>
-              <PaymentTable rows={fresh.rows} newSince={since} recordedFirst />
+              <PaymentTable
+                rows={fresh.rows}
+                newSince={since}
+                recordedFirst
+                bukku={bukku}
+              />
               {fresh.hasMore && (
                 <p className="text-ink-muted mt-2 text-xs">
                   Showing the latest {PAGE_SIZE}. The rest are in the list
@@ -626,6 +696,7 @@ export default async function PaymentsPage({
           newSince={since}
           sort={sort}
           sortHref={(next) => hrefFor({ sort: next })}
+          bukku={bukku}
         />
       )}
 
