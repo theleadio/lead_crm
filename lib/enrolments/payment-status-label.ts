@@ -7,6 +7,7 @@ export type PaymentStatus =
   | "pending"
   | "refunded"
   | "covered"
+  | "paid_earlier"
   | "sheet_card"
   | "sheet_paid"
   | "sheet_hrdc_approved"
@@ -30,6 +31,7 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   pending: "Pending",
   refunded: "Refunded",
   covered: "Paid, covered",
+  paid_earlier: "Paid on the earlier class",
   sheet_card: "Paid by card",
   sheet_paid: "Paid",
   sheet_hrdc_approved: "Paid by HRDC",
