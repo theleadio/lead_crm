@@ -41,7 +41,11 @@ export async function convertEnquiry(
   // Converting opens a deal: §6 deal write, as well as working the enquiry
   // (which writeEnquiry checks). Finance needs only to read it, and past this
   // line their deal is an HRDC one.
-  if (!canWriteDealIn(viewer, input.pipeline)) return { kind: "forbidden" };
+  if (
+    !canWriteDealIn(viewer, input.pipeline) ||
+    (hrdcConvertOnly(viewer) && input.pipeline !== "corporate")
+  )
+    return { kind: "forbidden" };
 
   return withTransaction(async (): Promise<ConvertResult> => {
     let dealId: string | null = null;

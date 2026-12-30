@@ -11,12 +11,16 @@ const rm = (sen: number) =>
 export function RequestForm({
   classCode,
   unitSen,
+  staffAction,
 }: {
   classCode: string;
   unitSen: number[];
+  // Given by the CRM's own page: staff type it in, names optional.
+  staffAction?: (state: FormState, form: FormData) => Promise<FormState>;
 }) {
+  const later = staffAction ? " (optional)" : "";
   const [state, action, pending] = useActionState<FormState, FormData>(
-    requestAction,
+    staffAction ?? requestAction,
     {},
   );
   // One per page load, so a double press asks once.
@@ -40,9 +44,9 @@ export function RequestForm({
         <Field
           state={state}
           name="registrationNo"
-          label="Company registration number (SSM)"
+          label={`Company registration number (SSM)${later}`}
         />
-        <Field state={state} name="tin" label="Company TIN" />
+        <Field state={state} name="tin" label={`Company TIN${later}`} />
         <Field state={state} name="street" label="Billing address" />
         <div className="grid grid-cols-2 gap-3">
           <Field
@@ -69,12 +73,20 @@ export function RequestForm({
         <Field
           state={state}
           name="contactPhone"
-          label="Phone number"
+          label={staffAction ? "Phone number (optional)" : "Phone number"}
           type="tel"
+        />
+        <Field
+          state={state}
+          name="copyTo"
+          label="Copy the quotation to (optional)"
+          type="email"
         />
       </fieldset>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-lg font-semibold">Your quotation</legend>
+        <legend className="mb-2 text-lg font-semibold">
+          {staffAction ? "Quotation" : "Your quotation"}
+        </legend>
         <Field
           state={state}
           name="pax"
@@ -88,13 +100,57 @@ export function RequestForm({
             {n} pax x {rm(unit)} = <strong>{rm(unit * n)}</strong>
           </p>
         )}
+        {staffAction && n > 0 && n <= 100 && Number.isInteger(n) && (
+          <details
+            // Opens by itself when a name needs fixing.
+            open={
+              Object.keys(state.fields ?? {}).some((k) => k.includes("_")) ||
+              undefined
+            }
+          >
+            <summary className="cursor-pointer text-sm font-medium underline">
+              Attendee names (optional)
+            </summary>
+            <p className="text-ink-muted my-2 text-sm">
+              Fill in all {n}, or leave all empty and add them later.
+            </p>
+            {Array.from({ length: n }, (_, i) => (
+              <fieldset
+                key={i}
+                className="border-line mb-3 flex flex-col gap-3 rounded-lg border p-3"
+              >
+                <legend className="px-1 text-sm font-semibold">
+                  Pax {i + 1}
+                </legend>
+                <Field state={state} name={`fullName_${i}`} label="Full name" />
+                <Field
+                  state={state}
+                  name={`email_${i}`}
+                  label="Email"
+                  type="email"
+                />
+                <Field
+                  state={state}
+                  name={`phone_${i}`}
+                  label="Phone number (optional)"
+                  type="tel"
+                />
+              </fieldset>
+            ))}
+          </details>
+        )}
         <Note state={state} />
         <Button type="submit" size="lg" disabled={pending}>
-          {pending ? "Sending…" : "Request quotation"}
+          {pending
+            ? "Saving…"
+            : staffAction
+              ? "Save quotation"
+              : "Request quotation"}
         </Button>
         <p className="text-ink-muted text-sm">
-          We check it, then email your quotation. Pay later online or by bank
-          transfer. Seats are confirmed once payment is received.
+          {staffAction
+            ? "Nothing is emailed until someone presses Check and send."
+            : "We check it, then email your quotation. Pay later online or by bank transfer. Seats are confirmed once payment is received."}
         </p>
       </fieldset>
     </form>

@@ -5,7 +5,11 @@
 // held until the company starts paying.
 import { randomBytes } from "node:crypto";
 import { writeAudit } from "../audit.ts";
-import { permissionFor, type Viewer } from "../auth/permissions.ts";
+import {
+  canWriteDealIn,
+  permissionFor,
+  type Viewer,
+} from "../auth/permissions.ts";
 import {
   addContact,
   addQuote,
@@ -36,7 +40,12 @@ import { findOrAddCompany, saveBilling } from "../public/register.ts";
 import { db, withTransaction } from "../sql.ts";
 import { putSupportFile } from "../uploads/signer.ts";
 import { verifyProof } from "../uploads/verify.ts";
-import { billingSchema, type Billing } from "../validation/billing.ts";
+import {
+  billingSchema,
+  companyIdsSchema,
+  draftBillingSchema,
+  type Billing,
+} from "../validation/billing.ts";
 import { leadSchema } from "../validation/public.ts";
 import { standardUnitSen } from "./price.ts";
 
@@ -57,12 +66,17 @@ const no = (message: string, fields?: Record<string, string>) => ({
 
 export type Person = { fullName: string; email: string; phone: string };
 
-export function checkPerson(p: Partial<Person>): Record<string, string> {
+// Staff may leave the phone out; the company's own pages ask for it.
+export function checkPerson(
+  p: Partial<Person>,
+  phoneOptional = false,
+): Record<string, string> {
   const bad: Record<string, string> = {};
   if (!p.fullName?.trim()) bad.fullName = "Enter the full name";
   if (!p.email || !isValidEmail(p.email.trim()))
     bad.email = "Enter a valid email";
-  if ((p.phone ?? "").replace(/\D/g, "").length < 7)
+  const digits = (p.phone ?? "").replace(/\D/g, "").length;
+  if (digits < 7 && !(phoneOptional && !p.phone?.trim()))
     bad.phone = "Enter a phone number";
   return bad;
 }
@@ -99,6 +113,10 @@ export async function quotationClass(code: string) {
 // ---- The company asks ------------------------------------------------------
 
 export async function requestQuotation(input: {
+  // Staff only (startQuotation): SSM, TIN and phone may be left out.
+  draft?: boolean;
+  // Someone else who gets a copy of the quotation, such as the PIC.
+  copyTo?: string;
   classCode: string;
   pax: number;
   billing: unknown;
@@ -112,8 +130,12 @@ export async function requestQuotation(input: {
     WHERE idempotency_key = ${input.idempotencyKey}`;
   if (replay) return { ok: true, token: replay.token as string };
 
-  const fields = checkPerson(input.contact);
-  const b = billingSchema.safeParse(input.billing);
+  const fields = checkPerson(input.contact, input.draft);
+  const copyTo = input.copyTo?.trim() ?? "";
+  if (copyTo && !isValidEmail(copyTo)) fields.copyTo = "Enter a valid email";
+  const b = (input.draft ? draftBillingSchema : billingSchema).safeParse(
+    input.billing,
+  );
   if (!b.success)
     for (const i of b.error.issues)
       fields[String(i.path[0])] =
@@ -165,7 +187,7 @@ export async function requestQuotation(input: {
         contact_id, company_id, billing, contact, pax, unit_price_myr)
       VALUES (${token}, ${input.idempotencyKey}, ${cls.id}, ${lead.dealId},
         ${lead.personId}, ${companyId}, ${sql.json(b.data)},
-        ${sql.json({ fullName: contact.fullName, email: input.contact.email.trim(), phone: input.contact.phone.trim() })},
+        ${sql.json({ fullName: contact.fullName, email: input.contact.email.trim(), phone: input.contact.phone.trim(), ...(copyTo && { copyTo }) })},
         ${pax}, ${myr(unit)})
       ON CONFLICT (idempotency_key) DO NOTHING`;
     await sql`
@@ -197,7 +219,8 @@ const rows = (where: { id?: string; token?: string } = {}) => db()`
                  WHERE pay.enrolment_id = q.enrolment_ids[1]
                    AND pay.status = 'succeeded') AS has_payment,
          EXISTS (SELECT 1 FROM enrolment e
-                 WHERE e.id = ANY (q.enrolment_ids) AND e.status = 'reserved'
+                 WHERE e.id = ANY (q.enrolment_ids)
+                   AND e.status IN ('reserved', 'payment_pending')
                    AND e.seat_reserved_until > now()) AS holding
   FROM company_quotation q
   JOIN class c ON c.id = q.class_id
@@ -232,6 +255,9 @@ function view(r: Record<string, unknown>) {
     contactName: (r.contact as Person).fullName,
     contactEmail: (r.contact as Person).email,
     contactPhone: (r.contact as Person).phone,
+    copyTo: (r.contact as { copyTo?: string }).copyTo ?? "",
+    idsMissing:
+      !(r.billing as Billing).registrationNo || !(r.billing as Billing).tin,
     createdAt: (r.created_at as Date).toISOString(),
     product: BUKKU_PRODUCTS[r.hrdc_programme_code as string] ?? "",
   };
@@ -282,6 +308,19 @@ export async function openClasses() {
 
 // ---- Staff check and send --------------------------------------------------
 
+// Everyone the quotation email goes to.
+export const recipients = (q: {
+  contactEmail: string;
+  billing: Billing;
+  copyTo: string;
+}) => [
+  ...new Set(
+    [q.contactEmail, q.billing.billingEmail, q.copyTo]
+      .filter(Boolean)
+      .map((e) => e.toLowerCase()),
+  ),
+];
+
 export type SendResult = Result<{ number: string; pdf: boolean }>;
 
 const billingParty = (b: Billing) =>
@@ -293,6 +332,8 @@ export async function sendQuotation(
     version: number;
     unitPrice: string;
     product: string;
+    // Left out, the copy address already saved stays.
+    copyTo?: string;
     // A quotation Bukku already has, confirmed by staff.
     useQuoteId?: number | null;
   },
@@ -313,6 +354,9 @@ export async function sendQuotation(
   const unitSen = senFromMyr(input.unitPrice.trim());
   if (!unitSen) return no("Enter a price above zero.");
   if (!input.product.trim()) return no("Pick the Bukku product.");
+  const typed = input.copyTo?.trim();
+  if (typed && !isValidEmail(typed))
+    return no("The copy address isn't a valid email.");
 
   const [r] = await rows({ id: input.id });
   if (!r) return no("Quotation not found.");
@@ -446,7 +490,8 @@ export async function sendQuotation(
       ``,
       `LEAD`,
     ];
-    const to = [...new Set([q.contactEmail, b.billingEmail].filter(Boolean))];
+    const copyTo = typed ?? q.copyTo;
+    const to = recipients({ ...q, copyTo });
     const res = await (deps.fetchImpl ?? fetch)(
       "https://api.resend.com/emails",
       {
@@ -488,6 +533,7 @@ export async function sendQuotation(
         SET status = 'sent', unit_price_myr = ${myr(unitSen)},
             sent_number = ${quote.number}, sent_link = ${quote.short_link},
             sent_at = now(), sent_by = ${viewer.id}, updated_at = now(),
+            contact = contact || ${sql.json({ copyTo })},
             version = version + 1
         WHERE id = ${q.id}`;
       await sql`
@@ -517,20 +563,16 @@ export async function sendQuotation(
 
 // ---- The company pays ------------------------------------------------------
 
-export async function saveAttendees(
-  token: string,
-  people: Person[],
-): Promise<Result> {
-  const q = await quotationByToken(token);
-  if (!q || (q.status !== "sent" && q.status !== "slip_received"))
-    return no("This quotation can't be changed.");
-  if (people.length !== q.pax) return no(`Enter all ${q.pax} attendees.`);
+// Every pax, each with their own email and phone.
+function checkAttendees(people: Person[], pax: number, phoneOptional = false) {
   const fields: Record<string, string> = {};
+  if (people.length !== pax)
+    return { error: `Enter all ${pax} attendees.`, fields, clean: [] };
   const seen = new Set<string>();
   // The CRM knows a person by email or phone, so two can't share either.
   const phones = new Set<string>();
   people.forEach((p, i) => {
-    for (const [k, v] of Object.entries(checkPerson(p)))
+    for (const [k, v] of Object.entries(checkPerson(p, phoneOptional)))
       fields[`${k}_${i}`] = v;
     const email = p.email?.trim().toLowerCase();
     if (email && seen.has(email))
@@ -542,18 +584,120 @@ export async function saveAttendees(
       fields[`phone_${i}`] = "Each person needs their own phone number";
     phones.add(phone);
   });
-  if (Object.keys(fields).length)
-    return no("Please check the highlighted fields.", fields);
   const clean = people.map((p) => ({
     fullName: p.fullName.trim().replace(/\s+/g, " ").slice(0, 200),
     email: p.email.trim().slice(0, 254),
     phone: p.phone.trim().slice(0, 50),
   }));
+  const error = Object.keys(fields).length
+    ? "Please check the highlighted fields."
+    : null;
+  return { error, fields, clean };
+}
+
+// Names may go in before or after the quotation is sent, by the company or by
+// staff; payment still waits for the send.
+export async function saveAttendees(
+  token: string,
+  people: Person[],
+  phoneOptional = false,
+): Promise<Result> {
+  const q = await quotationByToken(token);
+  if (!q || !["requested", "sent", "slip_received"].includes(q.status))
+    return no("This quotation can't be changed right now.");
+  const { error, fields, clean } = checkAttendees(people, q.pax, phoneOptional);
+  if (error) return no(error, fields);
   await db()`
     UPDATE company_quotation
     SET attendees = ${db().json(clean)}, updated_at = now(), version = version + 1
     WHERE token = ${token}`;
   return { ok: true };
+}
+
+export async function saveStaffAttendees(
+  token: string,
+  people: Person[],
+  viewer: Viewer,
+): Promise<Result> {
+  if (!canStartQuotation(viewer))
+    return no("Your role can't change quotations.");
+  return saveAttendees(token, people, true);
+}
+
+// SSM and TIN filled in later, by the company or by staff.
+export async function saveCompanyIds(
+  token: string,
+  input: { registrationNo: string; tin: string },
+): Promise<Result> {
+  const q = await quotationByToken(token);
+  if (!q || q.status === "void" || q.status === "sending")
+    return no("This quotation can't be changed right now.");
+  const p = companyIdsSchema.safeParse(input);
+  if (!p.success)
+    return no(
+      "Please check the highlighted fields.",
+      Object.fromEntries(
+        p.error.issues.map((i) => [String(i.path[0]), "Check this"]),
+      ),
+    );
+  await withTransaction(async () => {
+    const sql = db();
+    const [mine] = await sql`
+      UPDATE company_quotation
+      SET billing = billing || ${sql.json(p.data)}, updated_at = now(),
+          version = version + 1
+      WHERE token = ${token} RETURNING company_id, enrolment_ids`;
+    // An order already made: its e-invoice details get them too.
+    await sql`
+      UPDATE enrolment_billing
+      SET registration_no = ${p.data.registrationNo}, tin = ${p.data.tin},
+          updated_at = now()
+      WHERE enrolment_id = ANY (${(mine.enrolment_ids as string[] | null) ?? []})`;
+    // Only fills a company record that has no number yet.
+    await sql`
+      UPDATE company SET registration_no = ${p.data.registrationNo}
+      WHERE id = ${mine.company_id} AND coalesce(registration_no, '') = ''`;
+  });
+  return { ok: true };
+}
+
+// ---- Staff start one in the CRM --------------------------------------------
+
+export const canStartQuotation = (v: Viewer) => canWriteDealIn(v, "individual");
+
+// The same rules as the company's own form; it still waits for Check and send.
+// Names are all or none.
+export async function startQuotation(
+  input: Parameters<typeof requestQuotation>[0] & { attendees: Person[] },
+  viewer: Viewer,
+): Promise<Result<{ token: string }>> {
+  if (!canStartQuotation(viewer))
+    return no("Your role can't start quotations.");
+  const named = input.attendees.some((p) =>
+    [p.fullName, p.email, p.phone].some((v) => v.trim()),
+  );
+  // Checked first, so a mistake in a name doesn't leave half a request.
+  if (named) {
+    const { error, fields } = checkAttendees(input.attendees, input.pax, true);
+    if (error) return no(error, fields);
+  }
+  const r = await requestQuotation({ ...input, draft: true });
+  if (!r.ok) return r;
+  if (named) {
+    const saved = await saveAttendees(r.token, input.attendees, true);
+    if (!saved.ok) return saved;
+  }
+  const [q] = await db()`
+    SELECT deal_id FROM company_quotation WHERE token = ${r.token}`;
+  await writeAudit({
+    userId: viewer.id,
+    action: "create",
+    entity: "deal",
+    entityId: q.deal_id as string,
+    before: null,
+    after: { source: "company_quotation", startedByStaff: true },
+  });
+  return r;
 }
 
 class Refused extends Error {}
@@ -585,20 +729,35 @@ async function holdSeats(q: Quotation, contactId: string) {
       personIds.add(personId);
       const booker = i === 0 && personId === contactId ? null : contactId;
       const price = i === 0 ? q.total : "0";
+      // A seat still waiting for payment (added from the sheet, say) is this
+      // order's seat now. One already paid or confirmed, or waiting on an
+      // HRDC grant, is not.
       const [theirs] = await sql`
-        SELECT id, status, deal_id, seat_reserved_until FROM enrolment
-        WHERE person_id = ${personId} AND class_id = ${cls.id}
-          AND status NOT IN ('cancelled', 'refunded', 'transferred')`;
+        SELECT e.id, e.status, e.deal_id, e.seat_reserved_until,
+               EXISTS (SELECT 1 FROM payment pay
+                       WHERE pay.enrolment_id = e.id
+                         AND pay.status = 'succeeded') AS paid,
+               coalesce(d.pipeline = 'corporate' OR d.funding_type = 'hrdc',
+                        false) AS hrdc
+        FROM enrolment e LEFT JOIN deal d ON d.id = e.deal_id
+        WHERE e.person_id = ${personId} AND e.class_id = ${cls.id}
+          AND e.status NOT IN ('cancelled', 'refunded', 'transferred')`;
       if (theirs) {
-        if (theirs.status !== "reserved" || theirs.deal_id !== q.dealId)
+        const ours = theirs.deal_id === q.dealId;
+        const waiting = ["reserved", "payment_pending"].includes(
+          theirs.status as string,
+        );
+        if (!waiting || theirs.paid || (theirs.hrdc && !ours))
           throw new Refused(`${person.fullName} is already in this class.`);
-        const held = new Date(theirs.seat_reserved_until as string);
-        // A live hold keeps its end, so a retry gets the same payment page.
+        // A live hold keeps its end, so a retry gets the same payment page. A
+        // payment_pending seat stays taken whatever this date says.
+        const held = new Date((theirs.seat_reserved_until as string) ?? 0);
         const until = held.getTime() > Date.now() + 3600_000 ? held : expiresAt;
         if (i === 0) expiresAt = until;
         await sql`
           UPDATE enrolment SET price_paid_myr = ${price},
-            booker_person_id = ${booker}, seat_reserved_until = ${until}
+            booker_person_id = ${booker}, seat_reserved_until = ${until},
+            deal_id = ${q.dealId}, payer_type = 'company'
           WHERE id = ${theirs.id}`;
         ids.push(theirs.id as string);
         continue;
@@ -736,7 +895,7 @@ export async function markPaid(
   if (q.status !== "sent" && q.status !== "slip_received")
     return no("This quotation isn't waiting for payment.");
   if (!q.attendees)
-    return no("Names missing: ask the company to fill them in on its link.");
+    return no("Names missing: add them, or ask the company to.");
   try {
     await withTransaction(async () => {
       const sql = db();
@@ -772,7 +931,7 @@ export async function markPaid(
       const others = await sql`
         UPDATE enrolment e SET status = 'confirmed' FROM person p
         WHERE p.id = e.person_id AND e.id = ANY (${ids.slice(1)})
-          AND e.status = 'reserved'
+          AND e.status IN ('reserved', 'payment_pending')
         RETURNING e.id, e.person_id, e.class_id, p.preferred_language AS language`;
       for (const c of others) {
         await sql`
@@ -785,7 +944,7 @@ export async function markPaid(
           action: "update",
           entity: "enrolment",
           entityId: c.id as string,
-          before: { status: "reserved" },
+          before: { status: "waiting_payment" },
           after: { status: "confirmed", payment_id: paid.payment.paymentId },
         });
       }

@@ -34,3 +34,18 @@ export const billingSchema = z.object({
 });
 export type Billing = z.output<typeof billingSchema>;
 export type BillingInput = z.input<typeof billingSchema>;
+
+// A quotation staff type in may go without the two numbers (a government body,
+// or not to hand yet). They are needed before anything is paid: the e-invoice
+// is made from them.
+const blank = z.literal("").nullish();
+export const draftBillingSchema = billingSchema.extend({
+  registrationNo: blank
+    .or(billingSchema.shape.registrationNo)
+    .transform((v) => v ?? ""),
+  tin: blank.or(billingSchema.shape.tin).transform((v) => v ?? ""),
+});
+export const companyIdsSchema = billingSchema.pick({
+  registrationNo: true,
+  tin: true,
+});

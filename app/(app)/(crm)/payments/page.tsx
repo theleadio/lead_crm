@@ -133,6 +133,7 @@ function Who({ row }: { row: PaymentRow }) {
 }
 
 const HELD: Record<string, string> = {
+  no_company_tin: "Company TIN missing: add it under Deals, Quotations",
   no_name: "No name on the person",
   no_person: "No person on the payment",
 };

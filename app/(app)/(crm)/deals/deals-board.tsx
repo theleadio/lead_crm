@@ -10,7 +10,7 @@ import {
   ListHeader,
 } from "@/components/list-kit";
 import { Toast } from "@/components/toast";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { boardParams, PER_COLUMN, type BoardFilters } from "@/lib/deals/board";
 import { addMyr } from "@/lib/deals/format";
 import {
@@ -346,6 +346,14 @@ export function DealsBoard({
   return (
     <div className="space-y-4">
       <ListHeader title="Deals">
+        {canWrite && filters.pipeline === "individual" && (
+          <Link
+            href="/deals/quotations/new"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            New quotation
+          </Link>
+        )}
         {canWrite && (
           <NewDeal
             key={filters.pipeline}

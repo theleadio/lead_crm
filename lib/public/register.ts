@@ -595,16 +595,19 @@ async function holdSeat(
 // made; an existing record is never changed from a public form).
 export async function findOrAddCompany(b: Billing): Promise<string> {
   const sql = db();
+  const regNo = b.registrationNo.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  // A quotation saved before the number is known is matched by name instead.
   const [have] = await sql`
     SELECT id FROM company
     WHERE deleted_at IS NULL
-      AND upper(regexp_replace(registration_no, '[^A-Za-z0-9]', '', 'g'))
-          = ${b.registrationNo.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}
+      AND CASE WHEN ${regNo} = '' THEN lower(legal_name) = lower(${b.companyName})
+          ELSE upper(regexp_replace(registration_no, '[^A-Za-z0-9]', '', 'g')) = ${regNo}
+          END
     ORDER BY created_at LIMIT 1`;
   if (have) return have.id as string;
   const [made] = await sql`
     INSERT INTO company (legal_name, registration_no, billing_address, billing_email)
-    VALUES (${b.companyName}, ${b.registrationNo},
+    VALUES (${b.companyName}, ${b.registrationNo || null},
             ${`${b.street}, ${b.postcode} ${b.city}, ${b.state}`},
             ${b.billingEmail})
     RETURNING id`;
