@@ -15,6 +15,10 @@
 //    the CRM payment id, and after an unknown outcome the invoice list is
 //    searched for that id before anything is sent again.
 //
+// Runs from the website after a card or FPX payment (the Stripe webhook), with
+// the Bukku connection the website already has; the `bukku` job in
+// sales-jobs.yml is a second way, off while GitHub has no Bukku secrets.
+//
 // OFF unless BUKKU_ACCESS_TOKEN (or BUKKU_TOKEN), BUKKU_SUBDOMAIN, BUKKU_SINCE and the 4 ids are set.
 // The production address is refused unless BUKKU_PRODUCTION_OK=yes. Nothing
 // here prints a token, a name or an IC number.
@@ -60,7 +64,9 @@ export function bukkuConfig(env: BukkuEnv): BukkuConfig | null {
   const subdomain = env.BUKKU_SUBDOMAIN?.trim();
   const since = env.BUKKU_SINCE ? new Date(env.BUKKU_SINCE) : null;
   const base = (
-    env.BUKKU_API_BASE?.trim() || "https://api.staging.bukku.dev"
+    env.BUKKU_API_BASE?.trim() ||
+    env.BUKKU_API_URL?.trim() || // the website's name for it
+    "https://api.staging.bukku.dev"
   ).replace(/\/+$/, "");
   const income = int(env.BUKKU_INCOME_ACCOUNT_ID);
   const tax = int(env.BUKKU_TAX_CODE_ID);
@@ -403,7 +409,10 @@ async function existingInvoice(
 
 export async function runBukku(
   env: BukkuEnv,
-  f: HttpFetch = (u, i) => fetch(u, i),
+  f: HttpFetch = (u, i) =>
+    fetch(u, { ...i, signal: AbortSignal.timeout(8_000) }),
+  // A web request takes a few at a time, so it ends in time.
+  { limit = 20 }: { limit?: number } = {},
 ): Promise<BukkuResult> {
   const cfg = bukkuConfig(env);
   const out: BukkuResult = {
@@ -419,7 +428,7 @@ export async function runBukku(
   // (for the first real send, checked by finance).
   const only = env.BUKKU_ONLY_PAYMENT_ID?.trim() || null;
   if (only && !/^[0-9a-f-]{36}$/i.test(only)) return out;
-  for (const p of await pendingPayments(cfg, 20, only)) {
+  for (const p of await pendingPayments(cfg, limit, only)) {
     // Take the payment's turn first: one statement decides.
     let taken: readonly unknown[];
     if (p.priorStatus === null) {
@@ -429,7 +438,10 @@ export async function runBukku(
     } else {
       taken = await sql`
         UPDATE payment_bukku SET status = 'sending', attempts = attempts + 1, updated_at = now()
-        WHERE payment_id = ${p.id} AND status = ${p.priorStatus} RETURNING payment_id`;
+        WHERE payment_id = ${p.id} AND status = ${p.priorStatus}
+          -- two runs at once must not both take over a stale 'sending' row
+          AND (status <> 'sending' OR updated_at < now() - interval '10 minutes')
+        RETURNING payment_id`;
     }
     if (taken.length !== 1) continue;
     try {
