@@ -313,6 +313,9 @@ async function runClock(
        AND d.created_at >= ${since}
        AND d.stage_changed_at <= ${new Date(now.getTime() - 24 * HOUR)}
        AND ${adTouch(sql)}
+       -- Quoted: the company has an offer in hand, so silence is not
+       -- "No response" (Shawn, 30 Dec 2026). A cancelled one is closed by hand.
+       AND NOT EXISTS (SELECT 1 FROM company_quotation q WHERE q.deal_id = d.id)
      LIMIT 500`;
   let secondFollowUps = 0;
   let lost = 0;

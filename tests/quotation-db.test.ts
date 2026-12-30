@@ -9,10 +9,13 @@ import {
   moveSide,
   quotationStart,
 } from "../lib/quotations/clash.ts";
+import { sweepAdLeads } from "../lib/deals/ad-leads.ts";
 import { updateDeal } from "../lib/deals/detail-service.ts";
 import type { CheckoutInput } from "../lib/payments/checkout.ts";
 import { paxMetadata } from "../lib/payments/checkout.ts";
 import {
+  cancelQuotation,
+  changePax,
   listQuotations,
   markPaid,
   payOnline,
@@ -787,6 +790,38 @@ it("a second one for the same company and class is warned, not made", async () =
   assert.equal(n.n, 2);
 });
 
+it("staff leave the invoice email empty: it is the contact's", async () => {
+  const classId = await newClass({ priceMyr: "780" });
+  const [cls] = await db()`SELECT code FROM class WHERE id = ${classId}`;
+  const finance = await newUser("finance");
+  const t = tag();
+  const input = (email: string) => ({
+    classCode: cls.code as string,
+    pax: 1,
+    idempotencyKey: `e-${crypto.randomUUID()}`,
+    contact: { fullName: `Contact ${t}`, email, phone: "" },
+    billing: {
+      companyName: `Blank ${t} Sdn Bhd`,
+      street: "1 Jalan Test",
+      postcode: "50000",
+      city: "Kuala Lumpur",
+      state: "KL",
+      billingEmail: "",
+    },
+    attendees: [],
+  });
+  const wrong = await startQuotation(input("not-an-email"), finance);
+  assert.ok(!wrong.ok && wrong.fields?.email);
+  assert.equal(!wrong.ok && wrong.fields?.billingEmail, undefined);
+
+  const made = await startQuotation(input(`blank-${t}@lead.test`), finance);
+  assert.ok(made.ok);
+  assert.equal(
+    (await quotationByToken(made.token))!.billing.billingEmail,
+    `blank-${t}@lead.test`,
+  );
+});
+
 it("one company however it is typed, or by its SSM number", async () => {
   const offer = {
     dealId: "a",
@@ -886,4 +921,151 @@ it("a deal on the wrong side moves over, unless something is already made", asyn
     WHERE deal_id = ${q.dealId}`;
   await refusedFor("hrdc", /in Bukku/);
   assert.equal((await deal()).pipeline, "individual");
+});
+
+const reminders = (dealId: string) => db()`
+  SELECT title, assigned_user_id, is_cancelled, done_at,
+         round(extract(epoch from due_at - created_at) / 86400)::int AS days
+  FROM task WHERE deal_id = ${dealId} AND source_key LIKE 'quotation-follow-up:%'
+  ORDER BY created_at, title`;
+
+it("sending leaves the sender a reminder for 3 days later; paid withdraws it", async () => {
+  const { token, t, staff } = await sent(1, "3480");
+  const q = (await quotationByToken(token))!;
+  const [first, ...more] = await reminders(q.dealId);
+  assert.equal(more.length, 0);
+  assert.equal(first.assigned_user_id, staff.id);
+  assert.equal(first.days, 3);
+  assert.equal(first.done_at, null);
+  assert.match(first.title, /QT-T1: Test .* not paid after 3 days/);
+  assert.ok((await saveAttendees(token, people(t, 1))).ok);
+  const [today] = await db()`
+    SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date::text AS d`;
+  const now = (await quotationByToken(token))!;
+  assert.ok(
+    (await markPaid({ id: q.id, version: now.version, paidOn: today.d }, staff))
+      .ok,
+  );
+  assert.equal((await reminders(q.dealId))[0].is_cancelled, true);
+});
+
+it("changed pax takes the live price, can't be paid until resent, keeps names", async () => {
+  const { token, t, staff, b, mail } = await sent(2, "3380");
+  assert.ok((await saveAttendees(token, people(t, 2))).ok);
+  const q = (await quotationByToken(token))!;
+  const input = { id: q.id, version: q.version, pax: 3 };
+  assert.equal((await changePax(input, await newUser("sales"))).ok, false);
+  assert.equal((await changePax({ ...input, pax: 2 }, staff)).ok, false);
+  assert.equal((await changePax({ ...input, pax: 999 }, staff)).ok, false);
+  assert.ok((await changePax(input, staff)).ok);
+  const now = (await quotationByToken(token))!;
+  assert.deepEqual(
+    [now.status, now.pax, now.unit, now.total, now.number, now.preview],
+    ["requested", 3, "3280.00", "9840.00", null, null],
+  );
+  assert.deepEqual(now.replaced, ["QT-T1"]);
+  assert.equal(now.attendees, null);
+  assert.equal(now.savedNames.length, 2);
+  assert.equal((await payOnline(token, { checkout: undefined! })).ok, false);
+  assert.equal((await reminders(q.dealId))[0].is_cancelled, true);
+  const [deal] = await db()`
+    SELECT headcount, amount_myr::text AS amount FROM deal WHERE id = ${q.dealId}`;
+  assert.deepEqual([deal.headcount, deal.amount], [3, "9840.00"]);
+  // A new document, previewed and then sent.
+  const deps = { bukku: b.bukku, env, fetchImpl: mail.fetchImpl };
+  const send = {
+    id: q.id,
+    version: now.version,
+    unitPrice: now.unit,
+    product: "Full Stack 360",
+  };
+  assert.ok((await sendQuotation({ ...send, preview: true }, staff, deps)).ok);
+  assert.equal(mail.sent.length, 1);
+  // Still waiting after a look: nothing to pay until it is sent.
+  const seen = (await quotationByToken(token))!;
+  assert.equal(seen.status, "requested");
+  assert.ok(
+    (
+      await sendQuotation(
+        { ...send, version: seen.version, expect: "QT-T2" },
+        staff,
+        deps,
+      )
+    ).ok,
+  );
+  assert.equal((await quotationByToken(token))!.number, "QT-T2");
+  assert.equal(mail.sent.length, 2);
+  const open = (await reminders(q.dealId)).filter((r) => r.done_at === null);
+  assert.equal(open.length, 1);
+});
+
+it("cancel: the link can't pay, the reminder goes, paid ones stay", async () => {
+  const { token, staff } = await sent(1, "3480");
+  const q = (await quotationByToken(token))!;
+  const input = { id: q.id, version: q.version };
+  assert.equal(
+    (await cancelQuotation(input, await newUser("sales"))).ok,
+    false,
+  );
+  assert.ok((await cancelQuotation(input, staff)).ok);
+  assert.equal((await cancelQuotation(input, staff)).ok, false);
+  const now = (await quotationByToken(token))!;
+  assert.equal(now.status, "void");
+  assert.equal((await saveAttendees(token, [])).ok, false);
+  assert.equal((await reminders(q.dealId))[0].is_cancelled, true);
+  const [deal] = await db()`SELECT stage FROM deal WHERE id = ${q.dealId}`;
+  assert.equal(deal.stage, "new");
+});
+
+it("an open deal with no course is this sale; a quoted ad lead is not marked Lost", async () => {
+  const classId = await newClass({ priceMyr: "780" });
+  const [cls] = await db()`
+    UPDATE class SET code = code WHERE id = ${classId} RETURNING code, course_id`;
+  const t = tag();
+  const email = `ad-${t}@lead.test`;
+  const phone = `+6013${String(Date.now()).slice(-7)}`;
+  const [person] = await db()`
+    INSERT INTO person (full_name, email, phone, phone_e164)
+    VALUES (${`Ad ${t}`}, ${email}, ${phone}, ${phone}) RETURNING id`;
+  const [touch] = await db()`
+    INSERT INTO touchpoint (person_id, channel) VALUES (${person.id}, 'lead_form')
+    RETURNING id`;
+  const [deal] = await db()`
+    INSERT INTO deal (pipeline, stage, person_id, source_touchpoint_id,
+                      created_at, stage_changed_at)
+    VALUES ('individual', 'new', ${person.id}, ${touch.id},
+            now() - interval '1 hour', now() - interval '1 hour')
+    RETURNING id`;
+  const r = await requestQuotation({
+    classCode: cls.code,
+    pax: 1,
+    idempotencyKey: `q-${crypto.randomUUID()}`,
+    contact: { fullName: `Ad ${t}`, email, phone },
+    billing: {
+      companyName: `Ad ${t} Sdn Bhd`,
+      registrationNo: `REG${t}`,
+      tin: "C1234567890",
+      sstNo: "",
+      street: "1 Jalan Test",
+      postcode: "50000",
+      city: "Kuala Lumpur",
+      state: "KL",
+      billingEmail: email,
+    },
+  });
+  assert.ok(r.ok, JSON.stringify(r));
+  const mine = await db()`
+    SELECT id, course_id, class_id FROM deal WHERE person_id = ${person.id}`;
+  assert.equal(mine.length, 1);
+  assert.deepEqual(
+    [mine[0].id, mine[0].course_id, mine[0].class_id],
+    [deal.id, cls.course_id, classId],
+  );
+  // Three days on, with no reply.
+  await sweepAdLeads(
+    new Date(Date.now() + 72 * 3_600_000),
+    new Date(Date.now() - 86_400_000).toISOString(),
+  );
+  const [after3] = await db()`SELECT stage FROM deal WHERE id = ${deal.id}`;
+  assert.equal(after3.stage, "new");
 });

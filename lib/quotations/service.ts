@@ -135,8 +135,13 @@ export async function requestQuotation(input: {
   const fields = checkPerson(input.contact, input.draft);
   const copyTo = input.copyTo?.trim() ?? "";
   if (copyTo && !isValidEmail(copyTo)) fields.copyTo = "Enter a valid email";
+  // Staff may leave the invoice email empty: it is the contact's then.
+  const given = input.billing as Record<string, string>;
+  const ownInvoiceEmail = Boolean(given.billingEmail?.trim());
   const b = (input.draft ? draftBillingSchema : billingSchema).safeParse(
-    input.billing,
+    input.draft && !ownInvoiceEmail
+      ? { ...given, billingEmail: input.contact.email }
+      : input.billing,
   );
   if (b.success && bracketsOpen(b.data.companyName))
     fields.companyName = "A bracket is not closed";
@@ -144,6 +149,9 @@ export async function requestQuotation(input: {
     for (const i of b.error.issues)
       fields[String(i.path[0])] =
         i.message === "required" ? "Required" : "Check this";
+  // A wrong contact email is said once, not again under the empty box.
+  if (input.draft && !ownInvoiceEmail && fields.email)
+    delete fields.billingEmail;
   const pax = input.pax;
   if (!Number.isInteger(pax) || pax < 1 || pax > 1000)
     fields.pax = "Enter the number of pax";
@@ -177,6 +185,7 @@ export async function requestQuotation(input: {
   const lead = await captureLead(
     { ...contact, createDeal: true, headcount: null },
     { landingUrl: null, referrer: null },
+    { adoptNoCourse: true },
   );
   const token = randomBytes(24).toString("base64url");
   await withTransaction(async () => {
@@ -244,11 +253,19 @@ function view(r: Record<string, unknown>) {
     status: (paid ? "paid" : r.status) as
       "requested" | "sending" | "sent" | "slip_received" | "paid" | "void",
     pax: r.pax as number,
+    // Kept when the number of pax changes, to fill the boxes again.
+    savedNames: (r.attendees as Person[] | null) ?? [],
     unit: r.unit as string,
     total: r.total as string,
     billing: r.billing as Billing,
-    attendees: (r.attendees as Person[] | null) ?? null,
+    // Names count only when there is one for every pax.
+    attendees:
+      (r.attendees as Person[] | null)?.length === r.pax
+        ? (r.attendees as Person[])
+        : null,
     number: (r.sent_number as string | null) ?? null,
+    // Sent before the pax changed: the company still has these.
+    replaced: (r.contact as { replaced?: string[] }).replaced ?? [],
     link: (r.sent_link as string | null) ?? null,
     bukkuNumber: (r.bukku_quote_number as string | null) ?? null,
     // Set while a quotation made for preview waits for Confirm and send.
@@ -266,6 +283,7 @@ function view(r: Record<string, unknown>) {
     quoteProduct: (r.contact as { quoteProduct?: string }).quoteProduct ?? "",
     hasSlip: Boolean(r.slip_key),
     dealId: r.deal_id as string,
+    contactId: r.contact_id as string,
     classId: r.class_id as string,
     courseId: r.course_id as string,
     classCode: r.class_code as string,
@@ -310,6 +328,171 @@ export const canSeeQuotations = (v: Viewer) =>
 export async function listQuotations(viewer: Viewer): Promise<Quotation[]> {
   if (!canSeeQuotations(viewer)) return [];
   return (await rows()).map(view);
+}
+
+export async function quotationById(
+  id: string,
+  viewer: Viewer,
+): Promise<Quotation | null> {
+  if (!canSeeQuotations(viewer) || !isUuid(id)) return null;
+  const [r] = await rows({ id });
+  return r ? view(r) : null;
+}
+
+// ---- The staff reminder ----------------------------------------------------
+
+export const FOLLOW_UP_DAYS = 3;
+const followUpKey = (id: string) => `quotation-follow-up:${id}:`;
+
+// Withdrawn once there is something else to do: paid, a slip, changed, gone.
+async function closeFollowUp(quotationId: string) {
+  await db()`
+    UPDATE task SET done_at = now(), is_cancelled = true
+    WHERE source_key LIKE ${followUpKey(quotationId) + "%"} AND done_at IS NULL`;
+}
+
+// For whoever sent it, three days later. Staff only: nothing goes out.
+async function openFollowUp(q: Quotation, number: string, senderId: string) {
+  await closeFollowUp(q.id);
+  await db()`
+    INSERT INTO task (type, title, person_id, deal_id, assigned_user_id,
+                      due_at, source_key, created_by)
+    VALUES ('follow_up',
+      ${`Follow up quotation ${number}: ${q.billing.companyName}, not paid after ${FOLLOW_UP_DAYS} days`},
+      ${q.contactId}, ${q.dealId}, ${senderId},
+      now() + make_interval(days => ${FOLLOW_UP_DAYS}),
+      ${followUpKey(q.id) + number}, ${senderId})
+    ON CONFLICT DO NOTHING`;
+}
+
+// ---- Change pax, or cancel -------------------------------------------------
+
+// Seats held by an unfinished online payment are let go; paid ones never here.
+async function freeSeats(quotationId: string) {
+  await db()`
+    UPDATE enrolment e SET status = 'cancelled'
+    WHERE e.status IN ('reserved', 'payment_pending')
+      AND e.id = ANY (
+        SELECT unnest(enrolment_ids) FROM company_quotation
+        WHERE id = ${quotationId})
+      AND NOT EXISTS (SELECT 1 FROM payment pay
+                      WHERE pay.enrolment_id = e.id
+                        AND pay.status = 'succeeded')`;
+}
+
+// Why this one can't be changed or cancelled now.
+function locked(r: Record<string, unknown>, q: Quotation): string | null {
+  if (q.status === "paid") return "This quotation is already paid.";
+  if (q.status === "void") return "This quotation is already cancelled.";
+  if (q.status === "slip_received")
+    return "A transfer slip has arrived. Check it before changing anything.";
+  if (q.status === "sending") return "It is being sent. Try again shortly.";
+  if (r.holding)
+    return "The company is paying online right now. Try again after its seat hold ends (up to 24 hours).";
+  return null;
+}
+
+// The price follows the live price rules for the new number. It waits for a
+// new preview and Confirm, and can't be paid until then.
+export async function changePax(
+  input: { id: string; version: number; pax: number },
+  viewer: Viewer,
+): Promise<Result> {
+  if (!(await canSendQuotation(viewer)))
+    return no("Only finance and the named sender can change the pax.");
+  if (!isUuid(input.id)) return no("Quotation not found.");
+  if (!Number.isInteger(input.pax) || input.pax < 1 || input.pax > 1000)
+    return no("Enter the number of pax.");
+  const [r] = await rows({ id: input.id });
+  if (!r) return no("Quotation not found.");
+  const q = view(r);
+  const why = locked(r, q);
+  if (why) return no(why);
+  if (input.pax === q.pax) return no("That is the same number of pax.");
+  const [cls] = await classCourse(q.classCode);
+  const classSen = cls && senFromMyr(String(cls.price_myr ?? ""));
+  if (!cls || !classSen) return no("This class isn't open for quotations.");
+  if (input.pax > (cls.seats_left as number))
+    return no(`This class has ${cls.seats_left} seats left.`);
+  const unit = standardUnitSen(
+    { track: cls.track as string, nameEn: cls.name_en as string },
+    classSen,
+    input.pax,
+  );
+  const names = q.savedNames.slice(0, input.pax);
+  return withTransaction(async (): Promise<Result> => {
+    const sql = db();
+    const [mine] = await sql`
+      UPDATE company_quotation
+      SET pax = ${input.pax}, unit_price_myr = ${myr(unit)},
+          status = 'requested', bukku_quote_unit_myr = NULL,
+          -- No longer "sent": its number is kept only to be voided by hand.
+          sent_number = NULL, sent_link = NULL,
+          contact = contact || ${sql.json({
+            replaced: [...q.replaced, ...(q.number ? [q.number] : [])],
+          })},
+          attendees = ${names.length ? sql.json(names) : null},
+          updated_at = now(), version = version + 1
+      WHERE id = ${q.id} AND version = ${input.version}
+        AND status IN ('requested', 'sent')
+      RETURNING id`;
+    if (!mine) return no("Someone else changed this. Reload the page.");
+    await freeSeats(q.id);
+    await closeFollowUp(q.id);
+    await sql`
+      UPDATE deal SET headcount = ${input.pax},
+             amount_myr = ${myr(unit * input.pax)}
+      WHERE id = ${q.dealId} AND stage NOT IN ('won', 'lost')`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "deal",
+      entityId: q.dealId,
+      before: { quotation_pax: q.pax, amount_myr: q.total },
+      after: { quotation_pax: input.pax, amount_myr: myr(unit * input.pax) },
+    });
+    return { ok: true };
+  });
+}
+
+// Its link stops working and nothing is emailed. The Bukku document is voided
+// by hand; the deal stays open for staff to close.
+export async function cancelQuotation(
+  input: { id: string; version: number },
+  viewer: Viewer,
+): Promise<Result> {
+  if (!(await canSendQuotation(viewer)))
+    return no("Only finance and the named sender can cancel a quotation.");
+  if (!isUuid(input.id)) return no("Quotation not found.");
+  const [r] = await rows({ id: input.id });
+  if (!r) return no("Quotation not found.");
+  const q = view(r);
+  const why = locked(r, q);
+  if (why) return no(why);
+  return withTransaction(async (): Promise<Result> => {
+    const sql = db();
+    const [mine] = await sql`
+      UPDATE company_quotation
+      SET status = 'void', updated_at = now(), version = version + 1
+      WHERE id = ${q.id} AND version = ${input.version}
+        AND status IN ('requested', 'sent')
+      RETURNING id`;
+    if (!mine) return no("Someone else changed this. Reload the page.");
+    await freeSeats(q.id);
+    await closeFollowUp(q.id);
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "deal",
+      entityId: q.dealId,
+      before: {
+        quotation: q.number ?? q.bukkuNumber,
+        quotation_status: q.status,
+      },
+      after: { quotation_status: "void" },
+    });
+    return { ok: true };
+  });
 }
 
 export async function openClasses() {
@@ -579,6 +762,7 @@ export async function sendQuotation(
             contact = contact || ${sql.json({ copyTo })},
             version = version + 1
         WHERE id = ${q.id}`;
+      await openFollowUp(q, quote.number, viewer.id);
       await sql`
         UPDATE deal SET amount_myr = ${total}
         WHERE id = ${q.dealId} AND stage NOT IN ('won', 'lost')`;
@@ -797,7 +981,7 @@ export async function startQuotation(
     fromDeal?: string;
   },
   viewer: Viewer,
-): Promise<Result<{ token: string }>> {
+): Promise<Result<{ token: string; id: string }>> {
   if (!canStartQuotation(viewer))
     return no("Your role can't start quotations.");
   const named = input.attendees.some((p) =>
@@ -846,7 +1030,7 @@ export async function startQuotation(
     if (!saved.ok) return saved;
   }
   const [q] = await db()`
-    SELECT deal_id FROM company_quotation WHERE token = ${r.token}`;
+    SELECT id, deal_id FROM company_quotation WHERE token = ${r.token}`;
   await writeAudit({
     userId: viewer.id,
     action: "create",
@@ -855,7 +1039,7 @@ export async function startQuotation(
     before: null,
     after: { source: "company_quotation", startedByStaff: true },
   });
-  return r;
+  return { ...r, id: q.id as string };
 }
 
 class Refused extends Error {}
@@ -1020,6 +1204,7 @@ export async function uploadSlip(
     SET slip_key = ${key}, slip_at = now(), status = 'slip_received',
         updated_at = now(), version = version + 1
     WHERE token = ${token} AND status IN ('sent', 'slip_received')`;
+  await closeFollowUp(q.id);
   return { ok: true };
 }
 
@@ -1106,6 +1291,7 @@ export async function markPaid(
           after: { status: "confirmed", payment_id: paid.payment.paymentId },
         });
       }
+      await closeFollowUp(q.id);
       await autoWonForEnrolment(ids[0]);
       // Held until the change is saved; covers everyone on the order.
       await emailConfirmedSeat(ids[0]);

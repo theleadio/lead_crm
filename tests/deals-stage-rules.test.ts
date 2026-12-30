@@ -176,7 +176,7 @@ test("the HRDC board says Money in, never Won; individual keeps Won", () => {
   );
   assert.equal(stageLabel("individual", "won"), "Won");
   assert.equal(pipelineLabel("corporate"), "HRDC");
-  assert.equal(pipelineLabel("individual"), "Individual");
+  assert.equal(pipelineLabel("individual"), "Individual and company");
 });
 
 test("a stage outside the pipeline is named as stored", () => {

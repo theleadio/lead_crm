@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { FormState } from "./actions";
 
 export const box =
@@ -15,14 +16,20 @@ export function Field({
   name: string;
   label: string;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const error = state.fields?.[name];
+  // A red message goes once its box is changed; the next save checks again.
+  const [changedAfter, setChangedAfter] = useState<FormState | null>(null);
+  const error = changedAfter === state ? undefined : state.fields?.[name];
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div data-field={name} className="flex flex-col gap-1 text-sm">
       <label className="flex flex-col gap-1 font-medium">
         {label}
         <input
           {...input}
           name={name}
+          onChange={(e) => {
+            setChangedAfter(state);
+            input.onChange?.(e);
+          }}
           // After a mistake the form comes back filled in.
           defaultValue={state.values?.[name] ?? input.defaultValue}
           aria-invalid={Boolean(error)}
