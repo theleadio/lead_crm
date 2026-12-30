@@ -90,7 +90,11 @@ export function RequestForm({
         <Field
           state={state}
           name="billingEmail"
-          label="Email for the invoice"
+          label={
+            staffAction
+              ? "Email for the invoice (empty = contact's email)"
+              : "Email for the invoice"
+          }
           type="email"
         />
         <Field state={state} name="sstNo" label="SST number (if any)" />

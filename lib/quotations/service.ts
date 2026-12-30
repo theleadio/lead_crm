@@ -135,8 +135,13 @@ export async function requestQuotation(input: {
   const fields = checkPerson(input.contact, input.draft);
   const copyTo = input.copyTo?.trim() ?? "";
   if (copyTo && !isValidEmail(copyTo)) fields.copyTo = "Enter a valid email";
+  // Staff may leave the invoice email empty: it is the contact's then.
+  const given = input.billing as Record<string, string>;
+  const ownInvoiceEmail = Boolean(given.billingEmail?.trim());
   const b = (input.draft ? draftBillingSchema : billingSchema).safeParse(
-    input.billing,
+    input.draft && !ownInvoiceEmail
+      ? { ...given, billingEmail: input.contact.email }
+      : input.billing,
   );
   if (b.success && bracketsOpen(b.data.companyName))
     fields.companyName = "A bracket is not closed";
@@ -144,6 +149,9 @@ export async function requestQuotation(input: {
     for (const i of b.error.issues)
       fields[String(i.path[0])] =
         i.message === "required" ? "Required" : "Check this";
+  // A wrong contact email is said once, not again under the empty box.
+  if (input.draft && !ownInvoiceEmail && fields.email)
+    delete fields.billingEmail;
   const pax = input.pax;
   if (!Number.isInteger(pax) || pax < 1 || pax > 1000)
     fields.pax = "Enter the number of pax";

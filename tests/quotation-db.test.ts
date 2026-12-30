@@ -787,6 +787,38 @@ it("a second one for the same company and class is warned, not made", async () =
   assert.equal(n.n, 2);
 });
 
+it("staff leave the invoice email empty: it is the contact's", async () => {
+  const classId = await newClass({ priceMyr: "780" });
+  const [cls] = await db()`SELECT code FROM class WHERE id = ${classId}`;
+  const finance = await newUser("finance");
+  const t = tag();
+  const input = (email: string) => ({
+    classCode: cls.code as string,
+    pax: 1,
+    idempotencyKey: `e-${crypto.randomUUID()}`,
+    contact: { fullName: `Contact ${t}`, email, phone: "" },
+    billing: {
+      companyName: `Blank ${t} Sdn Bhd`,
+      street: "1 Jalan Test",
+      postcode: "50000",
+      city: "Kuala Lumpur",
+      state: "KL",
+      billingEmail: "",
+    },
+    attendees: [],
+  });
+  const wrong = await startQuotation(input("not-an-email"), finance);
+  assert.ok(!wrong.ok && wrong.fields?.email);
+  assert.equal(!wrong.ok && wrong.fields?.billingEmail, undefined);
+
+  const made = await startQuotation(input(`blank-${t}@lead.test`), finance);
+  assert.ok(made.ok);
+  assert.equal(
+    (await quotationByToken(made.token))!.billing.billingEmail,
+    `blank-${t}@lead.test`,
+  );
+});
+
 it("one company however it is typed, or by its SSM number", async () => {
   const offer = {
     dealId: "a",
