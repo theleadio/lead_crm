@@ -24,13 +24,19 @@ export default async function Page({
   const { token } = await params;
   const q = await quotationByToken(token);
   if (!q) notFound();
-  // Cancelled: say so, and show nothing about it.
-  if (q.status === "void")
+  // Cancelled, or not to be paid any more: say so, and show nothing about it.
+  if (
+    q.status === "void" ||
+    (q.status !== "paid" && (q.classCancelled || q.dealLost))
+  )
     return (
       <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-8">
         <h1 className="text-2xl font-semibold">
           This quotation is no longer active
         </h1>
+        {q.status !== "void" && q.classCancelled && (
+          <p>The class was cancelled, so please don&apos;t pay it.</p>
+        )}
         <p>
           Please email{" "}
           <a href="mailto:hi@thelead.io" className="underline">
