@@ -1,26 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { formatDate, formatDateTime } from "@/lib/format/date";
+import { formatDate } from "@/lib/format/date";
 import { canSeeLeadCounts } from "@/lib/home/service";
-import { workshopSignups, type SignupSource } from "@/lib/home/workshops";
+import { workshopSignups } from "@/lib/home/workshops";
+import { SignupTable } from "./signup-table";
 
 // The people behind one Free workshops count on Home. For the roles that see
 // that section; contact details are masked as on the People list.
-const SOURCE: Record<SignupSource, string> = {
-  ad: "Ad",
-  organic: "Website, not an ad",
-  unknown: "Unknown",
-};
-
 export default async function SignupsPage({
   searchParams,
 }: {
@@ -53,47 +40,7 @@ export default async function SignupsPage({
           {count === 1 ? "sign-up" : "sign-ups"}
         </p>
       </header>
-      <div className="border-line bg-surface-raised overflow-hidden rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Session</TableHead>
-              <TableHead>Source</TableHead>
-              <TableHead>Signed up</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.people.map((p) => (
-              <TableRow key={p.id}>
-                <TableCell>
-                  <Link
-                    href={`/people/${p.id}`}
-                    className="font-semibold underline underline-offset-2"
-                  >
-                    {p.fullName}
-                  </Link>
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {p.phone ?? "—"}
-                </TableCell>
-                <TableCell>{p.email ?? "—"}</TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {p.session ?? "—"}
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {SOURCE[p.source]}
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {formatDateTime(p.signedUpAt)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <SignupTable people={list.people} />
     </div>
   );
 }
