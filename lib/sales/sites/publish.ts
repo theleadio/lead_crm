@@ -24,7 +24,7 @@ type Viewer = { id: string; role: Role };
 type PageInfo = { id: string; siteId: string; path: string };
 type SiteInfo = { domain: string; settings: SiteSettings };
 export type PublishResult =
-  | { kind: "ok"; removed: string[] }
+  | { kind: "ok"; removed: string[]; skipped?: number }
   | { kind: "refused"; reasons: string[] }
   | { kind: "conflict" };
 
@@ -93,6 +93,19 @@ const todayKL = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
 
 // ponytail: image-over-limit is not checked here; images are size-checked at upload (Task 14).
+// True when a page shows nothing: no text, no picture, no form, no embedded block.
+export function isBlankPage(html: string): boolean {
+  const body = html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, "");
+  if (/data-lead\s*=/i.test(body)) return false;
+  if (
+    /<(img|picture|video|audio|iframe|svg|canvas|embed|object|form|input|button|a)\b/i.test(
+      body,
+    )
+  )
+    return false;
+  return body.replace(/<[^>]*>/g, "").replace(/&nbsp;|\s/gi, "") === "";
+}
+
 export async function publishCheck(
   page: PageInfo,
   draft: { html: string },
@@ -226,6 +239,7 @@ async function publishOne(
   version: number | undefined,
   dryRun: boolean,
   restoredFrom?: string,
+  blanks?: Set<string>,
 ): Promise<PublishResult> {
   const sql = db();
   const {
@@ -244,6 +258,11 @@ async function publishOne(
   if (!tree.ok) return { kind: "refused", reasons: [tree.message] };
   const rendered = await renderGlobals(tree.html, tree.css);
   const clean = cleanPage(rendered.html, rendered.css);
+  // Publishing a whole funnel leaves empty steps off (a visitor would see a blank page).
+  if (blanks && isBlankPage(clean.html)) {
+    blanks.add(pageId);
+    return { kind: "ok", removed: [] };
+  }
   const reasons = await publishCheck(page, clean, site);
   if (reasons.length) return { kind: "refused", reasons };
   if (dryRun) return { kind: "ok", removed: [] };
@@ -323,24 +342,41 @@ export async function publishSite(
 ): Promise<PublishResult> {
   await guard(viewer, "publish a site", true);
   let ids: string[] = [];
+  let skipped = 0;
   const r = await publishAll(async (): Promise<PublishResult> => {
     const pages =
       await db()`SELECT id, name FROM sales.site_page WHERE site_id = ${siteId} ORDER BY position`;
     if (!pages.length) throw new Error("No such site.");
     const reasons: string[] = [];
+    const blanks = new Set<string>();
     for (const p of pages) {
-      const c = await publishOne(viewer, p.id, undefined, true);
+      const c = await publishOne(
+        viewer,
+        p.id,
+        undefined,
+        true,
+        undefined,
+        blanks,
+      );
       if (c.kind === "refused")
         reasons.push(...c.reasons.map((x) => `${p.name}: ${x}`));
     }
     if (reasons.length) return { kind: "refused", reasons };
     const removed: string[] = [];
     for (const p of pages) {
-      const o = await publishOne(viewer, p.id, undefined, false);
+      const o = await publishOne(
+        viewer,
+        p.id,
+        undefined,
+        false,
+        undefined,
+        blanks,
+      );
       if (o.kind !== "ok") throw new Refused(o); // rolls back the pages already written
       removed.push(...o.removed);
     }
-    ids = pages.map((p) => p.id as string);
+    ids = pages.filter((p) => !blanks.has(p.id)).map((p) => p.id as string);
+    skipped = blanks.size;
     await writeAudit({
       userId: viewer.id,
       action: "update",
@@ -349,7 +385,7 @@ export async function publishSite(
       before: null,
       after: { what: "publish", pageIds: ids },
     });
-    return { kind: "ok", removed };
+    return { kind: "ok", removed, skipped };
   });
   if (r.kind === "ok") await purge(ids);
   return r;

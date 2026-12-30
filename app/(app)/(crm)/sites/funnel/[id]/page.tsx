@@ -1175,7 +1175,7 @@ function General({ site, edit }: { site: Site; edit: boolean }) {
             <Card
               id="payments"
               title="Payments"
-              lede="Whether the payment step takes real money."
+              lede="Saved for later. The checkout does not use this setting yet: real payments follow the CRM payment settings, whatever you pick here."
             >
               <fieldset className="grid gap-2 sm:grid-cols-2">
                 <legend className="sr-only">Payment mode</legend>
@@ -1189,7 +1189,7 @@ function General({ site, edit }: { site: Site; edit: boolean }) {
                   />
                   <span className="font-medium">Test mode</span>
                   <span className="text-ink-muted text-xs">
-                    No real money. Use it to try the funnel.
+                    Saved only. Does not change the checkout yet.
                   </span>
                 </label>
                 <label className={choiceCard}>
@@ -1202,7 +1202,7 @@ function General({ site, edit }: { site: Site; edit: boolean }) {
                   />
                   <span className="font-medium">Live</span>
                   <span className="text-ink-muted text-xs">
-                    Real payments are taken.
+                    Saved only. Does not change the checkout yet.
                   </span>
                 </label>
               </fieldset>

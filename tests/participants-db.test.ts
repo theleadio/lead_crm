@@ -159,7 +159,8 @@ it("the report counts the CRM seat and no longer reads the retired sheet", async
 });
 
 it("a label with no class is listed, then counted once someone maps it", async () => {
-  const date = day(10);
+  // A date far ahead, so no real class (or earlier test class) ever shares it.
+  const date = day(4000 + (Date.now() % 300));
   const r = row({ classes: labelFor(date), latestClassDate: date });
   const res = await syncParticipants({
     rows: [r],

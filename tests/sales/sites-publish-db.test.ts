@@ -182,11 +182,17 @@ it("publishSite is all-or-nothing and writes a site audit row", async () => {
     await db()`SELECT count(*)::int AS n FROM sales.page_version WHERE page_id = ${s.steps[0].id} AND status = 'published'`;
   assert.equal(n.n, 0);
   await setDraftTree(bad.id, paraPage("fine"));
-  assert.equal((await publishSite(m, s.id)).kind, "ok");
+  const done = await publishSite(m, s.id);
+  assert.equal(done.kind, "ok");
+  // The third step was never filled in: it is left off, not published blank.
+  assert.equal((done as { skipped?: number }).skipped, 1);
   const [a] = await audits("site", s.id).then((x) =>
     x.filter((y) => y.after?.what === "publish"),
   );
-  assert.equal(a.after.pageIds.length, 3);
+  assert.equal(a.after.pageIds.length, 2);
+  const [blankLive] =
+    await db()`SELECT count(*)::int AS n FROM sales.page_version WHERE page_id = ${s.steps[2].id} AND status = 'published'`;
+  assert.equal(blankLive.n, 0);
 });
 
 it("an order form without a class is refused", async () => {
