@@ -111,9 +111,10 @@ it("a deal opened with HRDC funding goes on the HRDC board; Finance may add one"
     finance,
   );
   assert.ok(self.kind === "created" && self.deal.fundingType === "hrdc");
+  // Since 30 Dec 2026 Finance adds self-payment deals too.
   assert.equal(
     (await createDeal({ pipeline: "individual", personId }, finance)).kind,
-    "forbidden",
+    "created",
   );
 });
 

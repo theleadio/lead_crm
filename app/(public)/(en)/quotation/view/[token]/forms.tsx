@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   attendeesAction,
+  companyIdsAction,
   payAction,
   slipAction,
   type FormState,
@@ -16,13 +17,16 @@ export function Attendees({
   token,
   pax,
   saved,
+  staffAction,
 }: {
   token: string;
   pax: number;
   saved: Person[] | null;
+  // The CRM's own save: phone numbers may be left out.
+  staffAction?: (state: FormState, form: FormData) => Promise<FormState>;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
-    attendeesAction,
+    staffAction ?? attendeesAction,
     {},
   );
   return (
@@ -56,7 +60,7 @@ export function Attendees({
           <Field
             state={state}
             name={`phone_${i}`}
-            label="Phone number"
+            label={staffAction ? "Phone number (optional)" : "Phone number"}
             type="tel"
             defaultValue={saved?.[i]?.phone}
           />
@@ -106,6 +110,42 @@ export function Slip({ token }: { token: string }) {
       <Note state={state} />
       <Button type="submit" variant="outline" disabled={pending}>
         {pending ? "Uploading…" : "I have paid"}
+      </Button>
+    </form>
+  );
+}
+
+export function CompanyIds({
+  token,
+  registrationNo,
+  tin,
+}: {
+  token: string;
+  registrationNo: string;
+  tin: string;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    companyIdsAction,
+    {},
+  );
+  return (
+    <form
+      key={JSON.stringify(state.values ?? {})}
+      action={action}
+      className="flex flex-col gap-3"
+      noValidate
+    >
+      <input type="hidden" name="token" value={token} />
+      <Field
+        state={state}
+        name="registrationNo"
+        label="Company registration number (SSM)"
+        defaultValue={registrationNo}
+      />
+      <Field state={state} name="tin" label="Company TIN" defaultValue={tin} />
+      <Note state={state} />
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? "Saving…" : "Save company numbers"}
       </Button>
     </form>
   );

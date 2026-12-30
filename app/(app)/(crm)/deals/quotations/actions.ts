@@ -1,9 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { FormState } from "@/app/(public)/(en)/quotation/actions";
+import {
+  attendeesInput,
+  contactFields,
+  requestInput,
+} from "@/app/(public)/(en)/quotation/input";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { bukkuFromEnv } from "@/lib/bukku/client";
-import { markPaid, sendQuotation } from "@/lib/quotations/service";
+import {
+  markPaid,
+  sendQuotation,
+  saveStaffAttendees,
+  startQuotation,
+} from "@/lib/quotations/service";
 
 // lib/quotations checks the role on every call; these only find the user.
 
@@ -27,6 +39,7 @@ export async function sendAction(
       version: Number(text(form, "version")),
       unitPrice: text(form, "unitPrice"),
       product: text(form, "product"),
+      copyTo: text(form, "copyTo"),
       useQuoteId: Number(text(form, "useQuoteId")) || null,
     },
     user,
@@ -54,4 +67,44 @@ export async function markPaidAction(
   );
   revalidatePath("/deals/quotations");
   return r.ok ? { done: "Marked paid." } : { error: r.message };
+}
+
+export async function startAction(
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const values = Object.fromEntries(
+    [...form.keys()].map((k) => [k, text(form, k)]),
+  );
+  const user = await getCurrentUser();
+  if (!user) return { error: "Sign in again.", values };
+  const r = await startQuotation(
+    { ...requestInput(form), attendees: attendeesInput(form) },
+    user,
+  );
+  // Only the contact's fields are renamed; attendee fields keep their number.
+  if (!r.ok)
+    return { error: r.message, fields: contactFields(r.fields), values };
+  revalidatePath("/deals/quotations");
+  redirect("/deals/quotations");
+}
+
+export async function namesAction(
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const values = Object.fromEntries(
+    [...form.keys()].map((k) => [k, text(form, k)]),
+  );
+  const user = await getCurrentUser();
+  if (!user) return { error: "Sign in again.", values };
+  const r = await saveStaffAttendees(
+    text(form, "token"),
+    attendeesInput(form),
+    user,
+  );
+  revalidatePath("/deals/quotations");
+  return r.ok
+    ? { done: "Attendees saved.", values }
+    : { error: r.message, fields: r.fields, values };
 }

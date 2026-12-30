@@ -207,13 +207,13 @@ export function canWriteDeal(viewer: Viewer): boolean {
   return permissionFor(viewer, "deal", "write").allowed;
 }
 
-// Finance runs the HRDC board (22 Dec 2026, Zixuan): they write its deals and
-// only read Individual ones, which the matrix above can't say.
-export function canWriteDealIn(viewer: Viewer, pipeline: Pipeline): boolean {
-  return (
-    canWriteDeal(viewer) ||
-    (viewer.role === "finance" && pipeline === "corporate")
-  );
+// Finance runs the HRDC board (22 Dec 2026, Zixuan) and, since 30 Dec 2026
+// (Shawn), adds and edits Individual (self-payment) deals too, which the
+// matrix above can't say. No other deal right follows from this.
+// The board stays in the call: the rule has differed by board before.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function canWriteDealIn(viewer: Viewer, _pipeline: Pipeline): boolean {
+  return canWriteDeal(viewer) || viewer.role === "finance";
 }
 
 // Finance may turn an enquiry they only read into an HRDC deal (22 Dec 2026,

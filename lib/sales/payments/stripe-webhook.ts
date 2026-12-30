@@ -526,7 +526,8 @@ async function confirmCompanion(
     WHERE e.id = ${companionId} AND e.booker_person_id = ${booker}
       AND e.class_id = ${buyer.class_id as string}
     FOR UPDATE OF e`;
-  if (c && c.status === "reserved") {
+  // payment_pending: a seat a company quotation took over.
+  if (c && (c.status === "reserved" || c.status === "payment_pending")) {
     await sql`UPDATE enrolment SET status = 'confirmed' WHERE id = ${companionId}`;
     await sql`
       INSERT INTO event_outbox (type, aggregate_type, aggregate_id, payload)
@@ -542,7 +543,7 @@ async function confirmCompanion(
       action: "update",
       entity: "enrolment",
       entityId: companionId,
-      before: { status: "reserved" },
+      before: { status: c.status as string },
       after: {
         status: "confirmed",
         payment_id: paymentId,

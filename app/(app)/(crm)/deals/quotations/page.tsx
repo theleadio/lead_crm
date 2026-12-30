@@ -1,4 +1,9 @@
 import Link from "next/link";
+import {
+  Attendees,
+  CompanyIds,
+} from "@/app/(public)/(en)/quotation/view/[token]/forms";
+import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { bukkuFromEnv, listProducts } from "@/lib/bukku/client";
 import { formatDate, formatDateTime } from "@/lib/format/date";
@@ -6,9 +11,12 @@ import { canRecordPayment } from "@/lib/payments/service";
 import {
   canSeeQuotations,
   canSendQuotation,
+  canStartQuotation,
   listQuotations,
   openClasses,
+  recipients,
 } from "@/lib/quotations/service";
+import { namesAction } from "./actions";
 import { CheckAndSend, CopyLink, MarkPaid } from "./row-actions";
 
 // Company quotations, inside Deals (Shawn, 29 Dec 2026). Each one has a deal.
@@ -60,6 +68,11 @@ export default async function QuotationsPage() {
           Nothing reaches the company until you press send.
         </p>
       </div>
+      {canStartQuotation(user) && (
+        <Link href="/deals/quotations/new" className={buttonVariants()}>
+          New quotation
+        </Link>
+      )}
       <CopyLink classes={classes} />
       {!send && (
         <p className="text-sm">
@@ -117,6 +130,25 @@ export default async function QuotationsPage() {
                 </>
               )}
             </p>
+            <p className="text-sm">
+              Quotation email goes to: {recipients(q).join(", ")}
+            </p>
+            {canStartQuotation(user) &&
+              q.idsMissing &&
+              q.status !== "sending" && (
+                <details>
+                  <summary className="cursor-pointer text-sm underline">
+                    Add SSM and TIN (for the e-invoice)
+                  </summary>
+                  <div className="mt-2 max-w-md">
+                    <CompanyIds
+                      token={q.token}
+                      registrationNo={q.billing.registrationNo}
+                      tin={q.billing.tin}
+                    />
+                  </div>
+                </details>
+              )}
             {send &&
               products &&
               ["requested", "sending"].includes(q.status) && (
@@ -126,6 +158,7 @@ export default async function QuotationsPage() {
                   version={q.version}
                   unit={q.unit}
                   product={q.product}
+                  copyTo={q.copyTo}
                   products={products}
                   label="Check and send"
                 />
@@ -145,11 +178,28 @@ export default async function QuotationsPage() {
                   version={q.version}
                   unit={q.unit}
                   product={q.product}
+                  copyTo={q.copyTo}
                   products={products}
                   label="Send new price"
                 />
               </details>
             )}
+            {canStartQuotation(user) &&
+              ["requested", "sent", "slip_received"].includes(q.status) && (
+                <details>
+                  <summary className="cursor-pointer text-sm underline">
+                    {q.attendees ? "Edit names" : "Add names"}
+                  </summary>
+                  <div className="mt-2 max-w-md">
+                    <Attendees
+                      token={q.token}
+                      pax={q.pax}
+                      saved={q.attendees}
+                      staffAction={namesAction}
+                    />
+                  </div>
+                </details>
+              )}
             {pay && ["sent", "slip_received"].includes(q.status) && (
               <MarkPaid
                 key={`pay-${q.version}`}

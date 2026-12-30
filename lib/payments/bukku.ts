@@ -175,6 +175,9 @@ type Pending = {
   courseName: string | null;
   classStart: string | null;
   company: Company | null; // set when a company paid on the checkout page
+  // A company order (staff quotation) still without its TIN: held, so it is
+  // never invoiced to the attendee as a person.
+  companyWithoutTin: boolean;
   priorStatus: string | null; // an existing payment_bukku row
   priorAttempts: number;
 };
@@ -229,6 +232,7 @@ export async function pendingPayments(
     ic: (r.ic_number as string | null) ?? null,
     courseName: (r.course_name as string | null) ?? null,
     classStart: (r.class_start as string | null) ?? null,
+    companyWithoutTin: Boolean(r.company_name) && !r.tin,
     company: r.tin
       ? {
           name: r.company_name as string,
@@ -458,6 +462,11 @@ export async function runBukku(
           out.sent++;
           continue;
         }
+      }
+      if (p.companyWithoutTin) {
+        await setStatus(p.id, "held", { reason: "no_company_tin" });
+        out.held++;
+        continue;
       }
       const c = p.company
         ? await companyContactFor(cfg, f, p.company)
