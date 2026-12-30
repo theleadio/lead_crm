@@ -72,6 +72,12 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: "captcha" }, { status: 400 });
     case "limited":
       return Response.json({ error: "limited" }, { status: 429 });
+    // A refusal, so no thank-you page and no browser Lead event.
+    case "already_registered":
+      return Response.json(
+        { error: "already_registered", message: r.message },
+        { status: 409 },
+      );
     case "not_found":
       return Response.json({ error: "not_found" }, { status: 404 });
     default:

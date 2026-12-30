@@ -648,3 +648,53 @@ it("classes entered twice (same course, day and language, both with sign-ups) ar
   assert.equal((await needsAttention(ops)).duplicateClasses, base + 1);
   assert.equal((await needsAttention(sales)).duplicateClasses, null);
 });
+
+it("a sign-up form with a session question counts each session once a person", async () => {
+  const user = await newUser("marketing");
+  const title = uniqueTitle();
+  const f = workshopForm(title, 5);
+  const answer = (s: string) =>
+    `[Web form ${f}] Occupation: Owner\nChoose one session only: ${s}`;
+  for (const notes of [
+    answer("Afternoon, 3PM–5PM"),
+    answer("Morning, 10AM–12PM"),
+    `${answer("Morning, 10AM–12PM")}\n${answer("Afternoon, 3PM–5PM")}`,
+    null,
+  ]) {
+    const person = await newPerson();
+    await signUp(f, person);
+    await db()`UPDATE person SET notes = ${notes} WHERE id = ${person}`;
+  }
+  const w = await upcomingOne(user, title);
+  assert.equal(w?.signups, 4);
+  assert.deepEqual(w?.sessions, [
+    { label: "Morning, 10AM–12PM", people: 2 },
+    { label: "Afternoon, 3PM–5PM", people: 1 },
+  ]);
+});
+
+it("sign-ups split into ad, not an ad and unknown", async () => {
+  const user = await newUser("marketing");
+  const title = uniqueTitle();
+  // Sign-ups on the CRM's own forms have no ".02 " in front of the name.
+  const f = workshopForm(title, 5).replace(/^\.02 /, "");
+  type T = Partial<Record<"medium" | "campaign" | "fbclid", string>>;
+  const web = async (t: T) => {
+    const person = await newPerson();
+    await db()`
+      INSERT INTO touchpoint (person_id, channel, form_name, utm_source,
+                              utm_medium, utm_campaign, fbclid, landing_url)
+      VALUES (${person}, 'web_form', ${f}, ${t.medium ? "facebook" : null},
+              ${t.medium ?? null}, ${t.campaign ?? null}, ${t.fbclid ?? null},
+              'https://thelead.io/programmes-events/x/')`;
+  };
+  // The ad link given out for the grand opening, with and without fbclid.
+  await web({ medium: "paid", campaign: "ai365-grand-opening" });
+  await web({ medium: "paid", campaign: "ai365-grand-opening", fbclid: "a" });
+  await web({});
+  await web({ medium: "social", campaign: "social-post", fbclid: "b" });
+  await web({ fbclid: "c" });
+  await signUp(f, await newPerson()); // imported: no page address
+  const w = await upcomingOne(user, title);
+  assert.deepEqual(w?.sources, { ad: 2, organic: 2, unknown: 2 });
+});

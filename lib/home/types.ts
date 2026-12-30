@@ -81,6 +81,11 @@ export type HomeWorkshop = {
   date: string;
   // Distinct live people who registered on any of its forms, all time.
   signups: number;
+  // How many of them chose each session, for a sign-up form that asks one.
+  // Empty for the others.
+  sessions: { label: string; people: number }[];
+  // The same people by where they came from (lib/home/signup-source.ts).
+  sources: { ad: number; organic: number; unknown: number };
   // How many registration forms were merged into this workshop.
   forms: number;
   // Sign-up goal set on Home (app_setting), null until someone sets one;
