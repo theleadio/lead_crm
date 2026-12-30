@@ -12,7 +12,7 @@ export default async function CompaniesPage() {
   const initial =
     user && permissionFor(user, "person", "read").allowed
       ? await listCompanies(
-          companyListQuerySchema.parse({ sort: "name" }),
+          companyListQuerySchema.parse({ sort: "-created" }),
           user,
         )
       : null;

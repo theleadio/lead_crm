@@ -412,3 +412,18 @@ it("concurrency: a save whose row is gone is not_found", async () => {
     "not_found",
   );
 });
+
+it("no sort lists the newest company first; created and -created are allowed sorts", async () => {
+  const { data } = await listCompanies(page, admin);
+  const created = await db()`
+    SELECT id FROM company WHERE deleted_at IS NULL
+    ORDER BY created_at DESC, id LIMIT ${data.length}`;
+  assert.deepEqual(
+    data.map((c) => c.id),
+    created.map((r) => r.id),
+  );
+  assert.equal(
+    companyListQuerySchema.safeParse({ sort: "-created" }).success,
+    true,
+  );
+});

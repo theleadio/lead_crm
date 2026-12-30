@@ -165,7 +165,7 @@ it("list: created date range uses Kuala Lumpur days, inclusive", async () => {
   assert.equal(await count({ createdTo: "2026-08-31" }), 0);
 });
 
-it("list: deleted deals excluded; oldest in stage first, ties by id", async () => {
+it("list: deleted deals excluded; newest in stage first, ties by id", async () => {
   const course = await newCourse();
   const fresh = await insertDeal(course, { daysInStage: 1 });
   const old = await insertDeal(course, { daysInStage: 20 });
@@ -175,10 +175,11 @@ it("list: deleted deals excluded; oldest in stage first, ties by id", async () =
   const r = await listDeals(q(course), admin);
   assert.deepEqual(
     r.data.map((d) => d.id),
-    [old, fresh],
+    [fresh, old],
   );
   assert.deepEqual(totalsOf(r).new, [2, "0.00"]);
   const card = r.data[0];
+  assert.equal(card.id, fresh);
   assert.equal(card.course?.name, "Test course");
   assert.equal(card.owner, null);
   assert.equal(Number.isInteger(card.version), true);

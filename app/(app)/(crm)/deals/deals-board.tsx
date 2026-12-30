@@ -62,11 +62,12 @@ async function fetchDeals(
   return body;
 }
 
+// Newest in the stage on top, the same as the server's order (30 Dec 2026).
 const byStageAge = (a: Deal, b: Deal) =>
-  a.stageChangedAt.localeCompare(b.stageChangedAt) || a.id.localeCompare(b.id);
+  b.stageChangedAt.localeCompare(a.stageChangedAt) || a.id.localeCompare(b.id);
 
 // Puts `card` in the column of card.stage, wherever it was before, keeping
-// the server's order (oldest in stage first). Used for the optimistic move,
+// the server's order (newest in stage first). Used for the optimistic move,
 // the revert, and the server's answer. Header totals follow the card.
 function placeCard(board: Board, card: Deal): Board {
   if (board.status !== "ready") return board;

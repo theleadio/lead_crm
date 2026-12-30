@@ -52,6 +52,10 @@ const hrdcDealSql = (sql: postgres.Sql) => sql`EXISTS (
 function companyOrderSql(sql: postgres.Sql, sort: CompanyListQuery["sort"]) {
   const dir = sort?.startsWith("-") ? sql`DESC` : sql`ASC`;
   switch (sort?.replace("-", "")) {
+    case "name":
+      return sql`lower(c.legal_name) ${dir}, c.id`;
+    case "created":
+      return sql`c.created_at ${dir}, c.id`;
     case "hrdc":
       return sql`hrdc_deal ${dir}, lower(c.legal_name), c.id`;
     case "people":
@@ -59,7 +63,8 @@ function companyOrderSql(sql: postgres.Sql, sort: CompanyListQuery["sort"]) {
     case "openDeals":
       return sql`open_deals ${dir}, lower(c.legal_name), c.id`;
     default:
-      return sql`lower(c.legal_name) ${dir}, c.id`;
+      // No sort: newest company first (30 Dec 2026, Dr Lau).
+      return sql`c.created_at DESC, c.id`;
   }
 }
 

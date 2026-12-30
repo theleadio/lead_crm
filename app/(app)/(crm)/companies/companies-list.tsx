@@ -50,7 +50,7 @@ export function CompaniesList({
   const [hrdc, setHrdc] = useState("");
   const [openDeal, setOpenDeal] = useState("");
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState("name");
+  const [sort, setSort] = useState("-created");
   const [state, setState] = useState<State>(
     initial ? { status: "ready", result: initial } : { status: "loading" },
   );
@@ -84,7 +84,7 @@ export function CompaniesList({
       !search &&
       !hrdc &&
       !openDeal &&
-      sort === "name" &&
+      sort === "-created" &&
       page === 1
     )
       return;
