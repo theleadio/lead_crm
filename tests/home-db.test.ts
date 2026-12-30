@@ -10,7 +10,11 @@ import {
   upcomingClasses,
 } from "../lib/home/service.ts";
 import { HOME_CLASSES_MAX } from "../lib/home/types.ts";
-import { setWorkshopGoal, upcomingWorkshops } from "../lib/home/workshops.ts";
+import {
+  setWorkshopGoal,
+  upcomingWorkshops,
+  workshopSignups,
+} from "../lib/home/workshops.ts";
 import { parseWorkshopForm } from "../lib/import/ghl-forms.ts";
 import { listClasses } from "../lib/classes/service.ts";
 import { classListQuerySchema } from "../lib/validation/class-query.ts";
@@ -697,4 +701,40 @@ it("sign-ups split into ad, not an ad and unknown", async () => {
   await signUp(f, await newPerson()); // imported: no page address
   const w = await upcomingOne(user, title);
   assert.deepEqual(w?.sources, { ad: 2, organic: 2, unknown: 2 });
+});
+
+it("the list behind a count has the same people, masked for marketing", async () => {
+  const user = await newUser("sales");
+  const title = uniqueTitle();
+  const first = workshopForm(title, 5);
+  const second = workshopForm(title.toLowerCase(), 5, { dash: true });
+  const [a, b] = [await newPerson(), await newPerson()];
+  await signUp(first, a);
+  await signUp(second, a);
+  await signUp(first, b);
+  await db()`
+    UPDATE person SET email = ${`${a}@example.com`},
+      notes = ${`[Web form ${first}] Choose one session only: Morning, 10AM–12PM`}
+    WHERE id = ${a}`;
+
+  const card = await upcomingOne(user, title);
+  assert.ok(card);
+  const list = await workshopSignups(user, card);
+  assert.equal(list?.people.length, card.signups);
+  assert.deepEqual(new Set(list?.people.map((p) => p.id)), new Set([a, b]));
+  const row = list?.people.find((p) => p.id === a);
+  assert.equal(row?.session, "Morning, 10AM–12PM");
+  assert.equal(row?.email, `${a}@example.com`);
+  assert.equal(row?.source, "unknown");
+  assert.ok(row?.signedUpAt instanceof Date);
+
+  const masked = await workshopSignups(await newUser("marketing"), card);
+  assert.notEqual(
+    masked?.people.find((p) => p.id === a)?.email,
+    `${a}@example.com`,
+  );
+  await assert.rejects(
+    workshopSignups(await newUser("part_time"), card),
+    PermissionError,
+  );
 });
