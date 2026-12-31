@@ -449,7 +449,9 @@ export async function runBukku(
   f: HttpFetch = (u, i) =>
     fetch(u, { ...i, signal: AbortSignal.timeout(8_000) }),
   // A web request takes a few at a time, so it ends in time.
-  { limit = 20 }: { limit?: number } = {},
+  // `paymentId`: finance picked this one payment on the Payments screen, so it
+  // is sent even from before BUKKU_SINCE. Every other rule still applies.
+  { limit = 20, paymentId }: { limit?: number; paymentId?: string } = {},
 ): Promise<BukkuResult> {
   const cfg = bukkuConfig(env);
   const out: BukkuResult = {
@@ -463,9 +465,10 @@ export async function runBukku(
   const sql = db();
   // BUKKU_ONLY_PAYMENT_ID: send exactly this one payment and nothing else
   // (for the first real send, checked by finance).
-  const only = env.BUKKU_ONLY_PAYMENT_ID?.trim() || null;
+  const only = paymentId ?? (env.BUKKU_ONLY_PAYMENT_ID?.trim() || null);
   if (only && !/^[0-9a-f-]{36}$/i.test(only)) return out;
-  for (const p of await pendingPayments(cfg, limit, only)) {
+  const from = paymentId ? { ...cfg, since: new Date(0) } : cfg;
+  for (const p of await pendingPayments(from, limit, only)) {
     // Take the payment's turn first: one statement decides.
     let taken: readonly unknown[];
     if (p.priorStatus === null) {

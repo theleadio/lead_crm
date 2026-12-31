@@ -3,7 +3,11 @@ import { NoAccess } from "../ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
-import { bukkuStates, type BukkuState } from "@/lib/payments/bukku";
+import {
+  bukkuConfig,
+  bukkuStates,
+  type BukkuState,
+} from "@/lib/payments/bukku";
 import { secretKey } from "@/lib/payments/checkout";
 import { getCurrentUser } from "@/lib/sales/auth/current-user";
 import {
@@ -40,6 +44,7 @@ import {
   Toolbar,
   type Tone,
 } from "../ui";
+import { MakeInvoice } from "./make-invoice";
 import { MarkSeen } from "./mark-seen";
 
 // Payments: the latest payments the CRM holds, read-only (22 Dec 2026, for Dr
@@ -175,7 +180,10 @@ function PaymentTable({
   sort,
   sortHref,
   bukku,
+  canInvoice,
 }: {
+  // Finance or super admin while the sender is on.
+  canInvoice?: boolean;
   // Set once the Bukku tables exist and a listed payment is in them.
   bukku?: Map<string, BukkuState>;
   sort?: string;
@@ -313,7 +321,16 @@ function PaymentTable({
                 </td>
                 {bukku && (
                   <td className={t.td}>
-                    <Invoice state={bukku.get(r.id)} />
+                    {canInvoice &&
+                    !bukku.has(r.id) &&
+                    r.matched &&
+                    !r.isTest &&
+                    r.status === "succeeded" &&
+                    r.method.startsWith("stripe_") ? (
+                      <MakeInvoice paymentId={r.id} />
+                    ) : (
+                      <Invoice state={bukku.get(r.id)} />
+                    )}
                   </td>
                 )}
               </tr>
@@ -476,8 +493,12 @@ export default async function PaymentsPage({
   const invoices = await bukkuStates(
     [...(fresh?.rows ?? []), ...rows].map((r) => r.id),
   );
-  // No column while the sender has nothing to show.
-  const bukku = invoices?.size ? invoices : undefined;
+  const canInvoice =
+    (user.role === "super_admin" || user.role === "finance") &&
+    bukkuConfig(process.env) !== null;
+  // No column while the sender has nothing to show or do.
+  const bukku =
+    invoices?.size || canInvoice ? (invoices ?? undefined) : undefined;
 
   let gap: GapResult | null = null;
   if (front && canSeeStripeGap(user.role)) {
@@ -610,6 +631,7 @@ export default async function PaymentsPage({
                 newSince={since}
                 recordedFirst
                 bukku={bukku}
+                canInvoice={canInvoice}
               />
               {fresh.hasMore && (
                 <p className="text-ink-muted mt-2 text-xs">
@@ -696,6 +718,7 @@ export default async function PaymentsPage({
           sort={sort}
           sortHref={(next) => hrefFor({ sort: next })}
           bukku={bukku}
+          canInvoice={canInvoice}
         />
       )}
 
