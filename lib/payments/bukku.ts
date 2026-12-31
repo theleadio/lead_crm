@@ -19,7 +19,8 @@
 // The buyer has already paid, so nothing here may ask them to pay: an invoice
 // is only emailed when the request has an `email` object, which is never sent,
 // and contacts are made with Bukku's invoice reminders and monthly statement
-// switched off. The invoice says it was paid, with the Stripe reference.
+// switched off. The invoice's remarks say it was paid, with the Stripe
+// reference; its line shows the course title only.
 //
 // Runs from the website after a card or FPX payment (the Stripe webhook), with
 // the Bukku connection the website already has; the `bukku` job in
@@ -542,7 +543,9 @@ export async function runBukku(
         form_items: [
           {
             account_id: cfg.incomeAccountId,
-            description: `${p.courseName ?? "Course"}${p.classStart ? ` ${p.classStart}` : ""}\n${paid}`,
+            // The customer's line is the course title only. The paid note and
+            // Stripe reference are in remarks, below.
+            description: p.courseName ?? "Course",
             unit_price: amount,
             quantity: 1,
             tax_code_id: cfg.taxCodeId,

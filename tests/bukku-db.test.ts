@@ -204,7 +204,8 @@ it("a paid sign-up makes one contact and one billed invoice with the settings' i
     assert.equal(inv.body.term_items[0].payment_due, "100%");
     assert.match(inv.body.remarks, /^ALREADY PAID by card on \d{4}-/);
     assert.match(inv.body.remarks, /Stripe reference: pi_test_/);
-    assert.ok(inv.body.form_items[0].description.includes(inv.body.remarks));
+    // the line is the course title alone
+    assert.equal(inv.body.form_items[0].description, inv.body.title);
     assert.equal(inv.body.myinvois_action, "NORMAL");
     const n = srv.seen.length;
     const b = await runBukku(env(srv.base));
