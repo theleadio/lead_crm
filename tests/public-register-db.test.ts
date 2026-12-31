@@ -115,6 +115,28 @@ const refused = async (res: Response, status: number, code: string) => {
   assert.equal(body.error.code, code);
 };
 
+it("a buyer matched by phone to a contact with no email keeps the typed one", async () => {
+  const code = await classCode(await newClass({ courseId: await newCourse() }));
+  const phone = uniquePhone();
+  const email = uniqueEmail();
+  const [p] = await db()`
+    INSERT INTO person (full_name, phone, phone_e164)
+    VALUES ('Tan Mei Ling', ${phone}, ${normalizePhoneE164(phone)})
+    RETURNING id`;
+  const res = await created(await post(form(code, { phone, email })));
+  assert.equal(res.personId, p.id);
+  const emailOf = async () =>
+    (await db()`SELECT email FROM person WHERE id = ${p.id}`)[0].email;
+  assert.equal(await emailOf(), email);
+
+  // An address already on the contact is never replaced.
+  const other = await classCode(
+    await newClass({ courseId: await newCourse() }),
+  );
+  await created(await post(form(other, { phone, email: uniqueEmail() })));
+  assert.equal(await emailOf(), email);
+});
+
 // ---- The happy path (§8.3 step 4) -----------------------------------------
 
 it("a registration reserves a seat for 24 hours and answers with the payment page", async () => {

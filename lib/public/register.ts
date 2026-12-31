@@ -26,6 +26,31 @@ import { captureLead, type LeadContext } from "./leads.ts";
 // and whether a sent link moves the deal to `checkout_sent` is O44, still
 // unanswered, so the stage is left alone.
 
+// A buyer matched to a contact by phone alone keeps that contact's record, and
+// the address typed here was dropped: with no address there, the seat's class
+// emails had nowhere to go. An empty address is filled, never replaced, and
+// never with one another contact already has.
+async function fillMissingEmail(personId: string, email: string | null) {
+  if (!email) return;
+  const [filled] = await db()`
+    UPDATE person SET email = ${email}
+    WHERE id = ${personId} AND email_norm IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM person o
+        WHERE o.email_norm = lower(btrim(${email}))
+          AND o.deleted_at IS NULL AND o.merged_into_id IS NULL)
+    RETURNING id`;
+  if (filled)
+    await writeAudit({
+      userId: null,
+      action: "update",
+      entity: "person",
+      entityId: personId,
+      before: { email: null },
+      after: { email, source: "class_registration" },
+    });
+}
+
 // amountMyr: what the new session charges before any coupon (the class price,
 // or the 2-pax price), for the page's InitiateCheckout value. A replayed
 // request (same key) answers without it.
@@ -136,6 +161,7 @@ export async function register(
     personId: string;
     dealId: string;
   };
+  await fillMissingEmail(lead.personId, input.email);
 
   const sql = db();
   // Step 2: the class. Seats are not judged here (§8.3): a stored `full` can
@@ -269,6 +295,7 @@ export async function register(
     )) as { personId: string };
     if (c.personId === lead.personId || companionPersonIds.includes(c.personId))
       return { kind: "companion_unavailable" };
+    await fillMissingEmail(c.personId, one.email);
     companionPersonIds.push(c.personId);
   }
 
