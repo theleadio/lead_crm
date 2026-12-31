@@ -172,6 +172,8 @@ type Pending = {
   phone: string | null;
   ic: string | null;
   courseName: string | null;
+  // The course title in the class's language: the invoice's line.
+  lineTitle: string | null;
   classStart: string | null;
   company: Company | null; // set when a company paid on the checkout page
   // A company order (staff quotation) still without its TIN: held, so it is
@@ -206,6 +208,8 @@ export async function pendingPayments(
            to_char(COALESCE(p.paid_at, p.created_at) AT TIME ZONE 'Asia/Kuala_Lumpur', 'YYYY-MM-DD') AS paid_on,
            per.id AS person_id, per.full_name, per.email, per.phone_e164, per.ic_number,
            co.name_en AS course_name, c.start_date::text AS class_start,
+           CASE WHEN c.language = 'zh' THEN COALESCE(NULLIF(co.name_zh, ''), co.name_en)
+                ELSE co.name_en END AS line_title,
            eb.company_name, eb.registration_no, eb.tin, eb.sst_no, eb.street,
            eb.postcode, eb.city, eb.state, eb.billing_email,
            b.status AS prior_status, COALESCE(b.attempts, 0) AS prior_attempts,
@@ -238,6 +242,7 @@ export async function pendingPayments(
     phone: (r.phone_e164 as string | null) ?? null,
     ic: (r.ic_number as string | null) ?? null,
     courseName: (r.course_name as string | null) ?? null,
+    lineTitle: (r.line_title as string | null) ?? null,
     classStart: (r.class_start as string | null) ?? null,
     companyWithoutTin: Boolean(r.company_name) && !r.tin,
     company: r.tin
@@ -545,7 +550,7 @@ export async function runBukku(
             account_id: cfg.incomeAccountId,
             // The customer's line is the course title only. The paid note and
             // Stripe reference are in remarks, below.
-            description: p.courseName ?? "Course",
+            description: p.lineTitle ?? "Course",
             unit_price: amount,
             quantity: 1,
             tax_code_id: cfg.taxCodeId,

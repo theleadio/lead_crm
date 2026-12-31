@@ -140,6 +140,7 @@ async function payment(
     classCode?: string;
     personId?: string;
     name?: string;
+    language?: "en" | "zh";
   } = {},
 ) {
   const sql = db();
@@ -156,7 +157,7 @@ async function payment(
   const [cls] = await sql`
     INSERT INTO class (course_id, code, start_date, end_date, language, mode, online_url, capacity)
     VALUES (${course.id}, ${opts.classCode ?? "BK-" + Math.random().toString(36).slice(2, 8)},
-            '2027-01-10', '2027-01-10', 'en', 'online', 'https://x.invalid', 20)
+            '2027-01-10', '2027-01-10', ${opts.language ?? "en"}, 'online', 'https://x.invalid', 20)
     RETURNING id`;
   const [en] = await sql`
     INSERT INTO enrolment (person_id, class_id, status) VALUES (${per.id}, ${cls.id}, 'confirmed')
@@ -204,7 +205,7 @@ it("a paid sign-up makes one contact and one billed invoice with the settings' i
     assert.equal(inv.body.term_items[0].payment_due, "100%");
     assert.match(inv.body.remarks, /^ALREADY PAID by card on \d{4}-/);
     assert.match(inv.body.remarks, /Stripe reference: pi_test_/);
-    // the line is the course title alone
+    // the line is the course title alone, in the class's language
     assert.equal(inv.body.form_items[0].description, inv.body.title);
     assert.equal(inv.body.myinvois_action, "NORMAL");
     const n = srv.seen.length;
@@ -242,6 +243,19 @@ it("a company that paid is billed as a company, with its TIN, and submitted when
     const inv = srv.seen.find((s) => s.url === "/sales/invoices")!;
     assert.equal(inv.body.myinvois_action, "VALIDATE");
     assert.equal(inv.body.form_items[0].classification_code, "022");
+  } finally {
+    srv.close();
+  }
+});
+
+it("a Chinese class's line is its Chinese course title", async () => {
+  const srv = await fake();
+  try {
+    await db()`UPDATE course SET name_zh = '测试课程'`;
+    await payment({ language: "zh" });
+    assert.equal((await runBukku(env(srv.base))).sent, 1);
+    const inv = srv.seen.find((s) => s.url === "/sales/invoices")!;
+    assert.equal(inv.body.form_items[0].description, "测试课程");
   } finally {
     srv.close();
   }
