@@ -125,8 +125,12 @@ function Editor({
     !data.saved ||
     drafts.first.subject.trim() !== data.wording.subject.trim() ||
     drafts.first.body !== data.wording.body;
+  const [links, setLinks] = useState({
+    whatsapp: data.facts.whatsapp ?? "",
+    portal: data.facts.portal ?? "",
+  });
   const whatsapp = data.recipients.filter((r) => r.whatsapp);
-  const receipt = confirmation(data.facts);
+  const receipt = confirmation(data.facts, data.late ? "soon" : "later");
   const receiptPreview = render(
     receipt,
     data.facts,
@@ -264,6 +268,45 @@ function Editor({
             className="border-line h-[34rem] w-full max-w-2xl rounded-md border bg-white"
           />
         </details>
+      </Panel>
+
+      <Panel title="Class links">
+        <div className="grid gap-3 md:grid-cols-2">
+          {(
+            [
+              ["whatsapp", "WhatsApp group link"],
+              ["portal", "Learning Portal link"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="block text-sm font-medium">
+              {label}
+              <input
+                type="url"
+                className={input}
+                placeholder="https://"
+                value={links[key]}
+                onChange={(e) =>
+                  setLinks((l) => ({ ...l, [key]: e.target.value }))
+                }
+              />
+            </label>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              run({ action: "links", ...links }, () => "Links saved.")
+            }
+          >
+            Save links
+          </Button>
+          <span className="text-ink-muted">
+            The emails for this class fill them in.
+          </span>
+        </div>
       </Panel>
 
       <Panel title="Sending">
@@ -437,7 +480,7 @@ function Editor({
           </label>
           <p className="text-ink-muted mt-2 text-xs">
             {
-              "{{name}} {{email}} {{course}} {{date}} {{time}} {{venue}} {{link}}"
+              "{{name}} {{email}} {{course}} {{date}} {{time}} {{venue}} {{link}} {{whatsapp}} {{portal}}"
             }{" "}
             are filled in for each student. In plain writing, start a line with
             # for a heading or - for a bullet. Pasted HTML is sent as designed.

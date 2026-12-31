@@ -4,6 +4,10 @@
 // onboarding-text.ts fills the {{fields}} and refuses anything left in [[ ]].
 import type { ClassFacts, Lang, Wording } from "./onboarding-text.ts";
 
+// When a confirmation says the onboarding email comes: in good time, together
+// with it (a seat bought inside the last 3 days), or by hand.
+export type Arrival = "later" | "now" | "soon";
+
 // What differs by course or venue and has no field.
 export type Parts = {
   banner: { src: string; alt: string } | null;
@@ -27,8 +31,8 @@ export function blanks(lang: Lang): Parts {
       ["🚙 Waze", "[[Waze link]]"],
       ["🗺️ Google Maps", "[[Google Maps link]]"],
     ],
-    whatsapp: zh ? "[[WhatsApp 群组链接]]" : "[[WhatsApp group link]]",
-    portal: zh ? "[[学习平台链接]]" : "[[Learning Portal link]]",
+    whatsapp: "{{whatsapp}}",
+    portal: "{{portal}}",
     steps: [
       zh
         ? ["课前准备", "[[课前要安装的软件、要注册的账号]]"]
@@ -154,7 +158,24 @@ ${extra}
 // both languages, after the SalesProcess order confirmation (Shawn, 31 Dec),
 // with the class filled in. It never says money was received: HRD Corp, free
 // and staff-added seats get it too. A detail the class doesn't have is left out.
-export function confirmation(c: ClassFacts): Wording {
+export function confirmation(
+  c: ClassFacts,
+  arrives: Arrival = "later",
+): Wording {
+  const [en, zh] = {
+    later: [
+      "Onboarding details will be emailed 2–3 days before the programme. Please look out for that email.",
+      "课程开始前 2–3 天将通过邮件发送报到详情，请留意查收。",
+    ],
+    now: [
+      "Your class is very soon, so your onboarding details are on the way in a separate email. Please look out for it.",
+      "课程快开始了，报到详情会另一封邮件发给您，请留意查收。",
+    ],
+    soon: [
+      "Your class is very soon. We will email your onboarding details before the programme.",
+      "课程快开始了，我们会在开课前通过邮件发送报到详情。",
+    ],
+  }[arrives];
   const known = (v: string | null) =>
     Boolean(v?.trim()) && !/^tbc$/i.test(v!.trim());
   const rows: [string, string][] = [
@@ -177,8 +198,8 @@ export function confirmation(c: ClassFacts): Wording {
 ${p("Hi {{name}},<br>{{name}}，您好！")}
 ${p("Thank you for registering LEAD's programme. We're excited to have you onboard!<br>感谢您报名 LEAD 的课程 / 活动。我们非常期待您的参与，并期待与您一同学习成长。")}
 <div style="margin:0 0 18px;padding:14px 16px;background:#EAF0F6;border-radius:8px">${rows.map(([k, v]) => `<div style="margin:0 0 6px"><span style="color:#555555;font-size:12px">${k}</span><br><b>${v}</b></div>`).join("")}</div>
-${p("<b>Remarks:</b><br>1. Onboarding details will be emailed 2–3 days before the programme. Please look out for that email.<br>2. Enrolments are non-refundable, but transferrable if you can't attend.")}
-${p("<b>备注：</b><br>1. 课程开始前 2–3 天将通过邮件发送报到详情，请留意查收。<br>2. 报名不可退款，但若无法出席可转让名额。")}
+${p(`<b>Remarks:</b><br>1. ${en}<br>2. Enrolments are non-refundable, but transferrable if you can't attend.`)}
+${p(`<b>备注：</b><br>1. ${zh}<br>2. 报名不可退款，但若无法出席可转让名额。`)}
 ${p('For enquiries, feel free to reach us at <a href="mailto:hi@thelead.io" style="color:#000000;font-weight:700">hi@thelead.io</a>.<br>如有任何问题，欢迎电邮至 hi@thelead.io。')}
 <p style="margin:0">Regards,<br>Team LEAD</p>
 </div></body></html>`;

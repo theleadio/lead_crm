@@ -4,6 +4,7 @@ import { apiError, forbidden, validationError } from "@/lib/api/errors";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { canWriteClass } from "@/lib/auth/permissions";
 import {
+  saveLinks,
   saveWording,
   sendOnboarding,
   sendTest,
@@ -24,6 +25,11 @@ const body = z.discriminatedUnion("action", [
     slot: z.enum(["first", "second"]).optional(),
   }),
   z.object({ action: z.literal("test"), ...wording }),
+  z.object({
+    action: z.literal("links"),
+    whatsapp: z.string().trim().max(500),
+    portal: z.string().trim().max(500),
+  }),
   z.object({
     action: z.literal("send"),
     ...wording,
@@ -58,24 +64,26 @@ export async function POST(
   const result =
     d.action === "switch"
       ? await setOnboardingOn(d.on, viewer)
-      : d.action === "confirmation"
-        ? await setConfirmation(d.on, viewer)
-        : d.action === "save"
-          ? await saveWording(id, d, viewer, d.slot)
-          : d.action === "auto"
-            ? await setAutomatic(id, d.on, viewer)
-            : d.action === "remind"
-              ? await setReminder(id, d.on, viewer)
-              : d.action === "test"
-                ? await sendTest(id, d, viewer)
-                : await sendOnboarding(
-                    id,
-                    d,
-                    d.enrolmentIds,
-                    viewer,
-                    {},
-                    d.again,
-                  );
+      : d.action === "links"
+        ? await saveLinks(id, d, viewer)
+        : d.action === "confirmation"
+          ? await setConfirmation(d.on, viewer)
+          : d.action === "save"
+            ? await saveWording(id, d, viewer, d.slot)
+            : d.action === "auto"
+              ? await setAutomatic(id, d.on, viewer)
+              : d.action === "remind"
+                ? await setReminder(id, d.on, viewer)
+                : d.action === "test"
+                  ? await sendTest(id, d, viewer)
+                  : await sendOnboarding(
+                      id,
+                      d,
+                      d.enrolmentIds,
+                      viewer,
+                      {},
+                      d.again,
+                    );
   if (!result.ok)
     return apiError(result.status, "onboarding_refused", result.message);
   return Response.json(result);

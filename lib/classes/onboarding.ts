@@ -3,7 +3,7 @@ import { writeAudit } from "../audit.ts";
 import { canWriteClass, type Viewer } from "../auth/permissions.ts";
 import { isUuid } from "../people/service.ts";
 import { afterCommit, db, withTransaction } from "../sql.ts";
-import { confirmation } from "./onboarding-design.ts";
+import { confirmation, type Arrival } from "./onboarding-design.ts";
 import {
   problems,
   render,
@@ -84,6 +84,8 @@ export type Onboarding = {
   unconfirmed: number;
   // When the confirmation email (all classes) was switched on; null = off.
   confirmation: string | null;
+  // It is past 10:00 three days before: the onboarding email is due already.
+  late: boolean;
 };
 
 export type Deps = {
@@ -108,6 +110,66 @@ async function isOn(): Promise<boolean> {
   return (s?.value as { on?: unknown } | undefined)?.on === true;
 }
 
+// A class's WhatsApp group and Learning Portal links. Kept in app_setting, one
+// row per class, so no database change is needed.
+export type Links = { whatsapp: string; portal: string };
+
+const linksKey = (classId: string) => `class_links:${classId}`;
+
+async function linksOf(classId: string): Promise<Links> {
+  const [s] = await db()`
+    SELECT value FROM app_setting WHERE key = ${linksKey(classId)}`;
+  const v = (s?.value ?? {}) as Partial<Links>;
+  return { whatsapp: v.whatsapp ?? "", portal: v.portal ?? "" };
+}
+
+// Empty, or a plain https address that is safe inside an email link.
+const isLink = (v: string) => v === "" || /^https:\/\/[^\s"'<>{}[\]]+$/.test(v);
+
+export async function saveLinks(
+  classId: string,
+  links: Links,
+  viewer: Viewer,
+): Promise<Result> {
+  if (!canWriteClass(viewer))
+    return no(403, "Only operations can change this email.");
+  const data = isUuid(classId) ? await load(classId) : null;
+  if (!data) return no(404, "This class doesn't exist.");
+  const next = {
+    whatsapp: links.whatsapp.trim(),
+    portal: links.portal.trim(),
+  };
+  if (!isLink(next.whatsapp) || !isLink(next.portal))
+    return no(400, "Paste the full link, starting with https://");
+  // While it sends by itself, a link its emails use can't be taken away.
+  if (data.auto?.since) {
+    const facts = { ...data.facts, ...next };
+    const wrong = [data.wording, data.auto.second].flatMap((w) =>
+      w ? problems(w, facts, data.lang) : [],
+    )[0];
+    if (wrong)
+      return no(400, `Automatic sending is on for this class. ${wrong}`);
+  }
+  await withTransaction(async () => {
+    const sql = db();
+    await sql`
+      INSERT INTO app_setting (key, value, created_by, updated_by)
+      VALUES (${linksKey(classId)}, ${sql.json(next)}, ${viewer.id}, ${viewer.id})
+      ON CONFLICT (key) DO UPDATE
+      SET value = excluded.value, updated_by = excluded.updated_by,
+          updated_at = now()`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "class",
+      entityId: classId,
+      before: { whatsapp: data.facts.whatsapp, portal: data.facts.portal },
+      after: next,
+    });
+  });
+  return { ok: true };
+}
+
 export async function loadOnboarding(
   classId: string,
   viewer: Viewer,
@@ -126,6 +188,8 @@ async function load(classId: string): Promise<Onboarding | null> {
            co.name_en, co.name_zh,
            (c.start_date - 1)::text AS day_before,
            (c.start_date - 3)::text AS three_before,
+           now() >= ((c.start_date - 3) + time '10:00')
+             AT TIME ZONE 'Asia/Kuala_Lumpur' AS late,
            (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
              >= c.start_date - 1 AS almost,
            c.start_date < (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS past
@@ -143,6 +207,7 @@ async function load(classId: string): Promise<Onboarding | null> {
     venueName: c.venue_name,
     venueAddress: c.venue_address,
     onlineUrl: c.online_url,
+    ...(await linksOf(classId)),
   };
   const [own] = await sql`
     SELECT subject, body,
@@ -301,6 +366,7 @@ async function load(classId: string): Promise<Onboarding | null> {
       : null,
     unconfirmed: seats.filter((s) => s.waiting).length,
     confirmation: await confirmationSince(),
+    late: c.late === true,
   };
 }
 
@@ -802,9 +868,18 @@ export async function sendConfirmations(
       targets.push({ ...r, round: -1 });
     }
     if (!targets.length) continue;
+    // Only promise the onboarding email "now" when it really will go.
+    const arrives: Arrival = !data.late
+      ? "later"
+      : data.on &&
+          data.auto?.since &&
+          data.auto.second &&
+          !problems(data.wording, data.facts, data.lang).length
+        ? "now"
+        : "soon";
     const n = await deliver(
       id,
-      confirmation(data.facts),
+      confirmation(data.facts, arrives),
       data,
       targets,
       "confirmation",

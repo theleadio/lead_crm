@@ -14,6 +14,9 @@ export type ClassFacts = {
   venueName: string | null;
   venueAddress: string | null;
   onlineUrl: string | null;
+  // The class's two links, typed into the boxes on its Onboarding tab.
+  whatsapp?: string | null;
+  portal?: string | null;
 };
 
 export type Wording = { subject: string; body: string };
@@ -61,6 +64,8 @@ export function fields(c: ClassFacts, lang: Lang): Record<string, string> {
       : "",
     venue: inPerson ? venue : "",
     link: c.mode === "in_person" ? "" : (c.onlineUrl?.trim() ?? ""),
+    whatsapp: c.whatsapp?.trim() ?? "",
+    portal: c.portal?.trim() ?? "",
   };
 }
 
@@ -70,6 +75,8 @@ const FIELD_NAME: Record<string, string> = {
   time: "start time",
   venue: "venue",
   link: "joining link",
+  whatsapp: "WhatsApp group link",
+  portal: "Learning Portal link",
 };
 
 // A field, dotted ones too, so another system's {{contact.email}} is caught.
@@ -112,7 +119,7 @@ export function problems(w: Wording, c: ClassFacts, lang: Lang): string[] {
     if (!(k in values)) out.push(`{{${k}}} isn't a field the CRM knows.`);
     else if (!values[k])
       out.push(
-        `The message uses {{${k}}}, but this class has no ${FIELD_NAME[k]}. Add it on the Details tab or take the line out.`,
+        `The message uses {{${k}}}, but this class has no ${FIELD_NAME[k]}. ${k === "whatsapp" || k === "portal" ? "Add it under Class links and save." : "Add it on the Details tab or take the line out."}`,
       );
   }
   return out;
@@ -198,11 +205,17 @@ export function render(
   name: string | null,
   email: string | null = null,
 ): { subject: string; html: string; text: string } {
-  const values = {
+  const values: Record<string, string> = {
     ...fields(c, lang),
     name: name?.trim() || (lang === "zh" ? "同学" : "there"),
     email: email?.trim() || "student@example.com",
   };
+  // The Learning Portal signs a student in with their address in the link.
+  if (
+    values.portal.startsWith("https://class.thelead.io/") &&
+    !/[?&]email=/.test(values.portal)
+  )
+    values.portal += `${values.portal.includes("?") ? "&" : "?"}email=${encodeURIComponent(values.email)}`;
   const subject = fill(w.subject, values).replace(/\s+/g, " ").trim();
   if (isHtml(w.body)) {
     const html = fill(w.body, values, escape);
