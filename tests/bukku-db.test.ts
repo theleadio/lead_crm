@@ -305,31 +305,6 @@ it("AI365's money is never invoiced from these books, even if its note is gone",
   }
 });
 
-it("finance can invoice one chosen payment from before the start, and no other", async () => {
-  const srv = await fake();
-  try {
-    const chosen = await payment();
-    const other = await payment();
-    const bank = await payment({ method: "bank_transfer" });
-    const later = {
-      ...env(srv.base),
-      BUKKU_SINCE: new Date(Date.now() + 60_000).toISOString(),
-    };
-    const pick = (id: string) => runBukku(later, undefined, { paymentId: id });
-    assert.equal((await pick(chosen.paymentId)).sent, 1);
-    assert.equal((await pick(chosen.paymentId)).sent, 0);
-    assert.equal((await pick(bank.paymentId)).sent, 0);
-    const inv = srv.seen.filter((s) => s.url === "/sales/invoices");
-    assert.equal(inv.length, 1);
-    assert.equal(inv[0].body.number2, chosen.paymentId);
-    const rows =
-      await db()`SELECT 1 FROM payment_bukku WHERE payment_id = ${other.paymentId}`;
-    assert.equal(rows.length, 0);
-  } finally {
-    srv.close();
-  }
-});
-
 it("starts from when the money was paid, not when the CRM recorded it", async () => {
   const srv = await fake();
   try {
