@@ -2,10 +2,15 @@
 // sendAutomatic and sendReminders), for classes where they are switched on. Run by the email job of
 // .github/workflows/sales-jobs.yml. Needs DATABASE_URL, RESEND_API_KEY and
 // EMAIL_FROM. Prints counts only.
-import { sendAutomatic, sendReminders } from "../lib/classes/onboarding.ts";
+import {
+  sendAutomatic,
+  sendConfirmations,
+  sendReminders,
+} from "../lib/classes/onboarding.ts";
 import { closeDb } from "../lib/sql.ts";
 
 try {
+  console.log(`confirmations: ${JSON.stringify(await sendConfirmations())}`);
   console.log(`onboarding automatic: ${JSON.stringify(await sendAutomatic())}`);
   console.log(`onboarding reminders: ${JSON.stringify(await sendReminders())}`);
 } catch (e) {

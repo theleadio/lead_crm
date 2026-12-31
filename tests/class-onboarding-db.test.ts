@@ -14,10 +14,17 @@ import {
   sendAutomatic,
   setAutomatic,
   emailConfirmedSeat,
+  sendConfirmations,
+  setConfirmation,
   type Deps,
 } from "../lib/classes/onboarding.ts";
 import { recordResendEvent } from "../lib/sales/email/events.ts";
-import { problems, render, starter } from "../lib/classes/onboarding-text.ts";
+import {
+  fields,
+  problems,
+  render,
+  starter,
+} from "../lib/classes/onboarding-text.ts";
 import { ROLES, type Role, type Viewer } from "../lib/auth/permissions.ts";
 import {
   afterCommit,
@@ -477,6 +484,14 @@ test("unfinished wording is refused; names and links are escaped", () => {
     onlineUrl: null,
   };
   const wrong = problems(starter("en", "in_person"), facts, "en").join(" ");
+  // An address that starts with the venue's name doesn't say it twice.
+  const hub = "AI365 Hub, Oval Damansara";
+  const twice = {
+    ...facts,
+    venueName: hub,
+    venueAddress: `${hub}, Kuala Lumpur`,
+  };
+  assert.equal(fields(twice, "en").venue, `${hub}, Kuala Lumpur`);
   assert.match(wrong, /\[\[double brackets\]\]/);
   assert.match(wrong, /no venue/);
   assert.match(wrong, /no start time/);
@@ -641,7 +656,7 @@ it("can't switch automatic emails on while a slot is empty, or as operations", a
   assert.equal((await setAutomatic(id, false, ops)).ok, true);
 });
 
-it("emails only seats the app confirmed since switching on, once", async () => {
+it("confirms only seats the app confirmed since switching on, once", async () => {
   const { viewer, id } = await autoClass(10);
   const paid = address();
   const added = address();
@@ -649,56 +664,49 @@ it("emails only seats the app confirmed since switching on, once", async () => {
   const a = await seat(id, paid);
   const b = await seat(id, added);
   const waiting = await seat(id, address(), "payment_pending");
-  await setAutomatic(id, true, viewer);
   await event("EnrolmentConfirmed", a, {}, null);
+  const m = mail();
+  assert.equal((await sendConfirmations({ ...m.deps, classId: id })).sent, 0);
+  const ops = await newUser("operations");
+  assert.equal((await setConfirmation(true, ops)).ok, false);
+  assert.equal((await setConfirmation(true, viewer)).ok, true);
   await event("EnrolmentCreated", b, { status: "confirmed" }, viewer.id);
   // An import has no user; a waiting seat isn't confirmed.
   await event("EnrolmentCreated", imported, { status: "confirmed" }, null);
   await event("EnrolmentCreated", waiting, { status: "reserved" }, viewer.id);
-  const m = mail();
-  const first = await sendAutomatic({ ...m.deps, classId: id });
-  assert.equal(first.sent, 2);
+  assert.equal((await sendConfirmations({ ...m.deps, classId: id })).sent, 2);
   assert.deepEqual(m.to().sort(), [paid, added].sort());
-  assert.equal((await sendAutomatic({ ...m.deps, classId: id })).sent, 0);
+  assert.equal((await sendConfirmations({ ...m.deps, classId: id })).sent, 0);
+  // It doesn't count as the onboarding email.
+  const data = await loadOnboarding(id, viewer);
+  assert.ok(data!.recipients.every((r) => r.state === "ready"));
 });
 
-it("sends the second email from 10:00 three days before, not to late sign-ups", async () => {
+it("sends the onboarding email 3 days before, at once after that, then a reminder", async () => {
   const { viewer, id } = await autoClass(10);
   const early = address();
-  const a = await seat(id, early);
+  await seat(id, early);
   await setAutomatic(id, true, viewer);
-  await event("EnrolmentConfirmed", a, {}, null);
   const m = mail();
-  await sendAutomatic({ ...m.deps, classId: id });
+  const run = (days: number, hour?: number) =>
+    sendAutomatic({ ...m.deps, classId: id, now: later(days, hour) });
+  assert.equal((await run(7, 9)).sent, 0);
+  assert.equal((await run(7, 10)).sent, 1);
+  assert.equal((await run(7, 11)).sent, 0);
 
-  // Signed up after that day began: part 1 only.
+  // Signed up the day before: the onboarding email, but no reminder that day.
   const late = address();
   const b = await seat(id, late);
-  await event("EnrolmentConfirmed", b, {}, null);
-  await sendAutomatic({ ...m.deps, classId: id });
+  assert.equal((await run(8)).sent, 1);
   await db()`
-    UPDATE onboarding_email SET sent_at = ${later(8)} WHERE enrolment_id = ${b}`;
-
-  const before = await sendAutomatic({
-    ...m.deps,
-    classId: id,
-    now: later(7, 9),
-  });
-  assert.equal(before.sent, 0);
-  const due = await sendAutomatic({
-    ...m.deps,
-    classId: id,
-    now: later(7, 10),
-  });
-  assert.equal(due.sent, 1);
+    UPDATE onboarding_email SET sent_at = ${later(7)} WHERE enrolment_id <> ${b}
+      AND class_id = ${id}`;
+  await db()`
+    UPDATE onboarding_email SET sent_at = ${later(9, 8)} WHERE enrolment_id = ${b}`;
+  assert.equal((await run(9)).sent, 1);
   assert.deepEqual(m.to(), [early, late, early]);
-  const again = await sendAutomatic({
-    ...m.deps,
-    classId: id,
-    now: later(9),
-  });
-  assert.equal(again.sent, 0);
-  // The day-before reminder stands down for this class.
+  assert.equal((await run(9, 15)).sent, 0);
+  // The older day-before reminder stands down for this class.
   await setReminder(id, true, viewer);
   assert.equal((await sendReminders({ ...m.deps, now: later(9) })).sent, 0);
 });

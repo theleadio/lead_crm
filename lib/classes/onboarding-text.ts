@@ -1,5 +1,6 @@
 // The class onboarding email's wording and layout. No database and no Node
 // modules: the class page previews with exactly the code that sends.
+import { blanks, designed } from "./onboarding-design.ts";
 
 export type Lang = "en" | "zh";
 
@@ -40,7 +41,13 @@ function clock(hhmm: string): string {
 // What each {{field}} stands for. Empty = the class has no such detail.
 export function fields(c: ClassFacts, lang: Lang): Record<string, string> {
   const inPerson = c.mode !== "online";
-  const venue = [c.venueName, c.venueAddress].filter((v) => !tbc(v)).join(", ");
+  const [name, address] = [c.venueName, c.venueAddress].map((v) =>
+    tbc(v) ? "" : v!.trim(),
+  );
+  // An address that already starts with the venue's name isn't said twice.
+  const venue = address.toLowerCase().startsWith(name.toLowerCase())
+    ? address
+    : [name, address].filter(Boolean).join(", ");
   return {
     course: c.course,
     date:
@@ -209,47 +216,13 @@ export function render(
   };
 }
 
-// The starting wording for a course that has none saved yet, after the emails
-// staff send from SalesProcess. Parts in [[ ]] differ by course.
-export function starter(lang: Lang, mode: string): Wording {
-  const online = mode === "online";
-  if (lang === "zh")
-    return {
-      subject: "上课须知：{{course}}，{{date}}",
-      body: [
-        "{{name}}，您好！",
-        "感谢您报名 {{course}}。上课前请先看看以下资料。",
-        [
-          "# 日期与地点",
-          "日期：{{date}}",
-          "时间：{{time}}",
-          ...(online ? ["上课链接：{{link}}"] : ["地点：{{venue}}"]),
-        ].join("\n"),
-        "# 课前准备\n[[课前要安装的软件、要注册的账号]]",
-        online
-          ? "# 请准备\n- 电脑与稳定的网络"
-          : "# 请携带\n- 笔记本电脑和充电器\n- 外套（教室冷气较强）\n- 水杯",
-        ...(online ? [] : ["# 停车与餐饮\n[[停车与午餐安排]]"]),
-        "如有任何问题，直接回复这封邮件即可。\n\n课堂见！\nLEAD 团队",
-      ].join("\n\n"),
-    };
-  return {
-    subject: "Before your class: {{course}}, {{date}}",
-    body: [
-      "Hi {{name}},",
-      "Thank you for registering for {{course}}. Here is what you need to know before the class.",
-      [
-        "# Date and place",
-        "Date: {{date}}",
-        "Time: {{time}}",
-        ...(online ? ["Joining link: {{link}}"] : ["Venue: {{venue}}"]),
-      ].join("\n"),
-      "# Set up before class\n[[Software to install and accounts to sign up for]]",
-      online
-        ? "# Please have ready\n- A computer and a stable internet connection"
-        : "# What to bring\n- Your laptop and charger\n- A light jacket, the room can get chilly\n- A tumbler for our water dispenser",
-      ...(online ? [] : ["# Parking and meals\n[[Parking and lunch]]"]),
-      "If you have any question, just reply to this email.\n\nSee you soon!\nTeam LEAD",
-    ].join("\n\n"),
-  };
+// The starting wording for a course that has none saved yet: the designed
+// emails in onboarding-design.ts, with the parts that differ by course or
+// venue left in [[ ]].
+export function starter(
+  lang: Lang,
+  mode: string,
+  slot: "first" | "second" = "first",
+): Wording {
+  return designed(lang, slot, blanks(lang), mode === "online");
 }

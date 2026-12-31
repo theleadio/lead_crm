@@ -3,6 +3,7 @@ import { writeAudit } from "../audit.ts";
 import { canWriteClass, type Viewer } from "../auth/permissions.ts";
 import { isUuid } from "../people/service.ts";
 import { afterCommit, db, withTransaction } from "../sql.ts";
+import { confirmation } from "./onboarding-design.ts";
 import {
   problems,
   render,
@@ -12,16 +13,21 @@ import {
   type Wording,
 } from "./onboarding-text.ts";
 
-// Class onboarding emails. Staff can press Send on the class page. Two things
-// run by themselves, each only for a class where it was switched on:
-//   sendAutomatic  part 1 when a seat is confirmed in the app, and a second
-//                  email 3 days before the class (Shawn, 29 Dec).
-//   sendReminders  one reminder the day before to those who haven't opened.
+// Class emails. Staff can press Send (the onboarding email) on the class page.
+// These run by themselves (Shawn, 29 and 31 Dec):
+//   sendConfirmations  a short "your seat is confirmed" right after a seat is
+//                      confirmed in the app. One switch for all classes.
+//   sendAutomatic      for a class where it was switched on: the onboarding
+//                      email 3 days before (at once for a later sign-up), and a
+//                      gentle reminder the day before.
+//   sendReminders      for the other classes, if switched on: one reminder the
+//                      day before to those who haven't opened.
 // An import or a SQL file raises no app event, so it emails nobody.
 // A service email about a seat the student holds: no marketing consent.
 // Off until a super_admin switches it on; the test to yourself works while off.
 
 const SETTING = "onboarding_email";
+const CONFIRMATION = "confirmation_email";
 const BATCH = 100; // Resend's /emails/batch limit
 
 export type Recipient = {
@@ -76,6 +82,8 @@ export type Onboarding = {
   auto: { since: string | null; date: string; second: Wording | null } | null;
   // Seats left out because they aren't confirmed yet.
   unconfirmed: number;
+  // When the confirmation email (all classes) was switched on; null = off.
+  confirmation: string | null;
 };
 
 export type Deps = {
@@ -185,6 +193,8 @@ async function load(classId: string): Promise<Onboarding | null> {
                 WHEN to_jsonb(o) ->> 'delivered_at' IS NOT NULL THEN 'delivered'
            END AS seen
     FROM onboarding_email o WHERE class_id = ${classId}
+      -- The short confirmation is not the onboarding email.
+      AND to_jsonb(o) ->> 'kind' IS DISTINCT FROM 'confirmation'
     ORDER BY round, created_at`;
   const iso = (v: unknown) => new Date(v as string).toISOString();
 
@@ -290,6 +300,7 @@ async function load(classId: string): Promise<Onboarding | null> {
         }
       : null,
     unconfirmed: seats.filter((s) => s.waiting).length,
+    confirmation: await confirmationSince(),
   };
 }
 
@@ -717,8 +728,99 @@ async function confirmedSince(classId: string, since: string) {
   return new Set(rows.map((r) => r.id as string));
 }
 
-// The automatic emails. Run right after a seat is confirmed (one class) and by
-// .github/workflows/sales-jobs.yml (all), which also catches anything missed.
+// When the confirmation email was switched on; null = off.
+export async function confirmationSince(): Promise<string | null> {
+  const [s] = await db()`
+    SELECT value FROM app_setting WHERE key = ${CONFIRMATION}`;
+  return (s?.value as { since?: string | null } | undefined)?.since ?? null;
+}
+
+// One switch for every class. Only seats confirmed from this moment on get it.
+export async function setConfirmation(
+  on: boolean,
+  viewer: Viewer,
+): Promise<Result> {
+  if (viewer.role !== "super_admin")
+    return no(403, "Only a super admin can switch the confirmation email.");
+  await withTransaction(async () => {
+    const sql = db();
+    const before = await confirmationSince();
+    if (on === Boolean(before)) return;
+    // The database's clock, the one that stamps each confirmation.
+    await sql`
+      INSERT INTO app_setting (key, value, created_by, updated_by)
+      VALUES (${CONFIRMATION},
+              jsonb_build_object('since', CASE WHEN ${on} THEN now() END),
+              ${viewer.id}, ${viewer.id})
+      ON CONFLICT (key) DO UPDATE
+      SET value = excluded.value, updated_by = excluded.updated_by,
+          updated_at = now()`;
+    await writeAudit({
+      userId: viewer.id,
+      action: "update",
+      entity: "app_setting",
+      entityId: null,
+      before: { [CONFIRMATION]: Boolean(before) },
+      after: { [CONFIRMATION]: on },
+    });
+  });
+  return { ok: true };
+}
+
+// Run right after a seat is confirmed (one class) and by the scheduled job
+// (all), which retries what Resend refused. One per seat and address, ever:
+// it is numbered 0, apart from the onboarding emails.
+export async function sendConfirmations(
+  deps: Deps & { classId?: string } = {},
+): Promise<Count & { classes: number }> {
+  const total = { classes: 0, sent: 0, failed: 0, unsure: 0 };
+  const mail = resend(deps);
+  const since = mail && (await confirmationSince());
+  if (!mail || !since) return total;
+  const sql = db();
+  const due = await sql`
+    SELECT id FROM class
+    WHERE status NOT IN ('cancelled', 'completed')
+      AND start_date >= (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+      ${deps.classId ? sql`AND id = ${deps.classId}` : sql``}
+    ORDER BY start_date, id`;
+  for (const c of due) {
+    const id = c.id as string;
+    const fresh = await confirmedSince(id, since);
+    if (!fresh.size) continue;
+    const data = (await load(id))!;
+    const had = await db()`
+      SELECT enrolment_id, email_hash FROM onboarding_email
+      WHERE class_id = ${id} AND kind = 'confirmation' AND status <> 'failed'`;
+    const done = new Set(had.flatMap((h) => [h.enrolment_id, h.email_hash]));
+    const targets: Recipient[] = [];
+    for (const r of data.recipients) {
+      if (!fresh.has(r.enrolmentId) || !r.email) continue;
+      if (done.has(r.enrolmentId) || done.has(hash(r.email))) continue;
+      done.add(hash(r.email));
+      // deliver() numbers it one above `round`, so this one is 0.
+      targets.push({ ...r, round: -1 });
+    }
+    if (!targets.length) continue;
+    const n = await deliver(
+      id,
+      confirmation(data.facts),
+      data,
+      targets,
+      "confirmation",
+      null,
+      mail,
+    );
+    total.classes += 1;
+    total.sent += n.sent;
+    total.failed += n.failed;
+    total.unsure += n.unsure;
+  }
+  return total;
+}
+
+// The automatic onboarding email and the reminder. Run right after a seat is
+// confirmed (one class) and by .github/workflows/sales-jobs.yml (all).
 export async function sendAutomatic(
   deps: Deps & { now?: Date; classId?: string; firstOnly?: boolean } = {},
 ): Promise<Count & { classes: number; held: number }> {
@@ -728,10 +830,12 @@ export async function sendAutomatic(
   const now = deps.now ?? new Date();
   const due = await db()`
     SELECT c.id,
-           -- 10:00 Malaysia, three days before; and midnight that starts that day.
+           -- 10:00 Malaysia, three days before and the day before.
            ((c.start_date - 3) + time '10:00') AT TIME ZONE 'Asia/Kuala_Lumpur'
-             AS second_from,
-           (c.start_date - 3)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur'
+             AS onboard_from,
+           ((c.start_date - 1) + time '10:00') AT TIME ZONE 'Asia/Kuala_Lumpur'
+             AS remind_from,
+           (c.start_date - 1)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur'
              AS cut_off,
            c.start_date::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur' AS starts
     FROM class c
@@ -745,7 +849,7 @@ export async function sendAutomatic(
     const id = c.id as string;
     let used = false;
     const run = async (
-      kind: "confirmation" | "class_reminder",
+      kind: "manual" | "class_reminder",
       wording: Wording,
       data: Onboarding,
       targets: Recipient[],
@@ -763,29 +867,30 @@ export async function sendAutomatic(
       total.unsure += r.unsure;
     };
 
+    const open = (at: string) =>
+      now >= new Date(at) && now < new Date(c.starts as string);
+    if (!open(c.onboard_from as string)) continue;
     let data = (await load(id))!;
     if (data.closed || !data.auto?.since || !data.auto.second) continue;
-    const fresh = await confirmedSince(id, data.auto.since);
+    // Everyone confirmed who hasn't had it, however they were added.
     await run(
-      "confirmation",
+      "manual",
       data.wording,
       data,
       data.recipients.filter(
-        (r) =>
-          fresh.has(r.enrolmentId) &&
-          (r.state === "ready" || r.state === "failed"),
+        (r) => r.state === "ready" || r.state === "failed",
       ),
     );
 
-    const from = new Date(c.second_from as string);
-    if (!deps.firstOnly && now >= from && now < new Date(c.starts as string)) {
+    if (!deps.firstOnly && open(c.remind_from as string)) {
       data = (await load(id))!;
-      // Only those who had part 1 before that day: a late sign-up gets no
-      // second email.
+      // Only those who had the onboarding email before today: a later sign-up
+      // has only just had it.
       const had = await db()`
         SELECT enrolment_id,
                bool_or(kind = 'class_reminder' AND status <> 'failed') AS done
-        FROM onboarding_email WHERE class_id = ${id}
+        FROM onboarding_email
+        WHERE class_id = ${id} AND kind <> 'confirmation'
         GROUP BY enrolment_id
         HAVING min(sent_at) FILTER (WHERE status = 'sent')
                < ${new Date(c.cut_off as string)}`;
@@ -806,10 +911,10 @@ export async function sendAutomatic(
   return total;
 }
 
-// Called once a seat is confirmed, so part 1 goes at once from the request that
-// confirmed it. Inside a transaction it waits for the commit. It can never undo
-// or block the change; the scheduled job retries what's missed or refused, and
-// alone sends the second email.
+// Called once a seat is confirmed, so the confirmation (and, within 3 days of
+// class, the onboarding email) goes at once from the request that confirmed it.
+// Inside a transaction it waits for the commit. It can never undo or block the
+// change; the scheduled job retries what's missed or refused.
 export async function emailConfirmedSeat(
   enrolmentId?: string,
   deps: Deps = {},
@@ -823,15 +928,12 @@ export async function emailConfirmedSeat(
       if (!row) return;
       classId = row.class_id as string;
     }
-    await sendAutomatic({
-      timeoutMs: 8_000,
-      ...deps,
-      classId,
-      firstOnly: true,
-    });
+    const quick = { timeoutMs: 8_000, ...deps, classId };
+    await sendConfirmations(quick);
+    await sendAutomatic({ ...quick, firstOnly: true });
   } catch (e) {
     console.error(
-      `onboarding automatic: ${e instanceof Error ? e.message : String(e)}`,
+      `class emails: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
 }

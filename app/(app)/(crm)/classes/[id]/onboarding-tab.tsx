@@ -8,7 +8,8 @@ import { Panel } from "@/components/detail-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Onboarding, Recipient } from "@/lib/classes/onboarding";
-import { problems, render } from "@/lib/classes/onboarding-text";
+import { problems, render, starter } from "@/lib/classes/onboarding-text";
+import { confirmation } from "@/lib/classes/onboarding-design";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 
 const STATE: Record<
@@ -79,7 +80,7 @@ function Editor({
   const [slot, setSlot] = useState<"first" | "second">("first");
   const [drafts, setDrafts] = useState({
     first: data.wording,
-    second: data.auto?.second ?? { subject: "", body: "" },
+    second: data.auto?.second ?? starter(data.lang, data.facts.mode, "second"),
   });
   const { subject, body } = drafts[slot];
   const setSubject = (subject: string) =>
@@ -125,6 +126,13 @@ function Editor({
     drafts.first.subject.trim() !== data.wording.subject.trim() ||
     drafts.first.body !== data.wording.body;
   const whatsapp = data.recipients.filter((r) => r.whatsapp);
+  const receipt = confirmation(data.facts);
+  const receiptPreview = render(
+    receipt,
+    data.facts,
+    data.lang,
+    data.recipients[0]?.name ?? null,
+  );
 
   async function post(payload: object): Promise<Record<string, unknown>> {
     const res = await fetch(
@@ -204,6 +212,60 @@ function Editor({
       aria-labelledby="tab-onboarding"
       className="space-y-4"
     >
+      <Panel title="Confirmation email (all classes)">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Badge variant={data.confirmation ? "success" : "warning"}>
+            {data.confirmation ? "On" : "Off"}
+          </Badge>
+          <span className="text-ink-muted">
+            {data.confirmation
+              ? `Goes by itself when a seat is confirmed, since ${formatDateTime(data.confirmation)}.`
+              : "A short “your seat is confirmed” email. Nothing to write."}
+          </span>
+          {canSwitch && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                run({ action: "confirmation", on: !data.confirmation }, () =>
+                  data.confirmation
+                    ? "Confirmation email switched off."
+                    : "Confirmation email switched on for every class.",
+                )
+              }
+            >
+              {data.confirmation ? "Switch off" : "Switch on"}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              run(
+                { action: "test", ...receipt },
+                (r) => `Test sent to ${r.to}.`,
+              )
+            }
+          >
+            Send a test to me
+          </Button>
+        </div>
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer font-medium">
+            See it for this class
+          </summary>
+          <p className="my-2">{receiptPreview.subject}</p>
+          <iframe
+            title="Confirmation preview"
+            sandbox=""
+            srcDoc={receiptPreview.html}
+            className="border-line h-[34rem] w-full max-w-2xl rounded-md border bg-white"
+          />
+        </details>
+      </Panel>
+
       <Panel title="Sending">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Badge variant={data.on ? "success" : "warning"}>
@@ -251,14 +313,14 @@ function Editor({
                 )
               }
             />
-            Send both emails by themselves
+            Send the onboarding email and reminder by themselves
           </label>
           <p className="text-ink-muted text-sm">
-            The first goes as soon as a seat is confirmed. The second goes from
-            10:00 on {formatDate(data.auto.date)} (it can run late that day) to
-            those who had the first before that day. Seats confirmed before
-            switching on, and imported seats, get nothing by themselves; send
-            those with the button below.
+            The onboarding email goes from 10:00 on {formatDate(data.auto.date)}{" "}
+            (it can run late that day) to every confirmed seat that hasn&apos;t
+            had it. A seat confirmed after that gets it at once. The reminder
+            goes from 10:00 the day before to those who had the onboarding email
+            before that day.
             {data.auto.since && ` On since ${formatDateTime(data.auto.since)}.`}
             {!data.auto.second && " Save both emails first."}
             {!data.auto.since && !canSwitch && " A super admin switches it on."}
@@ -329,8 +391,8 @@ function Editor({
             <div className="mb-3 flex flex-wrap gap-2">
               {(
                 [
-                  ["first", "1. When confirmed"],
-                  ["second", "2. Three days before"],
+                  ["first", "1. Onboarding"],
+                  ["second", "2. Reminder"],
                 ] as const
               ).map(([key, label]) => (
                 <Button
