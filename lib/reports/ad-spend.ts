@@ -21,6 +21,7 @@ export type MetaAdInsightRow = {
   day: string | Date;
   campaign_id: string;
   campaign_name: string;
+  ad_id?: string;
   ad_name: string;
   objective: string | null;
   currency: string;
@@ -111,6 +112,7 @@ export function toAdSpendRow(row: MetaAdInsightRow): AdSpendRow {
     campaignName: row.campaign_id,
     displayName: row.campaign_name,
     adName: row.ad_name,
+    adId: row.ad_id,
     objective: objectiveBucket(row.objective),
     // Carried, never assumed: `totalsOf` refuses to add two currencies, and
     // a report that silently added USD to MYR is the kind of number that gets
@@ -148,7 +150,8 @@ export async function adSpendRows(
   const account = process.env.META_AD_ACCOUNT_ID?.trim().replace(/^act_/, "");
 
   const rows = await sql<MetaAdInsightRow[]>`
-    SELECT day, campaign_id, campaign_name, ad_name, objective, currency, spend,
+    SELECT day, campaign_id, campaign_name, ad_id, ad_name, objective, currency,
+           spend,
            impressions, clicks, inline_link_clicks, messages, checkouts,
            url_tags
     FROM meta_ad_insight

@@ -43,6 +43,8 @@ export type AdSpendRow = {
   // display form.
   displayName?: string;
   adName: string | null;
+  // Meta's ad id: two ads in one campaign can share a name.
+  adId?: string;
   objective: AdObjective;
   currency: string;
   spend: string;
