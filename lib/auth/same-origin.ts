@@ -25,6 +25,9 @@ const OPEN = [
   /^\/api\/webhooks\//,
   /^\/api\/email\/unsubscribe\/?$/,
   /^\/api\/sync\/participants\/?$/,
+  // Claude's servers (lib/mcp): a bearer token or a one-time code, no cookie.
+  /^\/api\/mcp\/?$/,
+  /^\/auth\/claude\/(token|register)\/?$/,
 ];
 
 // Only the staff API and the sign-in routes. Page forms use Server Actions,

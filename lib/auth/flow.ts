@@ -291,7 +291,11 @@ export async function handOff(request: Request): Promise<Response> {
 }
 
 // A plain page from a route handler, in the no-access page's look.
-function messagePage(title: string, text: string, status: number): Response {
+export function messagePage(
+  title: string,
+  text: string,
+  status: number,
+): Response {
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
 <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#f5f6f8;color:#111827;padding:16px">
